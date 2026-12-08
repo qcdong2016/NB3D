@@ -1,9 +1,11 @@
-import { batch, createSignal, Show } from "solid-js";
+import { batch, createMemo, createSignal, Show } from "solid-js";
 
 import { TreeView, type TreeItem } from "./tree-view";
 import { MenuOverlay } from "./menu";
+import { assets, assetError, project, selectAsset, selectedAsset } from "./project";
+import type { AssetEntry } from "./assets/database";
 
-type Entry = { path: string; name: string; directory: boolean };
+type Entry = { path: string; name: string; directory: boolean; asset?: AssetEntry };
 
 const fileIcons: Record<string, string> = {
 	audio: "mp3 ogg wav flac m4a",
@@ -37,7 +39,7 @@ function iconPath(entry: Entry, expanded: boolean) {
 		return app.editorAsset("editor-icons/" + (icon ?? "default_file") + ".svg");
 	}
 	const theme = folderTheme.get(entry.name.toLowerCase());
-	const icon = entry.path === "." ? "default_root_folder" : theme ? "folder_type_" + theme : "default_folder";
+	const icon = (entry.path === "." || entry.path === "Assets") ? "default_root_folder" : theme ? "folder_type_" + theme : "default_folder";
 	return app.editorAsset("editor-icons/" + icon + (expanded ? "_opened" : "") + ".svg");
 }
 
@@ -49,26 +51,40 @@ function listEntries(directory: string): Entry[] {
 	}).sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name));
 }
 
-function fileItem(entry: Entry, scenesOnly = false): TreeItem<Entry> {
+function fileItem(entry: Entry, list: (path: string) => Entry[], scenesOnly: boolean): TreeItem<Entry> {
 	return {
 		key: entry.path,
 		label: entry.name,
 		value: entry,
-		children: entry.directory ? () => listEntries(entry.path)
+		children: entry.directory ? () => list(entry.path)
 			.filter(child => !scenesOnly || child.directory || child.name.toLowerCase().endsWith(".json"))
-			.map(child => fileItem(child, scenesOnly)) : undefined,
+			.map(child => fileItem(child, list, scenesOnly)) : undefined,
 	};
 }
 
-const resourceRoot = fileItem({ path: ".", name: "资源", directory: true });
-const sceneRoot = fileItem(resourceRoot.value, true);
-
-function ResourceTree(props: { scenesOnly?: boolean; file?: Entry; select: (file: Entry) => void }) {
-	return <TreeView items={[props.scenesOnly ? sceneRoot : resourceRoot]}
+function ResourceTree(props: { scenesOnly?: boolean; selected?: string; select: (file: Entry) => void }) {
+	const items = createMemo(() => {
+		const managed = project();
+		if (!managed) return [fileItem({ path: ".", name: "资源", directory: true }, listEntries, Boolean(props.scenesOnly))];
+		const byParent = new Map<string, Entry[]>();
+		for (const asset of assets()) {
+			const slash = asset.path.lastIndexOf("/");
+			const parent = asset.path.slice(0, slash);
+			const entries = byParent.get(parent) ?? [];
+			entries.push({ path: asset.path, name: asset.path.slice(slash + 1), directory: asset.directory, asset });
+			byParent.set(parent, entries);
+		}
+		for (const entries of byParent.values())
+			entries.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name));
+		return [fileItem({ path: "Assets", name: "Assets", directory: true },
+			path => byParent.get(path) ?? [], Boolean(props.scenesOnly))];
+	});
+	return <TreeView items={items()}
 		label={props.scenesOnly ? "场景文件" : "文件浏览器"}
-		expandInitially={props.scenesOnly ? ["./scene", "scene"] : undefined}
+		expandInitially={props.scenesOnly ? ["./scene", "scene", "Assets/Scenes"] : undefined}
+		expandRequest={props.selected ? { key: props.selected.slice(0, props.selected.lastIndexOf("/")) } : undefined}
 		branchAction="expand" emptyBranch={props.scenesOnly ? "无场景文件" : "空文件夹"}
-		selectedKey={props.file?.path} onSelect={item => props.select(item.value)}
+		selectedKey={props.selected} onSelect={item => props.select(item.value)}
 		renderIcon={(item, expanded) => <img class="editor-tree-icon" src={iconPath(item.value, expanded)} alt="" />} />;
 }
 
@@ -80,7 +96,7 @@ export function OpenSceneDialog(props: { openScene: (path: string) => boolean; c
 			<div class="scene-dialog-frame">
 				<div id="editor-open-scene-dialog" class="scene-dialog" role="dialog" aria-label="打开场景" aria-modal="true">
 					<div class="scene-dialog-title">打开场景</div>
-					<ResourceTree scenesOnly file={file()} select={entry => batch(() => { setFile(entry); setFailed(false); })} />
+					<ResourceTree scenesOnly selected={file()?.path} select={entry => batch(() => { setFile(entry); setFailed(false); })} />
 					<Show when={failed()}><span class="editor-error" role="alert">无法打开所选场景</span></Show>
 					<div class="row scene-dialog-actions">
 						<span class="scene-dialog-path">{file()?.path ?? "选择 JSON 场景文件"}</span>
@@ -98,24 +114,49 @@ export function OpenSceneDialog(props: { openScene: (path: string) => boolean; c
 	);
 }
 
-export function FileTree(props: { openScene: (path: string) => boolean }) {
-	const [file, setFile] = createSignal<Entry>();
+export function FileTree(props: { openScene: (path: string) => boolean; importTexture: () => void }) {
+	const [looseFile, setLooseFile] = createSignal<Entry>();
 	const [error, setError] = createSignal("");
-	const scene = () => file()?.name.toLowerCase().endsWith(".json");
-
+	const asset = () => project() ? assets().find(entry => entry.path === selectedAsset()) : undefined;
+	const path = () => project() ? asset()?.path : looseFile()?.path;
+	const scene = () => path()?.toLowerCase().endsWith(".json");
 	return (
 		<>
-			<Show when={scene() && file()} fallback={<div />}>{entry => (
+			<Show when={project()}>
 				<div class="row editor-toolbar">
-					<button onClick={() => {
-						const opened = props.openScene(entry().path);
-						setError(opened ? "" : "无法打开场景文件");
-					}}>打开场景</button>
-					<span class="editor-tree-name">{entry().name}</span>
+					<button id="file-import-texture" onClick={props.importTexture}>导入贴图</button>
+					<span class="editor-tree-name">{project()?.name}</span>
+				</div>
+			</Show>
+			<Show when={scene() && path()} keyed>{entry => (
+				<div class="row editor-toolbar">
+					<button onClick={() => setError(props.openScene(entry) ? "" : "无法打开场景文件")}>打开场景</button>
+					<span class="editor-tree-name">{entry.slice(entry.lastIndexOf("/") + 1)}</span>
 				</div>
 			)}</Show>
-			<Show when={error()} fallback={<div />}><span class="editor-error">{error()}</span></Show>
-			<ResourceTree file={file()} select={entry => batch(() => { setFile(entry); setError(""); })} />
+			<Show when={project() ? assetError() || error() : error()}><span class="editor-error">{assetError() || error()}</span></Show>
+			<Show when={Boolean(project())} keyed fallback={
+				<ResourceTree selected={looseFile()?.path} select={entry => batch(() => { setLooseFile(entry); setError(""); })} />
+			}>
+				<ResourceTree selected={selectedAsset()} select={entry => batch(() => { selectAsset(entry.path); setError(""); })} />
+			</Show>
+			<Show when={asset()} keyed>{entry => (
+				<div class="asset-details" id="asset-details">
+					<Show when={entry.imported && entry.artifact ? entry.imported : undefined}>{imported => {
+						const scale = Math.min(84 / imported().width, 60 / imported().height);
+						return <img class="asset-preview" src={entry.artifact!} alt=""
+							style={{ width: (imported().width * scale) + "px", height: (imported().height * scale) + "px" }} />;
+					}}</Show>
+					<div class="asset-fields">
+						<span>{entry.importer}</span>
+						<Show when={entry.imported}>{result => (
+							<span>{result().width} × {result().height} · {result().format}</span>
+						)}</Show>
+						<Show when={entry.guid}><span id="asset-guid">{entry.guid}</span></Show>
+						<Show when={entry.error}><span class="editor-error">{entry.error}</span></Show>
+					</div>
+				</div>
+			)}</Show>
 		</>
 	);
 }

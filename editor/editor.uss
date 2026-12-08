@@ -298,3 +298,17 @@ input.editor-detail-input.editor-invalid { border-color: #cf736b; }
 .editor-axis-z { color: #98c5ff; background-color: #324b66; }
 .editor-terrain-modes { flex-direction: row; flex-wrap: wrap; gap: 3px; padding: 3px 0; }
 .editor-terrain-modes button { align-items: center; }
+
+.project-dialog { height: auto; min-height: 144px; }
+.project-dialog input { min-height: 27px; }
+.project-path { color: #b4beca; }
+.asset-details {
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 8px;
+	flex-shrink: 0;
+	background-color: #23262a;
+}
+.asset-preview { flex-shrink: 0; background-color: #181a1e; }
+.asset-fields { min-width: 0; flex-shrink: 1; gap: 2px; overflow: hidden; font-size: 11px; }

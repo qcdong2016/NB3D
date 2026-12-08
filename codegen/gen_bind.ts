@@ -488,7 +488,7 @@ function tablesOf(classes: ClassDef[], items: Item[]) {
 	return tables;
 }
 
-export function emitJsBind(outDir: string, headers: Header[]) {
+export function emitJsBind(outDir: string, headers: Header[], typesOnly = false) {
 	mkdirSync(outDir, { recursive: true });
 	const enums = new Set(headers.flatMap((h) => h.enums.map((e) => e.name)));
 	const modules: ModuleDef[] = [];
@@ -513,6 +513,10 @@ export function emitJsBind(outDir: string, headers: Header[]) {
 	const bound = bindClasses(classes, items);
 	fillTypes(items);
 	for (const c of classes) if (c.super && !known.has(c.super)) c.super = undefined;
+	if (typesOnly) {
+		emitDts(classes, modules, join(outDir, "bind.d.ts"));
+		return;
+	}
 	const singletons = bound.flatMap((b, i) => {
 		const c = classes.find((x) => stripPtr(x.self ?? "") === b.typeCpp && x.singleton);
 		return c?.singleton ? [{ name: c.singleton, cls: i, type: b.typeCpp }] : [];

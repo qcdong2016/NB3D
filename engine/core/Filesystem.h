@@ -20,4 +20,27 @@ public:
 	static std::vector<std::string> list(std::string path, bool markDirectories = false);
 	VibeFunction()
 	static bool isDirectory(std::string path);
+	VibeFunction()
+	static bool isEmptyDirectory(std::string path);
+
+	VibeFunction()
+	static std::string absolutePath(std::string path);
+	VibeFunction()
+	static std::string pathKind(std::string path);
+	VibeFunction()
+	static std::string currentDirectory();
+	VibeFunction()
+	static bool setCurrentDirectory(std::string path);
+	VibeFunction()
+	static bool createDirectory(std::string path, bool recursive = false);
+	VibeFunction()
+	static bool copyFile(std::string source, std::string destination);
+	VibeFunction()
+	static bool rename(std::string source, std::string destination);
+	VibeFunction()
+	static bool remove(std::string path);
+	VibeFunction()
+	static std::string contentHash(std::string path);
+	VibeFunction()
+	static std::string randomToken();
 };

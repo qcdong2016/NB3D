@@ -148,7 +148,13 @@ int launch(unsigned frames, const std::filesystem::path& project)
 	const auto base = std::filesystem::path(basePath);
 	const auto script = (base / "editor" / "main.js").string();
 	std::error_code error;
-	std::filesystem::current_path(project.empty() ? base / "assets" : project, error);
+	const auto launchPath = project.empty() ? std::filesystem::path{} : std::filesystem::absolute(project, error);
+	if (error)
+	{
+		LOG_ERROR("Could not resolve launch path: {}", error.message());
+		return 1;
+	}
+	std::filesystem::current_path(base / "assets", error);
 	if (error)
 	{
 		LOG_ERROR("Could not open project directory: {}", error.message());
@@ -167,7 +173,7 @@ int launch(unsigned frames, const std::filesystem::path& project)
 		return 1;
 
 	auto* app = App::get();
-	const bool ok = app->boot(device.get(), window.get(), (base / "assets").string()) &&
+	const bool ok = app->boot(device.get(), window.get(), (base / "assets").string(), launchPath.generic_string()) &&
 		runEditor(window.get(), device.get(), script.c_str(), frames);
 	app->shutdown();
 	SDL_ReleaseWindowFromGPUDevice(device.get(), window.get());

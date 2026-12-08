@@ -115,7 +115,7 @@ public:
 	std::shared_ptr<Node> root;
 
 private:
-	SDL_GPUTexture* svgTexture(const std::string& path);
+	SDL_GPUTexture* imageTexture(const std::string& path);
 		void drawNode(Node& node, float parentX, float parentY, const SDL_FRect& clip);
 		void syncDraw(Node& node, const SDL_FRect& rect);
 		void rebuildShape(Node& node);
@@ -145,7 +145,7 @@ private:
 	float logicalWidth_{}, logicalHeight_{};
 	int viewportElement_{};
 	SDL_GPUTexture* viewportTexture_{};
-	std::map<std::string, SDL_GPUTexture*> svgTextures_;
+	std::map<std::string, SDL_GPUTexture*> imageTextures_;
 	FontAtlas font_;
 	StyleSheet styles_;
 	int nextId_{1};

@@ -1,6 +1,9 @@
 #include "Filesystem.h"
+#include <array>
 #include <filesystem>
 #include <fstream>
+#include <random>
+#include <sstream>
 
 std::string Filesystem::readText(std::string path)
 {
@@ -54,4 +57,105 @@ bool Filesystem::isDirectory(std::string path)
 {
 	std::error_code ec;
 	return std::filesystem::is_directory(path, ec);
+}
+
+bool Filesystem::isEmptyDirectory(std::string path)
+{
+	std::error_code ec;
+	return std::filesystem::is_directory(std::filesystem::symlink_status(path, ec)) &&
+		std::filesystem::is_empty(path, ec) && !ec;
+}
+
+std::string Filesystem::absolutePath(std::string path)
+{
+	if (path.empty()) return {};
+	std::error_code ec;
+	const auto absolute = std::filesystem::weakly_canonical(path, ec);
+	if (ec) return {};
+	if (absolute.is_absolute()) return absolute.generic_string();
+	const auto rooted = std::filesystem::absolute(absolute, ec);
+	return ec ? std::string{} : rooted.lexically_normal().generic_string();
+}
+
+std::string Filesystem::pathKind(std::string path)
+{
+	std::error_code ec;
+	const auto status = std::filesystem::symlink_status(path, ec);
+	if (std::filesystem::is_symlink(status)) return "symlink";
+	if (std::filesystem::is_directory(status)) return "directory";
+	if (std::filesystem::is_regular_file(status)) return "file";
+	if (status.type() == std::filesystem::file_type::not_found) return "missing";
+	return "other";
+}
+
+std::string Filesystem::currentDirectory()
+{
+	std::error_code ec;
+	const auto directory = std::filesystem::current_path(ec);
+	return ec ? std::string{} : directory.generic_string();
+}
+
+bool Filesystem::setCurrentDirectory(std::string path)
+{
+	std::error_code ec;
+	std::filesystem::current_path(path, ec);
+	return !ec;
+}
+
+bool Filesystem::createDirectory(std::string path, bool recursive)
+{
+	std::error_code ec;
+	return recursive ? std::filesystem::create_directories(path, ec) : std::filesystem::create_directory(path, ec);
+}
+
+bool Filesystem::copyFile(std::string source, std::string destination)
+{
+	std::error_code ec;
+	return std::filesystem::copy_file(source, destination, ec);
+}
+
+bool Filesystem::rename(std::string source, std::string destination)
+{
+	std::error_code ec;
+	std::filesystem::rename(source, destination, ec);
+	return !ec;
+}
+
+bool Filesystem::remove(std::string path)
+{
+	std::error_code ec;
+	return std::filesystem::remove(path, ec);
+}
+
+std::string Filesystem::contentHash(std::string path)
+{
+	std::ifstream in(path, std::ios::binary);
+	if (!in) return {};
+	uint64_t hash = 14695981039346656037ull;
+	std::array<char, 65536> buffer;
+	while (in.read(buffer.data(), buffer.size()) || in.gcount())
+		for (std::streamsize i = 0; i < in.gcount(); ++i)
+		{
+			hash ^= static_cast<unsigned char>(buffer[static_cast<size_t>(i)]);
+			hash *= 1099511628211ull;
+		}
+	if (in.bad() || !in.eof()) return {};
+	std::ostringstream value;
+	value << std::hex << hash;
+	return value.str();
+}
+
+std::string Filesystem::randomToken()
+{
+	static std::random_device source;
+	static constexpr char hex[] = "0123456789abcdef";
+	std::string result;
+	result.reserve(32);
+	for (int i = 0; i < 16; ++i)
+	{
+		const unsigned byte = source() & 0xff;
+		result += hex[byte >> 4];
+		result += hex[byte & 0x0f];
+	}
+	return result;
 }

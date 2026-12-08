@@ -1,0 +1,109 @@
+import { batch, createSignal, Show } from "solid-js";
+import { MenuOverlay } from "./menu";
+
+import { projects } from "./project-store";
+import type { AssetEntry } from "./assets/database";
+
+export type ProjectDialogKind = "create" | "open" | "settings" | "import" | "folder";
+
+export const [project, setProject] = createSignal(projects.info());
+export const [assets, setAssets] = createSignal<readonly AssetEntry[]>(projects.assetEntries());
+export const [selectedAsset, selectAsset] = createSignal("");
+export const [assetError, setAssetError] = createSignal("");
+
+export function updateProject() {
+	const active = projects.info();
+	batch(() => {
+		if (active?.root !== project()?.root) selectAsset("");
+		setProject(active);
+		setAssets(projects.assetEntries());
+		setAssetError("");
+	});
+}
+
+export function refreshAssets() {
+	const error = projects.refreshAssets();
+	if (error) setAssetError(error);
+	else updateProject();
+}
+
+const labels = {
+	create: "新建项目",
+	open: "打开项目",
+	settings: "项目设置",
+	import: "导入贴图",
+	folder: "新建资源文件夹",
+};
+
+export function ProjectDialog(props: {
+	kind: ProjectDialogKind;
+	close: () => void;
+	onSwitch: () => void;
+}) {
+	const [name, setName] = createSignal(props.kind === "settings" ? project()?.name ?? "" : "");
+	const [path, setPath] = createSignal("");
+	const [destination, setDestination] = createSignal("Assets");
+	const [error, setError] = createSignal("");
+	const needName = props.kind === "create" || props.kind === "settings";
+	const pathLabel = props.kind === "import" ? "贴图文件路径" : props.kind === "folder" ? "文件夹路径" : "项目路径";
+	const placeholder = props.kind === "import" ? "PNG 或 BMP 文件路径"
+		: props.kind === "folder" ? "Assets/Textures"
+		: props.kind === "open" ? "项目目录或 vibe.project.json" : "新项目目录";
+
+	function submit() {
+		const input = path().trim();
+		let message = "";
+		let imported = "";
+		switch (props.kind) {
+			case "create": message = projects.createProject(input, name().trim()); break;
+			case "open": message = projects.openProject(input); break;
+			case "settings": message = projects.renameProject(name().trim()); break;
+			case "folder": message = projects.createAssetFolder(input); break;
+			case "import": {
+				const result = projects.importTexture(input, destination().trim());
+				message = result.error ?? "";
+				imported = result.path ?? "";
+				break;
+			}
+		}
+		if (message) {
+			setError(message);
+			return;
+		}
+		if (props.kind === "create" || props.kind === "open") props.onSwitch();
+		updateProject();
+		if (imported) selectAsset(imported);
+		props.close();
+	}
+
+	return (
+		<MenuOverlay dismiss={props.close} modal initialFocus={needName ? "project-name" : "project-path"}>
+			<div class="scene-dialog-frame">
+				<div class="scene-dialog project-dialog" role="dialog" aria-modal="true" aria-label={labels[props.kind]}>
+					<div class="scene-dialog-title">{labels[props.kind]}</div>
+					<Show when={needName}>
+						<span>项目名称</span>
+						<input id="project-name" aria-label="项目名称" value={name()} onInput={e => setName(e.target.value)} />
+					</Show>
+					<Show when={props.kind !== "settings"} fallback={<span class="project-path">{project()?.root}</span>}>
+						<span>{pathLabel}</span>
+						<input id="project-path" aria-label={pathLabel} placeholder={placeholder} value={path()}
+							onInput={e => setPath(e.target.value)} />
+					</Show>
+					<Show when={props.kind === "import"}>
+						<span>目标文件夹</span>
+						<input id="project-destination" aria-label="目标文件夹" value={destination()}
+							onInput={e => setDestination(e.target.value)} />
+					</Show>
+					<Show when={error()}><span class="editor-error" role="alert">{error()}</span></Show>
+					<div class="row scene-dialog-actions">
+						<button id="project-confirm" class="primary-action"
+							disabled={(needName && !name().trim()) || (props.kind !== "settings" && !path().trim())}
+							onClick={submit}>{props.kind === "settings" ? "保存" : labels[props.kind]}</button>
+						<button onClick={props.close}>取消</button>
+					</div>
+				</div>
+			</div>
+		</MenuOverlay>
+	);
+}

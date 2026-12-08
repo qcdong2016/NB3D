@@ -6,6 +6,7 @@
 #include "PipelineCache.h"
 #include "ResourceCache.h"
 #include "Scene.h"
+#include "Texture2D.h"
 #include <SDL3/SDL.h>
 #include <filesystem>
 #include "App.generated.cpp.h"
@@ -19,10 +20,11 @@ App* App::get()
 	return &app;
 }
 
-bool App::boot(SDL_GPUDevice* device, SDL_Window* window, std::string editorAssets)
+bool App::boot(SDL_GPUDevice* device, SDL_Window* window, std::string editorAssets, std::string launchPath)
 {
 	device_ = device;
 	editorAssets_ = std::move(editorAssets);
+	launchPath_ = std::move(launchPath);
 	ResourceCache::get().setDevice(device);
 	const auto format = SDL_GetGPUSwapchainTextureFormat(device, window);
 	auto& pipelines = PipelineCache::get();
@@ -92,4 +94,20 @@ Gizmos* App::sceneGizmos()
 std::string App::editorAsset(std::string path) const
 {
 	return (std::filesystem::path(editorAssets_) / path).string();
+}
+
+
+std::string App::launchPath() const
+{
+	return launchPath_;
+}
+
+void App::clearResourceCache()
+{
+	ResourceCache::get().clear();
+}
+
+std::vector<double> App::transcodeImagePng(std::string source, std::string destination)
+{
+	return Texture2D::transcodePng(std::move(source), std::move(destination));
 }

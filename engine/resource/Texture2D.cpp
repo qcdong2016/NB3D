@@ -4,6 +4,7 @@
 #include <SDL3_image/SDL_image.h>
 #include <SDL3/SDL.h>
 #include <cstring>
+#include <memory>
 #include <utility>
 #include "Log.h"
 
@@ -18,6 +19,16 @@ Texture2D::~Texture2D()
 {
 	if (tex_)
 		SDL_ReleaseGPUTexture(device_, tex_);
+}
+
+std::vector<double> Texture2D::transcodePng(std::string source, std::string destination)
+{
+	using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
+	Surface image(IMG_Load(source.c_str()), SDL_DestroySurface);
+	if (!image) return {};
+	Surface rgba(SDL_ConvertSurface(image.get(), SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
+	if (!rgba || !IMG_SavePNG(rgba.get(), destination.c_str())) return {};
+	return {double(rgba->w), double(rgba->h)};
 }
 
 bool Texture2D::load(const std::string& path)

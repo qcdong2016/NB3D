@@ -3,6 +3,7 @@
 #include "Ptr.h"
 #include "App.generated.h"
 #include <string>
+#include <vector>
 
 struct SDL_GPUDevice;
 struct SDL_Window;
@@ -19,7 +20,7 @@ class App
 public:
 	static App* get();
 
-	bool boot(SDL_GPUDevice* device, SDL_Window* window, std::string editorAssets);
+	bool boot(SDL_GPUDevice* device, SDL_Window* window, std::string editorAssets, std::string launchPath);
 	void shutdown();
 	void prepareViewport();
 	Scene* scene() const { return scene_.get(); }
@@ -39,6 +40,13 @@ public:
 	VibeFunction()
 	std::string editorAsset(std::string path) const;
 
+	VibeFunction()
+	std::string launchPath() const;
+	VibeFunction()
+	void clearResourceCache();
+	VibeFunction()
+	std::vector<double> transcodeImagePng(std::string source, std::string destination);
+
 private:
 	App();
 	~App();
@@ -50,4 +58,5 @@ private:
 	SharedPtr<Gizmos> gizmos_;
 	std::string viewport_;
 	std::string editorAssets_;
+	std::string launchPath_;
 };

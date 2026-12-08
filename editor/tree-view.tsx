@@ -94,7 +94,10 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 
 	createEffect(() => {
 		const request = props.expandRequest;
-		if (request) expand(request.key);
+		if (!request) return;
+		const parts = request.key.split("/");
+		for (let i = 1; i <= parts.length; i++)
+			expand(parts.slice(0, i).join("/"));
 	});
 
 	// A dock can resize independently of the window. The full UI height is an upper

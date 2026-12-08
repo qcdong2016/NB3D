@@ -8,12 +8,17 @@ import { collectDir, parseHeaderText, type Header } from "./parser.ts";
 export { parseHeaderText, emitHeader, renderGroup };
 
 if (import.meta.main) {
-	const args = process.argv.slice(2);
+	const typesOnly = process.argv[2] === "--types-only";
+	const args = process.argv.slice(typesOnly ? 3 : 2);
 	const outDir = args[0];
 	const roots = args.slice(1);
 	if (!outDir || !roots.length) {
-		console.error("usage: gen_reflect.ts <out> <src>...");
+		console.error("usage: generate.ts [--types-only] <out> <src>...");
 		process.exit(1);
+	}
+	if (typesOnly) {
+		emitJsBind(outDir, roots.flatMap(collectDir), true);
+		process.exit(0);
 	}
 	mkdirSync(outDir, { recursive: true });
 	const reflect: Header[] = [];

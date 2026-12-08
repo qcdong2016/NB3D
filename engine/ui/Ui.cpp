@@ -576,20 +576,34 @@ Ui::~Ui()
 	if (const auto focused = focused_.lock(); focused && focused->input) SDL_StopTextInput(window_);
 	pointerCapture_.reset();
 	root.reset();
-	for (const auto& entry : svgTextures_) painter_.release(entry.second);
+	for (const auto& entry : imageTextures_) painter_.release(entry.second);
 }
 
-SDL_GPUTexture* Ui::svgTexture(const std::string& path)
+SDL_GPUTexture* Ui::imageTexture(const std::string& path)
 {
-	const auto [entry, inserted] = svgTextures_.try_emplace(path, nullptr);
+	const auto [entry, inserted] = imageTextures_.try_emplace(path, nullptr);
 	if (!inserted) return entry->second;
-	auto* stream = SDL_IOFromFile(path.c_str(), "rb");
-	if (!stream) return nullptr;
-	constexpr int size = 32;
-	std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> surface(
-		IMG_LoadSizedSVG_IO(stream, size, size), SDL_DestroySurface);
-	SDL_CloseIO(stream);
+	using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
+	Surface surface(nullptr, SDL_DestroySurface);
+	if (path.ends_with(".svg"))
+	{
+		auto* stream = SDL_IOFromFile(path.c_str(), "rb");
+		if (!stream) return nullptr;
+		surface.reset(IMG_LoadSizedSVG_IO(stream, 32, 32));
+		SDL_CloseIO(stream);
+	}
+	else
+		surface.reset(IMG_Load(path.c_str()));
 	if (!surface) return nullptr;
+	constexpr int maxSize = 256;
+	const int extent = std::max(surface->w, surface->h);
+	if (extent > maxSize)
+	{
+		const int width = std::max(1, int(int64_t(surface->w) * maxSize / extent));
+		const int height = std::max(1, int(int64_t(surface->h) * maxSize / extent));
+		surface.reset(SDL_ScaleSurface(surface.get(), width, height, SDL_SCALEMODE_LINEAR));
+		if (!surface) return nullptr;
+	}
 	std::vector<Uint8> pixels(size_t(surface->w) * surface->h * 4);
 	if (!SDL_ConvertPixels(surface->w, surface->h, surface->format, surface->pixels, surface->pitch,
 		SDL_PIXELFORMAT_RGBA32, pixels.data(), surface->w * 4)) return nullptr;
@@ -1091,8 +1105,8 @@ void Ui::drawNode(Node& node, float parentX, float parentY, const SDL_FRect& cli
 		if (node.tag == "img" && painter_.hasDevice())
 		{
 			const auto* src = node.attribute("src");
-			if (src && src->ends_with(".svg"))
-				if (auto* texture = svgTexture(*src))
+			if (src && (src->ends_with(".svg") || src->ends_with(".png")))
+				if (auto* texture = imageTexture(*src))
 				{
 					painter_.clip(&clip);
 					painter_.draw(texture, {0, 0, 1, 1}, rect, {255, 255, 255, 255});
