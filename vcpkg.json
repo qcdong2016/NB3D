@@ -7,7 +7,7 @@
     "cglm",
     "spdlog",
     "tracy",
-    "quickjs-ng",
+    "node-api-headers",
     "yoga",
     "freetype",
     "stb",

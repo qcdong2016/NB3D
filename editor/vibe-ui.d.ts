@@ -50,8 +50,3 @@ declare module "solid-js" {
 		}
 	}
 }
-
-declare module "*.uss?raw" {
-	const source: string;
-	export default source;
-}

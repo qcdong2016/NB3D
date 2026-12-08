@@ -7,7 +7,7 @@ find_package(slang CONFIG REQUIRED)
 find_package(cglm CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 find_package(Tracy CONFIG REQUIRED)
-find_package(qjs CONFIG REQUIRED)
+find_package(unofficial-node-api-headers CONFIG REQUIRED)
 find_package(yoga CONFIG REQUIRED)
 find_package(Freetype REQUIRED)
 find_path(STB_INCLUDE_DIR NAMES stb_textedit.h REQUIRED)
@@ -86,7 +86,6 @@ set(VIBE_ENGINE_SOURCES
   engine/ui/StyleSheet.cpp
   engine/ui/TextField.cpp
   engine/ui/Ui.cpp
-  engine/ui/UiJs.cpp
 )
 add_library(vibe STATIC ${VIBE_ENGINE_SOURCES} "${VIBE_GENERATED}/reflect.cpp")
 add_dependencies(vibe vibe_codegen)
@@ -101,36 +100,24 @@ target_include_directories(vibe PUBLIC
 target_include_directories(vibe SYSTEM PRIVATE "${STB_INCLUDE_DIR}")
 target_link_libraries(vibe PUBLIC
   SDL3::SDL3 SDL3_image::SDL3_image slang::slang cglm::cglm
-  spdlog::spdlog Tracy::TracyClient yoga::yogacore Freetype::Freetype qjs
+  spdlog::spdlog Tracy::TracyClient yoga::yogacore Freetype::Freetype
 )
 
-file(GLOB_RECURSE VIBE_EDITOR_SOURCES CONFIGURE_DEPENDS editor/*.js editor/*.ts editor/*.tsx editor/*.uss)
-set(VIBE_BUNDLE "${VIBE_BIN}/editor/main.js")
-add_custom_command(
-  OUTPUT "${VIBE_BUNDLE}"
-  COMMAND "${BUN_EXECUTABLE}" run build:editor --outDir "${VIBE_BIN}/editor"
-  DEPENDS ${VIBE_EDITOR_SOURCES} package.json vite.config.ts
-  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-  VERBATIM
-)
-
-file(GLOB_RECURSE VIBE_ASSETS CONFIGURE_DEPENDS assets/*)
-set(VIBE_ASSET_STAMP "${CMAKE_CURRENT_BINARY_DIR}/vibe-assets.stamp")
-add_custom_command(
-  OUTPUT "${VIBE_ASSET_STAMP}"
-  COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets" "${VIBE_BIN}/assets"
-  COMMAND "${CMAKE_COMMAND}" -E touch "${VIBE_ASSET_STAMP}"
-  DEPENDS ${VIBE_ASSETS}
-  VERBATIM
-)
-add_custom_target(vibe_editor_assets DEPENDS "${VIBE_BUNDLE}" "${VIBE_ASSET_STAMP}")
-
-add_executable(vibe-editor
-  editor/native/main.cpp editor/native/App.cpp
-  script/Vm.cpp script/qjs/QjsVM.cpp
+add_library(engine MODULE
+  editor/native/Editor.cpp editor/native/App.cpp
+  engine/ui/UiJs.cpp script/Vm.cpp script/napi/Addon.cpp
   "${VIBE_GENERATED}/binding.cpp"
 )
-add_dependencies(vibe-editor vibe_codegen vibe_editor_assets)
-target_include_directories(vibe-editor PRIVATE editor/native script script/qjs script/bind)
-target_link_libraries(vibe-editor PRIVATE vibe)
-set_target_properties(vibe-editor PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${VIBE_BIN}/$<0:>")
+add_dependencies(engine vibe_codegen)
+target_include_directories(engine PRIVATE editor/native script script/napi script/bind)
+target_link_libraries(engine PRIVATE vibe unofficial::node-api-headers::node-api-headers)
+if(MSVC)
+  target_sources(engine PRIVATE script/napi/WindowsHost.cpp)
+  target_link_libraries(engine PRIVATE delayimp)
+  target_link_options(engine PRIVATE "/DELAYLOAD:node.exe")
+endif()
+set_target_properties(engine PROPERTIES PREFIX "" SUFFIX ".node"
+  LIBRARY_OUTPUT_DIRECTORY "${VIBE_BIN}/$<0:>"
+  RUNTIME_OUTPUT_DIRECTORY "${VIBE_BIN}/$<0:>"
+)
+add_custom_target(vibe-editor ALL DEPENDS engine)

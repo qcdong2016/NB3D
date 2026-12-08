@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "editor",
+      "type": "bun",
+      "request": "launch",
+      "program": "${workspaceFolder}/editor/bootstrap.ts",
+      "cwd": "${workspaceFolder}",
+      "stopOnEntry": false,
+      "watchMode": false,
+      "runtime": "${userHome}/.bun/bin/bun"
+    }
+  ]
+}

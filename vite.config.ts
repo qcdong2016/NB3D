@@ -2,24 +2,20 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import solid from "vite-plugin-solid";
 
-const local = (path: string) => fileURLToPath(new URL(path, import.meta.url));
-
 export default defineConfig({
-	plugins: [solid({ solid: { generate: "universal", moduleName: "vibe-renderer" } })],
+	plugins: [solid({
+		dev: false,
+		hot: false,
+		solid: { generate: "universal", moduleName: "vibe-renderer" },
+	})],
 	resolve: {
-		alias: { "vibe-renderer": local("./editor/renderer.js") },
-		conditions: ["browser"],
+		alias: { "vibe-renderer": fileURLToPath(new URL("./editor/renderer.js", import.meta.url)) },
 	},
+	ssr: {
+		noExternal: ["solid-js"],
+		resolve: { conditions: ["browser"] },
+	},
+	server: { middlewareMode: true, ws: false, watch: null },
+	appType: "custom",
 	publicDir: false,
-	build: {
-		outDir: "build/bin/editor",
-		emptyOutDir: true,
-		minify: false,
-		lib: {
-			entry: local("./editor/main.tsx"),
-			name: "VibeEditor",
-			formats: ["iife"],
-			fileName: () => "main.js",
-		},
-	},
 });

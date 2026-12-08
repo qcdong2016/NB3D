@@ -1,0 +1,477 @@
+#include "Editor.h"
+#include "UiJs.h"
+#include "Values.h"
+#include "bind/bind.h"
+#include <atomic>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <memory>
+#include <unordered_set>
+#include <tracy/Tracy.hpp>
+
+namespace {
+
+constexpr napi_type_tag engineTag{0x78d6b8a11a8b4c3d, 0x839857d23c311170};
+std::atomic_flag editorOpen;
+struct WrappedBox;
+using Boxes = std::unordered_set<WrappedBox*>;
+
+struct WrappedBox
+{
+	std::shared_ptr<Boxes> registry;
+	Box* box;
+	bool singleton;
+
+	~WrappedBox()
+	{
+		registry->erase(this);
+		freeBox(box);
+	}
+
+	void invalidate()
+	{
+		freeBox(std::exchange(box, nullptr));
+	}
+};
+
+struct Addon
+{
+	napi_env env;
+	std::shared_ptr<Boxes> boxes = std::make_shared<Boxes>();
+	napi_ref prototypes[kBindClassCount]{};
+	napi_ref constructors[kBindClassCount]{};
+	std::unique_ptr<Editor> editor;
+	std::unique_ptr<VibeUI::UiJs> ui;
+	bool stepping{};
+
+	void stop()
+	{
+		if (!editor) return;
+		ui.reset();
+		for (auto* box : *boxes)
+			if (!box->singleton) box->invalidate();
+		editor.reset();
+		editorOpen.clear();
+	}
+
+	void wrap(napi_value value, void* ptr, const std::type_info& type, bool singleton = false)
+	{
+		auto wrapper = std::unique_ptr<WrappedBox>(new WrappedBox{boxes, bindWrap(ptr, type), singleton});
+		boxes->insert(wrapper.get());
+		Napi::check(napi_type_tag_object(env, value, &engineTag));
+		Napi::check(napi_wrap(env, value, wrapper.get(),
+			[](napi_env, void* data, void*) { delete static_cast<WrappedBox*>(data); }, nullptr, nullptr));
+		wrapper.release();
+	}
+
+	napi_value makeBox(void* ptr, const std::type_info& type, bool singleton = false)
+	{
+		for (int i = 0; i < kBindClassCount; ++i)
+		{
+			if (kBindClasses[i].type != type) continue;
+			const auto value = Napi::withPrototype(env, Napi::value(env, prototypes[i]));
+			wrap(value, ptr, type, singleton);
+			return value;
+		}
+		throw std::runtime_error("Unknown engine binding type");
+	}
+};
+
+Addon& addon(napi_env env)
+{
+	void* data;
+	Napi::check(napi_get_instance_data(env, &data));
+	return *static_cast<Addon*>(data);
+}
+
+Box* boxOf(napi_env env, napi_value value)
+{
+	bool tagged = false;
+	const auto type = Napi::type(env, value);
+	if (type != napi_object && type != napi_function) return nullptr;
+	Napi::check(napi_check_object_type_tag(env, value, &engineTag, &tagged));
+	if (!tagged) return nullptr;
+	void* data;
+	Napi::check(napi_unwrap(env, value, &data));
+	return static_cast<WrappedBox*>(data)->box;
+}
+
+class BindCall : public ScriptVM
+{
+	napi_env env_;
+	const std::vector<napi_value>& args_;
+
+	napi_value arg(int index) const
+	{
+		return index < static_cast<int>(args_.size()) ? args_[index] : Napi::undefined(env_);
+	}
+
+	napi_value element(int i, int index) const { return Napi::at(env_, arg(i), index); }
+
+public:
+	napi_value result{};
+
+	BindCall(napi_env env, const std::vector<napi_value>& args) : env_(env), args_(args) {}
+
+	int argCount() override { return static_cast<int>(args_.size()); }
+	int argInt(int i) override { return Napi::integerValue(env_, arg(i)); }
+	double argNum(int i) override { return Napi::numberValue(env_, arg(i)); }
+	bool argBool(int i) override { return Napi::truthy(env_, arg(i)); }
+	std::string argStr(int i) override { return Napi::text(env_, arg(i)); }
+	std::string argDump(int i) override { return argStr(i); }
+	Box* argBox(int i) override { return boxOf(env_, arg(i)); }
+	bool argIsFunc(int i) override { return Napi::type(env_, arg(i)) == napi_function; }
+	void* pinFunc(int i) override { return Napi::reference(env_, arg(i)); }
+	void unpinFunc(void* fn) override { Napi::check(napi_delete_reference(env_, static_cast<napi_ref>(fn))); }
+
+	ArgKind argKind(int i) override
+	{
+		if (i >= argCount()) return ArgKind::None;
+		const auto value = arg(i);
+		switch (Napi::type(env_, value))
+		{
+		case napi_null:
+		case napi_undefined: return ArgKind::Nil;
+		case napi_boolean: return ArgKind::Bool;
+		case napi_number: return ArgKind::Num;
+		case napi_string: return ArgKind::Str;
+		case napi_function: return ArgKind::Func;
+		case napi_object:
+		{
+			bool isArray;
+			Napi::check(napi_is_array(env_, value, &isArray));
+			return isArray ? ArgKind::Arr : ArgKind::Box;
+		}
+		default: return ArgKind::None;
+		}
+	}
+
+	int argType(int i) override
+	{
+		if (!argIsFunc(i)) return -1;
+		const auto& state = addon(env_);
+		for (int index = 0; index < kBindClassCount; ++index)
+		{
+			bool same;
+			Napi::check(napi_strict_equals(env_, arg(i), Napi::value(env_, state.constructors[index]), &same));
+			if (same) return index;
+		}
+		return -1;
+	}
+
+	int argLen(int i) override
+	{
+		uint32_t length;
+		Napi::check(napi_get_array_length(env_, arg(i), &length));
+		return static_cast<int>(length);
+	}
+	int argAtInt(int i, int index) override { return Napi::integerValue(env_, element(i, index)); }
+	double argAtNum(int i, int index) override
+	{
+		const auto value = element(i, index);
+		return Napi::type(env_, value) == napi_number ? Napi::numberValue(env_, value) :
+			std::numeric_limits<double>::quiet_NaN();
+	}
+	std::string argAtFieldStr(int i, int index, const char* field) override
+	{
+		return Napi::text(env_, Napi::get(env_, element(i, index), field));
+	}
+	int argAtFieldInt(int i, int index, const char* field) override
+	{
+		return Napi::integerValue(env_, Napi::get(env_, element(i, index), field));
+	}
+
+	void retNil() override { result = Napi::undefined(env_); }
+	void retBool(bool v) override { result = Napi::boolean(env_, v); }
+	void retInt(int v) override { retNum(v); }
+	void retNum(double v) override { result = Napi::number(env_, v); }
+	void retStr(std::string_view v) override { result = Napi::string(env_, v); }
+	void retBox(void* ptr, bool, const std::type_info& type) override { result = addon(env_).makeBox(ptr, type); }
+
+	void retNums(const double* values, int count) override
+	{
+		result = Napi::array(env_, count);
+		for (int i = 0; i < count; ++i)
+			Napi::check(napi_set_element(env_, result, i, Napi::number(env_, values[i])));
+	}
+	void retStrs(const std::string* values, int count) override
+	{
+		result = Napi::array(env_, count);
+		for (int i = 0; i < count; ++i)
+			Napi::check(napi_set_element(env_, result, i, Napi::string(env_, values[i])));
+	}
+	void retPair(const char* a, int av, const char* b, int bv) override
+	{
+		result = Napi::object(env_);
+		Napi::set(env_, result, a, Napi::number(env_, av));
+		Napi::set(env_, result, b, Napi::number(env_, bv));
+	}
+
+	bool callEmit(const char* name, const EmitArg* args, int count, bool* outBool, std::string* outStr) override
+	{
+		ZoneTransientN(emitZone, name, true);
+		const auto global = Napi::global(env_);
+		const auto fn = Napi::get(env_, global, "emit");
+		if (Napi::type(env_, fn) != napi_function) return false;
+		std::vector<napi_value> values;
+		values.reserve(count + 1);
+		values.push_back(Napi::string(env_, name));
+		for (int i = 0; i < count; ++i)
+		{
+			const auto& a = args[i];
+			switch (a.kind)
+			{
+			case EmitArg::Bool: values.push_back(Napi::boolean(env_, a.b)); break;
+			case EmitArg::Int: values.push_back(Napi::number(env_, static_cast<double>(a.i))); break;
+			case EmitArg::Num: values.push_back(Napi::number(env_, a.d)); break;
+			case EmitArg::Str: values.push_back(Napi::string(env_, a.s ? a.s : "")); break;
+			case EmitArg::Bytes:
+			{
+				auto buffer = std::make_unique<Buffer>();
+				if (a.bytes && a.len)
+				{
+					const auto* bytes = static_cast<const uint8_t*>(a.bytes);
+					buffer->buf.assign(bytes, bytes + a.len);
+				}
+				values.push_back(addon(env_).makeBox(buffer.release(), typeid(Buffer)));
+				break;
+			}
+			}
+		}
+		const auto value = Napi::call(env_, global, fn, values.size(), values.data());
+		if (outBool) *outBool = Napi::truthy(env_, value);
+		if (outStr) *outStr = Napi::text(env_, value);
+		return true;
+	}
+};
+
+struct VmScope
+{
+	ScriptVM* previous = ScriptVM::get();
+	explicit VmScope(ScriptVM& vm) { ScriptVM::set(&vm); }
+	~VmScope() { ScriptVM::set(previous); }
+};
+
+enum class Member { Method, Getter, Setter };
+
+template<Member member>
+napi_value invoke(napi_env env, napi_callback_info info)
+{
+	return Napi::callback(env, [&] {
+		const Napi::Args args(env, info);
+		BindCall frame(env, args.values);
+		VmScope scope(frame);
+		Call call{&frame, boxOf(env, args.self)};
+		const char* name;
+		BindFn fn;
+		if constexpr (member == Member::Method)
+		{
+			const auto& method = *static_cast<const FnDef*>(args.data);
+			fn = method.fn;
+			name = method.name;
+		}
+		else
+		{
+			const auto& prop = *static_cast<const PropDef*>(args.data);
+			fn = member == Member::Getter ? prop.get : prop.set;
+			name = prop.name;
+		}
+		ZoneTransientN(bindZone, name, true);
+		try { fn(call); }
+		catch (const BindError& error) { return Napi::typeError(env, error.what()); }
+		return frame.result ? frame.result : Napi::undefined(env);
+	});
+}
+
+napi_value construct(napi_env env, napi_callback_info info)
+{
+	return Napi::callback(env, [&] {
+		const Napi::Args args(env, info);
+		const auto& cls = *static_cast<const BindClass*>(args.data);
+		napi_value target;
+		Napi::check(napi_get_new_target(env, info, &target));
+		if (!target) return Napi::typeError(env, "Engine constructor requires new");
+		double values[8]{};
+		const auto count = std::min(args.values.size(), std::size(values));
+		for (size_t i = 0; i < count; ++i) values[i] = Napi::numberValue(env, args.values[i]);
+		void* ptr = cls.alloc(values, static_cast<int>(count));
+		if (!ptr) return Napi::typeError(env, "Engine type cannot be constructed");
+		addon(env).wrap(args.self, ptr, cls.type);
+		return args.self;
+	});
+}
+
+void addMethod(napi_env env, napi_value target, const FnDef& method)
+{
+	const napi_property_descriptor desc{method.name, nullptr, invoke<Member::Method>,
+		nullptr, nullptr, nullptr, napi_default_method, const_cast<FnDef*>(&method)};
+	Napi::check(napi_define_properties(env, target, 1, &desc));
+}
+
+void bind(napi_env env, napi_value exports)
+{
+	auto& state = addon(env);
+	for (int i = 0; i < kBindClassCount; ++i)
+	{
+		const auto& cls = kBindClasses[i];
+		napi_value ctor;
+		Napi::check(napi_define_class(env, cls.name, NAPI_AUTO_LENGTH, construct, const_cast<BindClass*>(&cls),
+			0, nullptr, &ctor));
+		const auto prototype = Napi::get(env, ctor, "prototype");
+		state.prototypes[i] = Napi::reference(env, prototype);
+		state.constructors[i] = Napi::reference(env, ctor);
+		int count = 0;
+		const auto* methods = cls.fns(&count);
+		for (int j = 0; j < count; ++j)
+			addMethod(env, methods[j].isStatic ? ctor : prototype, methods[j]);
+		if (cls.props)
+		{
+			const auto* props = cls.props(&count);
+			for (int j = 0; j < count; ++j)
+			{
+				const auto& prop = props[j];
+				const napi_property_descriptor desc{prop.name, nullptr, nullptr,
+					prop.get ? invoke<Member::Getter> : nullptr, prop.set ? invoke<Member::Setter> : nullptr,
+					nullptr, napi_configurable, const_cast<PropDef*>(&prop)};
+				Napi::check(napi_define_properties(env, prototype, 1, &desc));
+			}
+		}
+
+		bool singleton = false;
+		for (int j = 0; j < kBindSingletonCount; ++j)
+			singleton = singleton || kBindSingletons[j].cls == i;
+		if (!singleton) Napi::set(env, exports, cls.name, ctor);
+	}
+	for (int i = 0; i < kBindNsCount; ++i)
+	{
+		const auto& ns = kBindNs[i];
+		const auto object = Napi::object(env);
+		int count;
+		const auto* methods = ns.fns(&count);
+		for (int j = 0; j < count; ++j) addMethod(env, object, methods[j]);
+		Napi::set(env, exports, ns.name, object);
+	}
+	for (int i = 0; i < kBindSingletonCount; ++i)
+	{
+		const auto& singleton = kBindSingletons[i];
+		Napi::set(env, exports, singleton.name, state.makeBox(singleton.get(), kBindClasses[singleton.cls].type, true));
+	}
+	for (int i = 0; i < kBindExportCount; ++i)
+	{
+		const auto& entry = kBindExports[i];
+		auto module = Napi::get(env, exports, entry.module);
+		if (Napi::type(env, module) == napi_undefined)
+		{
+			module = Napi::object(env);
+			Napi::set(env, exports, entry.module, module);
+		}
+		Napi::set(env, module, entry.name, Napi::undefined(env));
+	}
+}
+
+#ifdef TRACY_ENABLE
+napi_value traceZone(napi_env env, napi_callback_info info)
+{
+	return Napi::callback(env, [&] {
+		const Napi::Args args(env, info);
+		if (args.values.size() < 2 || Napi::type(env, args.values[1]) != napi_function)
+			return Napi::typeError(env, "traceZone expects a name and a function");
+		ZoneScopedN("JS Trace");
+		if (ZoneIsActive)
+		{
+			const auto name = Napi::text(env, args.values[0]);
+			ZoneName(name.data(), name.size());
+		}
+		return Napi::call(env, Napi::undefined(env), args.values[1], 0, nullptr);
+	});
+}
+#endif
+
+napi_value start(napi_env env, napi_callback_info info)
+{
+	return Napi::callback(env, [&] {
+		const Napi::Args args(env, info);
+		if (args.values.size() != 3 || Napi::type(env, args.values[0]) != napi_string ||
+			Napi::type(env, args.values[1]) != napi_string || Napi::type(env, args.values[2]) != napi_number)
+			return Napi::typeError(env, "startEditor requires assets path, project path and frame limit");
+		const auto assets = Napi::text(env, args.values[0]);
+		const auto project = Napi::text(env, args.values[1]);
+		const auto limit = Napi::numberValue(env, args.values[2]);
+		if (!(limit >= 0 && limit <= std::numeric_limits<unsigned>::max()) || std::floor(limit) != limit)
+			return Napi::typeError(env, "Invalid editor frame limit");
+		auto& state = addon(env);
+		if (editorOpen.test_and_set()) throw std::runtime_error("An editor window is already open");
+		try
+		{
+			state.editor = std::make_unique<Editor>();
+			state.editor->start(assets, project, static_cast<unsigned>(limit));
+			state.ui = std::make_unique<VibeUI::UiJs>(env, state.editor->ui());
+			return state.ui->bind();
+		}
+		catch (...)
+		{
+			if (state.editor) state.stop();
+			else editorOpen.clear();
+			throw;
+		}
+	});
+}
+
+napi_value step(napi_env env, napi_callback_info)
+{
+	return Napi::callback(env, [&] {
+		auto& state = addon(env);
+		if (!state.editor) throw std::runtime_error("Editor is closed");
+		if (state.stepping) throw std::runtime_error("Editor is already rendering a frame");
+		struct FrameGuard
+		{
+			bool& stepping;
+			~FrameGuard() { stepping = false; }
+		} guard{state.stepping};
+		state.stepping = true;
+		const std::vector<napi_value> args;
+		BindCall frame(env, args);
+		VmScope scope(frame);
+		return Napi::boolean(env, state.editor->step());
+	});
+}
+
+napi_value stop(napi_env env, napi_callback_info)
+{
+	return Napi::callback(env, [&] {
+		auto& state = addon(env);
+		if (Napi::callbackDepth > 1) throw std::runtime_error("Cannot close the editor inside a native callback");
+		state.stop();
+		return Napi::undefined(env);
+	});
+}
+
+}
+
+NAPI_MODULE_INIT()
+{
+	return Napi::callback(env, [&] {
+		auto state = std::make_unique<Addon>(Addon{env});
+		Napi::check(napi_set_instance_data(env, state.get(), [](napi_env, void* data, void*) {
+			delete static_cast<Addon*>(data);
+		}, nullptr));
+		auto* instance = state.release();
+		Napi::check(napi_add_env_cleanup_hook(env, [](void* data) {
+			static_cast<Addon*>(data)->stop();
+		}, instance));
+		bind(env, exports);
+		const napi_property_descriptor methods[] = {
+			{"startEditor", nullptr, start, nullptr, nullptr, nullptr, napi_default_method, nullptr},
+			{"stepEditor", nullptr, step, nullptr, nullptr, nullptr, napi_default_method, nullptr},
+			{"stopEditor", nullptr, stop, nullptr, nullptr, nullptr, napi_default_method, nullptr},
+		};
+		Napi::check(napi_define_properties(env, exports, std::size(methods), methods));
+#ifdef TRACY_ENABLE
+		napi_value trace;
+		Napi::check(napi_create_function(env, "traceZone", NAPI_AUTO_LENGTH, traceZone, nullptr, &trace));
+		Napi::set(env, exports, "traceZone", trace);
+#endif
+		return exports;
+	});
+}

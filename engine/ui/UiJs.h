@@ -1,34 +1,23 @@
 #pragma once
 
-#include "Ui.h"
-#include <quickjs.h>
+#include <node_api.h>
+#include <memory>
 
 namespace VibeUI {
 
-class UiJs {
+class Ui;
+
+class UiJs
+{
 public:
-	explicit UiJs(Ui& ui);
-	UiJs(Ui& ui, JSRuntime* runtime, JSContext* context);
+	struct Bindings;
+
+	UiJs(napi_env env, Ui& ui);
 	~UiJs();
-	bool load(const char* path);
-	bool evaluate(std::string_view code, const char* name);
-	bool runJobs();
-	JSContext* context() const { return context_; }
-	void notify(const char* name, const char* value);
-	bool healthy() const { return healthy_; }
+	napi_value bind();
 
 private:
-	bool dispatch(int id, const char* event, const std::string& value);
-	void reportException(bool fatal = true);
-
-	void bind();
-
-	Ui& ui_;
-	void* state_{};
-	JSRuntime* runtime_{};
-	JSContext* context_{};
-	bool own_{true};
-	bool healthy_{};
+	std::unique_ptr<Bindings> state_;
 };
 
 }

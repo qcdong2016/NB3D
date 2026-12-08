@@ -2,7 +2,7 @@
 #include "classes.binding.h"
 #include "Reflect.h"
 
-static ScriptVM* g_vm = nullptr;
+static thread_local ScriptVM* g_vm = nullptr;
 
 ScriptVM* ScriptVM::get()
 {

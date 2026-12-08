@@ -1,6 +1,4 @@
-(() => {
-	"use strict";
-	const native = globalThis.__vibeNative;
+export function installUi(native) {
 	const kebab = name => name.replace(/[A-Z]/g, char => "-" + char.toLowerCase());
 	const pointerEvents = new Set(["pointerdown", "pointermove", "pointerup", "pointercancel"]);
 	const bubblingEvents = new Set(["click", "input", "change", "wheel", ...pointerEvents]);
@@ -136,4 +134,4 @@
 		const [x, y] = type === "wheel" ? value.split(" ").map(Number) : [];
 		return !target.dispatchEvent(new UIEvent(type, target, x, y));
 	};
-})();
+}

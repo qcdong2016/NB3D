@@ -1,6 +1,6 @@
 # Vibe
 
-Vibe 是独立的 C++ 场景引擎和原生 SolidJS 编辑器。引擎代码位于 `engine/`，QuickJS 绑定位于 `script/`，编辑器逻辑和 USS 样式位于 `editor/`。
+Vibe 是独立的 C++ 场景引擎和原生 SolidJS 编辑器。引擎代码位于 `engine/`，Node-API 绑定位于 `script/`，编辑器逻辑和 USS 样式位于 `editor/`。
 
 ## 构建
 
@@ -14,19 +14,17 @@ cmake --build --preset xcode
 open build-xcode/Vibe.xcodeproj
 ```
 
-打开工程后，选择 `vibe-editor` scheme 即可运行。也可以直接执行 `./build-xcode/bin/vibe-editor`。
+打开工程后，选择 `vibe-editor` scheme 并构建。原生模块会输出到 `build-xcode/bin/engine.node`。
 
-使用 Ninja 构建 Release 编辑器。
+在项目根目录启动编辑器。Bun 执行编辑器的 TypeScript 入口，通过 `require()` 加载 Xcode 编译的原生模块。Vite 在启动时按需转换 Solid TSX 和 USS，无需提前打包。
 
 ```sh
-cmake --preset ninja
-cmake --build --preset ninja
-./build-ninja/bin/vibe-editor
+bun run editor
 ```
 
-原生构建会生成反射代码、打包编辑器脚本并复制运行资源。启动时请保留程序旁的 `editor/` 和 `assets/`。可用 `--project /path/to/project` 指定文件浏览器的根目录与场景资源的相对路径基准。
+也可以在 VS Code 中选择 **editor** 启动。用 `bun run editor --project /path/to/project` 指定项目。
 
-运行 `bun run typecheck` 会生成编辑器的 QuickJS 绑定声明并按 `tsconfig.json` 检查类型。该命令可在 CMake 配置前运行，也可用于补齐 IDE 中的引擎 API 类型。
+运行 `bun run typecheck` 会生成编辑器的 Node-API 绑定声明并按 `tsconfig.json` 检查类型。该命令可在 CMake 配置前运行，也可用于补齐 IDE 中的引擎 API 类型。
 
 ## 使用
 

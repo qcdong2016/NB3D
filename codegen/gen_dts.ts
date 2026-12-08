@@ -105,6 +105,7 @@ export function emitDts(classes: ClassDef[], modules: ModuleDef[], out: string) 
 	const chunks: string[] = [
 		`interface RmlEvent {\n\ttype: string;\n\tcurrent_element: Element;\n\ttarget_element: Element;\n\tparameters: { [name: string]: string | number | boolean };\n}`,
 	];
+	const exports: string[] = [];
 	for (const c of ordered) {
 		const group = classes.filter((x) => !x.free && rootOf(x, byCpp) === c);
 		const sup = c.super ? byCpp.get(c.super) : undefined;
@@ -117,9 +118,11 @@ export function emitDts(classes: ClassDef[], modules: ModuleDef[], out: string) 
 			.map((f) => (f.typeBase ? typeSig(classes, f, true) : `\tstatic ${f.name}(${params(classes, f.params)}): ${tsOf(classes, f.ret, f.keys)};`))
 			.join("\n");
 		if (c.singleton) {
+			exports.push(`		readonly ${c.singleton}: typeof ${c.singleton};`);
 			chunks.push(`interface ${name}${ext} {${inner ? "\n" + inner + "\n" : ""}}`);
 			chunks.push(`declare const ${c.singleton}: ${name};`);
 		} else if (c.kind === "value" || c.ctor) {
+			exports.push(`		readonly ${name}: typeof ${name};`);
 			const n = c.kind === "value" ? (c.props ?? []).filter((p) => p.type === "float" || p.type === "double").length : 0;
 			const args = c.kind === "value" ? Array.from({ length: n }, (_, i) => `a${i}?: number`).join(", ") : "";
 			const members = [statics, inner, `\tconstructor(${args});`].filter(Boolean).join("\n");
@@ -139,6 +142,7 @@ export function emitDts(classes: ClassDef[], modules: ModuleDef[], out: string) 
 	}
 	for (const c of classes) {
 		if (!c.free || c.cpp === "global") continue;
+		exports.push(`		readonly ${c.class}: typeof ${c.class};`);
 		const fields = (c.funcs ?? [])
 			.map((f) => (f.typeBase ? typeSig(classes, f, false).replace(/^\t/, "\tfunction ") : `\tfunction ${f.name}(${params(classes, f.params)}): ${tsOf(classes, f.ret, f.keys)};`))
 			.join("\n");
@@ -151,6 +155,7 @@ export function emitDts(classes: ClassDef[], modules: ModuleDef[], out: string) 
 		byMod.set(m.module, list);
 	}
 	for (const [mod, exps] of byMod) {
+		if (!classes.some((c) => c.free && c.class === mod)) exports.push(`		readonly ${mod}: typeof ${mod};`);
 		const fields = exps
 			.map((e) => {
 				if (e.kind === "Contexts") return `\tconst ${e.name}: { [name: string]: Context | undefined };`;
@@ -159,5 +164,14 @@ export function emitDts(classes: ClassDef[], modules: ModuleDef[], out: string) 
 			.join("\n");
 		chunks.push(`declare namespace ${mod} {\n${fields}\n}`);
 	}
+	chunks.push(`declare module "*.node" {
+	const engine: {
+${exports.join("\n")}
+		startEditor(assets: string, project: string, frames: number): unknown;
+		stepEditor(): boolean;
+		stopEditor(): void;
+	};
+	export default engine;
+}`);
 	writeFileSync(out, `${chunks.join("\n\n")}\n`);
 }

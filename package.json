@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:editor": "vite build",
+    "editor": "bun ./editor/bootstrap.ts",
     "typecheck": "bun run codegen/generate.ts --types-only build/types engine editor/native/App.h && tsc -p tsconfig.json"
   },
   "dependencies": {
