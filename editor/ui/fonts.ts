@@ -5,6 +5,7 @@ function first(family: string, paths: string[]) {
 }
 
 export function loadUiFonts() {
+	loadFont("icons", app.editorAsset("fonts/fa-solid-900.ttf"));
 	first("ui", [
 		"fonts/ui.ttf",
 		"/System/Library/Fonts/Supplemental/Arial.ttf",

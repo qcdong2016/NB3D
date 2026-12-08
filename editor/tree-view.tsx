@@ -30,6 +30,42 @@ export type TreeDropPlacement = "before" | "inside" | "after";
 
 type TreeRow<T> = { item: TreeItem<T>; depth: number; empty?: true };
 
+interface DragPreview<T> {
+	item: TreeItem<T>;
+	left: number;
+	top: number;
+	valid: boolean;
+}
+
+const previewWidth = 192;
+const previewHeight = 26;
+const previewOffset = 12;
+
+function DragPreviewLayer<T>(props: {
+	preview: DragPreview<T> | undefined;
+	icon: TreeViewProps<T>["renderIcon"];
+}) {
+	const layer = (
+		<div class="editor-tree-drag-layer">
+			<Show when={props.preview}>{preview => (
+				<div id="editor-tree-drag-preview" class={preview().valid ? "editor-tree-drag-preview" : "editor-tree-drag-preview editor-tree-drag-invalid"}
+					style={{ left: preview().left + "px", top: preview().top + "px",
+						width: previewWidth + "px", height: previewHeight + "px" }} aria-hidden="true">
+					{props.icon(preview().item, false)}
+					<span class="editor-tree-drag-label">{preview().item.label}</span>
+				</div>
+			)}</Show>
+		</div>
+	) as unknown as Element;
+	onMount(() => {
+		const host = globalThis.__vibeUI.document.getElementById("editor-overlays");
+		if (!host) return;
+		host.appendChild(layer);
+		onCleanup(() => host.removeChild(layer));
+	});
+	return null;
+}
+
 const rowHeight = 19;
 const overscan = 6;
 const indent = (depth: number) => 4 + depth * 14;
@@ -45,6 +81,7 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 	const [scrollTop, setScrollTop] = createSignal(0);
 	const [viewportRows, setViewportRows] = createSignal(48);
 	const [dropTarget, setDropTarget] = createSignal<{ key: string; placement: TreeDropPlacement }>();
+	const [preview, setPreview] = createSignal<DragPreview<T>>();
 	const childCache = new WeakMap<TreeItem<T>, TreeItem<T>[]>();
 	const rowCache = new WeakMap<TreeItem<T>, TreeRow<T>>();
 	let viewport!: Element;
@@ -68,7 +105,7 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 		measure();
 		body.addEventListener("resize", measure);
 		onCleanup(() => body.removeEventListener("resize", measure));
-		onCleanup(() => { if (drag) viewport.releasePointerCapture(drag.id); });
+		onCleanup(cancelDrag);
 	});
 
 	const rows = createMemo(() => {
@@ -132,12 +169,21 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 			}
 		}
 		setDropTarget(target ? { key: target.item.key, placement: target.placement } : undefined);
+		if (!scroll) return;
+		const frame = globalThis.__vibeUI.document.body.getBoundingClientRect();
+		const relativeX = x - frame.left, relativeY = y - frame.top;
+		const left = relativeX + previewWidth + previewOffset <= frame.width
+			? relativeX + previewOffset : relativeX - previewWidth - previewOffset;
+		const top = relativeY + previewHeight + previewOffset <= frame.height
+			? relativeY + previewOffset : relativeY - previewHeight - previewOffset;
+		setPreview({ item: drag.item, left: Math.max(0, left), top: Math.max(0, top), valid: Boolean(target) });
 	}
 
 	function cancelDrag() {
 		if (drag) viewport.releasePointerCapture(drag.id);
 		drag = target = undefined;
 		setDropTarget(undefined);
+		setPreview(undefined);
 	}
 
 	function finishDrag(event: PointerEvent) {
@@ -159,7 +205,7 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 		const open = () => isBranch && isExpanded(item.key);
 		const selected = () => isSelected(item.key);
 		const rowToggles = isBranch && props.branchAction === "expand";
-		const arrow = () => open() ? "▾" : "▸";
+		const arrow = () => open() ? "\uF0D7" : "\uF0DA";
 		const expandedState = () => open() ? "true" : "false";
 		const placement = () => dropTarget()?.key === item.key ? dropTarget()?.placement : undefined;
 		return (
@@ -192,27 +238,31 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 						onClick={() => toggle(item)}>{arrow()}</button>
 				</Show>
 				<Show when={placement() === "before" || placement() === "after"} fallback={<div />}>
-					<div class={`editor-tree-drop-line editor-tree-drop-${placement()}`} />
+					<div class="editor-tree-drop-line" aria-hidden="true"
+						style={{ top: placement() === "after" ? (rowHeight - 3) + "px" : "0px" }} />
 				</Show>
 			</div>
 		);
 	}
 
 	return (
-		<div class="editor-tree-list" aria-label={props.label}
-			onPointerMove={(event: PointerEvent) => dragOver(event, true)} onPointerUp={finishDrag}
-			onPointerCancel={cancelDrag}
-			ref={(node: Element) => { viewport = node; }} onScroll={() => setScrollTop(viewport.scrollTop)}>
-			<div class="editor-tree-spacer" style={{ height: (first() * rowHeight) + "px" }} />
-			<For each={mountedRows()} fallback={<div />}>
-				{row => row.empty
-					? <div class="editor-tree-empty" style={{ height: rowHeight + "px" }}>
-						<TreeIndent depth={row.depth} />
-						<span>{props.emptyBranch}</span>
-					</div>
-					: <Row {...row} />}
-			</For>
-			<div class="editor-tree-spacer" style={{ height: ((rows().length - last()) * rowHeight) + "px" }} />
-		</div>
+		<>
+			<div class="editor-tree-list" aria-label={props.label}
+				onPointerMove={(event: PointerEvent) => dragOver(event, true)} onPointerUp={finishDrag}
+				onPointerCancel={cancelDrag}
+				ref={(node: Element) => { viewport = node; }} onScroll={() => setScrollTop(viewport.scrollTop)}>
+				<div class="editor-tree-spacer" style={{ height: (first() * rowHeight) + "px" }} />
+				<For each={mountedRows()} fallback={<div />}>
+					{row => row.empty
+						? <div class="editor-tree-empty" style={{ height: rowHeight + "px" }}>
+							<TreeIndent depth={row.depth} />
+							<span>{props.emptyBranch}</span>
+						</div>
+						: <Row {...row} />}
+				</For>
+				<div class="editor-tree-spacer" style={{ height: ((rows().length - last()) * rowHeight) + "px" }} />
+			</div>
+			<Show when={props.drag}><DragPreviewLayer preview={preview()} icon={props.renderIcon} /></Show>
+		</>
 	);
 }

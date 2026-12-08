@@ -5,7 +5,7 @@ export function DetailSection(props: { title: string; children: JSX.Element }) {
 	return (
 		<div class="property-section editor-detail-section">
 			<button class="editor-detail-heading" aria-expanded={open() ? "true" : "false"} onClick={() => setOpen(!open())}>
-				<span class="editor-detail-arrow" aria-hidden="true">{open() ? "▾" : "▸"}</span>
+				<span class="editor-detail-arrow" aria-hidden="true">{open() ? "\uF0D7" : "\uF0DA"}</span>
 				<span>{props.title}</span>
 			</button>
 			<Show when={open()} fallback={<div />}><div class="editor-detail-fields">{props.children}</div></Show>

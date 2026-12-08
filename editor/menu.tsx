@@ -7,9 +7,10 @@ interface MenuItem {
 	label: string;
 	icon?: string;
 	run: () => void;
+	disabled?: () => boolean;
 }
 
-interface MenuGroup {
+export interface MenuGroup {
 	id: string;
 	label: string;
 	items: readonly MenuItem[];
@@ -74,7 +75,7 @@ export function MenuBar(props: { menus: readonly MenuGroup[] }) {
 					<div id="editor-menu-popup" class="menu-popup" role="menu"
 						style={{ left: popup.left + "px", top: popup.top + "px" }}>
 						<For each={popup.menu.items}>{item => (
-							<button id={item.id} class="menu-item" role="menuitem" onClick={() => {
+							<button id={item.id} class="menu-item" role="menuitem" disabled={item.disabled?.()} onClick={() => {
 								close();
 								item.run();
 							}}>

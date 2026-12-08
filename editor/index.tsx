@@ -6,13 +6,18 @@ import { drawSelectedGizmos } from "./gizmos";
 import type { Element, PointerEvent } from "./vibe-ui";
 import { mountEditorDock } from "./layout";
 import { FloatingWindow } from "./ui/floating-window";
-import { MenuBar, MenuOverlay } from "./menu";
+import { MenuBar, MenuOverlay, type MenuGroup } from "./menu";
 import { TreeView, type TreeDropPlacement, type TreeItem } from "./tree-view";
 export { default as editorStyles } from "./editor.uss?raw";
 export { EditorOverlayHost } from "./menu";
 
 const viewportId = "editor-viewport";
-const [root, setRoot] = createSignal<Node>();
+type Document = { kind: "prefab" | "scene"; root: Node };
+
+const [document, setDocument] = createSignal<Document>();
+const [prefabs, setPrefabs] = createSignal<readonly Node[]>([]);
+const editable = () => document()?.kind === "prefab";
+const emptyHint = "新建 Prefab 后即可编辑";
 const [selection, select] = createSignal<TreeItem<Node>>();
 const [sceneError, setSceneError] = createSignal("");
 const [showGizmos, setShowGizmos] = createSignal(true);
@@ -50,15 +55,12 @@ class EditorScene {
 	private cameraNode?: Node;
 	private lens?: Camera;
 	private gizmos?: Gizmos;
-	private content?: Node;
-	private edits = new Map<number, Node>();
 	private center = new Vector3();
 	private yaw = 0;
 	private pitch = 0;
 	private distance = 0;
 
 	start() {
-		app.setSceneViewport(viewportId);
 		const scene = app.sceneRoot();
 		if (!scene) return;
 		const camera = this.cameraNode = new Node();
@@ -69,22 +71,6 @@ class EditorScene {
 		scene.addChild(camera);
 		app.setSceneCamera(lens);
 		this.resetView();
-		setRoot(scene);
-	}
-
-	stop() {
-		app.setSceneViewport("");
-		this.clearContent();
-		this.cameraNode?.removeFromParent();
-		this.cameraNode = undefined;
-		app.setSceneCamera(undefined);
-		this.lens = undefined;
-		this.gizmos?.clear();
-		this.gizmos = undefined;
-		setSceneError("");
-		resetTerrainTools();
-		setBrushPreview(undefined);
-		batch(() => { select(undefined); setRoot(undefined); });
 	}
 
 	prepare(width: number, height: number) {
@@ -111,43 +97,66 @@ class EditorScene {
 		}
 	}
 
+	newPrefab() {
+		const root = new Node();
+		const index = prefabs().length + 1;
+		root.setName(index === 1 ? "Prefab" : "Prefab " + index);
+		setPrefabs(previous => [...previous, root]);
+		this.openPrefab(root);
+	}
+
+	openPrefab(root: Node) {
+		this.showDocument({ kind: "prefab", root });
+	}
+
 	openScene(path: string) {
-		const content = app.loadScene(path);
-		if (!content) return false;
-		this.clearContent();
-		this.content = content;
-		this.resetView();
-		batch(() => { select(undefined); setRoot(app.sceneRoot()); });
+		const root = app.loadScene(path);
+		if (!root) return false;
+		this.showDocument({ kind: "scene", root });
 		return true;
 	}
 
-	private clearContent() {
-		resetTerrainTools();
-		setBrushPreview(undefined);
-		this.content?.removeFromParent();
-		this.content = undefined;
-		for (const node of this.edits.values()) node.removeFromParent();
-		this.edits.clear();
+	closeDocument() {
+		this.showDocument();
 	}
 
-	isEditorCamera(node: Node) {
-		return this.cameraNode?.id() === node.id();
+	private showDocument(next?: Document) {
+		document()?.root.removeFromParent();
+		const scene = app.sceneRoot();
+		if (next && scene && !scene.contains(next.root)) scene.addChild(next.root);
+		app.setSceneViewport(next ? viewportId : "");
+		this.gizmos?.clear();
+		batch(() => {
+			resetTerrainTools();
+			setBrushPreview(undefined);
+			setSceneError("");
+			select(undefined);
+			setDocument(next);
+			this.resetView();
+			if (next?.kind === "prefab") select(sceneItem(next.root));
+		});
+	}
+
+	private canEdit(node: Node) {
+		const current = document();
+		return current?.kind === "prefab" && current.root.contains(node);
 	}
 
 	canMoveOrDelete(item: SceneTreeItem) {
-		return Boolean(item.parent && (!this.cameraNode || !item.value.contains(this.cameraNode)));
+		return Boolean(item.parent && this.canEdit(item.value));
 	}
 
 	addNode(parent: Node) {
+		if (!this.canEdit(parent)) return;
 		const index = parent.childCount();
 		const node = new Node();
 		node.setName("新节点");
 		parent.addChild(node);
-		this.edits.set(node.id(), node);
 		batch(() => { select(sceneItem(node, parent, index)); refreshHierarchy(); });
 	}
 
 	addComponent(item: SceneTreeItem, constructor: new () => Component) {
+		if (!this.canEdit(item.value)) return;
 		if (typeof Terrain === "function" && constructor === Terrain) {
 			for (let i = 0; i < item.value.componentCount(); i++)
 				if (item.value.componentType(i) === "Terrain") return;
@@ -160,6 +169,7 @@ class EditorScene {
 	}
 
 	initializeTerrain(node: Node, terrain: Terrain) {
+		if (!this.canEdit(node)) return false;
 		const loaded = loadDefaultTerrain(terrain);
 		if (loaded) this.focusTerrain(node, terrain);
 		return loaded;
@@ -189,10 +199,6 @@ class EditorScene {
 		const parent = item.parent;
 		if (!parent || !this.canMoveOrDelete(item)) return;
 		const node = item.value;
-		if (this.content && node.contains(this.content)) this.content = undefined;
-		for (const [id, added] of this.edits) {
-			if (node.contains(added)) this.edits.delete(id);
-		}
 		node.removeFromParent();
 		batch(() => {
 			select({ key: nodeKey(parent), value: parent, label: parent.name() });
@@ -202,29 +208,28 @@ class EditorScene {
 
 	moveNode(source: SceneTreeItem, parent: Node, index: number) {
 		const node = source.value;
-		if (!node.moveTo(parent, index)) return false;
-		if (source.parent?.id() !== parent.id()) this.edits.set(node.id(), node);
+		if (!this.canMoveOrDelete(source) || !this.canEdit(parent) || !node.moveTo(parent, index)) return false;
 		batch(() => { select({ ...source, parent }); refreshHierarchy(); });
 		return true;
 	}
 
 	addPrimitive(name: string) {
-		const scene = app.sceneRoot();
+		const current = document();
+		if (current?.kind !== "prefab") return false;
 		const mesh = ResourceCache.load(Mesh, "builtin:" + name);
-		if (!scene || !mesh) return false;
+		if (!mesh) return false;
 		const node = new Node();
 		node.setName(name);
-		const local = node.local();
-		local._41 = this.center.x;
-		local._42 = this.center.y + (name === "plane" ? 0 : 0.5);
-		local._43 = this.center.z;
-		node.setLocal(local);
+		const worldPosition = new Vector3(this.center.x, this.center.y + (name === "plane" ? 0 : 0.5), this.center.z);
+		const position = current.root.worldMatrix().inverse().transformPoint(worldPosition);
+		node.setLocal(Matrix.translate(position));
 		const drawable = new InstancedMeshDrawable();
 		drawable.setMesh(mesh);
 		node.addComponent(drawable);
-		scene.addChild(node);
-		this.edits.set(node.id(), node);
-		batch(() => { select(undefined); refreshHierarchy(); });
+		const parent = current.root;
+		const index = parent.childCount();
+		parent.addChild(node);
+		batch(() => { select(sceneItem(node, parent, index)); refreshHierarchy(); });
 		return true;
 	}
 
@@ -234,7 +239,8 @@ class EditorScene {
 			this.focusTerrain(node, terrain);
 			return;
 		}
-		const authored = this.content && findCamera(this.content);
+		const current = document();
+		const authored = current?.kind === "scene" ? findCamera(current.root) : undefined;
 		if (this.lens) {
 			this.lens.fov = authored?.camera.fov ?? Math.PI / 4;
 			this.lens.nearClip = authored?.camera.nearClip ?? 0.1;
@@ -283,14 +289,14 @@ export const editor = new EditorScene();
 const [nameRevision, bumpNames] = createSignal(0);
 
 function treeIcon(node: Node, isRoot: boolean) {
-	if (isRoot) return { glyph: "▦", kind: "scene" };
+	if (isRoot) return { glyph: "\uF5FD", kind: "scene" };
 	for (let i = 0; i < node.componentCount(); i++) {
 		const type = node.componentType(i);
-		if (type === "Camera") return { glyph: "▣", kind: "camera" };
-		if (type.endsWith("Light")) return { glyph: "✦", kind: "light" };
-		if (type.includes("MeshDrawable")) return { glyph: "◇", kind: "mesh" };
+		if (type === "Camera") return { glyph: "\uF030", kind: "camera" };
+		if (type.endsWith("Light")) return { glyph: "\uF0EB", kind: "light" };
+		if (type.includes("MeshDrawable")) return { glyph: "\uF1B2", kind: "mesh" };
 	}
-	return { glyph: "•", kind: "node" };
+	return { glyph: "\uF111", kind: "node" };
 }
 
 function nodeKey(node: Node) {
@@ -338,7 +344,7 @@ function SceneTree(props: { node: Node }) {
 	});
 	const canDrop = (source: TreeItem<Node>, target: TreeItem<Node>, placement: TreeDropPlacement) => {
 		const slot = dropSlot(target as SceneTreeItem, placement);
-		return !!slot && source.key !== target.key && !editor.isEditorCamera(slot.parent) &&
+		return editable() && !!slot && source.key !== target.key &&
 			!source.value.contains(slot.parent);
 	};
 
@@ -346,11 +352,11 @@ function SceneTree(props: { node: Node }) {
 		<>
 		<TreeView items={items()} label="节点树" selectedKey={selection()?.key} onSelect={select}
 			expandRequest={expandRequest()}
-			onContextMenu={(item, event) => {
+			onContextMenu={editable() ? (item, event) => {
 				select(item);
 				setContext({ item: item as SceneTreeItem, x: event.clientX, y: event.clientY });
-			}}
-			drag={{
+			} : undefined}
+			drag={editable() ? {
 				canDrag: item => editor.canMoveOrDelete(item as SceneTreeItem),
 				canDrop,
 				drop: (source, target, placement) => {
@@ -358,7 +364,7 @@ function SceneTree(props: { node: Node }) {
 					return !!slot && canDrop(source, target, placement) &&
 						editor.moveNode(source as SceneTreeItem, slot.parent, slot.index);
 				},
-			}}
+			} : undefined}
 			renderIcon={entry => {
 				const icon = treeIcon(entry.value, !(entry as SceneTreeItem).parent);
 				return <span class={`editor-tree-icon editor-node-icon editor-node-icon-${icon.kind}`}
@@ -368,15 +374,13 @@ function SceneTree(props: { node: Node }) {
 			const frame = globalThis.__vibeUI.document.body.getBoundingClientRect();
 			const height = () => Math.min(frame.height, (addingComponent() ? components.length + 1 : 3) * 28 + 10);
 			return (
-				<MenuOverlay dismiss={close} initialFocus={editor.isEditorCamera(menu.item.value)
-					? "editor-node-add-component" : "editor-node-add"}>
+				<MenuOverlay dismiss={close} initialFocus="editor-node-add">
 					<div id="editor-node-menu" class="menu-popup editor-node-menu" role="menu"
 						style={{ left: Math.max(0, Math.min(menu.x, frame.width - 208)) + "px",
 							top: Math.max(0, Math.min(menu.y, frame.height - height())) + "px",
 							"max-height": height() + "px" }}>
 						<Show when={addingComponent()} fallback={<>
-							<button id="editor-node-add" class="menu-item" role="menuitem"
-								disabled={editor.isEditorCamera(menu.item.value)} onClick={() => {
+							<button id="editor-node-add" class="menu-item" role="menuitem" onClick={() => {
 									editor.addNode(menu.item.value);
 									setExpandRequest({ key: menu.item.key });
 									close();
@@ -400,15 +404,48 @@ function SceneTree(props: { node: Node }) {
 	);
 }
 
-function SceneViewport() {
+const primitiveTools = [
+	{ name: "cube", icon: "\uF1B2", label: "添加立方体" },
+	{ name: "sphere", icon: "\uF111", label: "添加球体" },
+	{ name: "plane", icon: "\uF45C", label: "添加平面" },
+];
+
+function ViewportToolbar(props: { showHint: boolean; canEdit: boolean }) {
+	const [hovered, setHovered] = createSignal("");
+	const button = (id: string, glyph: string, label: string, run: () => void, pressed?: () => boolean) => (
+		<button id={id} class={pressed?.() ? "viewport-tool on" : "viewport-tool"} aria-label={label}
+			aria-pressed={pressed ? (pressed() ? "true" : "false") : undefined} title={label}
+			onMouseEnter={() => setHovered(label)} onMouseLeave={() => setHovered("")} onClick={run}>{glyph}</button>
+	);
+	const status = () => sceneError() || hovered() || (props.showHint ? terrainBrushHint : "");
+	return <>
+		<div class="viewport-toolbar" role="toolbar" aria-label="视口工具栏">
+			{button("editor-reset-view", "\uF021", "重置视角", () => editor.resetView())}
+			{button("editor-gizmos", "\uF05B", "切换 Gizmos", () => setShowGizmos(!showGizmos()), showGizmos)}
+			<Show when={props.canEdit}>
+				<div class="viewport-tool-separator" />
+				<For each={primitiveTools}>{tool => button("editor-add-" + tool.name, tool.icon, tool.label,
+					() => setSceneError(editor.addPrimitive(tool.name) ? "" : "无法" + tool.label))}</For>
+			</Show>
+		</div>
+		<Show when={status()}>
+			<div class="viewport-tool-status"><span class={sceneError() ? "editor-error" : ""}>{status()}</span></div>
+		</Show>
+	</>;
+}
+
+function SceneViewport(props: { canEdit: boolean }) {
 	let viewport!: Element;
 	let drag: { id: number; x: number; y: number; terrain?: Terrain; last?: Vector3 } | undefined;
 	const brushTerrain = () => {
 		transformRevision();
 		const terrain = selectedTerrain();
-		return terrainBrush.mode() !== "view" && terrain?.brushEditable() ? terrain : undefined;
+		return props.canEdit && terrainBrush.mode() !== "view" && terrain?.brushEditable() ? terrain : undefined;
 	};
-	const endDrag = () => { drag = undefined; };
+	const endDrag = () => {
+		if (drag) viewport.releasePointerCapture(drag.id);
+		drag = undefined;
+	};
 
 	function hit(event: PointerEvent, terrain: Terrain) {
 		const rect = viewport.getBoundingClientRect();
@@ -449,24 +486,13 @@ function SceneViewport() {
 		body.addEventListener("pointermove", outside);
 		onCleanup(() => {
 			body.removeEventListener("pointermove", outside);
+			endDrag();
 			setBrushPreview(undefined);
 		});
 	});
 
 	return (
-		<>
-			<div class="row editor-toolbar">
-				<button onClick={() => editor.resetView()}>重置视角</button>
-				<button id="editor-gizmos" class={showGizmos() ? "on" : ""}
-					aria-pressed={showGizmos() ? "true" : "false"} onClick={() => setShowGizmos(!showGizmos())}>Gizmos</button>
-				<For each={["cube", "sphere", "plane"]}>{name =>
-					<button onClick={() => setSceneError(editor.addPrimitive(name) ? "" : "无法创建 " + name)}>+ {name}</button>
-				}</For>
-			</div>
-			<Show when={sceneError()}><span class="editor-error">{sceneError()}</span></Show>
-			<Show when={brushTerrain()} fallback={<div />}>
-				<span class="editor-hint">{terrainBrushHint}</span>
-			</Show>
+		<div class="viewport-frame">
 			<div id={viewportId} ref={(node: Element) => { viewport = node; }}
 				onPointerDown={(event: PointerEvent) => {
 					if (event.button !== 0 || drag) return;
@@ -492,25 +518,39 @@ function SceneViewport() {
 				onPointerUp={(event: PointerEvent) => { if (event.button === 0) endDrag(); }}
 				onPointerCancel={() => { endDrag(); setBrushPreview(undefined); }}
 				onWheel={event => { setBrushPreview(undefined); editor.zoom(event.deltaY); event.preventDefault(); }} />
-		</>
+			<ViewportToolbar showHint={Boolean(brushTerrain())} canEdit={props.canEdit} />
+		</div>
 	);
 }
 
 export function EditorView() {
-	const [pickingScene, setPickingScene] = createSignal(false);
-	const menus = [{ id: "editor-menu-file", label: "File", items: [{
-		id: "editor-menu-open-scene", label: "打开场景…", icon: "↗", run: () => setPickingScene(true),
-	}] }];
+	const [picker, setPicker] = createSignal<"scene" | "prefab">();
+	const menus: readonly MenuGroup[] = [{ id: "editor-menu-file", label: "File", items: [
+		{ id: "editor-menu-new-prefab", label: "新建 Prefab", icon: "\uF0FE", run: () => editor.newPrefab() },
+		{ id: "editor-menu-open-prefab", label: "打开 Prefab…", icon: "\uF1B3",
+			disabled: () => prefabs().length === 0, run: () => setPicker("prefab") },
+		{ id: "editor-menu-open-scene", label: "预览场景…", icon: "\uF07C", run: () => setPicker("scene") },
+		{ id: "editor-menu-close", label: "关闭", icon: "\uF00D", disabled: () => !document(),
+			run: () => editor.closeDocument() },
+	] }];
+	const closePicker = () => {
+		setPicker(undefined);
+		globalThis.__vibeUI.document.getElementById("editor-menu-file")?.focus();
+	};
 	onMount(() => onCleanup(mountEditorDock()));
 	return (
 		<div class="editor-workspace">
 			<MenuBar menus={menus} />
 			<div id="dock-area" class="stage editor-stage">
 				<FloatingWindow id="editor-hierarchy" title="节点树" dockOnly>
-					<Show when={root()} keyed>{node => <SceneTree node={node} />}</Show>
+					<Show when={document()} keyed fallback={<span class="editor-hint">{emptyHint}</span>}>
+						{current => <SceneTree node={current.root} />}
+					</Show>
 				</FloatingWindow>
 				<FloatingWindow id="editor-inspector" title="检查器" dockOnly>
-					<Show when={selection()} keyed fallback={<span class="editor-hint">选择场景节点</span>}>
+					<Show when={editable() && selection()} keyed fallback={<span class="editor-hint">{
+						document()?.kind === "scene" ? "场景预览为只读" : document() ? "选择 Prefab 节点" : emptyHint
+					}</span>}>
 						{item => <Inspector node={item.value} onRename={() => bumpNames(value => value + 1)}
 							onTransform={() => { setTransformRevision(value => value + 1); setBrushPreview(undefined); }}
 							terrain={terrain => <TerrainInspector node={item.value} terrain={terrain}
@@ -522,14 +562,34 @@ export function EditorView() {
 				<FloatingWindow id="editor-files" title="文件浏览器" dockOnly>
 					<FileTree openScene={path => editor.openScene(path)} />
 				</FloatingWindow>
-				<FloatingWindow id="editor-scene" title="场景" dockOnly><SceneViewport /></FloatingWindow>
+				<FloatingWindow id="editor-scene" title="视口" dockOnly>
+					<Show when={document()} keyed fallback={<div class="viewport-empty">
+						<button id="editor-viewport-new-prefab" class="primary-action" onClick={() => editor.newPrefab()}>新建 Prefab</button>
+					</div>}>{current => <SceneViewport canEdit={current.kind === "prefab"} />}</Show>
+				</FloatingWindow>
 			</div>
 			<div class="editor-dialog-slot">
-				<Show when={pickingScene()}>
-					<OpenSceneDialog openScene={path => editor.openScene(path)} close={() => {
-						setPickingScene(false);
-						globalThis.__vibeUI.document.getElementById("editor-menu-file")?.focus();
-					}} />
+				<Show when={picker() === "scene"}>
+					<OpenSceneDialog openScene={path => editor.openScene(path)} close={closePicker} />
+				</Show>
+				<Show when={picker() === "prefab"}>
+					<MenuOverlay dismiss={closePicker} modal initialFocus="editor-prefab-cancel">
+						<div class="scene-dialog-frame">
+							<div class="scene-dialog prefab-dialog" role="dialog" aria-label="打开 Prefab">
+								<div class="scene-dialog-title">打开 Prefab</div>
+								<div class="prefab-list">
+									<For each={prefabs()}>{(root, index) => (
+										<button id={"editor-open-prefab-" + index()} onClick={() => { editor.openPrefab(root); closePicker(); }}>
+											{root.name() || "Prefab"}
+										</button>
+									)}</For>
+								</div>
+								<div class="row scene-dialog-actions">
+									<button id="editor-prefab-cancel" onClick={closePicker}>取消</button>
+								</div>
+							</div>
+						</div>
+					</MenuOverlay>
 				</Show>
 			</div>
 		</div>

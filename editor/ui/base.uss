@@ -50,7 +50,7 @@
 	box-shadow: 0px 2px 5px #000000a0;
 	color: #ebf2f9;
 	font-size: 17px;
-	font-family: ui;
+	font-family: icons;
 }
 
 .dock-guide-active { background-color: #225f9a; }

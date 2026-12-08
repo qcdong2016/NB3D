@@ -131,7 +131,7 @@ bool runEditor(SDL_Window* window, SDL_GPUDevice* device, const char* script, un
 			const auto overlay = RenderStats::recording.ui();
 			LOG_INFO("Rendered {} frames. Scene: {} draws, {} triangles, {} lines. UI: {} draws, {} triangles.",
 				frameCount, scene.draws, scene.triangles, scene.lines, overlay.draws, overlay.triangles);
-			ok = scene.draws > 0 && overlay.draws > 0;
+			ok = overlay.draws > 0 && (App::get()->sceneViewport().empty() || scene.draws > 0);
 			break;
 		}
 	}

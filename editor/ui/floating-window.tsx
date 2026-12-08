@@ -8,7 +8,7 @@ import { activateWindow } from "./window";
 
 const positions = new Map<string, Point>();
 const windows = new Map<string, { panel: Element; title: () => string; setPosition: (point: Point) => void; dockOnly?: boolean }>();
-const arrows = { left: "←", right: "→", top: "↑", bottom: "↓", center: "■" } as const;
+const arrows = { left: "\uF060", right: "\uF061", top: "\uF062", bottom: "\uF063", center: "\uF0C8" } as const;
 
 let layer: Element;
 let drag: {

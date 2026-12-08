@@ -11,6 +11,63 @@
 
 .editor-toolbar { padding: 4px 6px; flex-shrink: 0; background-color: #202020; }
 #editor-viewport { flex-grow: 1; min-height: 0; pointer-events: auto; background-color: #16161a; }
+
+.viewport-frame, .viewport-empty {
+	flex-grow: 1;
+	min-height: 0;
+}
+.viewport-frame { position: relative; }
+.viewport-empty { align-items: center; justify-content: center; background-color: #16161a; }
+.viewport-empty button { padding: 7px 12px; }
+.viewport-toolbar {
+	position: absolute;
+	left: 8px;
+	top: 8px;
+	height: 34px;
+	max-width: 96%;
+	flex-direction: row;
+	align-items: center;
+	gap: 3px;
+	padding: 3px;
+	pointer-events: auto;
+	background-color: #202226ed;
+	border-width: 1px;
+	border-color: #454b52;
+	border-radius: 5px;
+	box-shadow: 0 3px 9px #00000070;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+button.viewport-tool {
+	width: 26px;
+	height: 26px;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	border-radius: 3px;
+	border-color: #00000000;
+	background-color: #00000000;
+	font-family: icons;
+	font-size: 13px;
+}
+button.viewport-tool:hover { background-color: #3c444d; }
+button.viewport-tool.on, button.viewport-tool.on:hover { background-color: #265774; border-color: #568dbc; }
+button.viewport-tool:focus { border-color: #6cb8ee; }
+.viewport-tool-separator { width: 1px; height: 17px; flex-shrink: 0; background-color: #4b5057; }
+.viewport-tool-status {
+	position: absolute;
+	left: 8px;
+	top: 47px;
+	max-width: 96%;
+	padding: 4px 7px;
+	pointer-events: none;
+	background-color: #202226ed;
+	border-radius: 3px;
+	font-size: 11px;
+}
+.prefab-dialog { height: 260px; }
+.prefab-list { flex-grow: 1; min-height: 0; gap: 3px; overflow-y: auto; }
 .editor-tree-list {
 	min-height: 0;
 	flex-grow: 1;
@@ -38,7 +95,7 @@ button.editor-tree-row:hover { background-color: #2b3037; }
 button.editor-tree-row.editor-tree-selected { background-color: #244867; color: #ffffff; }
 button.editor-tree-row.editor-tree-drop-inside { border-color: #6cb8ee; background-color: #285674; }
 button.editor-tree-row:focus { border-color: #5a9cce; }
-.editor-tree-arrow { width: 12px; flex-shrink: 0; font-family: ui; font-size: 11px; color: #a6b0bd; }
+.editor-tree-arrow { width: 12px; flex-shrink: 0; font-family: icons; font-size: 11px; color: #a6b0bd; }
 .editor-tree-indent { flex-shrink: 0; }
 .editor-tree-icon { width: 16px; height: 16px; flex-shrink: 0; }
 .editor-tree-name { min-width: 0; flex-shrink: 1; }
@@ -46,13 +103,46 @@ button.editor-tree-row:focus { border-color: #5a9cce; }
 
 .editor-tree-item, .editor-tree-empty, .editor-tree-spacer { flex-shrink: 0; }
 .editor-tree-item { position: relative; }
-.editor-tree-drop-line { position: absolute; left: 1px; right: 1px; height: 2px; background-color: #6cb8ee; }
-.editor-tree-drop-before { top: 0; }
-.editor-tree-drop-after { bottom: 0; }
+.editor-tree-drop-line {
+	position: absolute;
+	left: 0;
+	width: 100%;
+	height: 3px;
+	background-color: #7cc9ff;
+	pointer-events: none;
+}
+
+.editor-tree-drag-layer {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.editor-tree-drag-preview {
+	position: absolute;
+	flex-direction: row;
+	align-items: center;
+	padding: 3px 8px;
+	gap: 6px;
+	border-width: 1px;
+	border-color: #6cb8ee;
+	border-radius: 4px;
+	background-color: #242e39f5;
+	box-shadow: 0 3px 9px #00000070;
+	font-size: 12px;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.editor-tree-drag-invalid { border-color: #666c75; background-color: #272a2ff5; }
+.editor-tree-drag-label { min-width: 0; flex-shrink: 1; }
 .editor-node-icon {
 	align-items: center;
 	justify-content: center;
-	font-family: ui;
+	font-family: icons;
 	font-size: 11px;
 	color: #a4b7cd;
 }
@@ -70,7 +160,7 @@ button.editor-tree-toggle {
 	background-color: #00000000;
 	align-items: center;
 	justify-content: center;
-	font-family: ui;
+	font-family: icons;
 	font-size: 11px;
 	color: #a6b0bd;
 }
@@ -152,7 +242,7 @@ button.menu-item:hover, button.menu-item:focus {
 	border-color: #3a6d99;
 }
 
-.menu-item-icon { width: 16px; font-family: ui; color: #a8b8c8; }
+.menu-item-icon { width: 16px; font-family: icons; color: #a8b8c8; }
 
 .scene-dialog-frame { align-items: center; justify-content: center; }
 .scene-dialog {
@@ -189,7 +279,7 @@ button.editor-detail-heading {
 	padding: 3px 5px; border-color: #323538; background-color: #2b2d30; font-size: 12px;
 }
 button.editor-detail-heading:hover { background-color: #383b40; }
-.editor-detail-arrow { width: 10px; font-family: ui; color: #a4aeb8; }
+.editor-detail-arrow { width: 10px; font-family: icons; color: #a4aeb8; }
 .editor-detail-fields { padding: 3px 4px; gap: 2px; }
 .editor-detail-row { flex-direction: row; align-items: center; min-height: 25px; gap: 5px; background-color: #242629; }
 .editor-detail-label { width: 26%; max-width: 110px; flex-shrink: 0; padding-left: 4px; color: #c2c6cc; }
