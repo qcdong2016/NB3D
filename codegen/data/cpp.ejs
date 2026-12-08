@@ -1,0 +1,8 @@
+#include "<%= inc %>"
+<% for (const h of includes) { -%>
+#include <%= h %>
+<% } -%>
+
+<% for (const fn of fns) { -%>
+<%- include('fn', fn) %>
+<% } -%>

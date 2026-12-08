@@ -1,0 +1,57 @@
+export interface PointerEvent {
+	readonly target: Element;
+	readonly pointerId: number;
+	readonly button: number;
+	readonly ctrlKey: boolean;
+	readonly clientX: number;
+	readonly clientY: number;
+	preventDefault(): void;
+}
+
+export interface Element {
+	readonly tagName: string;
+	readonly nextSibling: Element | null;
+	id: string;
+	className: string;
+	value: string;
+	scrollTop: number;
+	textContent: string;
+	focus(): void;
+	appendChild(child: Element): Element;
+	removeChild(child: Element): Element;
+	getBoundingClientRect(): {
+		x: number; y: number; width: number; height: number;
+		left: number; top: number; right: number; bottom: number;
+	};
+	setPointerCapture(pointerId: number): void;
+	releasePointerCapture(pointerId: number): void;
+	addEventListener(type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel", listener: (event: PointerEvent) => void): void;
+	addEventListener(type: string, listener: () => void): void;
+	removeEventListener(type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel", listener: (event: PointerEvent) => void): void;
+	removeEventListener(type: string, listener: () => void): void;
+	scrollTo(options: { left?: number; top?: number }): void;
+}
+
+declare global {
+	var __vibeUI: {
+		readonly document: {
+			body: Element;
+			getElementById(id: string): Element | null;
+		};
+		loadFont(family: string, path: string): boolean;
+		setStyleSheet(source: string): void;
+	};
+}
+
+declare module "solid-js" {
+	namespace JSX {
+		interface IntrinsicElements {
+			"ui-canvas": IntrinsicElements["div"];
+		}
+	}
+}
+
+declare module "*.uss?raw" {
+	const source: string;
+	export default source;
+}

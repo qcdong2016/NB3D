@@ -1,0 +1,70 @@
+#include "Reflect.h"
+<% for (const inc of includes) { -%>
+#include <%= inc %>
+<% } -%>
+<% for (const id of externs) { -%>
+extern const ::VibeClass <%= id %>_Class;
+<% } -%>
+<% for (const h of headers) { -%>
+<% for (const e of h.enums) { -%>
+static const char* <%= e.id %>_Names[] = {
+<% for (const n of e.names) { -%>
+	<%= n %>,
+<% } -%>
+};
+static const int <%= e.id %>_Values[] = {
+<% for (const v of e.values) { -%>
+	<%= v %>,
+<% } -%>
+};
+static const ::VibeEnum <%= e.id %>_Enum{<%= e.name %>, <%= e.id %>_Names, <%= e.id %>_Values, <%= e.count %>, <%= e.size %>};
+static const bool <%= e.id %>_Enum_Reg = (::VibeRegistry::addEnum(&<%= e.id %>_Enum), true);
+<% } -%>
+<% for (const c of h.classes) { -%>
+static const ::VibeParam <%= c.id %>_Params[] = {
+<% if (!c.params.length) { -%>
+	{nullptr, nullptr},
+<% } -%>
+<% for (const p of c.params) { -%>
+	{<%= p.name %>, <%= p.type %>},
+<% } -%>
+};
+static const ::VibeMeta <%= c.id %>_Meta[] = {
+<% if (!c.meta.length) { -%>
+	{nullptr, nullptr},
+<% } -%>
+<% for (const m of c.meta) { -%>
+	{<%= m.key %>, <%= m.value %>},
+<% } -%>
+};
+<% for (const f of c.invokes) { -%>
+<%- include("invoke", f) -%>
+<% } -%>
+static const ::VibeFunction <%= c.id %>_Fns[] = {
+<% if (!c.fns.length) { -%>
+	{nullptr, nullptr, nullptr, nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0, nullptr},
+<% } -%>
+<% for (const f of c.fns) { -%>
+	{<%= f.name %>, <%= f.disp %>, <%= f.ret %>, <%= f.ps %>, <%= f.nparams %>, <%= f.ss %>, <%= f.nscript %>, <%= f.ms %>, <%= f.nmeta %>, <%= f.es %>, <%= f.neditor %>, <%= c.id %>_<%= f.fn %>},
+<% } -%>
+};
+<% if (c.props.length) { -%>
+static const ::VibeProperty <%= c.id %>_Props[] = {
+<% for (const p of c.props) { -%>
+	{<%= p.name %>, <%= p.type %>, <%= p.disp %>, <%= p.flags %>, <%= p.ms %>, <%= p.nmeta %>, ::VibeMemberOffset(&<%= c.q %>::<%= p.member %>), <%= p.count %>, <%= p.typeClass %>},
+<% } -%>
+};
+<% } -%>
+<% if (c.create) { -%>
+static void* <%= c.id %>_New() { return new <%= c.q %>; }
+<% } -%>
+extern const ::VibeClass <%= c.id %>_Class{<%= c.name %>, <%= c.super %>, <%= c.fnPtr %>, <%= c.fnCount %>, <%= c.propPtr %>, <%= c.propCount %>, <%= c.metaPtr %>, <%= c.metaCount %>, &typeid(<%= c.q %>), <%= c.superType %>, <%= c.create ? c.id + "_New" : "nullptr" %>};
+const ::VibeClass* <%= c.q %>::staticClass() { return &<%= c.id %>_Class; }
+<% if (c.kind === "class") { -%>
+const ::VibeClass* <%= c.q %>::getClass() const { return &<%= c.id %>_Class; }
+<% } -%>
+<% } -%>
+<% } -%>
+<% for (const id of regs) { -%>
+static const bool <%= id %>_Reg = (::VibeRegistry::add(&<%= id %>), true);
+<% } -%>

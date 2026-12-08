@@ -1,0 +1,16 @@
+{
+  "name": "vibe",
+  "version-string": "0.1.0",
+  "dependencies": [
+    "sdl3",
+    "shader-slang",
+    "cglm",
+    "spdlog",
+    "tracy",
+    "quickjs-ng",
+    "yoga",
+    "freetype",
+    "stb",
+    { "name": "sdl3-image", "default-features": false, "features": ["png"] }
+  ]
+}

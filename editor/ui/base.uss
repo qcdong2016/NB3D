@@ -1,0 +1,174 @@
+.screen {
+	scrollbar-color: #676d75 #14141494;
+	width: 100%;
+	height: 100%;
+	flex-direction: column;
+	color: #e6e6e6;
+	font-size: 13px;
+	font-family: ui;
+}
+
+.stage {
+	flex-grow: 1;
+	flex-shrink: 1;
+	min-height: 0;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 8px;
+}
+
+#floating-windows {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+}
+
+.dock-area {
+	align-self: stretch;
+	flex-grow: 1;
+	min-height: 0;
+}
+
+#dock-preview {
+	position: absolute;
+	background-color: #2586e14d;
+	border-width: 2px;
+	border-color: #4da6ff;
+}
+
+.dock-guide {
+	position: absolute;
+	align-items: center;
+	justify-content: center;
+	background-color: #24282d;
+	border-width: 1px;
+	border-color: #688cb0;
+	border-radius: 4px;
+	box-shadow: 0px 2px 5px #000000a0;
+	color: #ebf2f9;
+	font-size: 17px;
+	font-family: ui;
+}
+
+.dock-guide-active { background-color: #225f9a; }
+.dock-divider {
+	position: absolute;
+	pointer-events: auto;
+	align-items: center;
+	justify-content: center;
+	background-color: #151515;
+}
+
+.dock-divider-line { background-color: #3a3a3a; }
+.dock-divider-x .dock-divider-line { width: 1px; height: 100%; }
+.dock-divider-y .dock-divider-line { width: 100%; height: 1px; }
+.dock-divider:hover .dock-divider-line,
+.dock-divider-active .dock-divider-line { background-color: #529de6; }
+
+.floating-window {
+	position: absolute;
+	max-width: 100%;
+	max-height: 100%;
+	padding: 0;
+	gap: 0;
+	background-color: #232323;
+	border-color: #101010;
+	border-radius: 6px;
+	box-shadow: 0px 5px 12px #000000a0;
+}
+
+.floating-window-active { border-color: #626b75; }
+.floating-window.docked-window { border-radius: 0; box-shadow: none; }
+.floating-window .window-titlebar { margin: 2px; border-radius: 3px; }
+.docked-window .window-titlebar { margin: 0; border-radius: 0; }
+.floating-window.dock-hidden { display: none; }
+.docked-window .window-content { overflow-x: auto; }
+
+.window-titlebar {
+	pointer-events: auto;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 28px;
+	flex-shrink: 0;
+	background-color: #171717;
+}
+
+.window-caption { font-size: 12px; padding: 4px 9px; color: #d2d2d2; }
+.floating-window-active .window-caption { color: #ffffff; }
+.panel-rule { height: 1px; flex-shrink: 0; background-color: #3a3a3a; }
+.window-title-rule { background-color: #101010; }
+
+.dock-tabs {
+	flex-direction: row;
+	align-self: stretch;
+	flex-shrink: 1;
+	gap: 1px;
+	overflow-x: auto;
+	scrollbar-width: thin;
+}
+
+.window-content { gap: 6px; padding: 8px; min-height: 0; flex-shrink: 1; overflow-y: auto; }
+
+.row {
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+}
+
+button, input {
+	padding: 4px;
+	border-width: 1px;
+	border-color: #414141;
+	background-color: #292929;
+	color: #e6e6e6;
+}
+
+input { background-color: #181818; border-radius: 3px; }
+button:hover { background-color: #3a3a3a; }
+button:focus, input:focus { border-color: #4da6ff; }
+button:disabled, input:disabled {
+	background-color: #222222;
+	color: #838383;
+	border-color: #343434;
+}
+
+.on, button.on:hover {
+	background-color: #214b74;
+	border-color: #4da6ff;
+}
+
+.primary-action { background-color: #245c8f; border-radius: 4px; }
+.primary-action:hover { background-color: #2968a2; }
+
+button.window-close {
+	min-height: 24px;
+	padding: 3px 8px;
+	background-color: #171717;
+	border-color: #171717;
+}
+
+button.window-close { width: 26px; flex-shrink: 0; align-items: center; font-size: 15px; }
+button.window-close:hover { background-color: #87343a; border-color: #87343a; }
+button.window-close:focus { border-color: #529de6; }
+
+button.dock-tab {
+	position: relative;
+	min-height: 28px;
+	padding: 4px 10px;
+	flex-shrink: 0;
+	justify-content: center;
+	background-color: #1b1b1b;
+	border-width: 0;
+	color: #a9a9a9;
+	font-size: 12px;
+}
+
+button.dock-tab:hover { background-color: #303030; color: #ededed; }
+button.dock-tab-active { background-color: #353535; color: #f5f5f5; }
+button.dock-tab:focus { background-color: #30363d; color: #f5f5f5; }
+.dock-tab-accent { position: absolute; left: 0; top: 0; width: 100%; height: 2px; }
+.dock-tab-active .dock-tab-accent, button.dock-tab:focus .dock-tab-accent { background-color: #529de6; }

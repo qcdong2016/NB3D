@@ -1,0 +1,37 @@
+# CMake, Xcode and local build outputs
+/build/
+/build-*/
+/cmake-build-*/
+/out/
+CMakeFiles/
+CMakeCache.txt
+CMakeUserPresets.json
+cmake_install.cmake
+compile_commands.json
+vcpkg_installed/
+DerivedData/
+*.xcodeproj/
+xcuserdata/
+*.xcuserstate
+*.dSYM/
+
+# Local dependencies and editor state
+node_modules/
+.cache/
+.DS_Store
+.idea/
+.vscode/
+.env
+.env.*
+!.env.example
+
+# Logs and native build artifacts
+*.log
+*.o
+*.obj
+*.a
+*.lib
+*.dylib
+*.so
+*.dll
+*.pdb

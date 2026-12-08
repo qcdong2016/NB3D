@@ -1,0 +1,17 @@
+{
+  "name": "vibe-editor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:editor": "vite build"
+  },
+  "dependencies": {
+    "solid-js": "1.9.19"
+  },
+  "devDependencies": {
+    "ejs": "^3.1.10",
+    "typescript": "^6.0.2",
+    "vite": "^8.3.8",
+    "vite-plugin-solid": "2.11.16"
+  }
+}

@@ -1,0 +1,155 @@
+#pragma once
+<% for (const h of headers) { -%>
+#include "<%= h %>"
+<% } -%>
+<% for (const t of tables) { -%>
+<% if (t.fns.length) { -%>
+inline const FnDef <%= t.fnArr %>[] = {
+<% for (const f of t.fns) { -%>
+	{"<%= f.name %>", <%= f.sym %><% if (f.static) { %>, true<% } %>},
+<% } -%>
+};
+inline const FnDef* <%= t.fnAcc %>(int* n)
+{
+	*n = static_cast<int>(sizeof(<%= t.fnArr %>) / sizeof(<%= t.fnArr %>[0]));
+	return <%= t.fnArr %>;
+}
+<% } else { -%>
+inline const FnDef* <%= t.fnAcc %>(int* n)
+{
+	*n = 0;
+	return nullptr;
+}
+<% } -%>
+<% if (t.propArr) { -%>
+inline const PropDef <%= t.propArr %>[] = {
+<% for (const p of t.props) { -%>
+	{"<%= p.name %>", <%= p.get %>, <%= p.set %>},
+<% } -%>
+};
+inline const PropDef* <%= t.propAcc %>(int* n)
+{
+	*n = static_cast<int>(sizeof(<%= t.propArr %>) / sizeof(<%= t.propArr %>[0]));
+	return <%= t.propArr %>;
+}
+<% } -%>
+<% } -%>
+#include <typeinfo>
+#include <type_traits>
+
+template<class T>
+void* BindNew()
+{
+	if constexpr (std::is_default_constructible_v<T>)
+		return new T();
+	else
+		return nullptr;
+}
+
+struct BindClass {
+	const char* name;
+	const FnDef* (*fns)(int*);
+	const PropDef* (*props)(int*);
+	const std::type_info& type;
+	const std::type_info* superType;
+	void* (*alloc)(const double* a, int n);
+	Box* (*wrap)(void*);
+};
+
+<% for (const c of classes) { -%>
+inline void* BindAlloc_<%= c.name %>(const double* a, int n)
+{
+<% if (c.kind === "Value") { -%>
+	return new <%= c.typeCpp %>(
+<% for (const [i, p] of c.ctorFloats.entries()) { -%>
+		n > <%= i %> ? (float)a[<%= i %>] : <%= p.def %>.f<%= i + 1 < c.ctorFloats.length ? "," : "" %>
+<% } -%>
+	);
+<% } else { -%>
+	(void)a;
+	(void)n;
+	return BindNew<<%= c.typeCpp %>>();
+<% } -%>
+}
+inline Box* BindWrap_<%= c.name %>(void* p)
+{
+<% if (c.kind === "Ref") { -%>
+	auto* b = new RefBox<<%= c.typeCpp %>>;
+<% } else if (c.kind === "Value") { -%>
+	auto* b = new ValueBox<<%= c.typeCpp %>>;
+<% } else if (c.kind === "Heap") { -%>
+	auto* b = new HeapBox<<%= c.typeCpp %>>;
+<% } else if (c.kind === "Keep") { -%>
+	auto* b = new KeepBox<<%= c.typeCpp %>>;
+<% } else { -%>
+	auto* b = new RmlBox<<%= c.typeCpp %>>;
+<% } -%>
+	b->ptr = p;
+	b->retain();
+	return b;
+}
+<% } -%>
+
+inline const BindClass kBindClasses[] = {
+<% for (const c of classes) { -%>
+	{"<%= c.name %>", <%= c.fnAcc %>, <%= c.propAcc ? c.propAcc : "nullptr" %>, typeid(<%= c.typeCpp %>), <%= c.superCpp ? ("&typeid(" + c.superCpp + ")") : "nullptr" %>, BindAlloc_<%= c.name %>, BindWrap_<%= c.name %>},
+<% } -%>
+};
+inline constexpr int kBindClassCount = static_cast<int>(sizeof(kBindClasses) / sizeof(kBindClasses[0]));
+
+enum class BindExportKind {
+	Contexts,
+};
+
+struct BindExport {
+	const char* module;
+	const char* name;
+	BindExportKind kind;
+};
+
+<% if (exports.length) { -%>
+inline const BindExport kBindExports[] = {
+<% for (const e of exports) { -%>
+	{"<%= e.module %>", "<%= e.name %>", BindExportKind::<%= e.kind %>},
+<% } -%>
+};
+<% } else { -%>
+inline const BindExport* kBindExports = nullptr;
+<% } -%>
+inline constexpr int kBindExportCount = <%= exports.length %>;
+
+struct BindNs {
+	const char* name;
+	const FnDef* (*fns)(int*);
+};
+
+<% if (namespaces.length) { -%>
+inline const BindNs kBindNs[] = {
+<% for (const n of namespaces) { -%>
+	{"<%= n.name %>", <%= n.fnAcc %>},
+<% } -%>
+};
+<% } else { -%>
+inline const BindNs* kBindNs = nullptr;
+<% } -%>
+inline constexpr int kBindNsCount = <%= namespaces.length %>;
+
+struct BindSingleton {
+	const char* name;
+	int cls;
+	void* (*get)();
+};
+
+<% for (const s of singletons) { -%>
+inline void* BindGet_<%= s.cls %>() { return <%= s.type %>::get(); }
+<% } -%>
+<% if (singletons.length) { -%>
+inline const BindSingleton kBindSingletons[] = {
+<% for (const s of singletons) { -%>
+	{"<%= s.name %>", <%= s.cls %>, BindGet_<%= s.cls %>},
+<% } -%>
+};
+<% } else { -%>
+inline const BindSingleton* kBindSingletons = nullptr;
+<% } -%>
+inline constexpr int kBindSingletonCount = <%= singletons.length %>;

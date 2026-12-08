@@ -1,0 +1,21 @@
+#pragma once
+#include "Reflect.h"
+#undef VIBEreflect_FILE_ID
+#define VIBEreflect_FILE_ID <%= fileId %>
+<% for (const c of classes) { -%>
+#define VIBEreflect_<%= fileId %>_<%= c.line %>_GENERATED_BODY \
+public: \
+<% if (c.superName) { -%>
+	using Super = <%= c.superName %>; \
+<% } -%>
+	template<class T> static constexpr bool isType() { return std::is_same_v<T, <%= c.name %>>; } \
+<% if (c.superName) { -%>
+	template<class T> static constexpr bool isInherit() { return std::is_same_v<T, <%= c.name %>> || std::is_base_of_v<T, Super>; } \
+<% } else { -%>
+	template<class T> static constexpr bool isInherit() { return std::is_same_v<T, <%= c.name %>>; } \
+<% } -%>
+	static const ::VibeClass* staticClass();<% if (c.kind === "class") { -%> \
+	virtual const ::VibeClass* getClass() const;<% } %>
+<% if (c !== classes.at(-1)) { %>
+<% } -%>
+<% } -%>

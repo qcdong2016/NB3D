@@ -1,0 +1,204 @@
+#ifndef INSTANCE_HLSL
+#define INSTANCE_HLSL 0
+#endif
+
+struct ObjectLight {
+    float4 pos;
+    float4 color;
+    float4 dir;
+    float4 cone;
+};
+
+struct FrameCB {
+    column_major float4x4 mvp;
+    column_major float4x4 nrm;
+    float alphaRef;
+    float pad0;
+    float pad1;
+    float pad2;
+    float4 ambient;
+    float4 lightDir;
+    float4 lightColor;
+    float4 baseColor;
+    column_major float4x4 world;
+    ObjectLight lights[4];
+};
+
+#if defined(SKINNED)
+struct PalCB {
+    float4 m[512];
+};
+#endif
+
+#if defined(INSTANCE_FRAGMENT)
+[[vk::binding(0, 3)]]
+ConstantBuffer<FrameCB> gFrame : register(b0, space3);
+#elif defined(INSTANCED) && INSTANCE_HLSL
+[[vk::binding(0, 1)]]
+ConstantBuffer<FrameCB> gFrame : register(b0, space1);
+#else
+[[vk::binding(0, 1)]]
+ConstantBuffer<FrameCB> gFrame;
+#endif
+
+#if defined(SKINNED)
+[[vk::binding(1, 1)]]
+ConstantBuffer<PalCB> gPal;
+#endif
+
+#if defined(INSTANCED) && INSTANCE_HLSL
+Texture2D<float4> gTex : register(t0, space2);
+SamplerState gSampler : register(s0, space2);
+#else
+[[vk::binding(0, 2)]]
+Sampler2D gTex;
+#endif
+
+#if defined(INSTANCED)
+struct InstanceData {
+    column_major float4x4 world;
+    column_major float4x4 nrm;
+    ObjectLight lights[4];
+};
+#if defined(INSTANCE_FRAGMENT)
+[[vk::binding(1, 2)]]
+StructuredBuffer<InstanceData> gInstances : register(t1, space2);
+#else
+[[vk::binding(0, 0)]]
+#if INSTANCE_HLSL
+StructuredBuffer<InstanceData> gInstances : register(t0, space0);
+#else
+StructuredBuffer<InstanceData> gInstances;
+#endif
+#endif
+#endif
+
+struct VsIn {
+    float3 pos : TEXCOORD0;
+#if defined(INSTANCED)
+    uint instance : SV_InstanceID;
+#endif
+#if defined(VERTEX_NORMALS)
+    float3 nrm : TEXCOORD1;
+#endif
+#if defined(VERTEX_UVS)
+    float2 uv : TEXCOORD2;
+#endif
+#if defined(SKINNED)
+    float4 w : TEXCOORD3;
+    uint4 bones : TEXCOORD4;
+#elif defined(VERTEX_COLORS)
+    float3 col : TEXCOORD3;
+#endif
+};
+
+struct VsOut {
+    float4 clip : SV_Position;
+    float2 uv : TEXCOORD0;
+    float3 nrm : TEXCOORD1;
+    float3 col : TEXCOORD2;
+    float alphaRef : TEXCOORD3;
+    float3 wpos : TEXCOORD5;
+#if defined(INSTANCED)
+    nointerpolation uint instance : TEXCOORD6;
+#endif
+#if !defined(SKINNED)
+    float opacity : TEXCOORD4;
+#endif
+};
+
+#if defined(SKINNED)
+float4 apply(uint id, float4 p) {
+    uint b = id * 4;
+    return p.x * gPal.m[b] + p.y * gPal.m[b + 1] + p.z * gPal.m[b + 2] + p.w * gPal.m[b + 3];
+}
+#endif
+
+[shader("vertex")]
+VsOut vertexMain(VsIn vi) {
+    VsOut o;
+#if defined(SKINNED)
+    float3 p = 0;
+    float3 n = 0;
+    [unroll]
+    for (int k = 0; k < 4; k++) {
+        uint id = vi.bones[k];
+        float wk = vi.w[k];
+        p += wk * apply(id, float4(vi.pos, 1.0)).xyz;
+        n += wk * apply(id, float4(vi.nrm, 0.0)).xyz;
+    }
+    o.clip = mul(gFrame.mvp, float4(p, 1.0));
+    o.uv = vi.uv;
+    o.nrm = mul(gFrame.nrm, float4(n, 0.0)).xyz;
+    o.col = float3(gFrame.pad0, gFrame.pad1, gFrame.pad2);
+    o.alphaRef = gFrame.alphaRef;
+    o.wpos = mul(gFrame.world, float4(p, 1.0)).xyz;
+#else
+#if defined(INSTANCED)
+    o.instance = asuint(gFrame.pad1) + vi.instance;
+    float4 worldPos = mul(gInstances[o.instance].world, float4(vi.pos, 1.0));
+    o.clip = mul(gFrame.mvp, worldPos);
+    o.nrm = mul(gInstances[o.instance].nrm, float4(vi.nrm, 0.0)).xyz;
+    o.wpos = worldPos.xyz;
+#else
+    o.clip = mul(gFrame.mvp, float4(vi.pos, 1.0));
+    o.nrm = mul(gFrame.nrm, float4(vi.nrm, 0.0)).xyz;
+    o.wpos = mul(gFrame.world, float4(vi.pos, 1.0)).xyz;
+#endif
+    o.uv = vi.uv;
+    o.col = vi.col;
+    o.alphaRef = gFrame.alphaRef;
+    o.opacity = gFrame.pad0;
+#endif
+    return o;
+}
+
+[shader("fragment")]
+float4 fragmentMain(VsOut i) : SV_Target0 {
+    float3 shade = i.col;
+    if (dot(i.nrm, i.nrm) > 0.0001) {
+        float3 N = normalize(i.nrm);
+        float3 L = normalize(-gFrame.lightDir.xyz);
+        float3 acc = gFrame.ambient.xyz + gFrame.lightColor.xyz * saturate(dot(N, L));
+        [unroll]
+        for (int li = 0; li < 4; li++) {
+#if defined(INSTANCED)
+            ObjectLight light = gInstances[i.instance].lights[li];
+#else
+            ObjectLight light = gFrame.lights[li];
+#endif
+            float typ = light.color.w;
+            if (typ < 0.5)
+                continue;
+            float3 toL = light.pos.xyz - i.wpos;
+            float dist = length(toL);
+            float range = max(light.pos.w, 0.0001);
+            float nd = dist / range;
+            float att = pow(max(1.0 - nd * nd * nd * nd, 0.0), 2.0);
+            float3 ldir = toL / max(dist, 0.0001);
+            float spot = 1.0;
+            if (typ > 1.5) {
+                float cd = dot(light.dir.xyz, -ldir);
+                float ci = light.cone.x;
+                float co = light.cone.y;
+                spot = saturate((cd - co) / max(ci - co, 0.0001));
+                spot *= spot;
+            }
+            acc += light.color.xyz * att * spot * saturate(dot(N, ldir));
+        }
+        shade = acc * i.col;
+    }
+#if defined(INSTANCED) && INSTANCE_HLSL
+    float4 c = gTex.Sample(gSampler, i.uv);
+#else
+    float4 c = gTex.Sample(i.uv);
+#endif
+    c.rgb *= gFrame.baseColor.xyz;
+    if (c.a < i.alphaRef)
+        discard;
+#if defined(SKINNED)
+    return float4(saturate(c.rgb * shade), c.a * gFrame.baseColor.w);
+#else
+    return float4(saturate(c.rgb * shade), c.a * i.opacity);
+#endif
+}

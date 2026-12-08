@@ -1,0 +1,45 @@
+struct FrameCB {
+    column_major float4x4 mvp;
+    float time;
+    float pad0;
+    float pad1;
+    float pad2;
+};
+
+[[vk::binding(0, 1)]]
+ConstantBuffer<FrameCB> gFrame;
+
+[[vk::binding(0, 2)]]
+Sampler2D tex0;
+[[vk::binding(1, 2)]]
+Sampler2D tex1;
+
+struct VsIn {
+    float3 pos : TEXCOORD0;
+    float2 uv0 : TEXCOORD1;
+    float2 uv1 : TEXCOORD2;
+};
+
+struct VsOut {
+    float4 clip : SV_Position;
+    float2 uv0 : TEXCOORD0;
+    float2 uv1 : TEXCOORD1;
+};
+
+[shader("vertex")]
+VsOut vertexMain(VsIn vi) {
+    VsOut o;
+    float phase = gFrame.time * 1.047198;
+    float y = vi.pos.y + sin(vi.pos.x * 0.785398 + phase) * 0.05 - 0.1;
+    o.clip = mul(gFrame.mvp, float4(vi.pos.x, y, vi.pos.z, 1.0));
+    o.uv0 = vi.uv0;
+    o.uv1 = vi.uv1 + float2(0.0, gFrame.time * 0.083333);
+    return o;
+}
+
+[shader("fragment")]
+float4 fragmentMain(VsOut i) : SV_Target0 {
+    float4 a = tex0.Sample(i.uv0);
+    float4 b = tex1.Sample(i.uv1);
+    return float4(a.rgb * b.rgb * 1.2, 1.0);
+}

@@ -1,0 +1,20 @@
+#pragma once
+#include "Vm.h"
+#include <optional>
+#include <utility>
+#include <vector>
+<% for (const h of includes) { -%>
+#include <%= h %>
+<% } -%>
+
+<% for (const ns of namespaces) { -%>
+namespace <%= ns.scope %> {
+<% for (const d of ns.decls) { -%>
+<%= d %>
+<% } -%>
+}
+
+<% } -%>
+<% for (const s of syms) { -%>
+void <%= s %>(Call&);
+<% } -%>

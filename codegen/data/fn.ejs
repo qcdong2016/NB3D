@@ -1,0 +1,48 @@
+void <%= sym %>(Call& c)
+{
+<% if (selfType) { -%>
+	<%= selfType %> self = c.self<<%= selfType %>><%= nullableSelf ? "(nullptr)" : "()" %>;
+<% } -%>
+<% for (const p of params) { -%>
+<% if (p.kind === "type") { -%>
+<% } else if (p.kind === "...") { -%>
+	std::vector<std::string> a<%= p.i %> = c.args();
+<% } else if (p.def != null) { -%>
+	<%= p.ctype %> a<%= p.i %> = c.get<<%= p.ctype %>>(<%= p.i %>, <%= p.defArg %>);
+<% } else if (p.optional) { -%>
+	<%= p.ctype %> a<%= p.i %> = c.get<<%= p.ctype %>>(<%= p.i %>, nullptr);
+<% } else { -%>
+	<%= p.ctype %> a<%= p.i %> = c.get<<%= p.ctype %>>(<%= p.i %>);
+<% } -%>
+<% } -%>
+<% for (const s of pre) { -%>
+	<%= s %>
+<% } -%>
+<% if (typeNew) { -%>
+	const VibeClass* cls = c.typeClass(<%= typeIndex %>);
+	if (!cls || !cls->create || !cls->isInherit<<%= typeBase %>>() || cls->isType<<%= typeBase %>>()) {
+		c.nil();
+		return;
+	}
+	void* created = cls->create();
+	self->addComponent(static_cast<<%= typeBase %>*>(created));
+	c.box(created, *cls->type);
+<% } else if (typeCases) { -%>
+	const VibeClass* cls = c.typeClass(<%= typeIndex %>);
+	if (!cls || !cls->type || !cls->isInherit<<%= typeBase %>>() || cls->isType<<%= typeBase %>>()) {
+		c.nil();
+		return;
+	}
+	void* loaded = ::<%= owner %>::get().<%= member %>(*cls->type, a<%= loadIndex %>).get();
+	if (!loaded)
+		c.nil();
+	else
+		c.box(loaded, *cls->type);
+<% } else if (ret.cpp === "void") { -%>
+	<%= call %>;
+<% } else if (ret.a) { -%>
+	c.set(<%= call %>, "<%= ret.a %>", "<%= ret.b %>");
+<% } else { -%>
+	c.set(<%= call %>);
+<% } -%>
+}

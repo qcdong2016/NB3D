@@ -1,0 +1,16 @@
+static void <%= id %>_<%= fn %>(void* self, void** args, void* ret) {
+<% if (isStatic) { -%>
+	(void)self;
+<% } -%>
+<% if (!hasParams) { -%>
+	(void)args;
+<% } -%>
+<% if (voidRet) { -%>
+	(void)ret;
+	<%= call %>;
+<% } else if (refRet) { -%>
+	*static_cast<<%= refBase %>**>(ret) = &(<%= call %>);
+<% } else { -%>
+	*static_cast<<%= rawRet %>*>(ret) = <%= call %>;
+<% } -%>
+}
