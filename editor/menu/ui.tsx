@@ -1,19 +1,6 @@
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
 import type { Element } from "../vibe-ui";
-
-interface MenuItem {
-	id: string;
-	label: string;
-	icon?: string;
-	run: () => void;
-	disabled?: () => boolean;
-}
-
-export interface MenuGroup {
-	id: string;
-	label: string;
-	items: readonly MenuItem[];
-}
+import { menuGroups, type MenuGroup } from "./registry";
 
 let dismissOverlay: (() => void) | undefined;
 
@@ -26,7 +13,6 @@ export function dismissActiveOverlay() {
 	return true;
 }
 
-// Mount after the floating windows so menus can overlap docked panels.
 export function MenuOverlay(props: { dismiss: () => void; modal?: boolean; initialFocus?: string; children: JSX.Element }) {
 	const dismiss = () => props.dismiss();
 	const overlay = (
@@ -50,7 +36,8 @@ export function MenuOverlay(props: { dismiss: () => void; modal?: boolean; initi
 	return null;
 }
 
-export function MenuBar(props: { menus: readonly MenuGroup[] }) {
+export function MenuBar() {
+	const menus = () => menuGroups();
 	const [open, setOpen] = createSignal<{ menu: MenuGroup; left: number; top: number; trigger: Element }>();
 	const close = () => {
 		const trigger = open()?.trigger;
@@ -59,7 +46,7 @@ export function MenuBar(props: { menus: readonly MenuGroup[] }) {
 	};
 	return (
 		<div id="editor-menu-bar" class="menu-bar" role="menubar">
-			<For each={props.menus}>{menu => (
+			<For each={menus()}>{menu => (
 				<button id={menu.id} class={open()?.menu === menu ? "menu-trigger menu-trigger-open" : "menu-trigger"}
 					aria-haspopup="menu" aria-expanded={open()?.menu === menu ? "true" : "false"}
 					onClick={event => {

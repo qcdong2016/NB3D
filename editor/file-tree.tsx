@@ -2,7 +2,7 @@ import { editorAsset } from "./paths";
 import { batch, createMemo, createSignal, Show } from "solid-js";
 
 import { TreeView, type TreeItem } from "./ui/tree-view";
-import { MenuOverlay } from "./ui/menu";
+import { MenuOverlay } from "./menu";
 import { assets, assetError, project, selectAsset, selectedAsset } from "./project";
 import type { AssetEntry } from "./assets/database";
 
