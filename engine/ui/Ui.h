@@ -98,6 +98,7 @@ public:
 	void layout(float displayScale = 0.f);
 	bool render(SDL_GPUCommandBuffer* command, SDL_GPUTexture* target, Uint32 width, Uint32 height, bool clear = false);
 	bool pointerOver(float windowX, float windowY);
+	int elementFromPoint(float x, float y);
 	bool pointerCaptured() const;
 	void setPointerCapture(const std::shared_ptr<Node>& node);
 	void releasePointerCapture(const std::shared_ptr<Node>& node);
@@ -124,7 +125,7 @@ private:
 		void emitRects(const std::vector<PaintRect>& rects, float x, float y);
 		SDL_FPoint measureScroll(Node& node);
 		SDL_FPoint fromWindow(float x, float y) const;
-		void positionInputMethod(const SDL_Rect& clip, float caret);
+		void positionInputMethod(const SDL_FRect& clip, float caret);
 	std::shared_ptr<Node> hit(const std::shared_ptr<Node>& node, float x, float y,
 		float parentX = 0, float parentY = 0, ScrollAxis* scrollbar = nullptr);
 	void wheel(const SDL_MouseWheelEvent& event);

@@ -17,6 +17,7 @@ class InstancedMeshDrawable : public Drawable
 public:
 	VibeFunction()
 	virtual void setMesh(Mesh* mesh);
+	VibeProperty({ Name: "mesh", Type: "Mesh*", Get: "GetMesh", Set: "setMesh", Optional: true, ScriptOnly: true });
 	Mesh* GetMesh() const { return m_mesh; }
 	void setOpacity(float v) { m_opacity = v; }
 	float Opacity() const { return m_opacity; }

@@ -20,8 +20,13 @@ interface TreeViewProps<T> {
 	onContextMenu?: (item: TreeItem<T>, event: PointerEvent) => void;
 	drag?: {
 		canDrag: (item: TreeItem<T>) => boolean;
-		canDrop: (source: TreeItem<T>, target: TreeItem<T>, placement: TreeDropPlacement) => boolean;
-		drop: (source: TreeItem<T>, target: TreeItem<T>, placement: TreeDropPlacement) => boolean;
+		reorder?: {
+			canDrop: (source: TreeItem<T>, target: TreeItem<T>, placement: TreeDropPlacement) => boolean;
+			drop: (source: TreeItem<T>, target: TreeItem<T>, placement: TreeDropPlacement) => boolean;
+		};
+		findDrop?: (item: TreeItem<T>, event: PointerEvent) => (() => void) | undefined;
+		onEnd?: () => void;
+		allowPreviewOverflow?: boolean;
 	};
 }
 
@@ -84,8 +89,7 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 	const childCache = new WeakMap<TreeItem<T>, TreeItem<T>[]>();
 	const rowCache = new WeakMap<TreeItem<T>, TreeRow<T>>();
 	let viewport!: Element;
-	let drag: { item: TreeItem<T>; id: number; x: number; y: number; moving: boolean } | undefined;
-	let target: { item: TreeItem<T>; placement: TreeDropPlacement } | undefined;
+	let drag: { item: TreeItem<T>; id: number; x: number; y: number; moving: boolean; onEnd?: () => void } | undefined;
 
 	function expand(key: string) {
 		setExpanded(previous => previous.has(key) ? previous : new Set([...previous, key]));
@@ -153,10 +157,12 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 		if (!drag || drag.id !== event.pointerId || !props.drag) return;
 		if (!drag.moving && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
 		drag.moving = true;
-		target = undefined;
+		const source = drag.item;
+		const reorder = props.drag.reorder;
+		let target: { item: TreeItem<T>; placement: TreeDropPlacement } | undefined;
 		const rect = viewport.getBoundingClientRect();
 		const x = event.clientX, y = event.clientY;
-		if (x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) {
+		if (reorder && x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) {
 			if (scroll && (y < rect.top + rowHeight || y > rect.bottom - rowHeight)) {
 				const step = y < rect.top + rowHeight ? -rowHeight : rowHeight;
 				viewport.scrollTo({ top: viewport.scrollTop + step });
@@ -167,37 +173,49 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 			if (row && !row.empty) {
 				const fraction = position % rowHeight / rowHeight;
 				const placement = fraction < 0.25 ? "before" : fraction > 0.75 ? "after" : "inside";
-				if (props.drag.canDrop(drag.item, row.item, placement)) target = { item: row.item, placement };
+				if (reorder.canDrop(source, row.item, placement)) target = { item: row.item, placement };
 			}
 		}
 		setDropTarget(target ? { key: target.item.key, placement: target.placement } : undefined);
-		if (!scroll) return;
+		const destination = target;
+		const drop = destination && reorder ? () => {
+			if (reorder.drop(source, destination.item, destination.placement) && destination.placement === "inside")
+				expand(destination.item.key);
+		} : props.drag.findDrop?.(source, event);
+		if (!scroll) return drop;
 		const frame = globalThis.__vibeUI.document.body.getBoundingClientRect();
 		const relativeX = x - frame.left, relativeY = y - frame.top;
-		const left = relativeX + previewWidth + previewOffset <= frame.width
+		const allowOverflow = props.drag.allowPreviewOverflow;
+		const left = allowOverflow || relativeX + previewWidth + previewOffset <= frame.width
 			? relativeX + previewOffset : relativeX - previewWidth - previewOffset;
-		const top = relativeY + previewHeight + previewOffset <= frame.height
+		const top = allowOverflow || relativeY + previewHeight + previewOffset <= frame.height
 			? relativeY + previewOffset : relativeY - previewHeight - previewOffset;
-		setPreview({ item: drag.item, left: Math.max(0, left), top: Math.max(0, top), valid: Boolean(target) });
+		setPreview({
+			item: source,
+			left: allowOverflow ? left : Math.max(0, left),
+			top: allowOverflow ? top : Math.max(0, top),
+			valid: Boolean(drop),
+		});
 	}
 
 	function cancelDrag() {
-		if (drag) viewport.releasePointerCapture(drag.id);
-		drag = target = undefined;
+		if (drag) {
+			viewport.releasePointerCapture(drag.id);
+			drag.onEnd?.();
+		}
+		drag = undefined;
 		setDropTarget(undefined);
 		setPreview(undefined);
 	}
 
 	function finishDrag(event: PointerEvent) {
 		if (!drag || event.button !== 0 || event.pointerId !== drag.id) return;
-		dragOver(event, false);
+		const drop = dragOver(event, false);
 		const { item, moving } = drag;
-		const destination = target;
 		event.preventDefault();
 		cancelDrag();
 		if (!moving) props.onSelect(item);
-		else if (destination && props.drag?.drop(item, destination.item, destination.placement) && destination.placement === "inside")
-			expand(destination.item.key);
+		else drop?.();
 	}
 
 	function Row(row: TreeRow<T>) {
@@ -220,7 +238,10 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 							event.preventDefault();
 							props.onContextMenu(item, event);
 						} else if (event.button === 0 && !drag && props.drag?.canDrag(item)) {
-							drag = { item, id: event.pointerId, x: event.clientX, y: event.clientY, moving: false };
+							drag = {
+								item, id: event.pointerId, x: event.clientX, y: event.clientY,
+								moving: false, onEnd: props.drag.onEnd,
+							};
 							button.focus();
 							viewport.setPointerCapture(event.pointerId);
 							event.preventDefault();

@@ -10,6 +10,7 @@ export interface PointerEvent {
 
 export interface Element {
 	readonly tagName: string;
+	readonly parentNode: Element | null;
 	readonly nextSibling: Element | null;
 	id: string;
 	className: string;
@@ -37,6 +38,7 @@ declare global {
 		readonly document: {
 			body: Element;
 			getElementById(id: string): Element | null;
+			elementFromPoint(x: number, y: number): Element | null;
 		};
 		loadFont(family: string, path: string): boolean;
 		setStyleSheet(source: string): void;

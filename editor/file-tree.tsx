@@ -4,6 +4,7 @@ import { batch, createMemo, createSignal, Show } from "solid-js";
 import { TreeView, type TreeItem } from "./ui/tree-view";
 import { MenuOverlay } from "./menu";
 import { assets, assetError, project, selectAsset, selectedAsset, selectedAssetEntry } from "./project";
+import { clearAssetDrop, findAssetDrop } from "./assets/drag";
 import { assetDirectories, type AssetEntry } from "./assets/database";
 
 type Entry = { path: string; name: string; directory: boolean; asset?: AssetEntry };
@@ -87,6 +88,12 @@ function ResourceTree(props: { scenesOnly?: boolean; selected?: string; select: 
 		selectedKey={props.selected} onSelect={item => {
 			if (!props.scenesOnly || !item.value.directory) props.select(item.value);
 		}}
+		drag={!props.scenesOnly && project() ? {
+			canDrag: item => Boolean(item.value.asset?.imported),
+			findDrop: (item, event) => item.value.asset && findAssetDrop(item.value.asset, event.clientX, event.clientY),
+			onEnd: clearAssetDrop,
+			allowPreviewOverflow: true,
+		} : undefined}
 		renderIcon={(item, expanded) => <img class="editor-tree-icon" src={iconPath(item.value, expanded)} alt="" />} />;
 }
 

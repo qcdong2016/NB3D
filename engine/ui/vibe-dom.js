@@ -85,6 +85,7 @@ export function installUi(native) {
 		createElement: native.createElement,
 		createTextNode: native.createTextNode,
 		getElementById: native.getElementById,
+		elementFromPoint: native.elementFromPoint,
 		querySelector: native.querySelector,
 		querySelectorAll: native.querySelectorAll,
 	};

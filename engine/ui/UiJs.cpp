@@ -392,6 +392,14 @@ napi_value getElementById(napi_env env, napi_value, int argc, const napi_value* 
 	return nodeValue(env, node);
 }
 
+napi_value elementFromPoint(napi_env env, napi_value, int argc, const napi_value* argv)
+{
+	if (argc < 2) return Napi::typeError(env, "elementFromPoint requires x and y");
+	const auto x = Napi::numberValue(env, argv[0]);
+	const auto y = Napi::numberValue(env, argv[1]);
+	return nodeValue(env, bindings(env).ui->elementFromPoint(float(x), float(y)));
+}
+
 enum ScrollMetric { ScrollLeft, ScrollTop, ClientWidth, ClientHeight, ScrollWidth, ScrollHeight };
 
 template<ScrollMetric metric>
@@ -583,6 +591,7 @@ napi_value UiJs::bind()
 		method<createElement>("createElement"),
 		method<createTextNode>("createTextNode"),
 		method<getElementById>("getElementById"),
+		method<elementFromPoint>("elementFromPoint"),
 		method<query<false>>("querySelector"),
 		method<query<true>>("querySelectorAll"),
 		method<loadFont>("loadFont"),

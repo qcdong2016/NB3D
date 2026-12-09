@@ -2,6 +2,10 @@ import { createSignal, For, Show, type JSX } from "solid-js";
 
 import { DetailSection, NumberInput, PropertyRow, VectorProperty, axes, type Axis } from "./ui/property-fields";
 
+import { AssetDropField } from "./ui/asset-drop-field";
+import { basename } from "./assets/files";
+import { projects } from "./project-store";
+
 const degrees = 180 / Math.PI;
 
 function matrixScale(m: Matrix) {
@@ -76,9 +80,38 @@ function isVector(value: unknown): value is Vector3 {
 	return typeof vector === "object" && vector !== null && axes.every(axis => typeof vector[axis] === "number");
 }
 
+function MeshProperty(props: { drawable: InstancedMeshDrawable }) {
+	const [path, setPath] = createSignal(props.drawable.mesh?.assetPath());
+	const [error, setError] = createSignal("");
+	return <PropertyRow label="mesh">
+		<div class="editor-mesh-reference">
+			<AssetDropField typeLabel="Mesh" value={path() === undefined ? undefined : basename(path() ?? "") || "Mesh"}
+				title={path()} accepts={entry => entry.imported?.kind === "mesh"}
+				onDrop={entry => {
+					const mesh = projects.importedMesh(entry.path);
+					if (!mesh || mesh.skinned()) {
+						setError("无法加载模型：" + basename(entry.path));
+						return;
+					}
+					props.drawable.mesh = mesh;
+					setPath(mesh.assetPath());
+					setError("");
+				}}
+				onClear={() => {
+					props.drawable.mesh = undefined;
+					setPath(undefined);
+					setError("");
+				}} />
+			<Show when={error()}><span class="editor-error" role="alert">{error()}</span></Show>
+		</div>
+	</PropertyRow>;
+}
+
 function ComponentFields(props: { component: Component; type: string }) {
 	const values = props.component as unknown as Record<string, unknown>;
+	const mesh = props.type === "InstancedMeshDrawable" ? props.component as InstancedMeshDrawable : undefined;
 	const keys = editableFields(props.component).filter(key => {
+		if (mesh && key === "mesh") return true;
 		const value = values[key];
 		return typeof value === "number" || typeof value === "boolean" || typeof value === "string" || isVector(value);
 	});
@@ -86,6 +119,7 @@ function ComponentFields(props: { component: Component; type: string }) {
 		<DetailSection title={props.type}>
 			<Show when={keys.length} fallback={<span class="editor-hint">无可编辑属性</span>}>
 				<For each={keys}>{key => {
+					if (mesh && key === "mesh") return <MeshProperty drawable={mesh} />;
 					const initial = values[key];
 					if (isVector(initial)) return <VectorProperty label={key} read={() => values[key] as Vector3}
 						write={value => { values[key] = value; return true; }} />;

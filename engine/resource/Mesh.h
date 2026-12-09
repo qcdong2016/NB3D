@@ -106,6 +106,8 @@ public:
 	VibeFunction()
 	bool skinned() const;
 	VibeFunction()
+	std::string assetPath() const { return Path(); }
+	VibeFunction()
 	AABB bounds() const;
 	void setBounds(const AABB& box) { m_box = box; }
 	InverseBindposes* inverseBindposes() const { return m_binds.get(); }

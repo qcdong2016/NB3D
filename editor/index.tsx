@@ -444,11 +444,13 @@ function SceneTree(props: { node: Node }) {
 			} : undefined}
 			drag={editable() ? {
 				canDrag: item => editor.canMoveOrDelete(item as SceneTreeItem),
-				canDrop,
-				drop: (source, target, placement) => {
-					const slot = dropSlot(target as SceneTreeItem, placement);
-					return !!slot && canDrop(source, target, placement) &&
-						editor.moveNode(source as SceneTreeItem, slot.parent, slot.index);
+				reorder: {
+					canDrop,
+					drop: (source, target, placement) => {
+						const slot = dropSlot(target as SceneTreeItem, placement);
+						return !!slot && canDrop(source, target, placement) &&
+							editor.moveNode(source as SceneTreeItem, slot.parent, slot.index);
+					},
 				},
 			} : undefined}
 			renderIcon={entry => {

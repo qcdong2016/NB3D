@@ -169,7 +169,7 @@ function flatten(classes: ClassDef[]): Item[] {
 					kind: "set",
 					ret: { cpp: "void", optional: false },
 					name: p.name,
-					params: [{ type: { cpp: ty.cpp, optional: false }, name: "value" }],
+					params: [{ type: { cpp: ty.cpp, optional: ty.optional && ty.cpp.endsWith("*") }, name: "value" }],
 					member: p.set,
 					call: p.setCall,
 					pre: preOf(p.setPre),

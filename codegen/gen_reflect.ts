@@ -60,9 +60,10 @@ function classView(headers: Header[], c: Klass) {
 	const q = qual(c);
 	const fnList = c.fns.filter((f) => !f.meta.some((m) => m.key === "Type"));
 	const params = fnList.flatMap((f) => f.params.map((p) => ({ name: cppString(p.name), type: cppString(p.type) })));
+	const propList = c.props.filter(p => !p.meta.some(m => m.key === "ScriptOnly" && m.value === "true"));
 	const meta: Meta[] = [...c.meta];
 	for (const f of fnList) meta.push(...f.script, ...f.meta, ...f.editor);
-	for (const p of c.props) meta.push(...p.meta);
+	for (const p of propList) meta.push(...p.meta);
 	let poff = 0;
 	let moff = c.meta.length;
 	const fns = fnList.map((f) => {
@@ -99,7 +100,7 @@ function classView(headers: Header[], c: Klass) {
 			call: invokeCall(q, f),
 		};
 	});
-	const props = c.props.map((p) => {
+	const props = propList.map((p) => {
 		const disp = p.meta.find((m) => m.key === "DisplayName")?.value ?? p.name;
 		const ms = p.meta.length ? `${id}_Meta + ${moff}` : "nullptr";
 		moff += p.meta.length;
@@ -130,8 +131,8 @@ function classView(headers: Header[], c: Klass) {
 		props,
 		fnPtr: c.fns.length ? `${id}_Fns` : "nullptr",
 		fnCount: c.fns.length,
-		propPtr: c.props.length ? `${id}_Props` : "nullptr",
-		propCount: c.props.length,
+		propPtr: props.length ? `${id}_Props` : "nullptr",
+		propCount: props.length,
 		metaPtr: c.meta.length ? `${id}_Meta` : "nullptr",
 		metaCount: c.meta.length,
 		resource: inherits(headers, c.superName, "Resource"),

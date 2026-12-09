@@ -260,3 +260,5 @@ button.menu-item:hover, button.menu-item:focus {
 }
 .asset-preview { flex-shrink: 0; background-color: #181a1e; }
 .asset-fields { min-width: 0; flex-shrink: 1; gap: 2px; overflow: hidden; font-size: 11px; }
+
+.editor-mesh-reference { flex-grow: 1; flex-shrink: 1; min-width: 0; }

@@ -89,10 +89,11 @@ bool contains(const SDL_FRect& rect, float x, float y)
 	return x >= rect.x && y >= rect.y && x < rect.x + rect.w && y < rect.y + rect.h;
 }
 
-SDL_Rect textClip(const Node& node, const SDL_FRect& rect)
+SDL_FRect textClip(const Node& node, const SDL_FRect& rect)
 {
 	const float inset = YGNodeLayoutGetPadding(node.layout, YGEdgeLeft) + YGNodeLayoutGetBorder(node.layout, YGEdgeLeft);
-	return {int(rect.x + inset), int(rect.y), int(std::max(0.f, rect.w - 2 * inset)), int(rect.h)};
+	// Keep logical bounds fractional until the painter rounds the physical pixel edges.
+	return {rect.x + inset, rect.y, std::max(0.f, rect.w - 2 * inset), rect.h};
 }
 
 void pointInput(Node& node, float mouseX, bool extend)
@@ -765,6 +766,13 @@ bool Ui::pointerOver(float windowX, float windowY)
 	return bool(hit(root, point.x, point.y));
 }
 
+int Ui::elementFromPoint(float x, float y)
+{
+	updateGeometry();
+	const auto node = hit(root, x, y);
+	return node ? node->id : -1;
+}
+
 bool Ui::pointerCaptured() const
 {
 	return pointerCapture_ || !pressed_.expired() || scrollDragAxis_ != ScrollAxis::None;
@@ -1117,10 +1125,9 @@ void Ui::drawNode(Node& node, float parentX, float parentY, const SDL_FRect& cli
 	{
 		if (!visible || rect.w <= 0 || rect.h <= 0) return;
 		const auto& cache = *node.draw;
-		const SDL_Rect textArea = textClip(node, rect);
-		const SDL_FRect textRect{float(textArea.x), float(textArea.y), float(textArea.w), float(textArea.h)};
+		const auto textArea = textClip(node, rect);
 		SDL_FRect textScissor;
-		if (!SDL_GetRectIntersectionFloat(&clip, &textRect, &textScissor)) return;
+		if (!SDL_GetRectIntersectionFloat(&clip, &textArea, &textScissor)) return;
 		painter_.clip(&textScissor);
 		emitRects(cache.content, rect.x, rect.y);
 		if (node.input && !node.disabled && focused_.lock().get() == &node)
@@ -1140,10 +1147,10 @@ void Ui::drawNode(Node& node, float parentX, float parentY, const SDL_FRect& cli
 	}
 }
 
-void Ui::positionInputMethod(const SDL_Rect& clip, float caret)
+void Ui::positionInputMethod(const SDL_FRect& clip, float caret)
 {
-	const auto start = toWindow(float(clip.x), float(clip.y));
-	const auto end = toWindow(float(clip.x + clip.w), float(clip.y + clip.h));
+	const auto start = toWindow(clip.x, clip.y);
+	const auto end = toWindow(clip.x + clip.w, clip.y + clip.h);
 	const int x = int(std::floor(start.x)), y = int(std::floor(start.y));
 	const SDL_Rect area{x, y, int(std::ceil(end.x)) - x, int(std::ceil(end.y)) - y};
 	SDL_SetTextInputArea(window_, &area, std::clamp(int(std::round(toWindow(caret, 0).x)) - x, 0, area.w));
