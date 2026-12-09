@@ -16,6 +16,7 @@ export function AssetDetails() {
 					<span>{entry.importer}</span>
 					<Show when={entry.imported}>{result => {
 						const info = result();
+						if (info.kind === "shader") return <span>{info.entries} 个 shader 入口</span>;
 						return <span>{info.kind === "mesh"
 							? `${info.triangles} 个三角形 · ${info.vertices} 个顶点 · ${info.subMeshes} 个子网格`
 							: `${info.width} × ${info.height} · ${info.format}`}</span>;

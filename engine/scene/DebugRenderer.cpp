@@ -1,14 +1,10 @@
 #include "RenderStats.h"
 #include "DebugRenderer.h"
-#include "Embed.h"
 #include "Log.h"
 #include "Scene.h"
 #include "Node.h"
 #include "PipelineCache.h"
-#include "DebugRenderer.embed.h"
 #include <cstring>
-
-EMBED(kDebugSlang, "../shaders/debug.slang")
 
 DebugRenderer::~DebugRenderer()
 {
@@ -106,8 +102,8 @@ bool DebugRenderer::init(SDL_GPUDevice* device, SDL_GPUTextureFormat color)
 	shutdown();
 	m_device = device;
 	m_format = color;
-	m_vs = Shader::compile(device, SDL_GPU_SHADERSTAGE_VERTEX, kDebugSlang, "vertexMain");
-	m_fs = Shader::compile(device, SDL_GPU_SHADERSTAGE_FRAGMENT, kDebugSlang, "fragmentMain");
+	m_vs = Shader::load(device, "debug-vertex");
+	m_fs = Shader::load(device, "debug-fragment");
 	if (!m_vs || !m_fs)
 	{
 		LOG_ERROR("debug shader: {}", SDL_GetError());

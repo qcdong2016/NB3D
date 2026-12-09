@@ -1,4 +1,5 @@
 #include "WindowRuntime.h"
+#include "Shader.h"
 #include "App.h"
 #include "Log.h"
 #include "RenderStats.h"
@@ -155,8 +156,7 @@ void WindowRuntime::start(const char* title, int width, int height, unsigned fra
 	state->window.reset(SDL_CreateWindow(title, width, height,
 		SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY));
 	if (!state->window) fail("Could not create application window");
-	state->device.reset(SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL |
-		SDL_GPU_SHADERFORMAT_MSL, false, nullptr));
+	state->device.reset(SDL_CreateGPUDevice(Shader::formats(), false, nullptr));
 	auto* device = state->device.get();
 	auto* window = state->window.get();
 	if (!device || !SDL_ClaimWindowForGPUDevice(device, window)) fail("Could not initialize application GPU");

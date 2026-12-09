@@ -1,22 +1,11 @@
 #include "PipelineCache.h"
-#include "Embed.h"
 #include "Log.h"
 #include "Texture2D.h"
-#include "PipelineCache.embed.h"
-
-EMBED(kMeshSlang, "../shaders/mesh.slang")
-EMBED(kWaterSlang, "../shaders/water.slang")
 
 PipelineCache& PipelineCache::get()
 {
 	static PipelineCache s;
 	return s;
-}
-
-static SharedPtr<Shader> compileStage(SDL_GPUDevice* device, const VibeEmbed& src, SDL_GPUShaderStage stage, const ShaderDefine* defines, int defineCount)
-{
-	const char* entry = stage == SDL_GPU_SHADERSTAGE_VERTEX ? "vertexMain" : "fragmentMain";
-	return Shader::compile(device, stage, src, entry, defines, defineCount);
 }
 
 bool PipelineCache::init(SDL_GPUDevice* device, SDL_GPUTextureFormat color)
@@ -37,27 +26,14 @@ bool PipelineCache::init(SDL_GPUDevice* device, SDL_GPUTextureFormat color)
 		shutdown();
 		return false;
 	}
-	const ShaderDefine lit[] = { { "VERTEX_NORMALS", "1" }, { "VERTEX_UVS", "1" }, { "VERTEX_COLORS", "1" } };
-	const auto formats = SDL_GetGPUShaderFormats(device);
-	const char* hlsl = !(formats & SDL_GPU_SHADERFORMAT_SPIRV) &&
-		(formats & (SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL)) ? "1" : "0";
-	const ShaderDefine instanceVS[] = {
-		{ "INSTANCED", "1" }, { "VERTEX_NORMALS", "1" }, { "VERTEX_UVS", "1" }, { "VERTEX_COLORS", "1" },
-		{ "INSTANCE_HLSL", hlsl },
-	};
-	const ShaderDefine instanceFS[] = {
-		{ "INSTANCED", "1" }, { "VERTEX_NORMALS", "1" }, { "VERTEX_UVS", "1" }, { "VERTEX_COLORS", "1" },
-		{ "INSTANCE_FRAGMENT", "1" }, { "INSTANCE_HLSL", hlsl },
-	};
-	const ShaderDefine skin[] = { { "SKINNED", "1" }, { "VERTEX_NORMALS", "1" }, { "VERTEX_UVS", "1" } };
-	m_lit.vs = compileStage(device, kMeshSlang, SDL_GPU_SHADERSTAGE_VERTEX, lit, 3);
-	m_lit.fs = compileStage(device, kMeshSlang, SDL_GPU_SHADERSTAGE_FRAGMENT, lit, 3);
-	m_instanced.vs = compileStage(device, kMeshSlang, SDL_GPU_SHADERSTAGE_VERTEX, instanceVS, 5);
-	m_instanced.fs = compileStage(device, kMeshSlang, SDL_GPU_SHADERSTAGE_FRAGMENT, instanceFS, 6);
-	m_skin.vs = compileStage(device, kMeshSlang, SDL_GPU_SHADERSTAGE_VERTEX, skin, 3);
-	m_skin.fs = compileStage(device, kMeshSlang, SDL_GPU_SHADERSTAGE_FRAGMENT, skin, 3);
-	m_water.vs = compileStage(device, kWaterSlang, SDL_GPU_SHADERSTAGE_VERTEX, nullptr, 0);
-	m_water.fs = compileStage(device, kWaterSlang, SDL_GPU_SHADERSTAGE_FRAGMENT, nullptr, 0);
+	m_lit.vs = Shader::load(device, "lit-vertex");
+	m_lit.fs = Shader::load(device, "lit-fragment");
+	m_instanced.vs = Shader::load(device, "instance-vertex");
+	m_instanced.fs = Shader::load(device, "instance-fragment");
+	m_skin.vs = Shader::load(device, "skin-vertex");
+	m_skin.fs = Shader::load(device, "skin-fragment");
+	m_water.vs = Shader::load(device, "water-vertex");
+	m_water.fs = Shader::load(device, "water-fragment");
 	m_ready = true;
 	return ready(MaterialKind::Lit);
 }

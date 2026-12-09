@@ -3,7 +3,6 @@ project(Vibe VERSION 0.1.0 LANGUAGES CXX)
 
 find_package(SDL3 CONFIG REQUIRED)
 find_package(SDL3_image CONFIG REQUIRED)
-find_package(slang CONFIG REQUIRED)
 find_package(cglm CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 find_package(Tracy CONFIG REQUIRED)
@@ -49,7 +48,39 @@ add_custom_command(
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   VERBATIM
 )
+set(VIBE_SLANG_WASM_ARCHIVE "" CACHE FILEPATH "Local copy of the pinned Slang WebAssembly release ZIP")
+set(VIBE_SLANG_WASM_DIR "${VIBE_BIN}/slang")
+add_custom_command(
+  OUTPUT "${VIBE_SLANG_WASM_DIR}/slang-wasm.wasm" "${VIBE_SLANG_WASM_DIR}/slang-wasm.mjs"
+  COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}"
+    "-DOUTPUT_DIR=${VIBE_SLANG_WASM_DIR}" "-DSLANG_WASM_ARCHIVE=${VIBE_SLANG_WASM_ARCHIVE}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/FetchSlangWasm.cmake"
+  DEPENDS cmake/FetchSlangWasm.cmake ${VIBE_SLANG_WASM_ARCHIVE}
+  VERBATIM
+)
+add_custom_target(slang-wasm DEPENDS "${VIBE_SLANG_WASM_DIR}/slang-wasm.wasm"
+  "${VIBE_SLANG_WASM_DIR}/slang-wasm.mjs")
+
+set(VIBE_SHADER_FORMATS spirv)
+if(APPLE)
+  list(APPEND VIBE_SHADER_FORMATS metal)
+elseif(WIN32)
+  find_package(directx-dxc CONFIG REQUIRED)
+  list(APPEND VIBE_SHADER_FORMATS dxil)
+endif()
+file(GLOB_RECURSE VIBE_SHADER_SOURCES CONFIGURE_DEPENDS engine/shaders/*)
+set(VIBE_COMPILED_SHADERS "${VIBE_GENERATED}/shaders.generated.h")
+add_custom_command(
+  OUTPUT "${VIBE_COMPILED_SHADERS}"
+  COMMAND "${CMAKE_COMMAND}" -E make_directory "${VIBE_GENERATED}"
+  COMMAND "${BUN_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/build-shaders.ts"
+    "${VIBE_SLANG_WASM_DIR}" "${VIBE_COMPILED_SHADERS}" "${DIRECTX_DXC_TOOL}" ${VIBE_SHADER_FORMATS}
+  DEPENDS slang-wasm "${VIBE_SLANG_WASM_DIR}/slang-wasm.wasm" "${VIBE_SLANG_WASM_DIR}/slang-wasm.mjs"
+    ${DIRECTX_DXC_TOOL} scripts/build-shaders.ts editor/assets/slang-compiler.ts ${VIBE_SHADER_SOURCES}
+  VERBATIM
+)
 add_library(engine MODULE
+  "${VIBE_COMPILED_SHADERS}"
   engine/embed.cpp
   engine/core/Buffer.cpp
   engine/core/Filesystem.cpp
@@ -99,7 +130,7 @@ target_include_directories(engine PRIVATE
 )
 target_include_directories(engine SYSTEM PRIVATE "${STB_INCLUDE_DIR}")
 target_link_libraries(engine PRIVATE
-  SDL3::SDL3 SDL3_image::SDL3_image slang::slang cglm::cglm
+  SDL3::SDL3 SDL3_image::SDL3_image cglm::cglm
   spdlog::spdlog Tracy::TracyClient yoga::yogacore Freetype::Freetype
   unofficial::node-api-headers::node-api-headers tinyobjloader::tinyobjloader
 )
@@ -112,3 +143,7 @@ set_target_properties(engine PROPERTIES PREFIX "" SUFFIX ".node"
   LIBRARY_OUTPUT_DIRECTORY "${VIBE_BIN}/$<0:>"
   RUNTIME_OUTPUT_DIRECTORY "${VIBE_BIN}/$<0:>"
 )
+
+if(APPLE OR WIN32)
+  include(cmake/PackageEditor.cmake)
+endif()

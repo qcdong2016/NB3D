@@ -26,6 +26,24 @@ bun run editor
 
 运行 `bun run typecheck` 会生成编辑器的 Node-API 绑定声明并按 `tsconfig.json` 检查类型。该命令可在 CMake 配置前运行，也可用于补齐 IDE 中的引擎 API 类型。
 
+## 打包分发
+
+发布时使用 Bun 1.4.3 或更新版本。运行 `bun install --frozen-lockfile` 后，从项目根目录执行对应命令。
+
+| 目标 | 命令 | ZIP 输出目录 |
+| --- | --- | --- |
+| macOS Apple Silicon | `bun run release:mac:arm64` | `build-release-mac-arm64/packages/` |
+| macOS Intel | `bun run release:mac:x64` | `build-release-mac-x64/packages/` |
+| Windows x64 | `bun run release:windows:x64` | `build-release-windows-x64/packages/` |
+
+macOS 两个目标都可以在 Apple Silicon Mac 上构建，最低系统版本为 macOS 26。Windows 版在 Windows 的 x64 Visual Studio 开发者终端中构建。构建机需设置 `VCPKG_ROOT`，CMake 和 Ninja 应在 PATH 中，也可用 `CMAKE` 指定 CMake 可执行文件。命令末尾可追加 CMake 配置选项。离线交叉打包时，可用 `-DVIBE_BUN_TARGET_EXECUTABLE=/path/to/bun` 指向目标架构的同版本 Bun。
+
+将 ZIP 完整解压到目标电脑上有写入权限的目录。macOS 在解压目录中运行 `./vibe-editor`，Windows 运行 `vibe-editor.exe`。目标电脑无需安装 Bun、Node.js 或构建工具。复制或移动程序时请保留整个解压目录。
+
+执行程序支持 `--project <目录或 vibe.project.json>` 和 `--frames <帧数>`。例如在 macOS 上运行 `./vibe-editor --frames 3` 可以验证编辑器能否启动并渲染后退出。分发给其他 Mac 用户时，可以按发布渠道的要求为产物做 Developer ID 签名和公证。
+
+内置 shader 的构建脚本和编辑器的 `.slang` importer 共用 Slang WASM 编译模块。内置 shader 的目标代码和资源绑定信息随 `engine.node` 发布。Windows 构建额外使用 DXC 将 Slang 生成的 HLSL 编译成 DXIL。分发包内附 Slang WASM、许可证和第三方声明。首次构建 `slang-wasm` 目标会下载并校验固定版本的官方 ZIP。离线构建可用 `-DVIBE_SLANG_WASM_ARCHIVE=/path/to/slang-2026.23.1-wasm.zip` 指定本地副本。
+
 ## 原生模块
 
 `engine.node` 提供 `start(title, width, height, frameLimit?)`、`step(prepareScene?, handleEscape?, canClose?)` 和 `stop()`。`start` 返回原生 UI 接口。窗口请求关闭时，`canClose` 可返回 `false` 以保持窗口打开。用 `app.setSceneCamera(camera)` 设置相机，再通过 `app.setSceneFullscreen(true)` 将场景绘制到整个窗口，或通过 `app.setSceneViewport(elementId)` 将场景绘制到 UI 元素。
@@ -47,7 +65,8 @@ bun run editor
 从 **File → 新建项目** 创建项目。输入项目名称和一个空目录或新的项目目录。通过 **File → 打开项目** 选择项目目录或 `vibe.project.json`，也可在命令行通过 `--project` 打开。**Project → 项目设置** 可以修改项目名称。
 
 - `Assets/` 保存源资源和对应的 `.meta`。两个文件一起移动、重命名或提交到版本库，GUID 会保持稳定。
-- **File → 导入资源** 支持 PNG、BMP 和 OBJ。导入会复制源文件到 `Assets/` 下的目标文件夹。文件浏览器显示贴图预览或模型的顶点、三角形数量，以及资源 GUID。
+- **File → 导入资源** 支持 PNG、BMP、OBJ 和 `.slang`。导入会复制源文件到 `Assets/` 下的目标文件夹。文件浏览器显示贴图预览或模型的顶点、三角形数量，以及资源 GUID。
+- Slang importer 为使用 `[shader("...")]` 标记的入口生成 Metal 和 SPIR-V，并把目标代码与反射写入 `Library/Imported/` 下的 `.vshader`。同目录和 `Assets/` 根目录下的模块可用于 `import` 和 `#include`。导入器会在项目 shader 源文件、头文件或编译器版本变化时更新缓存。资源详情会显示入口数或编译诊断。
 - 编辑器在资源树中把 `Internal/Models/` 作为与 `Assets/` 平级的只读资源目录。模型直接引用编辑器自带文件，导入结果写入当前项目的 `Library/Imported/`。
 - 在场景或 Prefab 的节点树中右键选择 **添加模型**，可使用已导入的 OBJ。导入器按 OBJ 的 `usemtl` 分组建立子网格，槽位按首次出现的顺序排列。材质属性在编辑器里绑定。
 - 在文件浏览器中右键点击 `Assets/` 下的目录，选择 **新建材质**。单击 `.material` 可在检查器中修改基础颜色、贴图、透明模式和双面设置。把材质拖到渲染组件的对应材质槽即可分配。编辑共享材质会立即更新当前文档中使用它的渲染器。

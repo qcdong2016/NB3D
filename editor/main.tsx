@@ -9,6 +9,8 @@ import { OverlayHost } from "./menu";
 import type { createEditorMenus } from "./menu/commands";
 import { WindowLayer } from "./ui/floating-window";
 import { loadUiFonts } from "./ui/fonts";
+import { configureSlang } from "./assets/slang";
+import type { SlangCompiler } from "./assets/slang-compiler";
 import { editorAsset, setEditorAssets } from "./paths";
 import { projects } from "./project-store";
 import { refreshAssets, updateProject } from "./project";
@@ -18,7 +20,9 @@ export { dismissActiveOverlay } from "./menu";
 export { canCloseEditor, exitRequested } from "./index";
 export const prepareScene = (width: number, height: number) => editor.prepare(width, height);
 
-export function mountEditor(projectPath: string, assetsDirectory: string, createMenus: typeof createEditorMenus) {
+export function mountEditor(projectPath: string, assetsDirectory: string, createMenus: typeof createEditorMenus,
+	slang: SlangCompiler | undefined) {
+	configureSlang(slang);
 	const { document, setStyleSheet } = globalThis.__vibeUI;
 	setEditorAssets(assetsDirectory);
 	projects.initialize(projectPath);

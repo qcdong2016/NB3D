@@ -1,5 +1,6 @@
 import { basename, parentPath, readJson, writeJson } from "./files";
 import { importAsset, importerFor, type ImportInfo } from "./importers";
+import { isShaderSource, shaderSources } from "./slang";
 import { editorAsset } from "../paths";
 import { ensureMeta, internalAssetGuid } from "./meta";
 import { defaultMaterial, isMaterialPath, readMaterial, type MaterialData } from "./materials";
@@ -155,25 +156,31 @@ export class AssetDatabase {
 			Number(this.entries.has(b.path)) - Number(this.entries.has(a.path)) || a.path.localeCompare(b.path));
 		const entries = new Map<string, AssetEntry>();
 		const paths = new Map<string, string>();
-		for (const file of files) {
-			const importer = file.directory ? undefined : importerFor(file.path);
-			const material = !file.directory && isMaterialPath(file.path);
-			const name = importer?.name ?? (material ? "MaterialImporter" : file.directory ? "FolderImporter" : "DefaultImporter");
-			const entry: AssetEntry = { path: file.path, directory: file.directory, importer: name };
-			entries.set(file.path, entry);
-			try {
-				const guid = file.internal ? internalAssetGuid(file.path) : ensureMeta(file.source, name, paths);
-				if (paths.has(guid)) throw new Error("内置资源 GUID 冲突");
-				entry.guid = guid;
-				paths.set(guid, file.path);
-				if (importer) Object.assign(entry, importAsset(importer, file.source, this.root + "/Library/Imported/" + guid));
-				if (material) {
-					entry.materialHash = Filesystem.contentHash(file.source);
-					entry.material = readMaterial(readJson(file.source));
+		const shaders = shaderSources(files.filter(file => !file.internal && !file.directory && isShaderSource(file.path))
+			.sort((a, b) => a.path.localeCompare(b.path)));
+		try {
+			for (const file of files) {
+				const importer = file.directory ? undefined : importerFor(file.path);
+				const material = !file.directory && isMaterialPath(file.path);
+				const name = importer?.name ?? (material ? "MaterialImporter" : file.directory ? "FolderImporter" : "DefaultImporter");
+				const entry: AssetEntry = { path: file.path, directory: file.directory, importer: name };
+				entries.set(file.path, entry);
+				try {
+					const guid = file.internal ? internalAssetGuid(file.path) : ensureMeta(file.source, name, paths);
+					if (paths.has(guid)) throw new Error("内置资源 GUID 冲突");
+					entry.guid = guid;
+					paths.set(guid, file.path);
+					if (importer) Object.assign(entry, importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, shaders));
+					if (material) {
+						entry.materialHash = Filesystem.contentHash(file.source);
+						entry.material = readMaterial(readJson(file.source));
+					}
+				} catch (error) {
+					entry.error = errorMessage(error);
 				}
-			} catch (error) {
-				entry.error = errorMessage(error);
 			}
+		} finally {
+			shaders.close();
 		}
 		this.entries = entries;
 		this.pathsByGuid = paths;
@@ -196,7 +203,7 @@ export class AssetDatabase {
 		const source = Filesystem.absolutePath(path);
 		const name = basename(source);
 		if (Filesystem.pathKind(source) !== "file" || !importerFor(name) || isHidden(name))
-			throw new Error("请选择 PNG、BMP 或 OBJ 文件");
+			throw new Error("请选择 PNG、BMP、OBJ 或 Slang 文件");
 		const target = this.resolveFolder(destination) + "/" + name;
 		const relative = destination + "/" + name;
 		const inPlace = source === target;
