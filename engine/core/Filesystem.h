@@ -43,4 +43,6 @@ public:
 	static std::string contentHash(std::string path);
 	VibeFunction()
 	static std::string randomToken();
+	VibeFunction()
+	static std::string chooseDirectory();
 };

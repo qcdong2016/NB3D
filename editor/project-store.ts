@@ -12,6 +12,30 @@ interface OpenProject {
 }
 
 let active: OpenProject | undefined;
+const registryFile = parentPath(unmanagedRoot) + "/.vibe/projects.json";
+
+function readRoots() {
+	const data = readJson(registryFile);
+	if (!isRecord(data) || !Array.isArray(data.projects)) return [];
+	return data.projects.flatMap(item => isRecord(item) && typeof item.root === "string" ? [item.root] : []);
+}
+
+function writeRoots(roots: string[]) {
+	const directory = parentPath(registryFile);
+	if (Filesystem.pathKind(directory) !== "directory" && !Filesystem.createDirectory(directory, true))
+		throw new Error("无法保存项目列表");
+	if (!writeJson(registryFile, { version: 1, projects: roots.map(root => ({ root })) }))
+		throw new Error("无法保存项目列表");
+}
+
+function remember(root: string) {
+	writeRoots([root, ...readRoots().filter(item => item !== root)]);
+}
+
+function storedName(root: string) {
+	const config = readJson(root + "/" + projectFile);
+	return isRecord(config) && typeof config.name === "string" && validName(config.name) ? config.name : "";
+}
 
 function validName(name: string) {
 	return Boolean(name.trim()) && !/[\r\n]/.test(name);
@@ -44,6 +68,12 @@ function open(directory: string) {
 	database.refresh();
 	changeDirectory(root);
 	active = { name: config.name, root, file, database };
+	try { remember(root); }
+	catch (error) {
+		active = undefined;
+		changeDirectory(unmanagedRoot);
+		throw error;
+	}
 }
 
 function requireProject() {
@@ -54,6 +84,15 @@ function requireProject() {
 export const projects = {
 	info() {
 		return active && { name: active.name, root: active.root, file: active.file };
+	},
+	list() {
+		return readRoots().map(root => {
+			const name = storedName(root);
+			return { root, name: name || basename(root), missing: !name };
+		});
+	},
+	forget(root: string) {
+		return result(() => writeRoots(readRoots().filter(item => item !== root)));
 	},
 	initialize(path: string) {
 		if (!path) return;

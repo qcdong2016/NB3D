@@ -1,5 +1,7 @@
+import { createSignal, Show } from "solid-js";
 import { render } from "./renderer";
 import { editor, EditorView, editorStyles } from "./index";
+import { Dashboard } from "./dashboard";
 import { OverlayHost } from "./ui/menu";
 import { WindowLayer } from "./ui/floating-window";
 import { loadUiFonts } from "./ui/fonts";
@@ -19,5 +21,11 @@ export function mountEditor(projectPath: string, assetsDirectory: string) {
 	loadUiFonts(editorAsset("fonts/fa-solid-900.ttf"));
 	setStyleSheet(baseStyles + "\n" + editorStyles);
 	editor.start();
-	return render(() => <div class="screen"><EditorView /><WindowLayer /><OverlayHost /></div>, document.body);
+	const [editing, setEditing] = createSignal(Boolean(projectPath));
+	return render(() => <div class="screen">
+		<Show when={editing()} fallback={<Dashboard enter={() => setEditing(true)} />}>
+			<EditorView leave={() => setEditing(false)} />
+		</Show>
+		<WindowLayer /><OverlayHost />
+	</div>, document.body);
 }

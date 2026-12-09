@@ -1,7 +1,12 @@
 #include "Filesystem.h"
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_dialog.h>
 #include <array>
+#include <chrono>
+#include <condition_variable>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <random>
 #include <sstream>
 
@@ -158,4 +163,31 @@ std::string Filesystem::randomToken()
 		result += hex[byte & 0x0f];
 	}
 	return result;
+}
+
+std::string Filesystem::chooseDirectory()
+{
+	struct State
+	{
+		std::mutex mutex;
+		std::condition_variable ready;
+		std::string path;
+		bool done = false;
+	} state;
+	SDL_ShowOpenFolderDialog([](void* userdata, const char* const* files, int) {
+		auto* state = static_cast<State*>(userdata);
+		std::lock_guard lock(state->mutex);
+		if (files && *files) state->path = *files;
+		state->done = true;
+		state->ready.notify_one();
+	}, &state, nullptr, nullptr, false);
+	std::unique_lock lock(state.mutex);
+	while (!state.done)
+	{
+		lock.unlock();
+		SDL_PumpEvents();
+		lock.lock();
+		if (!state.done) state.ready.wait_for(lock, std::chrono::milliseconds(16));
+	}
+	return state.path;
 }

@@ -8,7 +8,7 @@ import { mountEditorDock } from "./layout";
 import { FloatingWindow } from "./ui/floating-window";
 import { MenuBar, MenuOverlay, type MenuGroup } from "./ui/menu";
 import { TreeView, type TreeDropPlacement, type TreeItem } from "./ui/tree-view";
-import { project, setAssetError, refreshAssets, updateProject, ProjectDialog, type ProjectDialogKind } from "./project";
+import { project, setAssetError, refreshAssets, updateProject, ProjectDialog } from "./project";
 import { projects } from "./project-store";
 export { default as editorStyles } from "./editor.uss?raw";
 
@@ -538,52 +538,45 @@ function SceneViewport(props: { canEdit: boolean }) {
 	);
 }
 
-export function EditorView() {
+export function EditorView(props: { leave: () => void }) {
 	const [picker, setPicker] = createSignal<"scene" | "prefab">();
-	const [projectDialog, setProjectDialog] = createSignal<ProjectDialogKind>();
+	const [projectDialog, setProjectDialog] = createSignal<"import" | "folder">();
 	const noProject = () => !project();
-	const switchProject = () => {
+	const leave = () => {
 		const previous = project()?.root ?? "";
-		const active = projects.info();
-		if (previous === (active?.root ?? "")) return;
 		editor.closeDocument();
 		openPrefabs.set(previous, prefabs());
-		setPrefabs(openPrefabs.get(active?.root ?? "") ?? []);
-	};
-	const closeProject = () => {
+		setPrefabs([]);
 		const error = projects.closeProject();
 		if (error) setAssetError(error);
 		else {
-			switchProject();
 			updateProject();
+			props.leave();
 		}
 	};
 	const menus: readonly MenuGroup[] = [{ id: "editor-menu-file", label: "File", items: [
-		{ id: "editor-menu-new-project", label: "新建项目…", icon: "\uF0FE", run: () => setProjectDialog("create") },
-		{ id: "editor-menu-open-project", label: "打开项目…", icon: "\uF07C", run: () => setProjectDialog("open") },
 		{ id: "editor-menu-new-prefab", label: "新建 Prefab", icon: "\uF0FE", run: () => editor.newPrefab() },
 		{ id: "editor-menu-open-prefab", label: "打开 Prefab…", icon: "\uF1B3",
 			disabled: () => prefabs().length === 0, run: () => setPicker("prefab") },
 		{ id: "editor-menu-open-scene", label: "预览场景…", icon: "\uF07C", run: () => setPicker("scene") },
 		{ id: "editor-menu-close", label: "关闭", icon: "\uF00D", disabled: () => !document(),
 			run: () => editor.closeDocument() },
-	] }, { id: "editor-menu-project", label: "Project", items: [
-		{ id: "editor-menu-project-settings", label: "项目设置…", icon: "\uF013",
-			disabled: noProject, run: () => setProjectDialog("settings") },
 		{ id: "editor-menu-import-texture", label: "导入贴图…", icon: "\uF03E",
 			disabled: noProject, run: () => setProjectDialog("import") },
 		{ id: "editor-menu-new-asset-folder", label: "新建资源文件夹…", icon: "\uF07B",
 			disabled: noProject, run: () => setProjectDialog("folder") },
 		{ id: "editor-menu-refresh-assets", label: "刷新资源库", icon: "\uF021",
 			disabled: noProject, run: refreshAssets },
-		{ id: "editor-menu-close-project", label: "关闭项目", icon: "\uF00D",
-			disabled: noProject, run: closeProject },
+		{ id: "editor-menu-projects", label: "项目列表", icon: "\uF060", run: leave },
 	] }];
 	const closePicker = () => {
 		setPicker(undefined);
 		globalThis.__vibeUI.document.getElementById("editor-menu-file")?.focus();
 	};
-	onMount(() => onCleanup(mountEditorDock()));
+	onMount(() => {
+		setPrefabs(openPrefabs.get(project()?.root ?? "") ?? []);
+		onCleanup(mountEditorDock());
+	});
 	return (
 		<div class="editor-workspace">
 			<MenuBar menus={menus} />
@@ -616,7 +609,7 @@ export function EditorView() {
 			</div>
 			<div class="editor-dialog-slot">
 				<Show when={projectDialog()} keyed>{kind => (
-					<ProjectDialog kind={kind} close={() => setProjectDialog(undefined)} onSwitch={switchProject} />
+					<ProjectDialog kind={kind} close={() => setProjectDialog(undefined)} />
 				)}</Show>
 				<Show when={picker() === "scene"}>
 					<OpenSceneDialog openScene={path => editor.openScene(path)} close={closePicker} />

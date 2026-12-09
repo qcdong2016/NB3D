@@ -38,10 +38,11 @@ const labels = {
 export function ProjectDialog(props: {
 	kind: ProjectDialogKind;
 	close: () => void;
-	onSwitch: () => void;
+	onSwitch?: () => void;
+	initialPath?: string;
 }) {
 	const [name, setName] = createSignal(props.kind === "settings" ? project()?.name ?? "" : "");
-	const [path, setPath] = createSignal("");
+	const [path, setPath] = createSignal(props.initialPath ?? "");
 	const [destination, setDestination] = createSignal("Assets");
 	const [error, setError] = createSignal("");
 	const needName = props.kind === "create" || props.kind === "settings";
@@ -70,9 +71,9 @@ export function ProjectDialog(props: {
 			setError(message);
 			return;
 		}
-		if (props.kind === "create" || props.kind === "open") props.onSwitch();
 		updateProject();
 		if (imported) selectAsset(imported);
+		if (props.kind === "create" || props.kind === "open") props.onSwitch?.();
 		props.close();
 	}
 
@@ -87,8 +88,12 @@ export function ProjectDialog(props: {
 					</Show>
 					<Show when={props.kind !== "settings"} fallback={<span class="project-path">{project()?.root}</span>}>
 						<span>{pathLabel}</span>
-						<input id="project-path" aria-label={pathLabel} placeholder={placeholder} value={path()}
-							onInput={e => setPath(e.target.value)} />
+						<Show when={props.initialPath} fallback={
+							<input id="project-path" aria-label={pathLabel} placeholder={placeholder} value={path()}
+								onInput={e => setPath(e.target.value)} />
+						}>
+							<span class="project-path">{path()}</span>
+						</Show>
 					</Show>
 					<Show when={props.kind === "import"}>
 						<span>目标文件夹</span>

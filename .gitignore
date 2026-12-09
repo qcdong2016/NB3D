@@ -16,6 +16,7 @@ xcuserdata/
 *.dSYM/
 
 # Local dependencies and editor state
+/.vibe/
 node_modules/
 .cache/
 .DS_Store

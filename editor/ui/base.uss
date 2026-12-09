@@ -285,7 +285,13 @@ button.menu-trigger {
 button.menu-trigger:hover,
 button.menu-trigger-open { background-color: #323436; border-color: #404347; }
 
-.editor-overlays, .menu-overlay, .menu-backdrop,
+.editor-overlays, .menu-overlay, .menu-backdrop, .scene-dialog-frame {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+}
 
 .editor-detail-section { gap: 1px; background-color: #191b1e; }
 button.editor-detail-heading {
