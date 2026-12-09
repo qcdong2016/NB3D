@@ -1,5 +1,6 @@
 import { AssetDatabase, errorMessage } from "./assets/database";
 import { basename, isRecord, parentPath, readJson, writeJson } from "./assets/files";
+import { deserializeDocument, documentSuffix, isDocumentPath, serializeDocument, type DocumentKind, type MeshAssets } from "./scene-document";
 
 const projectFile = "vibe.project.json";
 const unmanagedRoot = Filesystem.currentDirectory();
@@ -81,6 +82,22 @@ function requireProject() {
 	return active;
 }
 
+function documentAssets(database: AssetDatabase): MeshAssets {
+	return {
+		meshReference(mesh) {
+			const path = mesh.assetPath();
+			if (path.startsWith("builtin:")) return path;
+			const guid = database.assetGuid(path);
+			if (!guid) throw new Error("无法索引网格 " + path);
+			return guid;
+		},
+		loadMesh(reference) {
+			return reference.startsWith("builtin:") ? ResourceCache.load(Mesh, reference) :
+				database.mesh(database.assetPath(reference));
+		},
+	};
+}
+
 export const projects = {
 	info() {
 		return active && { name: active.name, root: active.root, file: active.file };
@@ -160,6 +177,55 @@ export const projects = {
 	},
 	importedMesh(path: string) {
 		return active?.database.mesh(path);
+	},
+	documentKind(path: string): DocumentKind | undefined {
+		if (!isDocumentPath(path)) return;
+		try {
+			const absolute = requireProject().database.documentPath(path);
+			if (Filesystem.pathKind(absolute) !== "file") return;
+			const value = readJson(absolute);
+			if (!isRecord(value)) return;
+			if (value.kind === "scene" || value.kind === "prefab") return value.kind;
+			if (!("version" in value) && ("name" in value || "children" in value || "components" in value)) return "scene";
+		} catch {
+			return undefined;
+		}
+	},
+	readDocument(path: string, expectedKind?: DocumentKind) {
+		if (!isDocumentPath(path)) throw new Error("文件扩展名应为 " + documentSuffix);
+		const { database } = requireProject();
+		const absolute = database.documentPath(path);
+		if (Filesystem.pathKind(absolute) !== "file") throw new Error("文档不存在 " + path);
+		const hash = Filesystem.contentHash(absolute);
+		if (!hash) throw new Error("无法读取文档 " + path);
+		const value = readJson(absolute);
+		if (expectedKind !== "prefab" && isRecord(value) && !("version" in value) && !("kind" in value))
+			return undefined;
+		const kind: DocumentKind = isRecord(value) && value.kind === "prefab" ? "prefab" : "scene";
+		if (expectedKind && expectedKind !== kind) throw new Error("文档类型不匹配");
+		const root = deserializeDocument(value, kind, documentAssets(database));
+		if (Filesystem.contentHash(absolute) !== hash) throw new Error("读取时文档已被修改 " + path);
+		return { root, path, hash, kind };
+	},
+	saveDocument(path: string, kind: DocumentKind, root: Node, hash?: string) {
+		if (!isDocumentPath(path)) throw new Error("文件扩展名应为 " + documentSuffix);
+		const { database } = requireProject();
+		const absolute = database.documentPath(path);
+		const kindOnDisk = Filesystem.pathKind(absolute);
+		if (hash ? kindOnDisk !== "file" || Filesystem.contentHash(absolute) !== hash :
+			kindOnDisk !== "missing" || Filesystem.pathKind(absolute + ".meta") !== "missing")
+			throw new Error(hash ? "文档已在磁盘上更改 " + path : "已有同名文件或 .meta " + path);
+
+		const value = serializeDocument(kind, root, documentAssets(database));
+		if (!writeJson(absolute, value)) throw new Error("无法保存文档 " + path);
+		if (!hash) {
+			try { database.registerDocument(path); }
+			catch (error) {
+				Filesystem.remove(absolute);
+				throw error;
+			}
+		}
+		return { path, hash: Filesystem.contentHash(absolute) };
 	},
 	importResource(path: string, destination: string) {
 		try { return { path: requireProject().database.importResource(path, destination) }; }

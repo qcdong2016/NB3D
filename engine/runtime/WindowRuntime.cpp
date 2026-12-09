@@ -19,13 +19,16 @@ namespace {
 using Window = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>;
 using Device = std::unique_ptr<SDL_GPUDevice, decltype(&SDL_DestroyGPUDevice)>;
 
-bool handleEvents(VibeUI::Ui& ui, const WindowRuntime::HandleEscape& handleEscape)
+bool handleEvents(VibeUI::Ui& ui, const WindowRuntime::HandleEscape& handleEscape, const WindowRuntime::CanClose& canClose)
 {
 	SDL_Event event;
 	while (SDL_PollEvent(&event))
 	{
 		if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
-			return false;
+		{
+			if (!canClose || canClose()) return false;
+			continue;
+		}
 		if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE && !ui.textFocused() &&
 			!event.key.repeat && handleEscape && handleEscape())
 			continue;
@@ -171,10 +174,10 @@ VibeUI::Ui& WindowRuntime::ui()
 	return *state_->ui;
 }
 
-bool WindowRuntime::step(const PrepareScene& prepareScene, const HandleEscape& handleEscape)
+bool WindowRuntime::step(const PrepareScene& prepareScene, const HandleEscape& handleEscape, const CanClose& canClose)
 {
 	auto& state = *state_;
-	if (!handleEvents(*state.ui, handleEscape)) return false;
+	if (!handleEvents(*state.ui, handleEscape, canClose)) return false;
 	state.ui->dispatchScrollEvents();
 	RenderStats::recording = {};
 	if (!renderFrame(state.window.get(), state.device.get(), *state.ui, state.viewport, prepareScene))

@@ -6,6 +6,29 @@
 #include <cstring>
 #include <cstdio>
 #include <string>
+#include <stdexcept>
+
+nlohmann::json VibeJson::properties(const void* obj, const VibeClass* cls)
+{
+	const auto* super = cls->superName ? VibeRegistry::find(cls->superName) : nullptr;
+	auto json = super ? properties(obj, super) : nlohmann::json::object();
+	for (int i = 0; i < cls->propertyCount; i++)
+	{
+		const auto& p = cls->properties[i];
+		const void* addr = static_cast<const char*>(obj) + p.offset;
+		if (std::strcmp(p.type, "float") == 0)
+		{
+			const auto* values = static_cast<const float*>(addr);
+			if (p.count <= 1) json[p.name] = values[0];
+			else json[p.name] = std::vector<float>(values, values + p.count);
+		}
+		else if (std::strcmp(p.type, "bool") == 0)
+			json[p.name] = *static_cast<const bool*>(addr);
+		else
+			throw std::runtime_error(std::string("Unsupported reflected property: ") + p.name);
+	}
+	return json;
+}
 
 static void writeSized(void* addr, int size, int value)
 {

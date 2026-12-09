@@ -80,7 +80,7 @@ function isVector(value: unknown): value is Vector3 {
 	return typeof vector === "object" && vector !== null && axes.every(axis => typeof vector[axis] === "number");
 }
 
-function MeshProperty(props: { drawable: InstancedMeshDrawable }) {
+function MeshProperty(props: { drawable: InstancedMeshDrawable; onEdit: () => void }) {
 	const [path, setPath] = createSignal(props.drawable.mesh?.assetPath());
 	const [error, setError] = createSignal("");
 	return <PropertyRow label="mesh">
@@ -94,11 +94,13 @@ function MeshProperty(props: { drawable: InstancedMeshDrawable }) {
 						return;
 					}
 					props.drawable.mesh = mesh;
+					props.onEdit();
 					setPath(mesh.assetPath());
 					setError("");
 				}}
 				onClear={() => {
 					props.drawable.mesh = undefined;
+					props.onEdit();
 					setPath(undefined);
 					setError("");
 				}} />
@@ -107,7 +109,7 @@ function MeshProperty(props: { drawable: InstancedMeshDrawable }) {
 	</PropertyRow>;
 }
 
-function ComponentFields(props: { component: Component; type: string }) {
+function ComponentFields(props: { component: Component; type: string; onEdit: () => void }) {
 	const values = props.component as unknown as Record<string, unknown>;
 	const mesh = props.type === "InstancedMeshDrawable" ? props.component as InstancedMeshDrawable : undefined;
 	const keys = editableFields(props.component).filter(key => {
@@ -119,26 +121,35 @@ function ComponentFields(props: { component: Component; type: string }) {
 		<DetailSection title={props.type}>
 			<Show when={keys.length} fallback={<span class="editor-hint">无可编辑属性</span>}>
 				<For each={keys}>{key => {
-					if (mesh && key === "mesh") return <MeshProperty drawable={mesh} />;
+					if (mesh && key === "mesh") return <MeshProperty drawable={mesh} onEdit={props.onEdit} />;
 					const initial = values[key];
 					if (isVector(initial)) return <VectorProperty label={key} read={() => values[key] as Vector3}
-						write={value => { values[key] = value; return true; }} />;
+						write={value => { values[key] = value; props.onEdit(); return true; }} />;
 					if (typeof initial === "boolean") {
 						const [value, setValue] = createSignal(initial);
 						return <PropertyRow label={key}><button aria-pressed={value() ? "true" : "false"} onClick={() => {
 							values[key] = !value();
+							props.onEdit();
 							setValue(Boolean(values[key]));
 						}}>{value() ? "开" : "关"}</button></PropertyRow>;
 					}
-					if (typeof initial === "string") return <PropertyRow label={key}>
-						<input class="editor-detail-input" aria-label={key} value={initial}
-							onChange={event => { values[key] = event.target.value; }} />
-					</PropertyRow>;
+					if (typeof initial === "string") {
+						const commit = (value: string) => {
+							if (values[key] === value) return;
+							values[key] = value;
+							props.onEdit();
+						};
+						return <PropertyRow label={key}>
+							<input class="editor-detail-input" aria-label={key} value={initial}
+								onChange={event => commit(event.currentTarget.value)} onBlur={event => commit(event.currentTarget.value)} />
+						</PropertyRow>;
+					}
 					return <PropertyRow label={key}><NumberInput label={key} read={() => Number(values[key])} write={value => {
 						if (props.type === "Camera" && ((key === "fov" && (value <= 0 || value >= Math.PI)) ||
 							(key === "nearClip" && (value <= 0 || value >= Number(values.farClip))) ||
 							(key === "farClip" && value <= Number(values.nearClip)))) return false;
 						values[key] = value;
+						props.onEdit();
 						return true;
 					}} /></PropertyRow>;
 				}}</For>
@@ -150,23 +161,27 @@ function ComponentFields(props: { component: Component; type: string }) {
 export function Inspector(props: {
 	node: Node;
 	onRename: () => void;
+	onEdit: () => void;
 	onTransform: () => void;
 	terrain: (terrain: Terrain) => JSX.Element;
 }) {
 	const components = Array.from({ length: props.node.componentCount() }, (_, i) => ({
 		value: props.node.component(i), type: props.node.componentType(i),
 	}));
+	const rename = (value: string) => {
+		if (value === props.node.name()) return;
+		props.node.setName(value);
+		props.onRename();
+	};
 	return (
 		<div class="editor-details">
 			<div class="editor-details-header">
-				<input class="editor-detail-input" aria-label="节点名称" value={props.node.name()} onChange={event => {
-					props.node.setName(event.target.value);
-					props.onRename();
-				}} />
+				<input class="editor-detail-input" aria-label="节点名称" value={props.node.name()}
+					onChange={event => rename(event.currentTarget.value)} onBlur={event => rename(event.currentTarget.value)} />
 			</div>
 			<TransformFields node={props.node} onTransform={props.onTransform} />
 			<For each={components}>{item => item.value && (item.type === "Terrain"
-				? props.terrain(item.value as Terrain) : <ComponentFields component={item.value} type={item.type} />)}</For>
+				? props.terrain(item.value as Terrain) : <ComponentFields component={item.value} type={item.type} onEdit={props.onEdit} />)}</For>
 		</div>
 	);
 }

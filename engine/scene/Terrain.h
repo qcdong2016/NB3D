@@ -16,12 +16,19 @@ public:
 	// An empty texture path uses a solid tint. Repeat is measured in world units.
 	VibeFunction()
 	bool configure(const Color& tint, std::string texture = "", float repeat = 8.f);
+	VibeFunction()
+	Color tint() const { return m_tint; }
+	VibeFunction()
+	std::string texture() const { return m_texture; }
+	VibeFunction()
+	float repeat() const { return m_repeat; }
 
 private:
 	friend class Terrain;
 	Vector3 sample(float worldX, float worldZ) const;
 	Color m_tint{1, 1, 1};
 	float m_repeat = 8.f;
+	std::string m_texture;
 	int m_width = 0, m_height = 0;
 	uint64_t m_revision = 0;
 	std::vector<uint8_t> m_pixels;
@@ -36,6 +43,13 @@ public:
 	VibeFunction()
 	bool configure(const Color& tint, float density, float minHeight, float maxHeight,
 		float drawDistance, int seed = 0, int terrainLayer = -1);
+	VibeFunction()
+	Color tint() const { return m_tint; }
+	VibeFunction()
+	std::vector<double> parameters() const
+	{
+		return {m_density, m_minHeight, m_maxHeight, m_drawDistance, double(m_seed), double(m_layer)};
+	}
 
 private:
 	friend class Terrain;
@@ -67,6 +81,30 @@ public:
 	int cellsZ() const { return m_cellsZ; }
 	VibeFunction()
 	float spacing() const { return m_spacing; }
+	VibeFunction()
+	int patchSize() const { return m_patchSize; }
+	VibeFunction()
+	int lodLevels() const { return m_lodLevels; }
+	VibeFunction()
+	float lodDistance() const { return m_lodDistance; }
+	VibeFunction()
+	TerrainLayer* layer(int index) const { return index >= 0 && index < layerCount ? m_layers[index].get() : nullptr; }
+	VibeFunction()
+	TerrainGrass* grass() const { return m_grass.get(); }
+	VibeFunction()
+	std::vector<double> heights() const { return {m_heights.begin(), m_heights.end()}; }
+	VibeFunction()
+	std::vector<double> weights() const;
+	VibeFunction()
+	std::vector<double> grassDensities() const { return {m_grassDensity.begin(), m_grassDensity.end()}; }
+	VibeFunction()
+	bool setWeights(const std::vector<double>& values);
+	VibeFunction()
+	bool setGrassDensities(const std::vector<double>& values);
+	VibeFunction()
+	int neighborCount() const { return int(m_neighbors.size()); }
+	VibeFunction()
+	Node* neighborNode(int index) const;
 	VibeFunction()
 	bool brushEditable() const;
 	// The closest hit on this terrain or a connected tile, as world XYZ. Empty on a miss.

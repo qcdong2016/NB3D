@@ -30,13 +30,27 @@ public:
 	void clearTargets();
 	VibeFunction()
 	bool load(std::string path);
+	VibeFunction()
+	std::string clipPath() const { return m_clip ? m_clip->Path() : ""; }
+	VibeFunction()
+	double frameStep() const { return m_step; }
+	VibeFunction()
+	double frameHold() const { return m_hold; }
+	VibeFunction()
+	void setFrameStep(double step);
+	VibeFunction()
+	int targetCount() const { return int(m_targets.size()); }
+	VibeFunction()
+	Node* targetNode(int index) const;
+	VibeFunction()
+	double targetBone(int index) const;
 	uint32_t tick() const;
 	uint32_t count() const;
 
 private:
 	struct Target
 	{
-		Node* node = nullptr;
+		WeakPtr<Node> node;
 		uint32_t boneId = 0;
 	};
 

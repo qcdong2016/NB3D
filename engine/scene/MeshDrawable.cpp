@@ -260,7 +260,8 @@ void SkinMeshDrawable::setJoints(Node* const* joints, int count)
 	m_joints.clear();
 	if (!joints || count <= 0)
 		return;
-	m_joints.assign(joints, joints + count);
+	m_joints.reserve(count);
+	for (int i = 0; i < count; ++i) m_joints.emplace_back(joints[i]);
 }
 
 void SkinMeshDrawable::setJoint(int index, Node* node)
@@ -268,7 +269,7 @@ void SkinMeshDrawable::setJoint(int index, Node* node)
 	if (index < 0)
 		return;
 	if ((int)m_joints.size() <= index)
-		m_joints.resize((size_t)index + 1, nullptr);
+		m_joints.resize((size_t)index + 1);
 	m_joints[(size_t)index] = node;
 }
 

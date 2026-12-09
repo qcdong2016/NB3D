@@ -10,11 +10,12 @@ class WindowRuntime
 public:
 	using PrepareScene = std::function<void(unsigned width, unsigned height)>;
 	using HandleEscape = std::function<bool()>;
+	using CanClose = std::function<bool()>;
 
 	WindowRuntime();
 	~WindowRuntime();
 	void start(const char* title, int width, int height, unsigned frameLimit);
-	bool step(const PrepareScene& prepareScene, const HandleEscape& handleEscape);
+	bool step(const PrepareScene& prepareScene, const HandleEscape& handleEscape, const CanClose& canClose);
 	VibeUI::Ui& ui();
 
 private:

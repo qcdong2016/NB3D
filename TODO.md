@@ -7,12 +7,12 @@
 ## 当前基础
 
 - [x] `B1` 项目创建、打开和切换，以及基于 `.meta` / GUID 的资源索引、手动刷新与导入缓存。支持 PNG、BMP、OBJ 和只读内置模型。见 [项目管理](editor/project-store.ts)、[资源数据库](editor/assets/database.ts)和[导入器](editor/assets/importers.ts)。
-- [x] `B2` 场景 JSON 读取与预览，Prefab 节点编辑、组件属性检查、模型拖入和地形笔刷。场景预览只读，Prefab 编辑结果目前保存在进程内存中。见 [编辑器](editor/index.tsx)、[菜单](editor/menu/commands.ts)和 [JSON 加载器](engine/core/JsonReflect.h)。
+- [x] `B2` 场景与 Prefab 节点编辑、组件属性检查、模型拖入和地形笔刷，以及旧场景 JSON 的只读预览。见 [编辑器](editor/index.tsx)、[菜单](editor/menu/commands.ts)和 [JSON 加载器](engine/core/JsonReflect.h)。
 - [x] `B3` Node-API 窗口和帧循环，以及相机、网格、灯光、材质、地形、骨骼网格与动画播放基础。见 [原生模块](engine/script/napi/Addon.cpp)、[场景渲染](engine/scene/Scene.cpp)和[动画播放](engine/scene/Animation.cpp)。
 
 ## P0 — 在编辑器里做出可玩的关卡
 
-- [ ] `P0-1` **场景与 Prefab 持久化**。场景可创建、编辑、保存和重开。Prefab 保存为项目资源，可在场景中实例化。往返保留节点层级、组件属性、对象间引用及试玩所用的数据。定义格式版本和未保存提示。验收时关闭进程再打开项目，场景和 Prefab 恢复为保存时的状态，现有 JSON 示例仍能预览。
+- [x] `P0-1` **场景与 Prefab 持久化**。场景可创建、编辑、保存和重开。Prefab 保存为项目资源，可在场景中实例化。往返保留节点层级、组件属性、对象间引用及试玩所用的数据。定义格式版本和未保存提示。验收时关闭进程再打开项目，场景和 Prefab 恢复为保存时的状态，现有 JSON 示例仍能预览。
 - [ ] `P0-2` **连通资源引用、材质和加载**。新场景与 Prefab 按 GUID 引用网格、贴图和材质，Inspector 可编辑并保存首版所需的颜色及贴图。验收时将 OBJ 与其 `.meta` 一起移动并刷新，关卡继续使用该模型。删除 `Library/` 后可重新导入并恢复外观，缺失资源可定位到引用它的对象。
 - [ ] `P0-3` **实现 Play / Stop 与游戏脚本入口**。从项目启动场景创建独立运行中的场景，选中游戏相机，接入项目 TypeScript 脚本的启动、逐帧更新和退出流程。验收时脚本可生成与移除物体，停止后恢复编辑态，连续试玩两次没有重复订阅或残留节点。
 - [ ] `P0-4` **接入时间与游戏输入**。从 SDL 提供按下、按住、释放、鼠标位移和焦点事件，TypeScript 提供操作映射与帧时间。验收时移动速度不随渲染帧率改变，切出窗口再返回不会卡键，操作游戏时编辑器快捷键不会误触发。

@@ -91,6 +91,7 @@ bool TerrainLayer::configure(const Color& tint, std::string texture, float repea
 	}
 	m_tint = tint;
 	m_repeat = repeat;
+	m_texture = std::move(texture);
 	m_width = width;
 	m_height = height;
 	m_pixels = std::move(pixels);
@@ -372,6 +373,44 @@ bool Terrain::setHeights(const std::vector<double>& heights)
 	for (auto& p : m_patches) p.geometryDirty = true;
 	copyBorders();
 	return true;
+}
+
+std::vector<double> Terrain::weights() const
+{
+	std::vector<double> values;
+	values.reserve(m_weights.size() * layerCount);
+	for (const auto& sample : m_weights)
+		values.insert(values.end(), sample.begin(), sample.end());
+	return values;
+}
+
+bool Terrain::setWeights(const std::vector<double>& values)
+{
+	if (!m_patchSize || values.size() != m_weights.size() * layerCount ||
+		!std::all_of(values.begin(), values.end(), [](double v) { return v >= 0. && v <= 1.; }))
+		return false;
+	for (size_t i = 0; i < m_weights.size(); ++i)
+		std::copy_n(values.begin() + i * layerCount, layerCount, m_weights[i].begin());
+	for (auto& p : m_patches) p.paintDirty = true;
+	copyBorders();
+	return true;
+}
+
+bool Terrain::setGrassDensities(const std::vector<double>& values)
+{
+	if (!m_patchSize || (values.empty() ? bool(m_grass) : values.size() != m_heights.size()) ||
+		!std::all_of(values.begin(), values.end(), [](double v) { return v >= 0. && v <= 1.; }))
+		return false;
+	m_grassDensity.assign(values.begin(), values.end());
+	for (auto& p : m_patches) p.grassDirty = true;
+	copyBorders();
+	return true;
+}
+
+Node* Terrain::neighborNode(int index) const
+{
+	const auto* tile = index >= 0 && index < neighborCount() ? m_neighbors[index].get() : nullptr;
+	return tile ? tile->getNode() : nullptr;
 }
 
 bool Terrain::setLayer(int slot, TerrainLayer* layer)

@@ -9,10 +9,16 @@ class SkinMeshDrawable : public Drawable
 public:
 	VibeFunction()
 	void setMesh(Mesh* mesh);
+	VibeFunction()
+	Mesh* mesh() const { return m_mesh.get(); }
 	void setInverseBindposes(InverseBindposes* poses);
 	void setJoints(Node* const* joints, int count);
 	VibeFunction()
-	void setJoint(int index, Node* node);
+	void setJoint(int index, Node* node = nullptr);
+	VibeFunction()
+	int jointCount() const { return int(m_joints.size()); }
+	VibeFunction()
+	Node* joint(int index) const { return index >= 0 && index < jointCount() ? m_joints[index].get() : nullptr; }
 	void setTint(float r, float g, float b);
 	void setBlend(bool on) { m_blendSet = true; m_blend = on; }
 	VibeFunction()
@@ -22,7 +28,7 @@ public:
 private:
 	SharedPtr<Mesh> m_mesh;
 	SharedPtr<InverseBindposes> m_inverseBindposes;
-	std::vector<Node*> m_joints;
+	std::vector<WeakPtr<Node>> m_joints;
 	float m_tint[3] = { 1.f, 1.f, 1.f };
 	bool m_blendSet = false;
 	bool m_blend = false;

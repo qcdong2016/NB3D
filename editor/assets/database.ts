@@ -36,6 +36,23 @@ export class AssetDatabase {
 		return this.pathsByGuid.get(guid) ?? "";
 	}
 
+	assetGuid(path: string) {
+		return this.entries.get(path)?.guid;
+	}
+
+	documentPath(relative: string) {
+		const name = basename(relative);
+		if (!name || isHidden(name) || /[\\:\x00-\x1f]/.test(name))
+			throw new Error("无效的文档名称");
+		return this.resolveFolder(parentPath(relative)) + "/" + name;
+	}
+
+	registerDocument(relative: string) {
+		const guid = ensureMeta(this.documentPath(relative), "DefaultImporter", this.pathsByGuid);
+		this.entries.set(relative, { path: relative, directory: false, importer: "DefaultImporter", guid });
+		this.pathsByGuid.set(guid, relative);
+	}
+
 	texture(guid: string) {
 		const entry = this.entries.get(this.assetPath(guid));
 		return entry?.imported?.kind === "texture" && entry.artifact

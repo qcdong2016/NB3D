@@ -21,14 +21,17 @@ export function PropertyRow(props: { label: string; children: JSX.Element }) {
 export function NumberInput(props: { label: string; read: () => number; write: (value: number) => boolean }) {
 	const display = () => String(Number(props.read().toPrecision(7)));
 	const [invalid, setInvalid] = createSignal(false);
+	const commit = (input: { value: string }) => {
+		const text = input.value.trim();
+		if (text === display()) return;
+		const value = Math.fround(Number(text));
+		const accepted = text !== "" && Number.isFinite(value) && props.write(value);
+		setInvalid(!accepted);
+		if (accepted) input.value = display();
+	};
 	return <input class={invalid() ? "editor-detail-input editor-invalid" : "editor-detail-input"}
-		aria-label={props.label} value={display()} onInput={() => setInvalid(false)} onChange={event => {
-			const text = event.target.value.trim();
-			const value = Math.fround(Number(text));
-			const accepted = text !== "" && Number.isFinite(value) && props.write(value);
-			setInvalid(!accepted);
-			if (accepted) event.target.value = display();
-		}} />;
+		aria-label={props.label} value={display()} onInput={() => setInvalid(false)}
+		onChange={event => commit(event.currentTarget)} onBlur={event => commit(event.currentTarget)} />;
 }
 
 export const axes = ["x", "y", "z"] as const;

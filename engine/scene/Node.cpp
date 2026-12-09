@@ -1,10 +1,23 @@
 #include "Node.h"
+#include "JsonReflect.h"
 #include "Scene.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
+
+std::string Node::componentProperties(int i) const
+{
+	const auto* item = component(i);
+	return item ? VibeJson::properties(item, item->getClass()).dump() : "";
+}
+
+bool Node::setComponentProperties(int i, std::string json)
+{
+	auto* item = component(i);
+	return item && VibeJson::load(item, item->getClass(), std::string_view(json));
+}
 
 uint64_t Node::nextId()
 {

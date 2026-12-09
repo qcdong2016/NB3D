@@ -70,6 +70,7 @@ export function TerrainInspector(props: {
 	focus: () => void;
 	initialize: () => boolean;
 	transformRevision: number;
+	onEdit: () => void;
 }) {
 	const [revision, refresh] = createSignal(0);
 	const configured = () => { revision(); return props.terrain.patchCount() > 0; };
@@ -113,9 +114,12 @@ export function TerrainInspector(props: {
 						setLinkMessage("请选择要连接的相邻地形");
 					}}>设为连接源</button>
 					<Show when={other()}>{source => <div class="editor-terrain-modes">
-						<button onClick={() => setLinkMessage(source().terrain.connect(props.terrain)
-							? "地形已连接" : "连接失败。请对齐完整边缘并使用相同间距和图层。")}>连接到 {source().node.name() || "地形"}</button>
-						<button onClick={() => { source().terrain.disconnect(props.terrain); setLinkMessage("已解除连接"); }}>解除连接</button>
+						<button onClick={() => {
+							const linked = source().terrain.connect(props.terrain);
+							if (linked) props.onEdit();
+							setLinkMessage(linked ? "地形已连接" : "连接失败。请对齐完整边缘并使用相同间距和图层。");
+						}}>连接到 {source().node.name() || "地形"}</button>
+						<button onClick={() => { source().terrain.disconnect(props.terrain); props.onEdit(); setLinkMessage("已解除连接"); }}>解除连接</button>
 					</div>}</Show>
 					<Show when={linkMessage()}><span class="editor-hint">{linkMessage()}</span></Show>
 				</Show>

@@ -402,13 +402,15 @@ napi_value step(napi_env env, napi_callback_info info)
 		};
 		const auto prepare = callback(0);
 		const auto escape = callback(1);
+		const auto close = callback(2);
 		return Napi::boolean(env, state.window->step(
 			[&](unsigned width, unsigned height) {
 				if (!prepare) return;
 				const napi_value size[]{Napi::number(env, width), Napi::number(env, height)};
 				Napi::call(env, Napi::undefined(env), prepare, std::size(size), size);
 			},
-			[&] { return escape && Napi::truthy(env, Napi::call(env, Napi::undefined(env), escape, 0, nullptr)); }));
+			[&] { return escape && Napi::truthy(env, Napi::call(env, Napi::undefined(env), escape, 0, nullptr)); },
+			[&] { return !close || Napi::truthy(env, Napi::call(env, Napi::undefined(env), close, 0, nullptr)); }));
 	});
 }
 

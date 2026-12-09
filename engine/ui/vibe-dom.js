@@ -1,7 +1,7 @@
 export function installUi(native) {
 	const kebab = name => name.replace(/[A-Z]/g, char => "-" + char.toLowerCase());
 	const pointerEvents = new Set(["pointerdown", "pointermove", "pointerup", "pointercancel"]);
-	const bubblingEvents = new Set(["click", "input", "change", "wheel", ...pointerEvents]);
+	const bubblingEvents = new Set(["click", "dblclick", "input", "change", "wheel", ...pointerEvents]);
 
 	class UIEvent {
 		constructor(type, target, deltaX = 0, deltaY = 0) {

@@ -1365,6 +1365,7 @@ bool Ui::handle(const SDL_Event& windowEvent)
 		emitPointer(target, "pointercancel", 0, 0, -1);
 		releasePointerCapture(pointerCapture_);
 		pressed_.reset();
+		lastClicked_.reset();
 		hover({});
 		focus({});
 	}
@@ -1438,7 +1439,13 @@ bool Ui::handle(const SDL_Event& windowEvent)
 			releasePointerCapture(pointerCapture_);
 			const bool clicked = node && node == pressed_.lock() && attached(node);
 			pressed_.reset();
-			if (clicked && !canceled) emit(node, "click");
+			const bool doubleClicked = mouse.clicks == 2 && node == lastClicked_.lock();
+			lastClicked_ = clicked && !canceled ? node : nullptr;
+			if (clicked && !canceled)
+			{
+				emit(node, "click");
+				if (doubleClicked && attached(node)) emit(node, "dblclick");
+			}
 		}
 	}
 	if (current && current->input)

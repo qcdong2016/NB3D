@@ -44,11 +44,11 @@ try {
 			installUi(nativeUi);
 			if (!engine.Filesystem.setCurrentDirectory(assets))
 				throw new Error("无法打开编辑器资源目录 " + assets);
-			const { mountEditor, prepareScene, dismissActiveOverlay } =
+			const { mountEditor, prepareScene, dismissActiveOverlay, canCloseEditor, exitRequested } =
 				await runner.import<typeof import("./main")>("/editor/main.tsx");
 			const dispose = mountEditor(projectPath, assets, createEditorMenus);
 			try {
-				while (engine.step(prepareScene, dismissActiveOverlay)) await Bun.sleep(0);
+				while (!exitRequested() && engine.step(prepareScene, dismissActiveOverlay, canCloseEditor)) await Bun.sleep(0);
 			} finally {
 				dispose();
 			}

@@ -9,6 +9,7 @@ class Node;
 struct SDL_GPUDevice;
 
 struct VibeJson {
+	static nlohmann::json properties(const void* obj, const VibeClass* cls);
 	static bool load(void* obj, const VibeClass* cls, const nlohmann::json& j, SDL_GPUDevice* device = nullptr);
 	static bool load(void* obj, const VibeClass* cls, std::string_view text, SDL_GPUDevice* device = nullptr);
 	static bool readFile(const char* path, nlohmann::json& out);

@@ -150,7 +150,7 @@ private:
 	FontAtlas font_;
 	StyleSheet styles_;
 	int nextId_{1};
-	std::weak_ptr<Node> hovered_, pressed_, focused_;
+	std::weak_ptr<Node> hovered_, pressed_, focused_, lastClicked_;
 	std::weak_ptr<Node> scrollDrag_;
 	std::shared_ptr<Node> pointerCapture_;
 	bool primaryPointerDown_{};

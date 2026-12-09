@@ -60,7 +60,22 @@ void AnimationPlayer::addTarget(Node* node, double boneId)
 {
 	if (!node)
 		return;
-	m_targets.push_back({ node, (uint32_t)boneId });
+	m_targets.push_back({ WeakPtr<Node>(node), (uint32_t)boneId });
+}
+
+void AnimationPlayer::setFrameStep(double step)
+{
+	if (step >= 1. && step <= UINT32_MAX) setStep(uint32_t(step));
+}
+
+Node* AnimationPlayer::targetNode(int index) const
+{
+	return index >= 0 && index < targetCount() ? m_targets[index].node.get() : nullptr;
+}
+
+double AnimationPlayer::targetBone(int index) const
+{
+	return index >= 0 && index < targetCount() ? m_targets[index].boneId : 0;
 }
 
 void AnimationPlayer::clearTargets()

@@ -170,7 +170,7 @@ export function emitDts(classes: ClassDef[], modules: ModuleDef[], out: string) 
 	const engine: {
 ${exports.join("\n")}
 		start(title: string, width: number, height: number, frameLimit?: number): unknown;
-		step(prepareScene?: (width: number, height: number) => void, handleEscape?: () => boolean): boolean;
+		step(prepareScene?: (width: number, height: number) => void, handleEscape?: () => boolean, canClose?: () => boolean): boolean;
 		stop(): void;
 	};
 	export default engine;

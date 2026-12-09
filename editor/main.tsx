@@ -2,7 +2,7 @@ import { createSignal, Show } from "solid-js";
 import { render } from "./renderer";
 import {
 	editor, EditorView, editorStyles, hasDocument, hasPrefabs, hasProject, openFolderDialog, openImportDialog,
-	openPrefabDialog, openSceneDialog, returnToProjects,
+	openPrefabDialog, openSceneDialog, canSaveDocument, canInstantiatePrefab, instantiatePrefabDialog,
 } from "./index";
 import { Dashboard } from "./dashboard";
 import { OverlayHost } from "./menu";
@@ -15,6 +15,7 @@ import { refreshAssets, updateProject } from "./project";
 import baseStyles from "./ui/base.uss?raw";
 
 export { dismissActiveOverlay } from "./menu";
+export { canCloseEditor, exitRequested } from "./index";
 export const prepareScene = (width: number, height: number) => editor.prepare(width, height);
 
 export function mountEditor(projectPath: string, assetsDirectory: string, createMenus: typeof createEditorMenus) {
@@ -26,10 +27,13 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 	setStyleSheet(baseStyles + "\n" + editorStyles);
 	editor.start();
 	const menus = createMenus({
-		newPrefab: () => editor.newPrefab(),
+		newPrefab: () => editor.newDocument("prefab"),
+		newScene: () => editor.newDocument("scene"),
+		saveDocument: () => editor.save(),
+		canSaveDocument, canInstantiatePrefab, instantiatePrefab: instantiatePrefabDialog,
 		closeDocument: () => editor.closeDocument(),
 		hasDocument, hasPrefabs, hasProject, openFolderDialog, openImportDialog, openPrefabDialog,
-		openSceneDialog, refreshAssets, returnToProjects,
+		openSceneDialog, refreshAssets, returnToProjects: () => editor.returnToProjects(),
 	});
 	const [editing, setEditing] = createSignal(Boolean(projectPath));
 	return render(() => <div class="screen">

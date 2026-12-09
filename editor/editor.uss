@@ -9,7 +9,6 @@
 	gap: 0;
 }
 
-.editor-toolbar { padding: 4px 6px; flex-shrink: 0; background-color: #202020; }
 #editor-viewport { flex-grow: 1; min-height: 0; pointer-events: auto; background-color: #16161a; }
 
 .viewport-frame, .viewport-empty {
@@ -237,6 +236,19 @@ button.menu-item:hover, button.menu-item:focus {
 }
 
 .scene-dialog .editor-tree-list { padding: 4px; }
+.scene-dialog.document-dialog { height: auto; }
+.document-dialog-text { margin: 8px; }
+.scene-dialog.save-document-dialog { width: 590px; height: 420px; }
+.save-document-location, .save-document-name {
+	padding: 8px 12px;
+	flex-shrink: 0;
+	gap: 8px;
+}
+.save-document-location { overflow-x: auto; scrollbar-width: none; }
+.save-document-location button { flex-shrink: 0; }
+.save-document-name span { flex-shrink: 0; }
+input.editor-detail-input#editor-document-name { min-height: 28px; }
+.save-document-error { padding: 0 12px; flex-shrink: 0; }
 .scene-dialog-actions { flex-shrink: 0; padding: 8px; justify-content: flex-end; }
 .scene-dialog-path { flex-grow: 1; flex-shrink: 1; min-width: 0; color: #aeb4bd; }
 .scene-dialog-actions button { min-width: 56px; flex-shrink: 0; align-items: center; }

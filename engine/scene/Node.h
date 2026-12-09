@@ -39,6 +39,10 @@ public:
 	VibeFunction()
 	Component* component(int i) const { return i >= 0 && i < componentCount() ? m_components[i].get() : nullptr; }
 	VibeFunction()
+	std::string componentProperties(int i) const;
+	VibeFunction()
+	bool setComponentProperties(int i, std::string json);
+	VibeFunction()
 	std::string componentType(int i) const
 	{
 		const auto* item = component(i);

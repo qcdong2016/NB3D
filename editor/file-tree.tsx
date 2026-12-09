@@ -1,11 +1,14 @@
+import { documentSuffix, isDocumentPath } from "./scene-document";
 import { editorAsset } from "./paths";
-import { batch, createMemo, createSignal, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 
 import { TreeView, type TreeItem } from "./ui/tree-view";
 import { MenuOverlay } from "./menu";
-import { assets, assetError, project, selectAsset, selectedAsset, selectedAssetEntry } from "./project";
+import { assets, assetError, project, selectAsset, selectedAsset } from "./project";
 import { clearAssetDrop, findAssetDrop } from "./assets/drag";
 import { assetDirectories, type AssetEntry } from "./assets/database";
+import { parentPath } from "./assets/files";
+import { projects } from "./project-store";
 
 type Entry = { path: string; name: string; directory: boolean; asset?: AssetEntry };
 
@@ -16,7 +19,7 @@ const fileIcons: Record<string, string> = {
 	csv: "csv tsv",
 	font: "ttf otf ttc woff woff2",
 	image: "png jpg jpeg gif bmp tga webp svg ico dds",
-	json: "json jsonc",
+	json: "json jsonc prefab",
 	log: "log",
 	markdown: "md markdown",
 	shaderslang: "slang",
@@ -53,21 +56,32 @@ function listEntries(directory: string): Entry[] {
 	}).sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name));
 }
 
-function fileItem(entry: Entry, list: (path: string) => Entry[], scenesOnly: boolean): TreeItem<Entry> {
+function fileItem(entry: Entry, list: (path: string) => Entry[], filter: (entry: Entry) => boolean): TreeItem<Entry> {
 	return {
 		key: entry.path,
 		label: entry.name,
 		value: entry,
 		children: entry.directory ? () => list(entry.path)
-			.filter(child => !scenesOnly || child.directory || child.name.toLowerCase().endsWith(".json"))
-			.map(child => fileItem(child, list, scenesOnly)) : undefined,
+			.filter(child => child.directory || filter(child))
+			.map(child => fileItem(child, list, filter)) : undefined,
 	};
 }
 
-function ResourceTree(props: { scenesOnly?: boolean; selected?: string; select: (file: Entry) => void }) {
+function ResourceTree(props: {
+	scenesOnly?: boolean;
+	saveLocation?: { key: string };
+	selected?: string;
+	select: (file: Entry) => void;
+	open?: (file: Entry) => void;
+}) {
+	const saving = Boolean(props.saveLocation);
+	const filter = (file: Entry) => {
+		if (saving) return isDocumentPath(file.path);
+		return !props.scenesOnly || (isDocumentPath(file.path) && (!project() || projects.documentKind(file.path) === "scene"));
+	};
 	const items = createMemo(() => {
 		const managed = project();
-		if (!managed) return [fileItem({ path: ".", name: "资源", directory: true }, listEntries, Boolean(props.scenesOnly))];
+		if (!managed) return [fileItem({ path: ".", name: "资源", directory: true }, listEntries, filter)];
 		const byParent = new Map<string, Entry[]>();
 		for (const asset of assets()) {
 			const slash = asset.path.lastIndexOf("/");
@@ -78,17 +92,22 @@ function ResourceTree(props: { scenesOnly?: boolean; selected?: string; select: 
 		}
 		for (const entries of byParent.values())
 			entries.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name));
-		return assetDirectories.map(root => fileItem({ path: root, name: root, directory: true },
-			path => byParent.get(path) ?? [], Boolean(props.scenesOnly)));
+		const roots = saving ? [assetDirectories[0]] : assetDirectories;
+		return roots.map(root => fileItem({ path: root, name: root, directory: true },
+			path => byParent.get(path) ?? [], filter));
 	});
 	return <TreeView items={items()}
-		label={props.scenesOnly ? "场景文件" : "文件浏览器"}
+		label={saving ? "保存目录与文件" : props.scenesOnly ? "场景文件" : "文件浏览器"}
 		expandInitially={props.scenesOnly ? ["./scene", "scene", "Assets/Scenes"] : undefined}
+		expandRequest={props.saveLocation}
 		emptyBranch={props.scenesOnly ? "无场景文件" : "空文件夹"}
 		selectedKey={props.selected} onSelect={item => {
 			if (!props.scenesOnly || !item.value.directory) props.select(item.value);
 		}}
-		drag={!props.scenesOnly && project() ? {
+		onDoubleClick={item => {
+			if (item.value.directory ? saving : isDocumentPath(item.value.path)) props.open?.(item.value);
+		}}
+		drag={!props.scenesOnly && !saving && project() ? {
 			canDrag: item => Boolean(item.value.asset?.imported),
 			findDrop: (item, event) => item.value.asset && findAssetDrop(item.value.asset, event.clientX, event.clientY),
 			onEnd: clearAssetDrop,
@@ -97,24 +116,98 @@ function ResourceTree(props: { scenesOnly?: boolean; selected?: string; select: 
 		renderIcon={(item, expanded) => <img class="editor-tree-icon" src={iconPath(item.value, expanded)} alt="" />} />;
 }
 
-export function OpenSceneDialog(props: { openScene: (path: string) => boolean; close: () => void }) {
+export function SaveDocumentDialog(props: {
+	title: string;
+	initialName: string;
+	error: string;
+	save: (path: string) => void;
+	close: () => void;
+}) {
+	const root = assetDirectories[0];
+	const entry = assets().find(asset => asset.path === selectedAsset() && asset.path.startsWith(root + "/"));
+	const [folder, setFolder] = createSignal(entry ? (entry.directory ? entry.path : parentPath(entry.path)) : root);
+	const [selected, setSelected] = createSignal(folder());
+	const [expandRequest, expand] = createSignal({ key: folder() });
+	const [name, setName] = createSignal(props.initialName);
+	const [validationError, setValidationError] = createSignal("");
+	const breadcrumb = createMemo(() => {
+		const parts = folder().split("/");
+		return parts.map((name, index) => ({ name, path: parts.slice(0, index + 1).join("/") }));
+	});
+
+	function chooseFolder(path: string) {
+		setFolder(path);
+		setSelected(path);
+		expand({ key: path });
+	}
+
+	function select(entry: Entry) {
+		setSelected(entry.path);
+		setFolder(entry.directory ? entry.path : parentPath(entry.path));
+		if (!entry.directory) setName(entry.name);
+		setValidationError("");
+	}
+
+	function submit() {
+		const entered = name().trim();
+		if (!entered || entered.startsWith(".") || /[\\/:\x00-\x1f]/.test(entered)) {
+			setValidationError("请输入有效的文件名");
+			return;
+		}
+		setValidationError("");
+		props.save(folder() + "/" + (isDocumentPath(entered) ? entered : entered + documentSuffix));
+	}
+
+	return (
+		<MenuOverlay dismiss={props.close} modal initialFocus="editor-document-name">
+			<div class="scene-dialog-frame">
+				<div id="editor-save-document-dialog" class="scene-dialog save-document-dialog" role="dialog" aria-modal="true" aria-label={props.title}>
+					<div class="scene-dialog-title">{props.title}</div>
+					<div class="row save-document-location" aria-label="保存位置">
+						<For each={breadcrumb()}>{(part, index) => (
+							<>
+								<Show when={index() > 0}><span aria-hidden="true">/</span></Show>
+								<button onClick={() => chooseFolder(part.path)}>{part.name}</button>
+							</>
+						)}</For>
+					</div>
+					<ResourceTree selected={selected()} saveLocation={expandRequest()} select={select}
+						open={entry => { if (entry.directory) chooseFolder(entry.path); }} />
+					<div class="row save-document-name">
+						<span>文件名</span>
+						<input id="editor-document-name" class="editor-detail-input" aria-label="文件名"
+							value={name()} onInput={event => { setName(event.currentTarget.value); setValidationError(""); }}
+							onChange={submit} />
+					</div>
+					<Show when={validationError() || props.error}>
+						<span class="editor-error save-document-error" role="alert">{validationError() || props.error}</span>
+					</Show>
+					<div class="row scene-dialog-actions">
+						<button onClick={props.close}>取消</button>
+						<button id="editor-document-save" class="primary-action" disabled={!name().trim()} onClick={submit}>保存</button>
+					</div>
+				</div>
+			</div>
+		</MenuOverlay>
+	);
+}
+
+export function OpenSceneDialog(props: { openScene: (path: string) => void; openSample: () => void; close: () => void }) {
 	const [file, setFile] = createSignal<Entry>();
-	const [failed, setFailed] = createSignal(false);
 	return (
 		<MenuOverlay dismiss={props.close} modal initialFocus="editor-open-scene-cancel">
 			<div class="scene-dialog-frame">
 				<div id="editor-open-scene-dialog" class="scene-dialog" role="dialog" aria-label="打开场景" aria-modal="true">
 					<div class="scene-dialog-title">打开场景</div>
-					<ResourceTree scenesOnly selected={file()?.path} select={entry => batch(() => { setFile(entry); setFailed(false); })} />
-					<Show when={failed()}><span class="editor-error" role="alert">无法打开所选场景</span></Show>
+					<ResourceTree scenesOnly selected={file()?.path} select={setFile} />
 					<div class="row scene-dialog-actions">
-						<span class="scene-dialog-path">{file()?.path ?? "选择 JSON 场景文件"}</span>
+						<span class="scene-dialog-path">{file()?.path ?? "选择场景文件"}</span>
 						<button id="editor-open-scene-confirm" class="primary-action" disabled={!file()} onClick={() => {
 							const entry = file();
 							if (!entry) return;
-							if (props.openScene(entry.path)) props.close();
-							else setFailed(true);
+							props.openScene(entry.path);
 						}}>打开</button>
+						<button onClick={props.openSample}>预览示例</button>
 						<button id="editor-open-scene-cancel" onClick={props.close}>取消</button>
 					</div>
 				</div>
@@ -123,30 +216,16 @@ export function OpenSceneDialog(props: { openScene: (path: string) => boolean; c
 	);
 }
 
-export function FileTree(props: { openScene: (path: string) => boolean; importResource: () => void }) {
+export function FileTree(props: { openDocument: (path: string) => void }) {
 	const [looseFile, setLooseFile] = createSignal<Entry>();
-	const [error, setError] = createSignal("");
-	const path = () => project() ? selectedAssetEntry()?.path : looseFile()?.path;
-	const scene = () => path()?.toLowerCase().endsWith(".json");
+	const open = (entry: Entry) => props.openDocument(entry.path);
 	return (
 		<>
-			<Show when={project()}>
-				<div class="row editor-toolbar">
-					<button id="file-import-resource" onClick={props.importResource}>导入资源</button>
-					<span class="editor-tree-name">{project()?.name}</span>
-				</div>
-			</Show>
-			<Show when={scene() && path()} keyed>{entry => (
-				<div class="row editor-toolbar">
-					<button onClick={() => setError(props.openScene(entry) ? "" : "无法打开场景文件")}>打开场景</button>
-					<span class="editor-tree-name">{entry.slice(entry.lastIndexOf("/") + 1)}</span>
-				</div>
-			)}</Show>
-			<Show when={project() ? assetError() || error() : error()}><span class="editor-error">{assetError() || error()}</span></Show>
-			<Show when={Boolean(project())} keyed fallback={
-				<ResourceTree selected={looseFile()?.path} select={entry => batch(() => { setLooseFile(entry); setError(""); })} />
+			<Show when={assetError()}><span class="editor-error">{assetError()}</span></Show>
+			<Show when={project()} keyed fallback={
+				<ResourceTree selected={looseFile()?.path} select={setLooseFile} open={open} />
 			}>
-				<ResourceTree selected={selectedAsset()} select={entry => batch(() => { selectAsset(entry.path); setError(""); })} />
+				<ResourceTree selected={selectedAsset()} select={entry => selectAsset(entry.path)} open={open} />
 			</Show>
 		</>
 	);

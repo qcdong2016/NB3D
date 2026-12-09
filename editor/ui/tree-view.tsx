@@ -13,6 +13,7 @@ interface TreeViewProps<T> {
 	label: string;
 	selectedKey?: string;
 	onSelect: (item: TreeItem<T>) => void;
+	onDoubleClick?: (item: TreeItem<T>) => void;
 	renderIcon: (item: TreeItem<T>, expanded: boolean) => JSX.Element;
 	emptyBranch?: string;
 	expandInitially?: readonly string[];
@@ -247,7 +248,8 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 							event.preventDefault();
 						}
 					}}
-					onClick={() => props.onSelect(item)}>
+					onClick={() => props.onSelect(item)}
+					onDblClick={() => props.onDoubleClick?.(item)}>
 					<TreeIndent depth={row.depth} />
 					<span class="editor-tree-arrow" aria-hidden="true" style={{ width: rowHeight + "px" }} />
 					{props.renderIcon(item, open())}
