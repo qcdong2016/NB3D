@@ -1,7 +1,8 @@
-import { basename, parentPath } from "./files";
+import { basename, parentPath, readJson, writeJson } from "./files";
 import { importAsset, importerFor, type ImportInfo } from "./importers";
 import { editorAsset } from "../paths";
 import { ensureMeta, internalAssetGuid } from "./meta";
+import { defaultMaterial, isMaterialPath, readMaterial, type MaterialData } from "./materials";
 
 export interface AssetEntry {
 	path: string;
@@ -11,6 +12,8 @@ export interface AssetEntry {
 	error?: string;
 	artifact?: string;
 	imported?: ImportInfo;
+	material?: MaterialData;
+	materialHash?: string;
 }
 
 const assetsDirectory = "Assets";
@@ -40,6 +43,10 @@ export class AssetDatabase {
 		return this.entries.get(path)?.guid;
 	}
 
+	entry(guid: string) {
+		return this.entries.get(this.assetPath(guid));
+	}
+
 	documentPath(relative: string) {
 		const name = basename(relative);
 		if (!name || isHidden(name) || /[\\:\x00-\x1f]/.test(name))
@@ -54,15 +61,59 @@ export class AssetDatabase {
 	}
 
 	texture(guid: string) {
-		const entry = this.entries.get(this.assetPath(guid));
-		return entry?.imported?.kind === "texture" && entry.artifact
-			? ResourceCache.load(Texture2D, entry.artifact) : undefined;
+		const artifact = this.textureArtifact(guid);
+		return artifact ? ResourceCache.load(Texture2D, artifact) : undefined;
+	}
+
+	textureArtifact(guid: string) {
+		const entry = this.entry(guid);
+		return entry?.imported?.kind === "texture" ? entry.artifact : undefined;
+	}
+
+	textureReference(path: string) {
+		const direct = this.entries.get(path);
+		if (direct?.imported?.kind === "texture") return direct.guid;
+		for (const entry of this.entries.values()) {
+			if (entry.imported?.kind === "texture" && (entry.artifact === path || this.root + "/" + entry.path === path))
+				return entry.guid;
+		}
 	}
 
 	mesh(path: string) {
 		const entry = this.entries.get(path);
-		return entry?.imported?.kind === "mesh" && entry.artifact
-			? Mesh.loadImported(path, entry.artifact) : undefined;
+		return entry?.imported?.kind === "mesh" && entry.artifact && entry.guid
+			? Mesh.loadImported(entry.guid, entry.artifact) : undefined;
+	}
+
+	createMaterial(relative: string) {
+		if (!isMaterialPath(relative)) throw new Error("文件扩展名应为 .material");
+		const path = this.documentPath(relative);
+		if (Filesystem.pathKind(path) !== "missing" || Filesystem.pathKind(path + ".meta") !== "missing")
+			throw new Error("已有同名文件或 .meta " + relative);
+		const material = defaultMaterial();
+		if (!writeJson(path, material)) throw new Error("无法创建材质 " + relative);
+		try {
+			const guid = ensureMeta(path, "MaterialImporter", this.pathsByGuid);
+			const entry = { path: relative, directory: false, importer: "MaterialImporter", guid,
+				material, materialHash: Filesystem.contentHash(path) };
+			this.entries.set(relative, entry);
+			this.pathsByGuid.set(guid, relative);
+			return guid;
+		} catch (error) {
+			Filesystem.remove(path);
+			throw error;
+		}
+	}
+
+	saveMaterial(guid: string, data: MaterialData) {
+		const entry = this.entry(guid);
+		if (!entry?.material) throw new Error("材质不可编辑 " + guid);
+		const path = this.documentPath(entry.path);
+		if (Filesystem.pathKind(path) !== "file" || Filesystem.contentHash(path) !== entry.materialHash)
+			throw new Error("材质已在磁盘上更改，请刷新资源库");
+		const material = readMaterial(data);
+		if (!writeJson(path, material)) throw new Error("无法保存材质 " + entry.path);
+		this.entries.set(entry.path, { ...entry, material, materialHash: Filesystem.contentHash(path) });
 	}
 
 	private collect() {
@@ -106,7 +157,8 @@ export class AssetDatabase {
 		const paths = new Map<string, string>();
 		for (const file of files) {
 			const importer = file.directory ? undefined : importerFor(file.path);
-			const name = importer?.name ?? (file.directory ? "FolderImporter" : "DefaultImporter");
+			const material = !file.directory && isMaterialPath(file.path);
+			const name = importer?.name ?? (material ? "MaterialImporter" : file.directory ? "FolderImporter" : "DefaultImporter");
 			const entry: AssetEntry = { path: file.path, directory: file.directory, importer: name };
 			entries.set(file.path, entry);
 			try {
@@ -115,6 +167,10 @@ export class AssetDatabase {
 				entry.guid = guid;
 				paths.set(guid, file.path);
 				if (importer) Object.assign(entry, importAsset(importer, file.source, this.root + "/Library/Imported/" + guid));
+				if (material) {
+					entry.materialHash = Filesystem.contentHash(file.source);
+					entry.material = readMaterial(readJson(file.source));
+				}
 			} catch (error) {
 				entry.error = errorMessage(error);
 			}

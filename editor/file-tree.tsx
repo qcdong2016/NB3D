@@ -9,6 +9,7 @@ import { clearAssetDrop, findAssetDrop } from "./assets/drag";
 import { assetDirectories, type AssetEntry } from "./assets/database";
 import { parentPath } from "./assets/files";
 import { projects } from "./project-store";
+import type { PointerEvent } from "./vibe-ui";
 
 type Entry = { path: string; name: string; directory: boolean; asset?: AssetEntry };
 
@@ -19,7 +20,7 @@ const fileIcons: Record<string, string> = {
 	csv: "csv tsv",
 	font: "ttf otf ttc woff woff2",
 	image: "png jpg jpeg gif bmp tga webp svg ico dds",
-	json: "json jsonc prefab",
+	json: "json jsonc prefab material",
 	log: "log",
 	markdown: "md markdown",
 	shaderslang: "slang",
@@ -70,13 +71,16 @@ function fileItem(entry: Entry, list: (path: string) => Entry[], filter: (entry:
 function ResourceTree(props: {
 	scenesOnly?: boolean;
 	saveLocation?: { key: string };
+	saveSuffix?: string;
+	reveal?: { key: string };
 	selected?: string;
 	select: (file: Entry) => void;
 	open?: (file: Entry) => void;
+	contextMenu?: (file: Entry, event: PointerEvent) => void;
 }) {
 	const saving = Boolean(props.saveLocation);
 	const filter = (file: Entry) => {
-		if (saving) return isDocumentPath(file.path);
+		if (saving) return file.path.toLowerCase().endsWith(props.saveSuffix ?? documentSuffix);
 		return !props.scenesOnly || (isDocumentPath(file.path) && (!project() || projects.documentKind(file.path) === "scene"));
 	};
 	const items = createMemo(() => {
@@ -99,7 +103,7 @@ function ResourceTree(props: {
 	return <TreeView items={items()}
 		label={saving ? "保存目录与文件" : props.scenesOnly ? "场景文件" : "文件浏览器"}
 		expandInitially={props.scenesOnly ? ["./scene", "scene", "Assets/Scenes"] : undefined}
-		expandRequest={props.saveLocation}
+		expandRequest={props.saveLocation ?? props.reveal}
 		emptyBranch={props.scenesOnly ? "无场景文件" : "空文件夹"}
 		selectedKey={props.selected} onSelect={item => {
 			if (!props.scenesOnly || !item.value.directory) props.select(item.value);
@@ -107,8 +111,9 @@ function ResourceTree(props: {
 		onDoubleClick={item => {
 			if (item.value.directory ? saving : isDocumentPath(item.value.path)) props.open?.(item.value);
 		}}
+		onContextMenu={props.contextMenu ? (item, event) => props.contextMenu?.(item.value, event) : undefined}
 		drag={!props.scenesOnly && !saving && project() ? {
-			canDrag: item => Boolean(item.value.asset?.imported),
+			canDrag: item => Boolean(item.value.asset?.imported || item.value.asset?.material),
 			findDrop: (item, event) => item.value.asset && findAssetDrop(item.value.asset, event.clientX, event.clientY),
 			onEnd: clearAssetDrop,
 			allowPreviewOverflow: true,
@@ -119,13 +124,15 @@ function ResourceTree(props: {
 export function SaveDocumentDialog(props: {
 	title: string;
 	initialName: string;
+	initialFolder?: string;
+	suffix?: string;
 	error: string;
 	save: (path: string) => void;
 	close: () => void;
 }) {
 	const root = assetDirectories[0];
 	const entry = assets().find(asset => asset.path === selectedAsset() && asset.path.startsWith(root + "/"));
-	const [folder, setFolder] = createSignal(entry ? (entry.directory ? entry.path : parentPath(entry.path)) : root);
+	const [folder, setFolder] = createSignal(props.initialFolder ?? (entry ? (entry.directory ? entry.path : parentPath(entry.path)) : root));
 	const [selected, setSelected] = createSignal(folder());
 	const [expandRequest, expand] = createSignal({ key: folder() });
 	const [name, setName] = createSignal(props.initialName);
@@ -155,7 +162,8 @@ export function SaveDocumentDialog(props: {
 			return;
 		}
 		setValidationError("");
-		props.save(folder() + "/" + (isDocumentPath(entered) ? entered : entered + documentSuffix));
+		const suffix = props.suffix ?? documentSuffix;
+		props.save(folder() + "/" + (entered.toLowerCase().endsWith(suffix) ? entered : entered + suffix));
 	}
 
 	return (
@@ -171,7 +179,7 @@ export function SaveDocumentDialog(props: {
 							</>
 						)}</For>
 					</div>
-					<ResourceTree selected={selected()} saveLocation={expandRequest()} select={select}
+					<ResourceTree selected={selected()} saveLocation={expandRequest()} saveSuffix={props.suffix} select={select}
 						open={entry => { if (entry.directory) chooseFolder(entry.path); }} />
 					<div class="row save-document-name">
 						<span>文件名</span>
@@ -216,16 +224,46 @@ export function OpenSceneDialog(props: { openScene: (path: string) => void; open
 	);
 }
 
-export function FileTree(props: { openDocument: (path: string) => void }) {
+export function FileTree(props: {
+	openDocument: (path: string) => void;
+	createMaterial: (folder: string) => void;
+	selectMaterial: () => void;
+}) {
 	const [looseFile, setLooseFile] = createSignal<Entry>();
+	const [context, setContext] = createSignal<{ folder: string; x: number; y: number }>();
+	const closeContext = () => setContext(undefined);
 	const open = (entry: Entry) => props.openDocument(entry.path);
+	const reveal = createMemo(() => {
+		const path = selectedAsset();
+		return path ? { key: parentPath(path) || path } : undefined;
+	});
 	return (
 		<>
 			<Show when={assetError()}><span class="editor-error">{assetError()}</span></Show>
-			<Show when={project()} keyed fallback={
+			<Show when={project()?.root} keyed fallback={
 				<ResourceTree selected={looseFile()?.path} select={setLooseFile} open={open} />
 			}>
-				<ResourceTree selected={selectedAsset()} select={entry => selectAsset(entry.path)} open={open} />
+				<ResourceTree selected={selectedAsset()} reveal={reveal()} select={entry => {
+					selectAsset(entry.path);
+					if (entry.asset?.importer === "MaterialImporter") props.selectMaterial();
+				}} open={open} contextMenu={(entry, event) => {
+					const root = assetDirectories[0];
+					if (!entry.directory || (entry.path !== root && !entry.path.startsWith(root + "/"))) return;
+					setContext({ folder: entry.path, x: event.clientX, y: event.clientY });
+				}} />
+				<Show when={context()} keyed>{menu => {
+					const bounds = globalThis.__vibeUI.document.body.getBoundingClientRect();
+					return <MenuOverlay dismiss={closeContext} initialFocus="editor-asset-create-material">
+						<div class="menu-popup" role="menu" aria-label="资源目录"
+							style={{ left: Math.max(0, Math.min(menu.x, bounds.width - 208)) + "px",
+								top: Math.max(0, Math.min(menu.y, bounds.height - 40)) + "px" }}>
+							<button id="editor-asset-create-material" class="menu-item" role="menuitem" onClick={() => {
+								closeContext();
+								props.createMaterial(menu.folder);
+							}}>新建材质…</button>
+						</div>
+					</MenuOverlay>;
+				}}</Show>
 			</Show>
 		</>
 	);

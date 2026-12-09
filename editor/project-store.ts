@@ -1,6 +1,9 @@
 import { AssetDatabase, errorMessage } from "./assets/database";
 import { basename, isRecord, parentPath, readJson, writeJson } from "./assets/files";
-import { deserializeDocument, documentSuffix, isDocumentPath, serializeDocument, type DocumentKind, type MeshAssets } from "./scene-document";
+import { deserializeDocument, documentSuffix, isDocumentPath, serializeDocument, type DocumentKind } from "./scene-document";
+import { SceneReferences, type SceneAssets } from "./scene-references";
+import type { MaterialData } from "./assets/materials";
+import { isGuid } from "./assets/meta";
 
 const projectFile = "vibe.project.json";
 const unmanagedRoot = Filesystem.currentDirectory();
@@ -82,11 +85,11 @@ function requireProject() {
 	return active;
 }
 
-function documentAssets(database: AssetDatabase): MeshAssets {
+function documentAssets(database: AssetDatabase): SceneAssets {
 	return {
 		meshReference(mesh) {
 			const path = mesh.assetPath();
-			if (path.startsWith("builtin:")) return path;
+			if (path.startsWith("builtin:") || isGuid(path)) return path;
 			const guid = database.assetGuid(path);
 			if (!guid) throw new Error("无法索引网格 " + path);
 			return guid;
@@ -94,6 +97,22 @@ function documentAssets(database: AssetDatabase): MeshAssets {
 		loadMesh(reference) {
 			return reference.startsWith("builtin:") ? ResourceCache.load(Mesh, reference) :
 				database.mesh(database.assetPath(reference));
+		},
+		textureReference: path => database.textureReference(path),
+		textureArtifact: guid => database.textureArtifact(guid),
+		loadMaterial(reference) {
+			const entry = database.entry(reference);
+			const label = entry?.path ?? reference;
+			if (!entry?.material) return { error: "无法加载材质 " + label + (entry?.error ? " · " + entry.error : "") };
+			const material = new StandardMaterial();
+			material.baseColor = new Color(...entry.material.color);
+			const texture = entry.material.texture;
+			if (texture) {
+				const image = database.texture(texture);
+				if (!image) return { value: material, error: "材质 " + label + " 缺少贴图 " + (database.assetPath(texture) || texture) };
+				material.setBaseColorTexture(image);
+			}
+			return { value: material };
 		},
 	};
 }
@@ -178,6 +197,15 @@ export const projects = {
 	importedMesh(path: string) {
 		return active?.database.mesh(path);
 	},
+	createMaterial(path: string) {
+		return requireProject().database.createMaterial(path);
+	},
+	saveMaterial(guid: string, data: MaterialData) {
+		requireProject().database.saveMaterial(guid, data);
+	},
+	applySceneReferences(root: Node, resources: SceneReferences) {
+		return resources.apply(root, documentAssets(requireProject().database));
+	},
 	documentKind(path: string): DocumentKind | undefined {
 		if (!isDocumentPath(path)) return;
 		try {
@@ -203,11 +231,13 @@ export const projects = {
 			return undefined;
 		const kind: DocumentKind = isRecord(value) && value.kind === "prefab" ? "prefab" : "scene";
 		if (expectedKind && expectedKind !== kind) throw new Error("文档类型不匹配");
-		const root = deserializeDocument(value, kind, documentAssets(database));
+		const resources = new SceneReferences();
+		const root = deserializeDocument(value, kind, resources);
+		const issues = resources.apply(root, documentAssets(database));
 		if (Filesystem.contentHash(absolute) !== hash) throw new Error("读取时文档已被修改 " + path);
-		return { root, path, hash, kind };
+		return { root, path, hash, kind, resources, issues };
 	},
-	saveDocument(path: string, kind: DocumentKind, root: Node, hash?: string) {
+	saveDocument(path: string, kind: DocumentKind, root: Node, hash?: string, resources?: SceneReferences) {
 		if (!isDocumentPath(path)) throw new Error("文件扩展名应为 " + documentSuffix);
 		const { database } = requireProject();
 		const absolute = database.documentPath(path);
@@ -216,7 +246,7 @@ export const projects = {
 			kindOnDisk !== "missing" || Filesystem.pathKind(absolute + ".meta") !== "missing")
 			throw new Error(hash ? "文档已在磁盘上更改 " + path : "已有同名文件或 .meta " + path);
 
-		const value = serializeDocument(kind, root, documentAssets(database));
+		const value = serializeDocument(kind, root, documentAssets(database), resources);
 		if (!writeJson(absolute, value)) throw new Error("无法保存文档 " + path);
 		if (!hash) {
 			try { database.registerDocument(path); }

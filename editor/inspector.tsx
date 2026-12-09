@@ -4,7 +4,11 @@ import { DetailSection, NumberInput, PropertyRow, VectorProperty, axes, type Axi
 
 import { AssetDropField } from "./ui/asset-drop-field";
 import { basename } from "./assets/files";
+import { assets, updateProject } from "./project";
 import { projects } from "./project-store";
+import { errorMessage } from "./assets/database";
+import type { MaterialData } from "./assets/materials";
+import type { SceneReferences } from "./scene-references";
 
 const degrees = 180 / Math.PI;
 
@@ -80,40 +84,67 @@ function isVector(value: unknown): value is Vector3 {
 	return typeof vector === "object" && vector !== null && axes.every(axis => typeof vector[axis] === "number");
 }
 
-function MeshProperty(props: { drawable: InstancedMeshDrawable; onEdit: () => void }) {
-	const [path, setPath] = createSignal(props.drawable.mesh?.assetPath());
-	const [error, setError] = createSignal("");
-	return <PropertyRow label="mesh">
-		<div class="editor-mesh-reference">
-			<AssetDropField typeLabel="Mesh" value={path() === undefined ? undefined : basename(path() ?? "") || "Mesh"}
-				title={path()} accepts={entry => entry.imported?.kind === "mesh"}
-				onDrop={entry => {
-					const mesh = projects.importedMesh(entry.path);
-					if (!mesh || mesh.skinned()) {
-						setError("无法加载模型：" + basename(entry.path));
-						return;
-					}
-					props.drawable.mesh = mesh;
-					props.onEdit();
-					setPath(mesh.assetPath());
-					setError("");
-				}}
-				onClear={() => {
-					props.drawable.mesh = undefined;
-					props.onEdit();
-					setPath(undefined);
-					setError("");
-				}} />
-			<Show when={error()}><span class="editor-error" role="alert">{error()}</span></Show>
-		</div>
+function referenceLabel(reference: string) {
+	if (reference.startsWith("builtin:")) return reference.slice(8);
+	const entry = assets().find(asset => asset.guid === reference);
+	return entry ? basename(entry.path) : "缺失 · " + reference;
+}
+
+function MeshProperty(props: { reference: () => string | null | undefined; skinned: boolean; set: (reference: string | null) => void }) {
+	const value = () => props.reference();
+	return <PropertyRow label="网格">
+		<AssetDropField typeLabel="Mesh" value={value() ? referenceLabel(value()!) : undefined}
+			title={value() ?? undefined} accepts={entry => !props.skinned && entry.imported?.kind === "mesh"}
+			onDrop={entry => { if (entry.guid) props.set(entry.guid); }}
+			onClear={() => props.set(null)} />
 	</PropertyRow>;
+}
+
+export function MaterialInspector(props: { guid: string; onSaved: () => void }) {
+	const [error, setError] = createSignal("");
+	const entry = () => assets().find(asset => asset.guid === props.guid);
+	const material = () => entry()?.material;
+	function save(value: MaterialData) {
+		try {
+			projects.saveMaterial(props.guid, value);
+			setError("");
+			updateProject();
+			props.onSaved();
+			return true;
+		} catch (error) {
+			setError(errorMessage(error));
+			return false;
+		}
+	}
+	return <DetailSection title={basename(entry()?.path ?? "材质")}>
+		<Show when={entry()?.error}><span class="editor-error" role="alert">{entry()?.error}</span></Show>
+		<Show when={material()}>{data => (
+			<>
+				<For each={["R", "G", "B"]}>{(label, index) => (
+					<PropertyRow label={"基础颜色 " + label}>
+						<NumberInput label={"基础颜色 " + label} read={() => data().color[index()]} write={value => {
+							if (value < 0 || value > 1) return false;
+							const color: MaterialData["color"] = [...data().color];
+							color[index()] = value;
+							return save({ ...data(), color });
+						}} />
+					</PropertyRow>
+				)}</For>
+				<PropertyRow label="基础贴图">
+					<AssetDropField typeLabel="Texture2D" value={data().texture ? referenceLabel(data().texture!) : undefined}
+						title={data().texture ?? undefined} accepts={entry => entry.imported?.kind === "texture"}
+						onDrop={entry => { if (entry.guid) save({ ...data(), texture: entry.guid }); }}
+						onClear={() => save({ ...data(), texture: null })} />
+				</PropertyRow>
+			</>
+		)}</Show>
+		<Show when={error()}><span class="editor-error" role="alert">{error()}</span></Show>
+	</DetailSection>;
 }
 
 function ComponentFields(props: { component: Component; type: string; onEdit: () => void }) {
 	const values = props.component as unknown as Record<string, unknown>;
-	const mesh = props.type === "InstancedMeshDrawable" ? props.component as InstancedMeshDrawable : undefined;
 	const keys = editableFields(props.component).filter(key => {
-		if (mesh && key === "mesh") return true;
 		const value = values[key];
 		return typeof value === "number" || typeof value === "boolean" || typeof value === "string" || isVector(value);
 	});
@@ -121,7 +152,6 @@ function ComponentFields(props: { component: Component; type: string; onEdit: ()
 		<DetailSection title={props.type}>
 			<Show when={keys.length} fallback={<span class="editor-hint">无可编辑属性</span>}>
 				<For each={keys}>{key => {
-					if (mesh && key === "mesh") return <MeshProperty drawable={mesh} onEdit={props.onEdit} />;
 					const initial = values[key];
 					if (isVector(initial)) return <VectorProperty label={key} read={() => values[key] as Vector3}
 						write={value => { values[key] = value; props.onEdit(); return true; }} />;
@@ -163,11 +193,20 @@ export function Inspector(props: {
 	onRename: () => void;
 	onEdit: () => void;
 	onTransform: () => void;
+	resources: SceneReferences;
+	resourceRevision: number;
+	resourceErrors: readonly string[];
+	onResourceEdit: () => void;
 	terrain: (terrain: Terrain) => JSX.Element;
 }) {
 	const components = Array.from({ length: props.node.componentCount() }, (_, i) => ({
 		value: props.node.component(i), type: props.node.componentType(i),
 	}));
+	const material = () => { props.resourceRevision; return props.resources.material(props.node); };
+	const setMaterial = (guid: string | null) => {
+		props.resources.setMaterial(props.node, guid);
+		props.onResourceEdit();
+	};
 	const rename = (value: string) => {
 		if (value === props.node.name()) return;
 		props.node.setName(value);
@@ -180,8 +219,28 @@ export function Inspector(props: {
 					onChange={event => rename(event.currentTarget.value)} onBlur={event => rename(event.currentTarget.value)} />
 			</div>
 			<TransformFields node={props.node} onTransform={props.onTransform} />
-			<For each={components}>{item => item.value && (item.type === "Terrain"
-				? props.terrain(item.value as Terrain) : <ComponentFields component={item.value} type={item.type} onEdit={props.onEdit} />)}</For>
+			<For each={props.resourceErrors}>{error => <span class="editor-error" role="alert">{error}</span>}</For>
+			<For each={components}>{(item, index) => {
+				if (!item.value) return;
+				if (item.type === "Terrain") return props.terrain(item.value as Terrain);
+				if (item.type === "InstancedMeshDrawable" || item.type === "SkinMeshDrawable") return (
+					<DetailSection title={item.type}>
+						<MeshProperty skinned={item.type === "SkinMeshDrawable"}
+							reference={() => { props.resourceRevision; return props.resources.mesh(props.node, index()); }}
+							set={reference => { props.resources.setMesh(props.node, index(), reference); props.onResourceEdit(); }} />
+					</DetailSection>
+				);
+				return <ComponentFields component={item.value} type={item.type} onEdit={props.onEdit} />;
+			}}</For>
+			<Show when={components.some(item => item.type === "InstancedMeshDrawable" || item.type === "SkinMeshDrawable")}>
+				<DetailSection title="材质">
+					<PropertyRow label="材质资源">
+						<AssetDropField typeLabel="Material" value={material() ? referenceLabel(material()!) : undefined}
+							title={material() ?? undefined} accepts={entry => Boolean(entry.material)}
+							onDrop={entry => { if (entry.guid) setMaterial(entry.guid); }} onClear={() => setMaterial(null)} />
+					</PropertyRow>
+				</DetailSection>
+			</Show>
 		</div>
 	);
 }

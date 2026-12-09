@@ -31,7 +31,7 @@ export function findAssetDrop(entry: AssetEntry, x: number, y: number) {
 		if (!target) continue;
 		if (target !== hovered) clearAssetDrop();
 		hovered = target;
-		const accepted = Boolean(entry.imported && target.accepts(entry));
+		const accepted = Boolean((entry.imported || entry.material) && target.accepts(entry));
 		target.feedback(accepted ? "accepted" : "rejected");
 		return accepted ? () => target.drop(entry) : undefined;
 	}

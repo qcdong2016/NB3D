@@ -29,6 +29,7 @@ export function refreshAssets() {
 	const error = projects.refreshAssets();
 	if (error) setAssetError(error);
 	else updateProject();
+	return !error;
 }
 
 const labels = {

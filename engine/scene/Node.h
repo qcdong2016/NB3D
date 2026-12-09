@@ -1,6 +1,7 @@
 #pragma once
 #include "Component.h"
 #include "Ptr.h"
+#include "StandardMaterial.h"
 #include "math_types.hpp"
 #include <cstdint>
 #include <string>
@@ -38,6 +39,10 @@ public:
 	int componentCount() const { return (int)m_components.size(); }
 	VibeFunction()
 	Component* component(int i) const { return i >= 0 && i < componentCount() ? m_components[i].get() : nullptr; }
+	VibeFunction()
+	void setMeshMaterial(StandardMaterial* material = nullptr) { m_meshMaterial = material; }
+	VibeFunction()
+	StandardMaterial* meshMaterial() const { return m_meshMaterial.get(); }
 	VibeFunction()
 	std::string componentProperties(int i) const;
 	VibeFunction()
@@ -96,6 +101,7 @@ private:
 	Scene* m_scene = nullptr;
 	std::vector<SharedPtr<Node>> m_children;
 	std::vector<SharedPtr<Component>> m_components;
+	SharedPtr<StandardMaterial> m_meshMaterial;
 	Matrix m_local;
 	mutable Matrix m_world;
 	mutable bool m_worldOk = false;

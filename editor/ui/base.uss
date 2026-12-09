@@ -316,7 +316,7 @@ input.editor-detail-input.editor-invalid { border-color: #cf736b; }
 .editor-axis-y { color: #a8dea1; background-color: #34533b; }
 .editor-axis-z { color: #98c5ff; background-color: #324b66; }
 
-.asset-drop-field { align-self: stretch; min-width: 0; }
+.asset-drop-field { width: 100%; min-width: 0; flex-shrink: 1; align-self: stretch; }
 .asset-drop-type-row { flex-direction: row; }
 .asset-drop-type-inset { width: 8px; flex-shrink: 0; }
 .asset-drop-type-padding { width: 5px; flex-shrink: 0; }

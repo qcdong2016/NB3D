@@ -33,7 +33,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 		canSaveDocument, canInstantiatePrefab, instantiatePrefab: instantiatePrefabDialog,
 		closeDocument: () => editor.closeDocument(),
 		hasDocument, hasPrefabs, hasProject, openFolderDialog, openImportDialog, openPrefabDialog,
-		openSceneDialog, refreshAssets, returnToProjects: () => editor.returnToProjects(),
+		openSceneDialog, refreshAssets: () => { if (refreshAssets()) editor.refreshReferences(); }, returnToProjects: () => editor.returnToProjects(),
 	});
 	const [editing, setEditing] = createSignal(Boolean(projectPath));
 	return render(() => <div class="screen">

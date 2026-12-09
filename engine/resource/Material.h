@@ -47,19 +47,3 @@ public:
 	VibeProperty()
 	Color color{ 1.f, 1.f, 1.f, 1.f };
 };
-
-VibeClass()
-class StandardMaterial : public Material
-{
-	GENERATED_BODY()
-public:
-	StandardMaterial() : Material() {}
-	VibeProperty()
-	Color baseColor{ 1.f, 1.f, 1.f, 1.f };
-	VibeProperty()
-	SharedPtr<Texture2D> baseColorTexture;
-	VibeProperty()
-	AlphaMode alphaMode = AlphaMode::Opaque;
-	VibeProperty()
-	float alphaCutoff = 0.5f;
-};

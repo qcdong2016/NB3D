@@ -53,6 +53,7 @@ button.viewport-tool {
 button.viewport-tool:hover { background-color: #3c444d; }
 button.viewport-tool.on, button.viewport-tool.on:hover { background-color: #265774; border-color: #568dbc; }
 button.viewport-tool:focus { border-color: #6cb8ee; }
+button.viewport-resource-issues { width: auto; padding: 0 6px; font-size: 11px; }
 .viewport-tool-separator { width: 1px; height: 17px; flex-shrink: 0; background-color: #4b5057; }
 .viewport-tool-status {
 	position: absolute;

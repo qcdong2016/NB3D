@@ -72,7 +72,7 @@ bool InstancedMeshDrawable::canInstance() const
 {
 	const auto* node = getNode();
 	if (!m_instancing || !node || !m_mesh || !m_mesh->vb || !m_mesh->ib ||
-		!hasPass(RenderPassKind::Opaque) || m_opacity < 0.999f || node->getComponent<MeshMaterial>())
+		!hasPass(RenderPassKind::Opaque) || m_opacity < 0.999f || node->meshMaterial())
 		return false;
 	bool found = false;
 	for (const auto& p : m_mesh->primitives)
@@ -98,8 +98,7 @@ uint32_t InstancedMeshDrawable::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURende
 		return 0;
 	ZoneScopedN("Static");
 	PipelineCache* mp = scene->getPipelineCache();
-	MeshMaterial* mm = node->getComponent<MeshMaterial>();
-	StandardMaterial* sm = mm ? mm->material.get() : nullptr;
+	StandardMaterial* sm = node->meshMaterial();
 	if (sm && sm->alphaMode == AlphaMode::Blend)
 	{
 		uint8_t bit = (uint8_t)(1u << (uint8_t)RenderPassKind::Transparent);
@@ -289,8 +288,7 @@ void SkinMeshDrawable::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, 
 	Matrix world = node->worldMatrix();
 	ZoneScopedN("Skin");
 	PipelineCache* mp = scene->getPipelineCache();
-	MeshMaterial* mm = node->getComponent<MeshMaterial>();
-	StandardMaterial* sm = mm ? mm->material.get() : nullptr;
+	StandardMaterial* sm = node->meshMaterial();
 	bool blend = m_blendSet ? m_blend : scene->skinBlend(bucket);
 	if (sm && sm->alphaMode == AlphaMode::Blend)
 	{

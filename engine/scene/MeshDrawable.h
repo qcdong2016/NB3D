@@ -3,12 +3,6 @@
 #include "Node.h"
 #include "MeshDrawable.generated.h"
 
-class MeshMaterial : public Component
-{
-public:
-	SharedPtr<StandardMaterial> material;
-};
-
 // Static meshes participate in per-frame instancing after individual scene culling.
 VibeClass()
 class InstancedMeshDrawable : public Drawable
@@ -16,7 +10,7 @@ class InstancedMeshDrawable : public Drawable
 	GENERATED_BODY()
 public:
 	VibeFunction()
-	virtual void setMesh(Mesh* mesh);
+	virtual void setMesh(Mesh* mesh = nullptr);
 	VibeProperty({ Name: "mesh", Type: "Mesh*", Get: "GetMesh", Set: "setMesh", Optional: true, ScriptOnly: true });
 	Mesh* GetMesh() const { return m_mesh; }
 	void setOpacity(float v) { m_opacity = v; }

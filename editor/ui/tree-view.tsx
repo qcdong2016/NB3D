@@ -17,7 +17,7 @@ interface TreeViewProps<T> {
 	renderIcon: (item: TreeItem<T>, expanded: boolean) => JSX.Element;
 	emptyBranch?: string;
 	expandInitially?: readonly string[];
-	expandRequest?: { key: string };
+	expandRequest?: { key: string; ancestors?: readonly string[] };
 	onContextMenu?: (item: TreeItem<T>, event: PointerEvent) => void;
 	drag?: {
 		canDrag: (item: TreeItem<T>) => boolean;
@@ -99,6 +99,10 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 	createEffect(() => {
 		const request = props.expandRequest;
 		if (!request) return;
+		if (request.ancestors) {
+			request.ancestors.forEach(expand);
+			return;
+		}
 		const parts = request.key.split("/");
 		for (let i = 1; i <= parts.length; i++)
 			expand(parts.slice(0, i).join("/"));

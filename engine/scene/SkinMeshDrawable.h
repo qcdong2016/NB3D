@@ -8,7 +8,7 @@ class SkinMeshDrawable : public Drawable
 	GENERATED_BODY()
 public:
 	VibeFunction()
-	void setMesh(Mesh* mesh);
+	void setMesh(Mesh* mesh = nullptr);
 	VibeFunction()
 	Mesh* mesh() const { return m_mesh.get(); }
 	void setInverseBindposes(InverseBindposes* poses);

@@ -1,7 +1,7 @@
 import { batch, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { AssetDetails } from "./asset-details";
 import { FileTree, OpenSceneDialog, SaveDocumentDialog } from "./file-tree";
-import { Inspector } from "./inspector";
+import { Inspector, MaterialInspector } from "./inspector";
 import { applyTerrainBrush, loadDefaultTerrain, resetTerrainTools, TerrainInspector, terrainBrush, terrainBrushHint } from "./terrain";
 import { drawSelectedGizmos } from "./gizmos";
 import type { Element, PointerEvent } from "./vibe-ui";
@@ -9,19 +9,28 @@ import { mountEditorDock } from "./layout";
 import { FloatingWindow } from "./ui/floating-window";
 import { dismissActiveOverlay, MenuBar, MenuOverlay, type MenuGroup } from "./menu";
 import { TreeView, type TreeDropPlacement, type TreeItem } from "./ui/tree-view";
-import { assets, project, updateProject, ProjectDialog } from "./project";
+import { assets, project, selectAsset, selectedAssetEntry, updateProject, ProjectDialog } from "./project";
 import { projects } from "./project-store";
 import { errorMessage } from "./assets/database";
+import { materialSuffix } from "./assets/materials";
+import { SceneReferences, type ResourceIssue } from "./scene-references";
 import { editorAsset } from "./paths";
 import { componentTypes, documentSuffix, isDocumentPath, type DocumentKind } from "./scene-document";
 export { default as editorStyles } from "./editor.uss?raw";
 
 const viewportId = "editor-viewport";
-type Document = { kind: DocumentKind | "preview"; root: Node; path?: string; hash?: string };
+type Document = { root: Node; path?: string; hash?: string } & (
+	{ kind: "preview" } | { kind: DocumentKind; resources: SceneReferences; issues?: readonly ResourceIssue[] }
+);
 
 const [document, setDocument] = createSignal<Document>();
 const [dirty, setDirty] = createSignal(false);
 const [documentError, setDocumentError] = createSignal("");
+const [resourceIssues, setResourceIssues] = createSignal<readonly ResourceIssue[]>([]);
+const [resourceRevision, setResourceRevision] = createSignal(0);
+const [revealResource, setRevealResource] = createSignal<{ key: string; ancestors: string[] }>();
+const [materialFolder, setMaterialFolder] = createSignal<string>();
+const [materialError, setMaterialError] = createSignal("");
 const [picker, setPicker] = createSignal<"scene" | "prefab" | "instantiate">();
 const [projectDialog, setProjectDialog] = createSignal<"import" | "folder">();
 const [confirmChange, setConfirmChange] = createSignal<{ run: () => void }>();
@@ -134,7 +143,7 @@ class EditorScene {
 		beforeLeaving(() => {
 			const root = new Node();
 			root.setName(kind === "scene" ? "新场景" : "新 Prefab");
-			this.showDocument({ kind, root });
+			this.showDocument({ kind, root, resources: new SceneReferences() });
 			markDirty();
 		});
 	}
@@ -173,7 +182,7 @@ class EditorScene {
 		const current = document();
 		if (!current || current.kind === "preview") return false;
 		try {
-			const saved = projects.saveDocument(path, current.kind, current.root, current.hash);
+			const saved = projects.saveDocument(path, current.kind, current.root, current.hash, current.resources);
 			// The root stays mounted so saving retains selection and inspector focus.
 			current.path = saved.path;
 			current.hash = saved.hash;
@@ -197,11 +206,57 @@ class EditorScene {
 			if (!saved) throw new Error("无法打开 Prefab " + path);
 			const index = parent.childCount();
 			parent.addChild(saved.root);
+			current.resources.absorb(saved.resources);
+			this.refreshReferences();
 			batch(() => { select(sceneItem(saved.root, parent, index)); refreshHierarchy(); });
 			setDocumentError("");
 		} catch (error) {
 			setDocumentError(errorMessage(error));
 		}
+	}
+
+	refreshReferences() {
+		const current = document();
+		if (!current || current.kind === "preview") return;
+		setResourceIssues(projects.applySceneReferences(current.root, current.resources));
+		setResourceRevision(value => value + 1);
+	}
+
+	resourceEdited() {
+		markDirty();
+		this.refreshReferences();
+	}
+
+	createMaterial(path: string) {
+		try {
+			projects.createMaterial(path);
+			batch(() => {
+				updateProject();
+				selectAsset(path);
+				select(undefined);
+				setMaterialFolder(undefined);
+			});
+		} catch (error) {
+			setMaterialError(errorMessage(error));
+		}
+	}
+
+	locateResourceIssue() {
+		const current = document();
+		if (!current) return;
+		const nodes = [...new Map(resourceIssues().map(issue => [issue.node.id(), issue.node])).values()];
+		if (!nodes.length) return;
+		const index = nodes.findIndex(node => node.id() === selection()?.value.id());
+		const target = nodes[(index + 1) % nodes.length];
+		function find(item: SceneTreeItem, ancestors: string[]): boolean {
+			if (item.value.id() === target.id()) {
+				setRevealResource({ key: item.key, ancestors });
+				select(item);
+				return true;
+			}
+			return item.children?.().some(child => find(child as SceneTreeItem, [...ancestors, item.key])) ?? false;
+		}
+		find(sceneItem(current.root), []);
 	}
 
 	closeDocument() {
@@ -234,6 +289,8 @@ class EditorScene {
 			setDirty(false);
 			select(undefined);
 			setDocument(next);
+			setResourceIssues(next && next.kind !== "preview" ? next.issues ?? [] : []);
+			setRevealResource(undefined);
 			this.resetView();
 			if (next && next.kind !== "preview") select(sceneItem(next.root));
 		});
@@ -302,6 +359,7 @@ class EditorScene {
 		if (!parent || !this.canMoveOrDelete(item)) return;
 		const node = item.value;
 		node.removeFromParent();
+		this.refreshReferences();
 		batch(() => {
 			select({ key: nodeKey(parent), value: parent, label: parent.name() });
 			refreshHierarchy();
@@ -433,7 +491,7 @@ export function openFolderDialog() { setProjectDialog("folder"); }
 export { exitRequested };
 export function canCloseEditor() {
 	if (exitRequested()) return true;
-	if (confirmChange() || saveRequest()) return false;
+	if (confirmChange() || saveRequest() || materialFolder()) return false;
 	globalThis.__vibeUI.document.getElementById("editor-menu-file")?.focus();
 	if (!dirty()) return true;
 	dismissActiveOverlay();
@@ -518,7 +576,7 @@ function SceneTree(props: { node: Node }) {
 	return (
 		<>
 		<TreeView items={items()} label="节点树" selectedKey={selection()?.key} onSelect={select}
-			expandRequest={expandRequest()}
+			expandRequest={revealResource() ?? expandRequest()}
 			onContextMenu={editable() ? (item, event) => {
 				select(item);
 				setContext({ item: item as SceneTreeItem, x: event.clientX, y: event.clientY });
@@ -554,6 +612,7 @@ function SceneTree(props: { node: Node }) {
 							<Show when={submenu() === "model"} fallback={<>
 								<button id="editor-node-add" class="menu-item" role="menuitem" onClick={() => {
 										editor.addNode(menu.item.value);
+										setRevealResource(undefined);
 										setExpandRequest({ key: menu.item.key });
 										close();
 									}}>添加子节点</button>
@@ -569,6 +628,7 @@ function SceneTree(props: { node: Node }) {
 									<button class="menu-item" role="menuitem" id={"editor-add-model-" + model.path}
 										onClick={() => {
 											setSceneError(editor.addModel(menu.item.value, model.path, model.label) ? "" : "无法添加" + model.label);
+											setRevealResource(undefined);
 											setExpandRequest({ key: menu.item.key });
 											close();
 										}}>{model.label}</button>
@@ -608,6 +668,10 @@ function ViewportToolbar(props: { showHint: boolean; canEdit: boolean }) {
 			{button("editor-reset-view", "\uF021", "重置视角", () => editor.resetView())}
 			{button("editor-gizmos", "\uF05B", "切换 Gizmos", () => setShowGizmos(!showGizmos()), showGizmos)}
 			<Show when={props.canEdit}>
+				<Show when={resourceIssues().length > 0}>
+					<button id="editor-locate-resource" class="viewport-tool viewport-resource-issues" title="定位缺失资源"
+						aria-label="定位缺失资源" onClick={() => editor.locateResourceIssue()}>缺失 {resourceIssues().length}</button>
+				</Show>
 				<div class="viewport-tool-separator" />
 				<For each={primitiveTools}>{tool => button("editor-add-" + tool.name, tool.icon, tool.label,
 					() => setSceneError(editor.addPrimitive(tool.name) ? "" : "无法" + tool.label))}</For>
@@ -710,6 +774,10 @@ function SceneViewport(props: { canEdit: boolean }) {
 
 export function EditorView(props: { leave: () => void; menus: readonly MenuGroup[] }) {
 	bindEditorLeave(props.leave);
+	const materialGuid = () => {
+		const entry = selectedAssetEntry();
+		return entry?.importer === "MaterialImporter" ? entry.guid : undefined;
+	};
 	const closePicker = () => {
 		setPicker(undefined);
 		globalThis.__vibeUI.document.getElementById("editor-menu-file")?.focus();
@@ -727,22 +795,34 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 					</Show>
 				</FloatingWindow>
 				<FloatingWindow id="editor-inspector" title="检查器" dockOnly>
-					<Show when={editable() && selection()} keyed fallback={<span class="editor-hint">{
-						document()?.kind === "preview" ? "场景预览为只读" : document() ? "选择节点" : emptyHint
-					}</span>}>
-						{item => <Inspector node={item.value} onEdit={markDirty} onRename={() => { markDirty(); bumpNames(value => value + 1); }}
-							onTransform={() => { markDirty(); setTransformRevision(value => value + 1); setBrushPreview(undefined); }}
-							terrain={terrain => <TerrainInspector node={item.value} terrain={terrain}
-								transformRevision={transformRevision()} onEdit={markDirty}
-								focus={() => editor.focusTerrain(item.value, terrain)}
-								initialize={() => editor.initializeTerrain(item.value, terrain)} />} />}
+					<Show when={editable() && selection()} keyed fallback={
+						<Show when={materialGuid()} keyed fallback={<span class="editor-hint">{
+							document()?.kind === "preview" ? "场景预览为只读" : document() ? "选择节点或材质" : emptyHint
+						}</span>}>
+							{guid => <MaterialInspector guid={guid} onSaved={() => editor.refreshReferences()} />}
+						</Show>
+					}>
+						{item => {
+							const current = document();
+							if (!current || current.kind === "preview") return;
+							return <Inspector node={item.value} resources={current.resources} resourceRevision={resourceRevision()}
+								resourceErrors={resourceIssues().filter(issue => issue.node.id() === item.value.id()).map(issue => issue.message)}
+								onResourceEdit={() => editor.resourceEdited()}
+								onEdit={markDirty} onRename={() => { markDirty(); bumpNames(value => value + 1); }}
+								onTransform={() => { markDirty(); setTransformRevision(value => value + 1); setBrushPreview(undefined); }}
+								terrain={terrain => <TerrainInspector node={item.value} terrain={terrain}
+									transformRevision={transformRevision()} onEdit={markDirty}
+									focus={() => editor.focusTerrain(item.value, terrain)}
+									initialize={() => editor.initializeTerrain(item.value, terrain)} />} />;
+						}}
 					</Show>
 				</FloatingWindow>
 				<FloatingWindow id="editor-asset-details" title="资源详情" dockOnly>
 					<AssetDetails />
 				</FloatingWindow>
 				<FloatingWindow id="editor-files" title="文件浏览器" dockOnly>
-					<FileTree openDocument={path => editor.openDocument(path)} />
+					<FileTree openDocument={path => editor.openDocument(path)} selectMaterial={() => select(undefined)}
+						createMaterial={folder => { setMaterialError(""); setMaterialFolder(folder); }} />
 				</FloatingWindow>
 				<FloatingWindow id="editor-scene" title="视口" dockOnly>
 					<Show when={document()} keyed fallback={<div class="viewport-empty">
@@ -799,6 +879,10 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 							</div>
 						</div>
 					</MenuOverlay>
+				)}</Show>
+				<Show when={materialFolder()} keyed>{folder => (
+					<SaveDocumentDialog title="新建材质" initialName={"新材质" + materialSuffix} initialFolder={folder} suffix={materialSuffix}
+						error={materialError()} save={path => editor.createMaterial(path)} close={() => setMaterialFolder(undefined)} />
 				)}</Show>
 				<Show when={saveRequest()} keyed>{request => {
 					const name = document()?.root.name().replace(/[\\/:\x00-\x1f]/g, "_").replace(/^\.+/, "").trim() || request.kind;

@@ -1,4 +1,6 @@
 import { isRecord } from "./assets/files";
+import { SceneReferences, currentMesh, meshDrawable, type SceneAssets } from "./scene-references";
+import { isGuid } from "./assets/meta";
 
 export type DocumentKind = "scene" | "prefab";
 export const documentSuffix = ".prefab";
@@ -18,17 +20,12 @@ export function componentTypes() {
 		DirectionalLight, PointLight, SpotLight, Terrain, DebugRenderer } satisfies Record<string, new () => Component>;
 }
 
-export interface MeshAssets {
-	meshReference(mesh: Mesh): string;
-	loadMesh(reference: string): Mesh | undefined;
-}
-
 function children(node: Node) {
 	return Array.from({ length: node.childCount() }, (_, i) => node.child(i))
 		.filter((child): child is Node => Boolean(child?.editorVisible()));
 }
 
-export function serializeDocument(kind: DocumentKind, root: Node, assets: MeshAssets) {
+export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneAssets, resources = new SceneReferences()) {
 	const ids = new Map<number, number>();
 	function collect(node: Node) {
 		ids.set(node.id(), ids.size);
@@ -36,7 +33,12 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: MeshAs
 	}
 	collect(root);
 	const reference = (node: Node | undefined) => node ? ids.get(node.id()) ?? null : null;
-	const mesh = (value: Mesh | undefined) => value ? assets.meshReference(value) : null;
+	const mesh = (node: Node, index: number) => {
+		const value = resources.mesh(node, index);
+		if (!value || value.startsWith("builtin:") || isGuid(value)) return value ?? null;
+		const loaded = currentMesh(meshDrawable(node, index));
+		return loaded ? assets.meshReference(loaded) : value;
+	};
 
 	function serializeComponent(node: Node, index: number) {
 		const type = node.componentType(index);
@@ -45,11 +47,11 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: MeshAs
 		let state: unknown;
 		switch (type) {
 		case "InstancedMeshDrawable":
-			state = { mesh: mesh((component as InstancedMeshDrawable).mesh) };
+			state = { mesh: mesh(node, index) };
 			break;
 		case "SkinMeshDrawable": {
 			const skin = component as SkinMeshDrawable;
-			state = { mesh: mesh(skin.mesh()), joints: Array.from({ length: skin.jointCount() }, (_, i) => reference(skin.joint(i))) };
+			state = { mesh: mesh(node, index), joints: Array.from({ length: skin.jointCount() }, (_, i) => reference(skin.joint(i))) };
 			break;
 		}
 		case "AnimationPlayer": {
@@ -69,7 +71,10 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: MeshAs
 				heights: tile.heights(), weights: tile.weights(), densities: tile.grassDensities(),
 				layers: Array.from({ length: 4 }, (_, i) => {
 					const layer = tile.layer(i);
-					return layer ? { tint: colorValues(layer.tint()), texture: layer.texture(), repeat: layer.repeat() } : null;
+					if (!layer) return null;
+					const path = layer.texture();
+					const textureGuid = resources.terrainTexture(node, i) ?? (path ? assets.textureReference(path) : undefined);
+					return { tint: colorValues(layer.tint()), texture: textureGuid ? "" : path, textureGuid, repeat: layer.repeat() };
 				}),
 				grass: grass ? { tint: colorValues(grass.tint()), parameters: grass.parameters() } : null,
 				neighbors: Array.from({ length: tile.neighborCount() }, (_, i) => reference(tile.neighborNode(i)))
@@ -85,6 +90,7 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: MeshAs
 		const local = node.local();
 		return {
 			id: ids.get(node.id())!, name: node.name(), local: matrixFields.map(field => local[field]),
+			material: resources.material(node) ?? undefined,
 			components: Array.from({ length: node.componentCount() }, (_, i) => serializeComponent(node, i)),
 			children: children(node).map(serializeNode),
 		};
@@ -96,6 +102,7 @@ interface SavedNode {
 	id: number;
 	name: string;
 	local: number[];
+	material?: string;
 	components: { type: string; properties: unknown; state: unknown }[];
 	children: SavedNode[];
 }
@@ -135,7 +142,7 @@ function color(value: unknown) {
 	return new Color(r, g, b, a);
 }
 
-export function deserializeDocument(value: unknown, kind: DocumentKind, assets: MeshAssets) {
+export function deserializeDocument(value: unknown, kind: DocumentKind, resources = new SceneReferences()) {
 	const data = record(value, "文档");
 	expect(data.version === 1, "不支持的文档版本");
 	expect(data.kind === kind, "文档类型不匹配");
@@ -152,15 +159,7 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, assets: 
 		return node;
 	}
 
-	function loadMesh(value: unknown, skinned: boolean) {
-		if (value === null) return undefined;
-		const key = string(value);
-		const mesh = assets.loadMesh(key);
-		expect(mesh && mesh.skinned() === skinned, "无法加载网格 " + key);
-		return mesh;
-	}
-
-	function restoreTerrain(id: number, tile: Terrain, value: unknown) {
+	function restoreTerrain(id: number, node: Node, tile: Terrain, value: unknown) {
 		const state = record(value, "地形数据");
 		const [x, z] = list(state.cells, 2).map(n => integer(n, 1, 1024));
 		const [levels, distance] = list(state.lod, 2);
@@ -172,11 +171,16 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, assets: 
 		list(state.layers, 4).forEach((value, index) => {
 			if (value === null) return;
 			const data = record(value, "地形层");
+			if (data.textureGuid !== undefined) {
+				expect(isGuid(data.textureGuid), "地形贴图 GUID 无效");
+				resources.setTerrainTexture(node, index, data.textureGuid);
+			}
 			const key = JSON.stringify(data);
 			let layer = layers.get(key);
 			if (!layer) {
 				layer = new TerrainLayer();
-				expect(layer.configure(color(data.tint), string(data.texture), number(data.repeat)), "地形层配置无效");
+				const path = data.textureGuid ? "" : string(data.texture);
+				expect(layer.configure(color(data.tint), path, number(data.repeat)), "地形层配置无效");
 				layers.set(key, layer);
 			}
 			expect(tile.setLayer(index, layer), "无法设置地形层");
@@ -214,15 +218,14 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, assets: 
 		expect(component && node.setComponentProperties(index, JSON.stringify(record(data.properties, "组件属性"))), "组件属性无效");
 		switch (type) {
 		case "InstancedMeshDrawable": {
-			const mesh = loadMesh(record(data.state, "网格数据").mesh, false);
-			if (mesh) (component as InstancedMeshDrawable).setMesh(mesh);
+			const mesh = record(data.state, "网格数据").mesh;
+			resources.setMesh(node, index, mesh === null ? null : string(mesh));
 			break;
 		}
 		case "SkinMeshDrawable": {
 			const skin = component as SkinMeshDrawable;
 			const state = record(data.state, "骨骼网格数据");
-			const mesh = loadMesh(state.mesh, true);
-			if (mesh) skin.setMesh(mesh);
+			resources.setMesh(node, index, state.mesh === null ? null : string(state.mesh));
 			resolveReferences.push(() => list(state.joints).forEach((ref, i) => skin.setJoint(i, ref === null ? undefined : findNode(ref))));
 			break;
 		}
@@ -245,7 +248,7 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, assets: 
 			expect(!terrains.has(id), "一个节点只能有一个地形组件");
 			const tile = component as Terrain;
 			terrains.set(id, tile);
-			if (data.state !== undefined) restoreTerrain(id, tile, data.state);
+			if (data.state !== undefined) restoreTerrain(id, node, tile, data.state);
 			break;
 		}
 		}
@@ -258,6 +261,10 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, assets: 
 		const node = new Node();
 		nodes.set(id, node);
 		node.setName(string(data.name));
+		if (data.material !== undefined) {
+			expect(isGuid(data.material), "材质 GUID 无效");
+			resources.setMaterial(node, data.material);
+		}
 		const matrix = Matrix.identity();
 		list(data.local, matrixFields.length).forEach((v, i) => { matrix[matrixFields[i]] = number(v); });
 		node.setLocal(matrix);
