@@ -35,7 +35,7 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 	const reference = (node: Node | undefined) => node ? ids.get(node.id()) ?? null : null;
 	const mesh = (node: Node, index: number) => {
 		const value = resources.mesh(node, index);
-		if (!value || value.startsWith("builtin:") || isGuid(value)) return value ?? null;
+		if (!value || isGuid(value)) return value ?? null;
 		const loaded = currentMesh(meshDrawable(node, index));
 		return loaded ? assets.meshReference(loaded) : value;
 	};
@@ -223,8 +223,7 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 		const mesh = state.mesh === null ? null : string(state.mesh);
 		resources.setMesh(node, index, mesh);
 		if (legacy) {
-			const fallback = legacyMaterial ?? (mesh === "builtin:plane" ? twoSidedMaterial : undefined);
-			resources.setMaterialSlots(node, index, [], fallback);
+			resources.setMaterialSlots(node, index, [], legacyMaterial);
 			return;
 		}
 		const slots = list(state.materials).map(value => value === null ? null : materialReference(value));

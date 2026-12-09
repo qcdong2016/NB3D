@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
-#include <cmath>
 #include <cstring>
 #include <utility>
 
@@ -52,105 +51,13 @@ bool MeshVertexBufferLayout::write(const VertexBind* desc, uint32_t n, SDL_GPUVe
 	return true;
 }
 
-namespace {
-
-struct PrimitiveGeometry
-{
-	MeshBuilder builder;
-	std::vector<Vector3> points, normals, colors;
-	std::vector<Vector2> uv;
-
-	void vertex(const Vector3& point, const Vector3& normal, const Vector2& texcoord)
-	{
-		points.push_back(point);
-		normals.push_back(normal);
-		uv.push_back(texcoord);
-		colors.emplace_back(1.f, 1.f, 1.f);
-	}
-
-	void quad(const Vector3& normal, const Vector3& u, const Vector3& v)
-	{
-		const uint32_t first = (uint32_t)points.size();
-		for (const Vector2& corner : {Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)})
-			vertex(Vector3(
-				normal.x * 0.5f + (corner.x - 0.5f) * u.x + (corner.y - 0.5f) * v.x,
-				normal.y * 0.5f + (corner.x - 0.5f) * u.y + (corner.y - 0.5f) * v.y,
-				normal.z * 0.5f + (corner.x - 0.5f) * u.z + (corner.y - 0.5f) * v.z), normal, corner);
-		builder.indices.insert(builder.indices.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
-	}
-
-	void sphere()
-	{
-		constexpr uint32_t rings = 16, sectors = 24, stride = sectors + 1;
-		constexpr float pi = 3.14159265359f;
-		for (uint32_t ring = 0; ring <= rings; ++ring)
-		{
-			const float v = float(ring) / rings;
-			const float radius = std::sin(v * pi);
-			for (uint32_t sector = 0; sector <= sectors; ++sector)
-			{
-				const float u = float(sector) / sectors;
-				const float angle = u * 2.f * pi;
-				const Vector3 n(radius * std::cos(angle), std::cos(v * pi), radius * std::sin(angle));
-				vertex(Vector3(n.x * 0.5f, n.y * 0.5f, n.z * 0.5f), n, Vector2(u, v));
-				if (ring == rings || sector == sectors) continue;
-				const uint32_t i = ring * stride + sector;
-				if (ring != 0) builder.indices.insert(builder.indices.end(), {i, i + 1, i + stride});
-				if (ring + 1 != rings) builder.indices.insert(builder.indices.end(), {i + 1, i + stride + 1, i + stride});
-			}
-		}
-	}
-};
-
-SharedPtr<Mesh> loadPrimitive(SDL_GPUDevice* device, const std::string& name)
-{
-	if (!device) return nullptr;
-	PrimitiveGeometry geometry;
-	if (name == "cube")
-	{
-		geometry.quad({1, 0, 0}, {0, 0, -1}, {0, 1, 0});
-		geometry.quad({-1, 0, 0}, {0, 0, 1}, {0, 1, 0});
-		geometry.quad({0, 1, 0}, {1, 0, 0}, {0, 0, -1});
-		geometry.quad({0, -1, 0}, {1, 0, 0}, {0, 0, 1});
-		geometry.quad({0, 0, 1}, {1, 0, 0}, {0, 1, 0});
-		geometry.quad({0, 0, -1}, {-1, 0, 0}, {0, 1, 0});
-	}
-	else if (name == "plane")
-	{
-		geometry.quad({0, 1, 0}, {1, 0, 0}, {0, 0, -1});
-		for (auto& point : geometry.points) point.y = 0.f;
-	}
-	else if (name == "sphere")
-		geometry.sphere();
-	else
-		return nullptr;
-
-	auto& builder = geometry.builder;
-	const auto count = (uint32_t)geometry.points.size();
-	builder.insertAttribute(VertexAttr::Position, geometry.points.data(), count);
-	builder.insertAttribute(VertexAttr::Normal, geometry.normals.data(), count);
-	builder.insertAttribute(VertexAttr::Uv0, geometry.uv.data(), count);
-	builder.insertAttribute(VertexAttr::Color, geometry.colors.data(), count);
-	builder.subMeshes.push_back({0, (uint32_t)builder.indices.size()});
-	auto mesh = builder.build(device);
-	if (mesh)
-		mesh->setBounds(AABB::from(Vector3(-0.5f, name == "plane" ? 0.f : -0.5f, -0.5f),
-			Vector3(0.5f, name == "plane" ? 0.f : 0.5f, 0.5f)));
-	return mesh;
-}
-
-
-}
-
 bool Mesh::load(const std::string& path)
 {
-	auto* device = ResourceCache::get().device();
 	auto extension = std::filesystem::path(path).extension().string();
 	std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return std::tolower(c); });
-	SharedPtr<Mesh> made;
-	if (path.starts_with("builtin:")) made = loadPrimitive(device, path.substr(8));
-	else if (extension == ".obj") made = ObjMesh::loadSource(device, path);
-	else if (extension == ".vmesh") made = ObjMesh::loadArtifact(device, path);
+	if (extension != ".vmesh")
+		return false;
+	auto made = ObjMesh::loadArtifact(ResourceCache::get().device(), path);
 	if (!made)
 		return false;
 	subMeshes = std::move(made->subMeshes);

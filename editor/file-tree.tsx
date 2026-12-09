@@ -200,7 +200,7 @@ export function SaveDocumentDialog(props: {
 	);
 }
 
-export function OpenSceneDialog(props: { openScene: (path: string) => void; openSample: () => void; close: () => void }) {
+export function OpenSceneDialog(props: { openScene: (path: string) => void; close: () => void }) {
 	const [file, setFile] = createSignal<Entry>();
 	return (
 		<MenuOverlay dismiss={props.close} modal initialFocus="editor-open-scene-cancel">
@@ -215,7 +215,6 @@ export function OpenSceneDialog(props: { openScene: (path: string) => void; open
 							if (!entry) return;
 							props.openScene(entry.path);
 						}}>打开</button>
-						<button onClick={props.openSample}>预览示例</button>
 						<button id="editor-open-scene-cancel" onClick={props.close}>取消</button>
 					</div>
 				</div>

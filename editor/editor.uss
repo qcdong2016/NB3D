@@ -37,7 +37,7 @@
 	overflow-x: auto;
 	scrollbar-width: none;
 }
-button.viewport-tool {
+button.viewport-tool:disabled {
 	width: 26px;
 	height: 26px;
 	flex-shrink: 0;
@@ -47,15 +47,11 @@ button.viewport-tool {
 	border-radius: 3px;
 	border-color: #00000000;
 	background-color: #00000000;
+	color: #a9b0ba;
 	font-family: icons;
 	font-size: 13px;
 }
-button.viewport-tool:hover { background-color: #3c444d; }
-button.viewport-tool.on, button.viewport-tool.on:hover { background-color: #265774; border-color: #568dbc; }
-button.viewport-tool:focus { border-color: #6cb8ee; }
-button.viewport-resource-issues { width: auto; padding: 0 6px; font-size: 11px; }
-.viewport-tool-separator { width: 1px; height: 17px; flex-shrink: 0; background-color: #4b5057; }
-.viewport-tool-status {
+.viewport-status {
 	position: absolute;
 	left: 8px;
 	top: 47px;

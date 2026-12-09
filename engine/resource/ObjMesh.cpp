@@ -209,13 +209,6 @@ std::vector<double> ObjMesh::import(const std::string& source, const std::string
 	return {double(count), double(count / 3), double(slots)};
 }
 
-SharedPtr<Mesh> ObjMesh::loadSource(SDL_GPUDevice* device, const std::string& path)
-{
-	if (!device) return nullptr;
-	try { return upload(device, parse(path)); }
-	catch (const std::runtime_error&) { return nullptr; }
-}
-
 SharedPtr<Mesh> ObjMesh::loadArtifact(SDL_GPUDevice* device, const std::string& path)
 {
 	if (!device) return nullptr;

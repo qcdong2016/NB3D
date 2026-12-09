@@ -27,8 +27,6 @@ public:
 	VibeFunction()
 	Node* sceneRoot();
 	VibeFunction()
-	Node* loadScene(std::string path);
-	VibeFunction()
 	void setSceneViewport(std::string elementId);
 	VibeFunction()
 	void setSceneCamera(Camera* camera);
@@ -44,7 +42,6 @@ private:
 	App();
 	~App();
 
-	SDL_GPUDevice* device_ = nullptr;
 	SharedPtr<Scene> scene_;
 	SharedPtr<Camera> camera_;
 	std::string viewport_;

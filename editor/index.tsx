@@ -13,22 +13,25 @@ import { assets, project, selectAsset, selectedAssetEntry, updateProject, Projec
 import { projects } from "./project-store";
 import { errorMessage } from "./assets/database";
 import { materialSuffix } from "./assets/materials";
-import { SceneReferences, twoSidedMaterial, type ResourceIssue } from "./scene-references";
-import { editorAsset } from "./paths";
+import { SceneReferences, type ResourceIssue } from "./scene-references";
 import { componentTypes, documentSuffix, isDocumentPath, type DocumentKind } from "./scene-document";
 export { default as editorStyles } from "./editor.uss?raw";
 
 const viewportId = "editor-viewport";
-type Document = { root: Node; path?: string; hash?: string } & (
-	{ kind: "preview" } | { kind: DocumentKind; resources: SceneReferences; issues?: readonly ResourceIssue[] }
-);
+type Document = {
+	root: Node;
+	path?: string;
+	hash?: string;
+	kind: DocumentKind;
+	resources: SceneReferences;
+	issues?: readonly ResourceIssue[];
+};
 
 const [document, setDocument] = createSignal<Document>();
 const [dirty, setDirty] = createSignal(false);
 const [documentError, setDocumentError] = createSignal("");
 const [resourceIssues, setResourceIssues] = createSignal<readonly ResourceIssue[]>([]);
 const [resourceRevision, setResourceRevision] = createSignal(0);
-const [revealResource, setRevealResource] = createSignal<{ key: string; ancestors: string[] }>();
 const [materialFolder, setMaterialFolder] = createSignal<string>();
 const [materialError, setMaterialError] = createSignal("");
 const [picker, setPicker] = createSignal<"scene" | "prefab" | "instantiate">();
@@ -37,7 +40,7 @@ const [confirmChange, setConfirmChange] = createSignal<{ run: () => void }>();
 const [saveRequest, setSaveRequest] = createSignal<{ kind: DocumentKind; afterSave?: () => void }>();
 const [exitRequested, setExitRequested] = createSignal(false);
 let leaveEditor = () => {};
-const editable = () => document() !== undefined && document()?.kind !== "preview";
+const editable = () => document() !== undefined;
 const emptyHint = "打开或新建场景或 Prefab";
 const markDirty = () => { if (editable()) setDirty(true); };
 
@@ -47,7 +50,6 @@ function beforeLeaving(run: () => void) {
 }
 const [selection, select] = createSignal<TreeItem<Node>>();
 const [sceneError, setSceneError] = createSignal("");
-const [showGizmos, setShowGizmos] = createSignal(true);
 const [hierarchyRevision, setHierarchyRevision] = createSignal(0);
 const [transformRevision, setTransformRevision] = createSignal(0);
 const [brushPreview, setBrushPreview] = createSignal<{ terrain: Terrain; point: Vector3 }>();
@@ -119,17 +121,15 @@ class EditorScene {
 		const node = selection()?.value;
 		const preview = brushPreview();
 		const brushPoint = terrainBrush.mode() !== "view" && preview?.terrain === selectedTerrain() ? preview?.point : undefined;
-		if (!(width > 0 && height > 0) || !node || !this.cameraNode || !this.lens || (!showGizmos() && !brushPoint)) return;
+		if (!(width > 0 && height > 0) || !node || !this.cameraNode || !this.lens) return;
 		const gizmos = this.gizmos;
 		if (!gizmos) return;
 
-		if (showGizmos()) {
-			const world = node.worldMatrix(), eye = this.cameraNode.worldMatrix();
-			const depth = (world._41 - eye._41) * eye._31 + (world._42 - eye._42) * eye._32 +
-				(world._43 - eye._43) * eye._33;
-			const size = Math.max(depth, this.lens.nearClip) * Math.tan(this.lens.fov / 2) * 0.16;
-			drawSelectedGizmos(gizmos, { node, aspect: width / height, handleSize: Number.isFinite(size) && size > 0 ? size : 1 });
-		}
+		const world = node.worldMatrix(), eye = this.cameraNode.worldMatrix();
+		const depth = (world._41 - eye._41) * eye._31 + (world._42 - eye._42) * eye._32 +
+			(world._43 - eye._43) * eye._33;
+		const size = Math.max(depth, this.lens.nearClip) * Math.tan(this.lens.fov / 2) * 0.16;
+		drawSelectedGizmos(gizmos, { node, aspect: width / height, handleSize: Number.isFinite(size) && size > 0 ? size : 1 });
 		if (brushPoint) {
 			gizmos.matrix = Matrix.identity();
 			gizmos.depthTest = false;
@@ -148,19 +148,12 @@ class EditorScene {
 		});
 	}
 
-	openDocument(path: string, kind?: DocumentKind, bundled = false) {
+	openDocument(path: string, kind?: DocumentKind) {
 		if (!isDocumentPath(path)) return;
 		if (document()?.path === path) return;
 		beforeLeaving(() => {
 			try {
-				const saved = !bundled && hasProject() ? projects.readDocument(path, kind) : undefined;
-				if (saved) {
-					this.showDocument(saved);
-				} else {
-					const root = app.loadScene(path);
-					if (!root) throw new Error("无法预览场景 " + path);
-					this.showDocument({ kind: "preview", root, path });
-				}
+				this.showDocument(projects.readDocument(path, kind));
 			} catch (error) {
 				setDocumentError(errorMessage(error));
 			}
@@ -169,7 +162,7 @@ class EditorScene {
 
 	save(afterSave?: () => void) {
 		const current = document();
-		if (!current || current.kind === "preview") return;
+		if (!current) return;
 		if (current.path) {
 			if (this.saveTo(current.path)) afterSave?.();
 		} else {
@@ -180,7 +173,7 @@ class EditorScene {
 
 	saveTo(path: string) {
 		const current = document();
-		if (!current || current.kind === "preview") return false;
+		if (!current) return false;
 		try {
 			const saved = projects.saveDocument(path, current.kind, current.root, current.hash, current.resources);
 			// The root stays mounted so saving retains selection and inspector focus.
@@ -203,7 +196,6 @@ class EditorScene {
 		if (!this.canEdit(parent)) return;
 		try {
 			const saved = projects.readDocument(path, "prefab");
-			if (!saved) throw new Error("无法打开 Prefab " + path);
 			const index = parent.childCount();
 			parent.addChild(saved.root);
 			current.resources.absorb(saved.resources);
@@ -217,7 +209,7 @@ class EditorScene {
 
 	refreshReferences() {
 		const current = document();
-		if (!current || current.kind === "preview") return;
+		if (!current) return;
 		setResourceIssues(projects.applySceneReferences(current.root, current.resources));
 		setResourceRevision(value => value + 1);
 	}
@@ -239,24 +231,6 @@ class EditorScene {
 		} catch (error) {
 			setMaterialError(errorMessage(error));
 		}
-	}
-
-	locateResourceIssue() {
-		const current = document();
-		if (!current) return;
-		const nodes = [...new Map(resourceIssues().map(issue => [issue.node.id(), issue.node])).values()];
-		if (!nodes.length) return;
-		const index = nodes.findIndex(node => node.id() === selection()?.value.id());
-		const target = nodes[(index + 1) % nodes.length];
-		function find(item: SceneTreeItem, ancestors: string[]): boolean {
-			if (item.value.id() === target.id()) {
-				setRevealResource({ key: item.key, ancestors });
-				select(item);
-				return true;
-			}
-			return item.children?.().some(child => find(child as SceneTreeItem, [...ancestors, item.key])) ?? false;
-		}
-		find(sceneItem(current.root), []);
 	}
 
 	closeDocument() {
@@ -289,10 +263,9 @@ class EditorScene {
 			setDirty(false);
 			select(undefined);
 			setDocument(next);
-			setResourceIssues(next && next.kind !== "preview" ? next.issues ?? [] : []);
-			setRevealResource(undefined);
+			setResourceIssues(next?.issues ?? []);
 			this.resetView();
-			if (next && next.kind !== "preview") select(sceneItem(next.root));
+			if (next) select(sceneItem(next.root));
 		});
 	}
 
@@ -373,30 +346,6 @@ class EditorScene {
 		return true;
 	}
 
-	addPrimitive(name: string) {
-		const current = document();
-		if (!current || current.kind === "preview") return false;
-		const mesh = ResourceCache.load(Mesh, "builtin:" + name);
-		if (!mesh) return false;
-		const node = new Node();
-		node.setName(name);
-		const worldPosition = new Vector3(this.center.x, this.center.y + (name === "plane" ? 0 : 0.5), this.center.z);
-		const position = current.root.worldMatrix().inverse().transformPoint(worldPosition);
-		node.setLocal(Matrix.translate(position));
-		const drawable = new InstancedMeshDrawable();
-		drawable.setMesh(mesh);
-		node.addComponent(drawable);
-		const parent = current.root;
-		const index = parent.childCount();
-		parent.addChild(node);
-		if (name === "plane") {
-			current.resources.setMaterial(node, 0, 0, twoSidedMaterial);
-			this.refreshReferences();
-		}
-		batch(() => { select(sceneItem(node, parent, index)); refreshHierarchy(); });
-		return true;
-	}
-
 	addModel(parent: Node, path: string, name: string) {
 		if (!this.canEdit(parent)) return false;
 		const mesh = projects.importedMesh(path);
@@ -427,11 +376,6 @@ class EditorScene {
 	}
 
 	resetView() {
-		const node = selection()?.value, terrain = selectedTerrain();
-		if (node && terrain?.patchCount()) {
-			this.focusTerrain(node, terrain);
-			return;
-		}
 		const current = document();
 		const authored = current && current.kind !== "prefab" ? findCamera(current.root) : undefined;
 		if (this.lens) {
@@ -580,7 +524,7 @@ function SceneTree(props: { node: Node }) {
 	return (
 		<>
 		<TreeView items={items()} label="节点树" selectedKey={selection()?.key} onSelect={select}
-			expandRequest={revealResource() ?? expandRequest()}
+			expandRequest={expandRequest()}
 			onContextMenu={editable() ? (item, event) => {
 				select(item);
 				setContext({ item: item as SceneTreeItem, x: event.clientX, y: event.clientY });
@@ -616,7 +560,6 @@ function SceneTree(props: { node: Node }) {
 							<Show when={submenu() === "model"} fallback={<>
 								<button id="editor-node-add" class="menu-item" role="menuitem" onClick={() => {
 										editor.addNode(menu.item.value);
-										setRevealResource(undefined);
 										setExpandRequest({ key: menu.item.key });
 										close();
 									}}>添加子节点</button>
@@ -632,7 +575,6 @@ function SceneTree(props: { node: Node }) {
 									<button class="menu-item" role="menuitem" id={"editor-add-model-" + model.path}
 										onClick={() => {
 											setSceneError(editor.addModel(menu.item.value, model.path, model.label) ? "" : "无法添加" + model.label);
-											setRevealResource(undefined);
 											setExpandRequest({ key: menu.item.key });
 											close();
 										}}>{model.label}</button>
@@ -653,47 +595,33 @@ function SceneTree(props: { node: Node }) {
 	);
 }
 
-const primitiveTools = [
-	{ name: "cube", icon: "\uF1B2", label: "添加立方体" },
-	{ name: "sphere", icon: "\uF111", label: "添加球体" },
-	{ name: "plane", icon: "\uF45C", label: "添加平面" },
+const transformTools = [
+	{ icon: "\uF256", label: "视图平移" },
+	{ icon: "\uF0B2", label: "移动" },
+	{ icon: "\uF01E", label: "旋转" },
+	{ icon: "\uF424", label: "缩放" },
+	{ icon: "\uF065", label: "矩形变换" },
+	{ icon: "\uF047", label: "组合变换" },
 ];
 
-function ViewportToolbar(props: { showHint: boolean; canEdit: boolean }) {
-	const [hovered, setHovered] = createSignal("");
-	const button = (id: string, glyph: string, label: string, run: () => void, pressed?: () => boolean) => (
-		<button id={id} class={pressed?.() ? "viewport-tool on" : "viewport-tool"} aria-label={label}
-			aria-pressed={pressed ? (pressed() ? "true" : "false") : undefined} title={label}
-			onMouseEnter={() => setHovered(label)} onMouseLeave={() => setHovered("")} onClick={run}>{glyph}</button>
-	);
-	const status = () => documentError() || sceneError() || hovered() || (props.showHint ? terrainBrushHint : "");
-	return <>
+function ViewportToolbar() {
+	return (
 		<div class="viewport-toolbar" role="toolbar" aria-label="视口工具栏">
-			{button("editor-reset-view", "\uF021", "重置视角", () => editor.resetView())}
-			{button("editor-gizmos", "\uF05B", "切换 Gizmos", () => setShowGizmos(!showGizmos()), showGizmos)}
-			<Show when={props.canEdit}>
-				<Show when={resourceIssues().length > 0}>
-					<button id="editor-locate-resource" class="viewport-tool viewport-resource-issues" title="定位缺失资源"
-						aria-label="定位缺失资源" onClick={() => editor.locateResourceIssue()}>缺失 {resourceIssues().length}</button>
-				</Show>
-				<div class="viewport-tool-separator" />
-				<For each={primitiveTools}>{tool => button("editor-add-" + tool.name, tool.icon, tool.label,
-					() => setSceneError(editor.addPrimitive(tool.name) ? "" : "无法" + tool.label))}</For>
-			</Show>
+			<For each={transformTools}>{tool => (
+				<button class="viewport-tool" disabled title={tool.label}
+					aria-label={tool.label}>{tool.icon}</button>
+			)}</For>
 		</div>
-		<Show when={status()}>
-			<div class="viewport-tool-status"><span class={documentError() || sceneError() ? "editor-error" : ""}>{status()}</span></div>
-		</Show>
-	</>;
+	);
 }
 
-function SceneViewport(props: { canEdit: boolean }) {
+function SceneViewport() {
 	let viewport!: Element;
 	let drag: { id: number; x: number; y: number; terrain?: Terrain; last?: Vector3 } | undefined;
 	const brushTerrain = () => {
 		transformRevision();
 		const terrain = selectedTerrain();
-		return props.canEdit && terrainBrush.mode() !== "view" && terrain?.brushEditable() ? terrain : undefined;
+		return terrainBrush.mode() !== "view" && terrain?.brushEditable() ? terrain : undefined;
 	};
 	const endDrag = () => {
 		if (drag) viewport.releasePointerCapture(drag.id);
@@ -771,7 +699,12 @@ function SceneViewport(props: { canEdit: boolean }) {
 				onPointerUp={(event: PointerEvent) => { if (event.button === 0) endDrag(); }}
 				onPointerCancel={() => { endDrag(); setBrushPreview(undefined); }}
 				onWheel={event => { setBrushPreview(undefined); editor.zoom(event.deltaY); event.preventDefault(); }} />
-			<ViewportToolbar showHint={Boolean(brushTerrain())} canEdit={props.canEdit} />
+			<ViewportToolbar />
+			<Show when={documentError() || sceneError() || (brushTerrain() ? terrainBrushHint : "")}>
+				{status => <div class="viewport-status">
+					<span class={documentError() || sceneError() ? "editor-error" : ""}>{status()}</span>
+				</div>}
+			</Show>
 		</div>
 	);
 }
@@ -801,14 +734,14 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 				<FloatingWindow id="editor-inspector" title="检查器" dockOnly>
 					<Show when={editable() && selection()} keyed fallback={
 						<Show when={materialGuid()} keyed fallback={<span class="editor-hint">{
-							document()?.kind === "preview" ? "场景预览为只读" : document() ? "选择节点或材质" : emptyHint
+							document() ? "选择节点或材质" : emptyHint
 						}</span>}>
 							{guid => <MaterialInspector guid={guid} onSaved={() => editor.refreshReferences()} />}
 						</Show>
 					}>
 						{item => {
 							const current = document();
-							if (!current || current.kind === "preview") return;
+							if (!current) return;
 							return <Inspector node={item.value} resources={current.resources} resourceRevision={resourceRevision()}
 								resourceErrors={resourceIssues().filter(issue => issue.node.id() === item.value.id()).map(issue => issue.message)}
 								onResourceEdit={() => editor.resourceEdited()}
@@ -831,11 +764,13 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 				<FloatingWindow id="editor-scene" title="视口" dockOnly>
 					<Show when={document()} keyed fallback={<div class="viewport-empty">
 						<Show when={documentError()}><span class="editor-error" role="alert">{documentError()}</span></Show>
-						<Show when={hasProject()} fallback={<button onClick={openSceneDialog}>打开场景</button>}>
+						<Show when={hasProject()} fallback={<span class="editor-hint">请先新建或打开项目</span>}>
 							<button id="editor-viewport-new-scene" class="primary-action" onClick={() => editor.newDocument("scene")}>新建场景</button>
 							<button id="editor-viewport-new-prefab" onClick={() => editor.newDocument("prefab")}>新建 Prefab</button>
 						</Show>
-					</div>}>{current => <SceneViewport canEdit={current.kind !== "preview"} />}</Show>
+					</div>}>
+						<SceneViewport />
+					</Show>
 				</FloatingWindow>
 			</div>
 			<div class="editor-dialog-slot">
@@ -844,7 +779,6 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 				)}</Show>
 				<Show when={picker() === "scene"}>
 					<OpenSceneDialog openScene={path => { closePicker(); editor.openDocument(path, "scene"); }}
-						openSample={() => { closePicker(); editor.openDocument(editorAsset("scene/multi-light.prefab"), "scene", true); }}
 						close={closePicker} />
 				</Show>
 				<Show when={picker() === "prefab" || picker() === "instantiate"}>

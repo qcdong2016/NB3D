@@ -1,10 +1,7 @@
 #include "JsonReflect.h"
 #include "GpuObjects.h"
-#include "MeshDrawable.h"
-#include "Node.h"
 #include "ResourceCache.h"
 #include <cstring>
-#include <cstdio>
 #include <string>
 #include <stdexcept>
 
@@ -197,116 +194,6 @@ bool VibeJson::load(void* obj, const VibeClass* cls, const nlohmann::json& j, SD
 		ok = Apply(obj, p, j.at(p.name), device) && ok;
 	}
 	return ok;
-}
-
-bool VibeJson::readFile(const char* path, nlohmann::json& out)
-{
-	if (!path || !path[0])
-		return false;
-	FILE* fp = fopen(path, "rb");
-	if (!fp)
-		return false;
-	std::string text;
-	char buf[4096];
-	size_t n = 0;
-	while ((n = fread(buf, 1, sizeof(buf), fp)) > 0)
-		text.append(buf, n);
-	fclose(fp);
-	try
-	{
-		out = nlohmann::json::parse(text);
-	}
-	catch (...)
-	{
-		return false;
-	}
-	return true;
-}
-
-static bool loadMesh(Component& component, const nlohmann::json& json)
-{
-	auto* drawable = dynamic_cast<InstancedMeshDrawable*>(&component);
-	if (!drawable || !json.contains("mesh")) return true;
-	const auto& reference = json["mesh"];
-	if (reference.is_null()) return true;
-	if (!reference.is_string()) return false;
-	auto resource = ResourceCache::get().load(typeid(Mesh), reference.get<std::string>());
-	auto* mesh = static_cast<Mesh*>(resource.get());
-	if (!mesh || mesh->skinned()) return false;
-	if (reference == "builtin:plane")
-	{
-		auto material = makeShared<Material>();
-		material->doubleSided = true;
-		drawable->setMaterial(0, material.get());
-	}
-	drawable->setMesh(mesh);
-	return true;
-}
-
-static Component* spawn(Node* node, const char* name)
-{
-	const VibeClass* cls = VibeRegistry::find(name);
-	if (!cls || !cls->create || !cls->isInherit<Component>())
-		return nullptr;
-	Component* comp = static_cast<Component*>(cls->create());
-	node->addComponent(comp);
-	return comp;
-}
-
-static SharedPtr<Node> buildNode(const nlohmann::json& j, SDL_GPUDevice* device)
-{
-	if (!j.is_object() || (j.contains("name") && !j["name"].is_string()) ||
-		(j.contains("children") && !j["children"].is_array()) ||
-		(j.contains("components") && !j["components"].is_array()))
-		return nullptr;
-	SharedPtr<Node> node = makeShared<Node>();
-	if (j.contains("name"))
-		node->setName(j["name"].get<std::string>());
-	if (!VibeJson::load(*node, j, device)) return nullptr;
-	if (j.contains("dir"))
-	{
-		const auto& dir = j["dir"];
-		if (!dir.is_array() || dir.size() != 3 ||
-			!dir[0].is_number() || !dir[1].is_number() || !dir[2].is_number()) return nullptr;
-		node->aim(Vector3(dir[0].get<float>(), dir[1].get<float>(), dir[2].get<float>()), node->position);
-	}
-	else
-		node->applyTransform();
-	if (j.contains("components") && j["components"].is_array())
-	{
-		for (const nlohmann::json& c : j["components"])
-		{
-			if (!c.is_object() || !c.contains("class") || !c["class"].is_string())
-				return nullptr;
-			Component* comp = spawn(node.get(), c["class"].get<std::string>().c_str());
-			if (!comp || !VibeJson::load(comp, comp->getClass(), c, device) || !loadMesh(*comp, c))
-				return nullptr;
-		}
-	}
-	if (j.contains("children") && j["children"].is_array())
-	{
-		for (const nlohmann::json& c : j["children"])
-		{
-			SharedPtr<Node> child = buildNode(c, device);
-			if (!child) return nullptr;
-			node->addChild(child.get());
-		}
-	}
-	return node;
-}
-
-SharedPtr<Node> VibeJson::loadNode(const nlohmann::json& node, SDL_GPUDevice* device)
-{
-	return buildNode(node, device);
-}
-
-SharedPtr<Node> VibeJson::loadScene(const char* path, SDL_GPUDevice* device)
-{
-	nlohmann::json json;
-	if (!readFile(path, json) || !json.is_object() ||
-		(!json.contains("name") && !json.contains("children") && !json.contains("components")))
-		return nullptr;
-	return loadNode(json, device);
 }
 
 bool VibeJson::load(void* obj, const VibeClass* cls, std::string_view text, SDL_GPUDevice* device)

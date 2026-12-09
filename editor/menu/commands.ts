@@ -32,7 +32,7 @@ export function createEditorMenus(actions: EditorMenuActions) {
 		@VibeMenu("File/打开 Prefab…", { icon: "\uF1B3", disabled: () => !actions.hasPrefabs() })
 		static openPrefab() { actions.openPrefabDialog(); }
 
-		@VibeMenu("File/打开场景…", { icon: "\uF07C" })
+		@VibeMenu("File/打开场景…", { icon: "\uF07C", disabled: () => !actions.hasProject() })
 		static openScene() { actions.openSceneDialog(); }
 
 		@VibeMenu("File/保存", { icon: "\uF0C7", disabled: () => !actions.canSaveDocument() })

@@ -89,14 +89,13 @@ function documentAssets(database: AssetDatabase): SceneAssets {
 	return {
 		meshReference(mesh) {
 			const path = mesh.assetPath();
-			if (path.startsWith("builtin:") || isGuid(path)) return path;
+			if (isGuid(path)) return path;
 			const guid = database.assetGuid(path);
 			if (!guid) throw new Error("无法索引网格 " + path);
 			return guid;
 		},
 		loadMesh(reference) {
-			return reference.startsWith("builtin:") ? ResourceCache.load(Mesh, reference) :
-				database.mesh(database.assetPath(reference));
+			return database.mesh(database.assetPath(reference));
 		},
 		textureReference: path => database.textureReference(path),
 		textureArtifact: guid => database.textureArtifact(guid),
@@ -235,8 +234,6 @@ export const projects = {
 		const hash = Filesystem.contentHash(absolute);
 		if (!hash) throw new Error("无法读取文档 " + path);
 		const value = readJson(absolute);
-		if (expectedKind !== "prefab" && isRecord(value) && !("version" in value) && !("kind" in value))
-			return undefined;
 		const kind: DocumentKind = isRecord(value) && value.kind === "prefab" ? "prefab" : "scene";
 		if (expectedKind && expectedKind !== kind) throw new Error("文档类型不匹配");
 		const resources = new SceneReferences();

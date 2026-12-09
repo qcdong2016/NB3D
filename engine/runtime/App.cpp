@@ -1,6 +1,5 @@
 #include "App.h"
 #include "Camera.h"
-#include "JsonReflect.h"
 #include "PipelineCache.h"
 #include "ResourceCache.h"
 #include "Scene.h"
@@ -18,7 +17,6 @@ App* App::get()
 
 bool App::boot(SDL_GPUDevice* device, SDL_Window* window)
 {
-	device_ = device;
 	ResourceCache::get().setDevice(device);
 	const auto format = SDL_GetGPUSwapchainTextureFormat(device, window);
 	auto& pipelines = PipelineCache::get();
@@ -36,7 +34,6 @@ void App::shutdown()
 	scene_ = nullptr;
 	PipelineCache::get().shutdown();
 	ResourceCache::get().setDevice(nullptr);
-	device_ = nullptr;
 	viewport_.clear();
 	fullscreen_ = false;
 }
@@ -44,15 +41,6 @@ void App::shutdown()
 Node* App::sceneRoot()
 {
 	return scene_.get();
-}
-
-Node* App::loadScene(std::string path)
-{
-	if (!scene_) return nullptr;
-	auto node = VibeJson::loadScene(path.c_str(), device_);
-	if (!node) return nullptr;
-	scene_->addChild(node.get());
-	return node.get();
 }
 
 void App::setSceneViewport(std::string elementId)
