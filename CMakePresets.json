@@ -41,13 +41,13 @@
     {
       "name": "ninja",
       "configurePreset": "ninja",
-      "targets": ["vibe-editor"]
+      "targets": ["engine"]
     },
     {
       "name": "xcode",
       "configurePreset": "xcode",
       "configuration": "Debug",
-      "targets": ["vibe-editor"]
+      "targets": ["engine"]
     }
   ]
 }

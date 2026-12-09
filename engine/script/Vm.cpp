@@ -2,19 +2,6 @@
 #include "classes.binding.h"
 #include "Reflect.h"
 
-static thread_local ScriptVM* g_vm = nullptr;
-
-ScriptVM* ScriptVM::get()
-{
-	return g_vm;
-}
-
-void ScriptVM::set(ScriptVM* vm)
-{
-	g_vm = vm;
-}
-
-
 bool bindDerives(const std::type_info& type, const std::type_info& base)
 {
 	const std::type_info* cur = &type;

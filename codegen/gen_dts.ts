@@ -26,7 +26,9 @@ function tsOf(classes: ClassDef[], raw: string, keys?: [string, string]): string
 	else if (t === "StyleProxy") s = "{ [name: string]: string }";
 	else if (t === "Rml::ElementList" || t === "Rml::ElementPtr") s = "Element";
 	else if (t === "std::pair<int, int>") s = `{ ${keys?.[0] ?? "a"}: number; ${keys?.[1] ?? "b"}: number }`;
-	else if (t.startsWith("std::vector<") && t.endsWith(">")) {
+	else if (t.startsWith("SharedPtr<") && t.endsWith(">")) {
+		s = (lookup(classes, t.slice("SharedPtr<".length, -1)) ?? "object") + " | undefined";
+	} else if (t.startsWith("std::vector<") && t.endsWith(">")) {
 		const inner = t.slice("std::vector<".length, -1).trim();
 		s = tsOf(classes, inner);
 		s += "[]";
@@ -167,9 +169,9 @@ export function emitDts(classes: ClassDef[], modules: ModuleDef[], out: string) 
 	chunks.push(`declare module "*.node" {
 	const engine: {
 ${exports.join("\n")}
-		startEditor(assets: string, project: string, frames: number): unknown;
-		stepEditor(): boolean;
-		stopEditor(): void;
+		start(title: string, width: number, height: number, frameLimit?: number): unknown;
+		step(prepareScene?: (width: number, height: number) => void, handleEscape?: () => boolean): boolean;
+		stop(): void;
 	};
 	export default engine;
 }`);

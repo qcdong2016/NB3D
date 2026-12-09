@@ -27,6 +27,7 @@ public:
 	uint64_t id() const { return m_id; }
 	VibeFunction()
 	bool editorVisible() const { return m_editorVisible; }
+	VibeFunction()
 	void setEditorVisible(bool visible) { m_editorVisible = visible; }
 	VibeFunction()
 		void removeFromParent();

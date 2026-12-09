@@ -1,17 +1,23 @@
 import { render } from "./renderer";
-import { editor, EditorOverlayHost, EditorView, editorStyles } from "./index";
-import { on } from "./event";
+import { editor, EditorView, editorStyles } from "./index";
+import { OverlayHost } from "./ui/menu";
 import { WindowLayer } from "./ui/floating-window";
 import { loadUiFonts } from "./ui/fonts";
+import { editorAsset, setEditorAssets } from "./paths";
 import { projects } from "./project-store";
 import { updateProject } from "./project";
 import baseStyles from "./ui/base.uss?raw";
 
-const { document, setStyleSheet } = globalThis.__vibeUI;
-projects.initialize(app.launchPath());
-updateProject();
-loadUiFonts();
-setStyleSheet(baseStyles + "\n" + editorStyles);
-editor.start();
-on("onScenePrepare", (width, height) => editor.prepare(width, height));
-render(() => <div class="screen"><EditorView /><WindowLayer /><EditorOverlayHost /></div>, document.body);
+export { dismissActiveOverlay } from "./ui/menu";
+export const prepareScene = (width: number, height: number) => editor.prepare(width, height);
+
+export function mountEditor(projectPath: string, assetsDirectory: string) {
+	const { document, setStyleSheet } = globalThis.__vibeUI;
+	setEditorAssets(assetsDirectory);
+	projects.initialize(projectPath);
+	updateProject();
+	loadUiFonts(editorAsset("fonts/fa-solid-900.ttf"));
+	setStyleSheet(baseStyles + "\n" + editorStyles);
+	editor.start();
+	return render(() => <div class="screen"><EditorView /><WindowLayer /><OverlayHost /></div>, document.body);
+}

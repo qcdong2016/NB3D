@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSelector, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
-import type { Element, PointerEvent } from "./vibe-ui";
+import type { Element, PointerEvent } from "../vibe-ui";
 
 export interface TreeItem<T> {
 	key: string;

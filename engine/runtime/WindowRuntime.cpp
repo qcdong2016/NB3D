@@ -1,6 +1,5 @@
-#include "Editor.h"
+#include "WindowRuntime.h"
 #include "App.h"
-#include "Emit.h"
 #include "Log.h"
 #include "RenderStats.h"
 #include "Scene.h"
@@ -10,7 +9,6 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -21,7 +19,7 @@ namespace {
 using Window = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>;
 using Device = std::unique_ptr<SDL_GPUDevice, decltype(&SDL_DestroyGPUDevice)>;
 
-bool handleEvents(VibeUI::Ui& ui)
+bool handleEvents(VibeUI::Ui& ui, const WindowRuntime::HandleEscape& handleEscape)
 {
 	SDL_Event event;
 	while (SDL_PollEvent(&event))
@@ -29,14 +27,15 @@ bool handleEvents(VibeUI::Ui& ui)
 		if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
 			return false;
 		if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE && !ui.textFocused() &&
-			!event.key.repeat && emit<bool>("onUiEscape"))
+			!event.key.repeat && handleEscape && handleEscape())
 			continue;
 		ui.handle(event);
 	}
 	return true;
 }
 
-bool renderFrame(SDL_Window* window, SDL_GPUDevice* device, VibeUI::Ui& ui, SharedPtr<Texture2D>& viewport)
+bool renderFrame(SDL_Window* window, SDL_GPUDevice* device, VibeUI::Ui& ui, SharedPtr<Texture2D>& viewport,
+	const WindowRuntime::PrepareScene& prepareScene)
 {
 	auto* command = SDL_AcquireGPUCommandBuffer(device);
 	if (!command)
@@ -58,7 +57,8 @@ bool renderFrame(SDL_Window* window, SDL_GPUDevice* device, VibeUI::Ui& ui, Shar
 	auto* app = App::get();
 	ui.setViewportTexture(0, nullptr);
 	ui.layout();
-	if (const auto* node = ui.findElement(app->sceneViewport()))
+	const bool fullscreen = app->sceneFullscreen();
+	if (const auto* node = fullscreen ? nullptr : ui.findElement(app->sceneViewport()))
 	{
 		const auto rect = ui.boundingRect(*node);
 		if (rect.w > 0 && rect.h > 0)
@@ -79,33 +79,40 @@ bool renderFrame(SDL_Window* window, SDL_GPUDevice* device, VibeUI::Ui& ui, Shar
 				viewport = Texture2D::create(device, info);
 			}
 			const int element = node->id;
-			app->prepareViewport();
-			emit("onScenePrepare", w, h);
+			if (prepareScene) prepareScene(w, h);
 			if (viewport && app->scene()->render(device, command, viewport->handle(), w, h, app->camera()))
 				ui.setViewportTexture(element, viewport->handle());
 		}
 	}
 
-	SDL_GPUColorTargetInfo color{};
-	color.texture = swapchain;
-	color.load_op = SDL_GPU_LOADOP_CLEAR;
-	color.store_op = SDL_GPU_STOREOP_STORE;
-	color.clear_color = {0.055f, 0.055f, 0.055f, 1.f};
-	if (auto* pass = SDL_BeginGPURenderPass(command, &color, 1, nullptr))
-		SDL_EndGPURenderPass(pass);
+	bool sceneRendered = false;
+	if (fullscreen)
+	{
+		if (prepareScene) prepareScene(width, height);
+		sceneRendered = app->scene()->render(device, command, swapchain, width, height, app->camera());
+	}
+	if (!sceneRendered)
+	{
+		SDL_GPUColorTargetInfo color{};
+		color.texture = swapchain;
+		color.load_op = SDL_GPU_LOADOP_CLEAR;
+		color.store_op = SDL_GPU_STOREOP_STORE;
+		color.clear_color = {0.055f, 0.055f, 0.058f, 1.f};
+		if (auto* pass = SDL_BeginGPURenderPass(command, &color, 1, nullptr))
+			SDL_EndGPURenderPass(pass);
+	}
 	ui.render(command, swapchain, width, height);
 	return SDL_SubmitGPUCommandBuffer(frame.release());
 }
 
 }
 
-struct Editor::State
+struct WindowRuntime::State
 {
 	Window window{nullptr, SDL_DestroyWindow};
 	Device device{nullptr, SDL_DestroyGPUDevice};
 	std::unique_ptr<VibeUI::Ui> ui;
 	SharedPtr<Texture2D> viewport;
-	std::filesystem::path previousDirectory;
 	unsigned frameLimit{};
 	unsigned frameCount{};
 	bool initialized{};
@@ -122,29 +129,18 @@ struct Editor::State
 		device.reset();
 		window.reset();
 		if (initialized) SDL_Quit();
-		if (!previousDirectory.empty())
-		{
-			std::error_code error;
-			std::filesystem::current_path(previousDirectory, error);
-			if (error) LOG_ERROR("Could not restore working directory: {}", error.message());
-		}
 	}
 };
 
-Editor::Editor() = default;
-Editor::~Editor() = default;
+WindowRuntime::WindowRuntime() = default;
+WindowRuntime::~WindowRuntime() = default;
 
-void Editor::start(const std::string& assets, const std::string& project, unsigned frames)
+void WindowRuntime::start(const char* title, int width, int height, unsigned frames)
 {
 	static std::once_flag logging;
 	std::call_once(logging, [] { LOG_INIT(); });
 	auto state = std::make_unique<State>();
 	state->frameLimit = frames;
-	state->previousDirectory = std::filesystem::current_path();
-	const auto assetPath = std::filesystem::absolute(assets);
-	const auto launchPath = project.empty() ? std::string{} : std::filesystem::absolute(project).generic_string();
-	std::filesystem::current_path(assetPath);
-
 	auto fail = [](const char* message) {
 		throw std::runtime_error(std::string(message) + ": " + SDL_GetError());
 	};
@@ -153,36 +149,36 @@ void Editor::start(const std::string& assets, const std::string& project, unsign
 	SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
 	SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
 	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
-	state->window.reset(SDL_CreateWindow("Vibe Editor", 1280, 720,
+	state->window.reset(SDL_CreateWindow(title, width, height,
 		SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY));
-	if (!state->window) fail("Could not create editor window");
+	if (!state->window) fail("Could not create application window");
 	state->device.reset(SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL |
 		SDL_GPU_SHADERFORMAT_MSL, false, nullptr));
 	auto* device = state->device.get();
 	auto* window = state->window.get();
-	if (!device || !SDL_ClaimWindowForGPUDevice(device, window)) fail("Could not initialize editor GPU");
+	if (!device || !SDL_ClaimWindowForGPUDevice(device, window)) fail("Could not initialize application GPU");
 	state->claimed = true;
 	state->booted = true;
-	if (!App::get()->boot(device, window, assetPath.string(), launchPath)) fail("Could not initialize editor scene");
+	if (!App::get()->boot(device, window)) fail("Could not initialize scene");
 	state->ui = std::make_unique<VibeUI::Ui>(window, device);
 	if (!VibeUI::initPipeline(*state->ui, device, SDL_GetGPUSwapchainTextureFormat(device, window)))
-		fail("Could not initialize editor UI");
+		fail("Could not initialize UI");
 	state_ = std::move(state);
 }
 
-VibeUI::Ui& Editor::ui()
+VibeUI::Ui& WindowRuntime::ui()
 {
 	return *state_->ui;
 }
 
-bool Editor::step()
+bool WindowRuntime::step(const PrepareScene& prepareScene, const HandleEscape& handleEscape)
 {
 	auto& state = *state_;
-	if (!handleEvents(*state.ui)) return false;
+	if (!handleEvents(*state.ui, handleEscape)) return false;
 	state.ui->dispatchScrollEvents();
 	RenderStats::recording = {};
-	if (!renderFrame(state.window.get(), state.device.get(), *state.ui, state.viewport))
-		throw std::runtime_error(std::string("Could not render editor frame: ") + SDL_GetError());
+	if (!renderFrame(state.window.get(), state.device.get(), *state.ui, state.viewport, prepareScene))
+		throw std::runtime_error(std::string("Could not render frame: ") + SDL_GetError());
 	FrameMark;
 	if (!state.frameLimit || ++state.frameCount != state.frameLimit) return true;
 
@@ -190,7 +186,5 @@ bool Editor::step()
 	const auto overlay = RenderStats::recording.ui();
 	LOG_INFO("Rendered {} frames. Scene: {} draws, {} triangles, {} lines. UI: {} draws, {} triangles.",
 		state.frameCount, scene.draws, scene.triangles, scene.lines, overlay.draws, overlay.triangles);
-	if (!overlay.draws || (!App::get()->sceneViewport().empty() && !scene.draws))
-		throw std::runtime_error("Editor frame is missing UI or scene draws");
 	return false;
 }

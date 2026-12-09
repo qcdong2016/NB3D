@@ -15,13 +15,12 @@ find_program(BUN_EXECUTABLE bun HINTS "$ENV{HOME}/.bun/bin" REQUIRED)
 
 set(VIBE_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/generated")
 set(VIBE_BIN "${CMAKE_CURRENT_BINARY_DIR}/bin")
-set(VIBE_APP_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/editor/native/App.h")
 
 file(GLOB_RECURSE VIBE_CODEGEN CONFIGURE_DEPENDS codegen/*.ts codegen/*.ejs)
 file(GLOB_RECURSE VIBE_REFLECT_INPUTS CONFIGURE_DEPENDS
   engine/*.h engine/*.hpp engine/*.cpp engine/*.js engine/*.slang)
 set(VIBE_GENERATED_HEADERS "${VIBE_GENERATED}/classes.binding.h")
-foreach(source IN LISTS VIBE_REFLECT_INPUTS VIBE_APP_HEADER)
+foreach(source IN LISTS VIBE_REFLECT_INPUTS)
   if(NOT source MATCHES "\\.(h|hpp|cpp)$")
     continue()
   endif()
@@ -44,15 +43,12 @@ endforeach()
 add_custom_command(
   BYPRODUCTS ${VIBE_GENERATED_HEADERS}
   OUTPUT "${VIBE_GENERATED}/reflect.cpp" "${VIBE_GENERATED}/binding.cpp" "${VIBE_GENERATED}/bind.d.ts"
-  COMMAND "${BUN_EXECUTABLE}" run codegen/generate.ts "${VIBE_GENERATED}" "${CMAKE_CURRENT_SOURCE_DIR}/engine" "${VIBE_APP_HEADER}"
-  DEPENDS ${VIBE_CODEGEN} ${VIBE_REFLECT_INPUTS} "${VIBE_APP_HEADER}"
+  COMMAND "${BUN_EXECUTABLE}" run codegen/generate.ts "${VIBE_GENERATED}" "${CMAKE_CURRENT_SOURCE_DIR}/engine"
+  DEPENDS ${VIBE_CODEGEN} ${VIBE_REFLECT_INPUTS}
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   VERBATIM
 )
-add_custom_target(vibe_codegen DEPENDS
-  "${VIBE_GENERATED}/reflect.cpp" "${VIBE_GENERATED}/binding.cpp" "${VIBE_GENERATED}/bind.d.ts")
-
-set(VIBE_ENGINE_SOURCES
+add_library(engine MODULE
   engine/embed.cpp
   engine/core/Buffer.cpp
   engine/core/Filesystem.cpp
@@ -86,33 +82,27 @@ set(VIBE_ENGINE_SOURCES
   engine/ui/StyleSheet.cpp
   engine/ui/TextField.cpp
   engine/ui/Ui.cpp
-)
-add_library(vibe STATIC ${VIBE_ENGINE_SOURCES} "${VIBE_GENERATED}/reflect.cpp")
-add_dependencies(vibe vibe_codegen)
-set_target_properties(vibe PROPERTIES
-  POSITION_INDEPENDENT_CODE ON
-  VIBE_ENGINE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/engine"
-)
-target_compile_features(vibe PUBLIC cxx_std_20)
-target_include_directories(vibe PUBLIC
-  engine/core engine/resource engine/scene engine/backend engine/ui "${VIBE_GENERATED}"
-)
-target_include_directories(vibe SYSTEM PRIVATE "${STB_INCLUDE_DIR}")
-target_link_libraries(vibe PUBLIC
-  SDL3::SDL3 SDL3_image::SDL3_image slang::slang cglm::cglm
-  spdlog::spdlog Tracy::TracyClient yoga::yogacore Freetype::Freetype
-)
-
-add_library(engine MODULE
-  editor/native/Editor.cpp editor/native/App.cpp
-  engine/ui/UiJs.cpp script/Vm.cpp script/napi/Addon.cpp
+  engine/runtime/App.cpp
+  engine/runtime/WindowRuntime.cpp
+  engine/ui/UiJs.cpp
+  engine/script/Vm.cpp
+  engine/script/napi/Addon.cpp
+  "${VIBE_GENERATED}/reflect.cpp"
   "${VIBE_GENERATED}/binding.cpp"
 )
-add_dependencies(engine vibe_codegen)
-target_include_directories(engine PRIVATE editor/native script script/napi script/bind)
-target_link_libraries(engine PRIVATE vibe unofficial::node-api-headers::node-api-headers)
+target_compile_features(engine PRIVATE cxx_std_20)
+target_include_directories(engine PRIVATE
+  engine/core engine/resource engine/scene engine/backend engine/ui engine/runtime
+  engine/script engine/script/napi "${VIBE_GENERATED}"
+)
+target_include_directories(engine SYSTEM PRIVATE "${STB_INCLUDE_DIR}")
+target_link_libraries(engine PRIVATE
+  SDL3::SDL3 SDL3_image::SDL3_image slang::slang cglm::cglm
+  spdlog::spdlog Tracy::TracyClient yoga::yogacore Freetype::Freetype
+  unofficial::node-api-headers::node-api-headers
+)
 if(MSVC)
-  target_sources(engine PRIVATE script/napi/WindowsHost.cpp)
+  target_sources(engine PRIVATE engine/script/napi/WindowsHost.cpp)
   target_link_libraries(engine PRIVATE delayimp)
   target_link_options(engine PRIVATE "/DELAYLOAD:node.exe")
 endif()
@@ -120,4 +110,3 @@ set_target_properties(engine PROPERTIES PREFIX "" SUFFIX ".node"
   LIBRARY_OUTPUT_DIRECTORY "${VIBE_BIN}/$<0:>"
   RUNTIME_OUTPUT_DIRECTORY "${VIBE_BIN}/$<0:>"
 )
-add_custom_target(vibe-editor ALL DEPENDS engine)

@@ -4,8 +4,8 @@ function first(family: string, paths: string[]) {
 	for (const path of paths) if (loadFont(family, path)) return;
 }
 
-export function loadUiFonts() {
-	loadFont("icons", app.editorAsset("fonts/fa-solid-900.ttf"));
+export function loadUiFonts(iconFont: string) {
+	loadFont("icons", iconFont);
 	first("ui", [
 		"fonts/ui.ttf",
 		"/System/Library/Fonts/Supplemental/Arial.ttf",

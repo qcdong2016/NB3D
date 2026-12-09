@@ -91,51 +91,10 @@ enum class ArgKind : uint8_t
 	Box
 };
 
-struct EmitArg
-{
-	enum Kind : uint8_t
-	{
-		Bool,
-		Int,
-		Num,
-		Str,
-		Bytes
-	} kind = Int;
-	bool b = false;
-	int64_t i = 0;
-	double d = 0;
-	const char* s = nullptr;
-	const void* bytes = nullptr;
-	unsigned len = 0;
-};
-
-struct EvParam
-{
-	std::string key;
-	enum Kind : uint8_t
-	{
-		Bool,
-		Num,
-		Str
-	} kind = Num;
-	bool b = false;
-	double n = 0;
-	std::string s;
-};
-
-struct EvView
-{
-	std::string type;
-	std::vector<EvParam> params;
-};
-
-
 class ScriptVM
 {
 public:
 	virtual ~ScriptVM() = default;
-	static ScriptVM* get();
-	static void set(ScriptVM* vm);
 
 	virtual int argCount() = 0;
 	virtual int argInt(int i) = 0;
@@ -165,7 +124,6 @@ public:
 	virtual void retStrs(const std::string* v, int n) = 0;
 	virtual void retPair(const char* a, int av, const char* b, int bv) = 0;
 
-	virtual bool callEmit(const char* name, const EmitArg* args, int n, bool* outBool, std::string* outStr) = 0;
 };
 
 class Call

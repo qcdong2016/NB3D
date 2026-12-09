@@ -1,6 +1,5 @@
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
-import { on } from "./event";
-import type { Element } from "./vibe-ui";
+import type { Element } from "../vibe-ui";
 
 interface MenuItem {
 	id: string;
@@ -18,14 +17,14 @@ export interface MenuGroup {
 
 let dismissOverlay: (() => void) | undefined;
 
-export function EditorOverlayHost() {
+export function OverlayHost() {
 	return <div id="editor-overlays" class="editor-overlays" />;
 }
-on("onUiEscape", () => {
+export function dismissActiveOverlay() {
 	if (!dismissOverlay) return false;
 	dismissOverlay();
 	return true;
-});
+}
 
 // Mount after the floating windows so menus can overlap docked panels.
 export function MenuOverlay(props: { dismiss: () => void; modal?: boolean; initialFocus?: string; children: JSX.Element }) {

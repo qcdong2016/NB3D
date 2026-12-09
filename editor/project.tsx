@@ -1,5 +1,5 @@
 import { batch, createSignal, Show } from "solid-js";
-import { MenuOverlay } from "./menu";
+import { MenuOverlay } from "./ui/menu";
 
 import { projects } from "./project-store";
 import type { AssetEntry } from "./assets/database";

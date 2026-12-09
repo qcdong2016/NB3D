@@ -1,4 +1,4 @@
-#include "Editor.h"
+#include "WindowRuntime.h"
 #include "UiJs.h"
 #include "Values.h"
 #include "bind/bind.h"
@@ -13,7 +13,7 @@
 namespace {
 
 constexpr napi_type_tag engineTag{0x78d6b8a11a8b4c3d, 0x839857d23c311170};
-std::atomic_flag editorOpen;
+std::atomic_flag windowOpen;
 struct WrappedBox;
 using Boxes = std::unordered_set<WrappedBox*>;
 
@@ -41,18 +41,18 @@ struct Addon
 	std::shared_ptr<Boxes> boxes = std::make_shared<Boxes>();
 	napi_ref prototypes[kBindClassCount]{};
 	napi_ref constructors[kBindClassCount]{};
-	std::unique_ptr<Editor> editor;
+	std::unique_ptr<WindowRuntime> window;
 	std::unique_ptr<VibeUI::UiJs> ui;
 	bool stepping{};
 
 	void stop()
 	{
-		if (!editor) return;
+		if (!window) return;
 		ui.reset();
 		for (auto* box : *boxes)
 			if (!box->singleton) box->invalidate();
-		editor.reset();
-		editorOpen.clear();
+		window.reset();
+		windowOpen.clear();
 	}
 
 	void wrap(napi_value value, void* ptr, const std::type_info& type, bool singleton = false)
@@ -208,49 +208,6 @@ public:
 		Napi::set(env_, result, b, Napi::number(env_, bv));
 	}
 
-	bool callEmit(const char* name, const EmitArg* args, int count, bool* outBool, std::string* outStr) override
-	{
-		ZoneTransientN(emitZone, name, true);
-		const auto global = Napi::global(env_);
-		const auto fn = Napi::get(env_, global, "emit");
-		if (Napi::type(env_, fn) != napi_function) return false;
-		std::vector<napi_value> values;
-		values.reserve(count + 1);
-		values.push_back(Napi::string(env_, name));
-		for (int i = 0; i < count; ++i)
-		{
-			const auto& a = args[i];
-			switch (a.kind)
-			{
-			case EmitArg::Bool: values.push_back(Napi::boolean(env_, a.b)); break;
-			case EmitArg::Int: values.push_back(Napi::number(env_, static_cast<double>(a.i))); break;
-			case EmitArg::Num: values.push_back(Napi::number(env_, a.d)); break;
-			case EmitArg::Str: values.push_back(Napi::string(env_, a.s ? a.s : "")); break;
-			case EmitArg::Bytes:
-			{
-				auto buffer = std::make_unique<Buffer>();
-				if (a.bytes && a.len)
-				{
-					const auto* bytes = static_cast<const uint8_t*>(a.bytes);
-					buffer->buf.assign(bytes, bytes + a.len);
-				}
-				values.push_back(addon(env_).makeBox(buffer.release(), typeid(Buffer)));
-				break;
-			}
-			}
-		}
-		const auto value = Napi::call(env_, global, fn, values.size(), values.data());
-		if (outBool) *outBool = Napi::truthy(env_, value);
-		if (outStr) *outStr = Napi::text(env_, value);
-		return true;
-	}
-};
-
-struct VmScope
-{
-	ScriptVM* previous = ScriptVM::get();
-	explicit VmScope(ScriptVM& vm) { ScriptVM::set(&vm); }
-	~VmScope() { ScriptVM::set(previous); }
 };
 
 enum class Member { Method, Getter, Setter };
@@ -261,7 +218,6 @@ napi_value invoke(napi_env env, napi_callback_info info)
 	return Napi::callback(env, [&] {
 		const Napi::Args args(env, info);
 		BindCall frame(env, args.values);
-		VmScope scope(frame);
 		Call call{&frame, boxOf(env, args.self)};
 		const char* name;
 		BindFn fn;
@@ -392,48 +348,67 @@ napi_value start(napi_env env, napi_callback_info info)
 {
 	return Napi::callback(env, [&] {
 		const Napi::Args args(env, info);
-		if (args.values.size() != 3 || Napi::type(env, args.values[0]) != napi_string ||
-			Napi::type(env, args.values[1]) != napi_string || Napi::type(env, args.values[2]) != napi_number)
-			return Napi::typeError(env, "startEditor requires assets path, project path and frame limit");
-		const auto assets = Napi::text(env, args.values[0]);
-		const auto project = Napi::text(env, args.values[1]);
-		const auto limit = Napi::numberValue(env, args.values[2]);
-		if (!(limit >= 0 && limit <= std::numeric_limits<unsigned>::max()) || std::floor(limit) != limit)
-			return Napi::typeError(env, "Invalid editor frame limit");
+		if (args.values.size() < 3 || args.values.size() > 4 || Napi::type(env, args.values[0]) != napi_string)
+			return Napi::typeError(env, "start requires a title, width, height and optional frame limit");
+		const auto title = Napi::text(env, args.values[0]);
+		auto wholeNumber = [&](size_t index, double minimum, double maximum) {
+			const auto value = args.values[index];
+			if (Napi::type(env, value) != napi_number) bindFail("Expected an integer");
+			const auto number = Napi::numberValue(env, value);
+			if (!(number >= minimum && number <= maximum) || std::floor(number) != number)
+				bindFail("Integer out of range");
+			return number;
+		};
+		const auto width = static_cast<int>(wholeNumber(1, 1, std::numeric_limits<int>::max()));
+		const auto height = static_cast<int>(wholeNumber(2, 1, std::numeric_limits<int>::max()));
+		const auto limit = args.values.size() == 4 && Napi::type(env, args.values[3]) != napi_undefined ?
+			static_cast<unsigned>(wholeNumber(3, 0, std::numeric_limits<unsigned>::max())) : 0;
 		auto& state = addon(env);
-		if (editorOpen.test_and_set()) throw std::runtime_error("An editor window is already open");
+		if (windowOpen.test_and_set()) throw std::runtime_error("An application window is already open");
 		try
 		{
-			state.editor = std::make_unique<Editor>();
-			state.editor->start(assets, project, static_cast<unsigned>(limit));
-			state.ui = std::make_unique<VibeUI::UiJs>(env, state.editor->ui());
+			state.window = std::make_unique<WindowRuntime>();
+			state.window->start(title.c_str(), width, height, limit);
+			state.ui = std::make_unique<VibeUI::UiJs>(env, state.window->ui());
 			return state.ui->bind();
 		}
 		catch (...)
 		{
-			if (state.editor) state.stop();
-			else editorOpen.clear();
+			if (state.window) state.stop();
+			else windowOpen.clear();
 			throw;
 		}
 	});
 }
 
-napi_value step(napi_env env, napi_callback_info)
+napi_value step(napi_env env, napi_callback_info info)
 {
 	return Napi::callback(env, [&] {
 		auto& state = addon(env);
-		if (!state.editor) throw std::runtime_error("Editor is closed");
-		if (state.stepping) throw std::runtime_error("Editor is already rendering a frame");
+		if (!state.window) throw std::runtime_error("Application window is closed");
+		if (state.stepping) throw std::runtime_error("Application is already rendering a frame");
 		struct FrameGuard
 		{
 			bool& stepping;
 			~FrameGuard() { stepping = false; }
 		} guard{state.stepping};
 		state.stepping = true;
-		const std::vector<napi_value> args;
-		BindCall frame(env, args);
-		VmScope scope(frame);
-		return Napi::boolean(env, state.editor->step());
+		const Napi::Args args(env, info);
+		auto callback = [&](size_t index) -> napi_value {
+			if (index >= args.values.size() || Napi::type(env, args.values[index]) == napi_undefined)
+				return nullptr;
+			if (Napi::type(env, args.values[index]) != napi_function) bindFail("Expected a callback");
+			return args.values[index];
+		};
+		const auto prepare = callback(0);
+		const auto escape = callback(1);
+		return Napi::boolean(env, state.window->step(
+			[&](unsigned width, unsigned height) {
+				if (!prepare) return;
+				const napi_value size[]{Napi::number(env, width), Napi::number(env, height)};
+				Napi::call(env, Napi::undefined(env), prepare, std::size(size), size);
+			},
+			[&] { return escape && Napi::truthy(env, Napi::call(env, Napi::undefined(env), escape, 0, nullptr)); }));
 	});
 }
 
@@ -441,7 +416,7 @@ napi_value stop(napi_env env, napi_callback_info)
 {
 	return Napi::callback(env, [&] {
 		auto& state = addon(env);
-		if (Napi::callbackDepth > 1) throw std::runtime_error("Cannot close the editor inside a native callback");
+		if (Napi::callbackDepth > 1) throw std::runtime_error("Cannot close the application inside a native callback");
 		state.stop();
 		return Napi::undefined(env);
 	});
@@ -462,9 +437,9 @@ NAPI_MODULE_INIT()
 		}, instance));
 		bind(env, exports);
 		const napi_property_descriptor methods[] = {
-			{"startEditor", nullptr, start, nullptr, nullptr, nullptr, napi_default_method, nullptr},
-			{"stepEditor", nullptr, step, nullptr, nullptr, nullptr, napi_default_method, nullptr},
-			{"stopEditor", nullptr, stop, nullptr, nullptr, nullptr, napi_default_method, nullptr},
+			{"start", nullptr, start, nullptr, nullptr, nullptr, napi_default_method, nullptr},
+			{"step", nullptr, step, nullptr, nullptr, nullptr, napi_default_method, nullptr},
+			{"stop", nullptr, stop, nullptr, nullptr, nullptr, napi_default_method, nullptr},
 		};
 		Napi::check(napi_define_properties(env, exports, std::size(methods), methods));
 #ifdef TRACY_ENABLE

@@ -6,12 +6,11 @@ import { drawSelectedGizmos } from "./gizmos";
 import type { Element, PointerEvent } from "./vibe-ui";
 import { mountEditorDock } from "./layout";
 import { FloatingWindow } from "./ui/floating-window";
-import { MenuBar, MenuOverlay, type MenuGroup } from "./menu";
-import { TreeView, type TreeDropPlacement, type TreeItem } from "./tree-view";
+import { MenuBar, MenuOverlay, type MenuGroup } from "./ui/menu";
+import { TreeView, type TreeDropPlacement, type TreeItem } from "./ui/tree-view";
 import { project, setAssetError, refreshAssets, updateProject, ProjectDialog, type ProjectDialogKind } from "./project";
 import { projects } from "./project-store";
 export { default as editorStyles } from "./editor.uss?raw";
-export { EditorOverlayHost } from "./menu";
 
 const viewportId = "editor-viewport";
 type Document = { kind: "prefab" | "scene"; root: Node };
@@ -58,6 +57,7 @@ class EditorScene {
 	private cameraNode?: Node;
 	private lens?: Camera;
 	private gizmos?: Gizmos;
+	private grid?: DebugRenderer;
 	private center = new Vector3();
 	private yaw = 0;
 	private pitch = 0;
@@ -66,6 +66,17 @@ class EditorScene {
 	start() {
 		const scene = app.sceneRoot();
 		if (!scene) return;
+		scene.setName("场景");
+		const debugRenderer = (name: string) => {
+			const node = new Node();
+			node.setName(name);
+			node.setEditorVisible(false);
+			scene.addChild(node);
+			return node.createComponent(DebugRenderer);
+		};
+		this.grid = debugRenderer("网格");
+		const handles = debugRenderer("Gizmos");
+		this.gizmos = handles && Gizmos.create(handles);
 		const camera = this.cameraNode = new Node();
 		camera.setName("编辑器相机");
 		const lens = this.lens = new Camera();
@@ -77,12 +88,13 @@ class EditorScene {
 	}
 
 	prepare(width: number, height: number) {
+		this.grid?.addGrid(60, 1, new Color(62 / 255, 62 / 255, 72 / 255));
 		this.gizmos?.clear();
 		const node = selection()?.value;
 		const preview = brushPreview();
 		const brushPoint = terrainBrush.mode() !== "view" && preview?.terrain === selectedTerrain() ? preview?.point : undefined;
 		if (!(width > 0 && height > 0) || !node || !this.cameraNode || !this.lens || (!showGizmos() && !brushPoint)) return;
-		const gizmos = this.gizmos ??= app.sceneGizmos();
+		const gizmos = this.gizmos;
 		if (!gizmos) return;
 
 		if (showGizmos()) {

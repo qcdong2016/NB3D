@@ -9,6 +9,9 @@ class Gizmos : public RefCounted
 public:
 	explicit Gizmos(DebugRenderer& renderer) : m_renderer(&renderer) {}
 
+	VibeFunction()
+	static SharedPtr<Gizmos> create(DebugRenderer* renderer) { return makeShared<Gizmos>(*renderer); }
+
 	VibeProperty()
 	Color color{1.f, 1.f, 1.f};
 	VibeProperty()

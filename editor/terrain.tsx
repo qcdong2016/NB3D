@@ -1,5 +1,5 @@
 import { batch, createSignal, For, Show } from "solid-js";
-import { DetailSection, NumberInput, PropertyRow } from "./inspector";
+import { DetailSection, NumberInput, PropertyRow } from "./ui/property-fields";
 
 type Mode = "view" | "raise" | "lower" | "layer" | "grass" | "eraseGrass";
 const modes: { id: Mode; label: string }[] = [

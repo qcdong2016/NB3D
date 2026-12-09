@@ -1,7 +1,8 @@
+import { editorAsset } from "./paths";
 import { batch, createMemo, createSignal, Show } from "solid-js";
 
-import { TreeView, type TreeItem } from "./tree-view";
-import { MenuOverlay } from "./menu";
+import { TreeView, type TreeItem } from "./ui/tree-view";
+import { MenuOverlay } from "./ui/menu";
 import { assets, assetError, project, selectAsset, selectedAsset } from "./project";
 import type { AssetEntry } from "./assets/database";
 
@@ -36,11 +37,11 @@ function iconPath(entry: Entry, expanded: boolean) {
 	if (!entry.directory) {
 		const ext = entry.name.slice(entry.name.lastIndexOf(".") + 1).toLowerCase();
 		const icon = entry.name.includes(".") ? iconByExtension.get(ext) : undefined;
-		return app.editorAsset("editor-icons/" + (icon ?? "default_file") + ".svg");
+		return editorAsset("editor-icons/" + (icon ?? "default_file") + ".svg");
 	}
 	const theme = folderTheme.get(entry.name.toLowerCase());
 	const icon = (entry.path === "." || entry.path === "Assets") ? "default_root_folder" : theme ? "folder_type_" + theme : "default_folder";
-	return app.editorAsset("editor-icons/" + icon + (expanded ? "_opened" : "") + ".svg");
+	return editorAsset("editor-icons/" + icon + (expanded ? "_opened" : "") + ".svg");
 }
 
 function listEntries(directory: string): Entry[] {

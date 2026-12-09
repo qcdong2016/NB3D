@@ -1,6 +1,6 @@
 # Vibe
 
-Vibe 是独立的 C++ 场景引擎和原生 SolidJS 编辑器。引擎代码位于 `engine/`，Node-API 绑定位于 `script/`，编辑器逻辑和 USS 样式位于 `editor/`。
+Vibe 是独立的 C++ 场景引擎和原生 SolidJS 编辑器。引擎代码位于 `engine/`，Node-API 绑定位于 `engine/script/`，编辑器逻辑和 USS 样式位于 `editor/`。
 
 ## 构建
 
@@ -14,7 +14,7 @@ cmake --build --preset xcode
 open build-xcode/Vibe.xcodeproj
 ```
 
-打开工程后，选择 `vibe-editor` scheme 并构建。原生模块会输出到 `build-xcode/bin/engine.node`。
+打开工程后，选择 `engine` scheme 并构建。原生模块会输出到 `build-xcode/bin/engine.node`。
 
 在项目根目录启动编辑器。Bun 执行编辑器的 TypeScript 入口，通过 `require()` 加载 Xcode 编译的原生模块。Vite 在启动时按需转换 Solid TSX 和 USS，无需提前打包。
 
@@ -25,6 +25,12 @@ bun run editor
 也可以在 VS Code 中选择 **editor** 启动。用 `bun run editor --project /path/to/project` 指定项目。
 
 运行 `bun run typecheck` 会生成编辑器的 Node-API 绑定声明并按 `tsconfig.json` 检查类型。该命令可在 CMake 配置前运行，也可用于补齐 IDE 中的引擎 API 类型。
+
+## 原生模块
+
+`engine.node` 提供 `start(title, width, height, frameLimit?)`、`step(prepareScene?, handleEscape?)` 和 `stop()`。`start` 返回原生 UI 接口。用 `app.setSceneCamera(camera)` 设置相机，再通过 `app.setSceneFullscreen(true)` 将场景绘制到整个窗口，或通过 `app.setSceneViewport(elementId)` 将场景绘制到 UI 元素。场景路径相对于调用进程的工作目录。
+
+通用编辑器控件和样式位于 `editor/ui/`。项目、资源及场景编辑逻辑位于 `editor/`。
 
 ## 使用
 
