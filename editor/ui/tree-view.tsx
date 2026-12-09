@@ -14,7 +14,6 @@ interface TreeViewProps<T> {
 	selectedKey?: string;
 	onSelect: (item: TreeItem<T>) => void;
 	renderIcon: (item: TreeItem<T>, expanded: boolean) => JSX.Element;
-	branchAction?: "select" | "expand";
 	emptyBranch?: string;
 	expandInitially?: readonly string[];
 	expandRequest?: { key: string };
@@ -207,7 +206,6 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 		const isBranch = Boolean(item.children);
 		const open = () => isBranch && isExpanded(item.key);
 		const selected = () => isSelected(item.key);
-		const rowToggles = isBranch && props.branchAction === "expand";
 		const arrow = () => open() ? "\uF0D7" : "\uF0DA";
 		const expandedState = () => open() ? "true" : "false";
 		const placement = () => dropTarget()?.key === item.key ? dropTarget()?.placement : undefined;
@@ -216,8 +214,7 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 				<button class={`editor-tree-row${selected() ? " editor-tree-selected" : ""}${placement() === "inside" ? " editor-tree-drop-inside" : ""}`}
 					ref={(node: Element) => { button = node; }}
 					data-tree-key={item.key} title={item.label}
-					aria-expanded={rowToggles ? expandedState() : undefined}
-					aria-pressed={rowToggles ? undefined : selected() ? "true" : "false"}
+					aria-pressed={selected() ? "true" : "false"}
 					onPointerDown={(event: PointerEvent) => {
 						if (event.button === 2 && props.onContextMenu && !drag) {
 							event.preventDefault();
@@ -229,14 +226,14 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 							event.preventDefault();
 						}
 					}}
-					onClick={() => rowToggles ? toggle(item) : props.onSelect(item)}>
+					onClick={() => props.onSelect(item)}>
 					<TreeIndent depth={row.depth} />
-					<span class="editor-tree-arrow" aria-hidden="true">{rowToggles ? arrow() : ""}</span>
+					<span class="editor-tree-arrow" aria-hidden="true" style={{ width: rowHeight + "px" }} />
 					{props.renderIcon(item, open())}
 					<span class="editor-tree-name">{item.label}</span>
 				</button>
-				<Show when={isBranch && !rowToggles} fallback={<div />}>
-					<button class="editor-tree-toggle" style={{ left: (indent(row.depth) + 5) + "px" }}
+				<Show when={isBranch} fallback={<div />}>
+					<button class="editor-tree-toggle" style={{ left: (indent(row.depth) + 5) + "px", width: rowHeight + "px" }}
 						aria-label={open() ? "折叠" : "展开"} aria-expanded={expandedState()}
 						onClick={() => toggle(item)}>{arrow()}</button>
 				</Show>

@@ -12,7 +12,11 @@ export function mountEditorDock() {
 				first: group("editor-scene"),
 				second: group("editor-files"),
 			},
-			second: group("editor-inspector"),
+			second: {
+				kind: "split", key: "editor-inspector-column", axis: "y", ratio: 0.72,
+				first: group("editor-inspector"),
+				second: group("editor-asset-details"),
+			},
 		},
 	});
 }

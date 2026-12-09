@@ -11,6 +11,10 @@ export const [assets, setAssets] = createSignal<readonly AssetEntry[]>(projects.
 export const [selectedAsset, selectAsset] = createSignal("");
 export const [assetError, setAssetError] = createSignal("");
 
+export function selectedAssetEntry() {
+	return project() ? assets().find(entry => entry.path === selectedAsset()) : undefined;
+}
+
 export function updateProject() {
 	const active = projects.info();
 	batch(() => {

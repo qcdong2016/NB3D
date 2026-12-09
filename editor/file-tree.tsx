@@ -3,7 +3,7 @@ import { batch, createMemo, createSignal, Show } from "solid-js";
 
 import { TreeView, type TreeItem } from "./ui/tree-view";
 import { MenuOverlay } from "./menu";
-import { assets, assetError, project, selectAsset, selectedAsset } from "./project";
+import { assets, assetError, project, selectAsset, selectedAsset, selectedAssetEntry } from "./project";
 import { assetDirectories, type AssetEntry } from "./assets/database";
 
 type Entry = { path: string; name: string; directory: boolean; asset?: AssetEntry };
@@ -83,9 +83,10 @@ function ResourceTree(props: { scenesOnly?: boolean; selected?: string; select: 
 	return <TreeView items={items()}
 		label={props.scenesOnly ? "场景文件" : "文件浏览器"}
 		expandInitially={props.scenesOnly ? ["./scene", "scene", "Assets/Scenes"] : undefined}
-		expandRequest={props.selected ? { key: props.selected.slice(0, props.selected.lastIndexOf("/")) } : undefined}
-		branchAction="expand" emptyBranch={props.scenesOnly ? "无场景文件" : "空文件夹"}
-		selectedKey={props.selected} onSelect={item => props.select(item.value)}
+		emptyBranch={props.scenesOnly ? "无场景文件" : "空文件夹"}
+		selectedKey={props.selected} onSelect={item => {
+			if (!props.scenesOnly || !item.value.directory) props.select(item.value);
+		}}
 		renderIcon={(item, expanded) => <img class="editor-tree-icon" src={iconPath(item.value, expanded)} alt="" />} />;
 }
 
@@ -118,8 +119,7 @@ export function OpenSceneDialog(props: { openScene: (path: string) => boolean; c
 export function FileTree(props: { openScene: (path: string) => boolean; importResource: () => void }) {
 	const [looseFile, setLooseFile] = createSignal<Entry>();
 	const [error, setError] = createSignal("");
-	const asset = () => project() ? assets().find(entry => entry.path === selectedAsset()) : undefined;
-	const path = () => project() ? asset()?.path : looseFile()?.path;
+	const path = () => project() ? selectedAssetEntry()?.path : looseFile()?.path;
 	const scene = () => path()?.toLowerCase().endsWith(".json");
 	return (
 		<>
@@ -141,26 +141,6 @@ export function FileTree(props: { openScene: (path: string) => boolean; importRe
 			}>
 				<ResourceTree selected={selectedAsset()} select={entry => batch(() => { selectAsset(entry.path); setError(""); })} />
 			</Show>
-			<Show when={asset()} keyed>{entry => (
-				<div class="asset-details" id="asset-details">
-					<Show when={entry.imported?.kind === "texture" && entry.artifact ? entry.imported : undefined}>{imported => {
-						const scale = Math.min(84 / imported().width, 60 / imported().height);
-						return <img class="asset-preview" src={entry.artifact!} alt=""
-							style={{ width: (imported().width * scale) + "px", height: (imported().height * scale) + "px" }} />;
-					}}</Show>
-					<div class="asset-fields">
-						<span>{entry.importer}</span>
-						<Show when={entry.imported}>{result => {
-							const info = result();
-							return <span>{info.kind === "mesh"
-								? `${info.triangles} 个三角形 · ${info.vertices} 个顶点`
-								: `${info.width} × ${info.height} · ${info.format}`}</span>;
-						}}</Show>
-						<Show when={entry.guid}><span id="asset-guid">{entry.guid}</span></Show>
-						<Show when={entry.error}><span class="editor-error">{entry.error}</span></Show>
-					</div>
-				</div>
-			)}</Show>
 		</>
 	);
 }

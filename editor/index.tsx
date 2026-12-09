@@ -1,4 +1,5 @@
 import { batch, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { AssetDetails } from "./asset-details";
 import { FileTree, OpenSceneDialog } from "./file-tree";
 import { Inspector } from "./inspector";
 import { applyTerrainBrush, loadDefaultTerrain, resetTerrainTools, TerrainInspector, terrainBrush, terrainBrushHint } from "./terrain";
@@ -654,6 +655,9 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 								focus={() => editor.focusTerrain(item.value, terrain)}
 								initialize={() => editor.initializeTerrain(item.value, terrain)} />} />}
 					</Show>
+				</FloatingWindow>
+				<FloatingWindow id="editor-asset-details" title="资源详情" dockOnly>
+					<AssetDetails />
 				</FloatingWindow>
 				<FloatingWindow id="editor-files" title="文件浏览器" dockOnly>
 					<FileTree openScene={path => editor.openScene(path)} importResource={() => setProjectDialog("import")} />
