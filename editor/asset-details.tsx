@@ -17,7 +17,7 @@ export function AssetDetails() {
 					<Show when={entry.imported}>{result => {
 						const info = result();
 						return <span>{info.kind === "mesh"
-							? `${info.triangles} 个三角形 · ${info.vertices} 个顶点`
+							? `${info.triangles} 个三角形 · ${info.vertices} 个顶点 · ${info.subMeshes} 个子网格`
 							: `${info.width} × ${info.height} · ${info.format}`}</span>;
 					}}</Show>
 					<Show when={entry.guid}><span id="asset-guid">{entry.guid}</span></Show>

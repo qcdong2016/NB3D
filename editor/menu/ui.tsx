@@ -2,18 +2,25 @@ import { createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js"
 import type { Element } from "../vibe-ui";
 import type { MenuGroup } from "./registry";
 
-let dismissOverlay: (() => void) | undefined;
+const overlays: (() => void)[] = [];
 
 export function OverlayHost() {
 	return <div id="editor-overlays" class="editor-overlays" />;
 }
 export function dismissActiveOverlay() {
-	if (!dismissOverlay) return false;
-	dismissOverlay();
+	const dismiss = overlays.at(-1);
+	if (!dismiss) return false;
+	dismiss();
 	return true;
 }
 
-export function MenuOverlay(props: { dismiss: () => void; modal?: boolean; initialFocus?: string; children: JSX.Element }) {
+export function MenuOverlay(props: {
+	dismiss: () => void;
+	modal?: boolean;
+	initialFocus?: string;
+	onOpen?: () => void;
+	children: JSX.Element;
+}) {
 	const dismiss = () => props.dismiss();
 	const overlay = (
 		<div class="menu-overlay">
@@ -26,12 +33,13 @@ export function MenuOverlay(props: { dismiss: () => void; modal?: boolean; initi
 		const host = globalThis.__vibeUI.document.getElementById("editor-overlays");
 		if (!host) return;
 		host.appendChild(overlay);
-		dismissOverlay = dismiss;
+		overlays.push(dismiss);
 		if (props.initialFocus) globalThis.__vibeUI.document.getElementById(props.initialFocus)?.focus();
 		onCleanup(() => {
-			if (dismissOverlay === dismiss) dismissOverlay = undefined;
+			overlays.splice(overlays.indexOf(dismiss), 1);
 			host.removeChild(overlay);
 		});
+		props.onOpen?.();
 	});
 	return null;
 }

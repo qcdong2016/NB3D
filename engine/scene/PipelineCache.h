@@ -1,5 +1,6 @@
 #pragma once
 #include "GpuObjects.h"
+#include "Material.h"
 #include "Mesh.h"
 #include "Shader.h"
 #include <SDL3/SDL_gpu.h>
@@ -17,7 +18,9 @@ public:
 	bool ready(MaterialKind kind, bool skinned = false, bool instanced = false) const;
 	Shader* vertex(MaterialKind kind, bool skinned = false) const;
 	Shader* fragment(MaterialKind kind, bool skinned = false) const;
-	SDL_GPUGraphicsPipeline* get(const Material* material, const MeshVertexBufferLayout& layout, const VertexBind* attrs, uint32_t nattr, bool instanced = false);
+	const Material& defaultMaterial() const { return *m_defaultMaterial; }
+	SDL_GPUGraphicsPipeline* get(const Material& material, const MeshVertexBufferLayout& layout, const VertexBind* attrs,
+		uint32_t nattr, bool alpha, bool depthWrite, bool instanced = false);
 
 private:
 	struct Stage
@@ -31,6 +34,7 @@ private:
 	SDL_GPUDevice* m_device = nullptr;
 	SDL_GPUTextureFormat m_format = SDL_GPU_TEXTUREFORMAT_INVALID;
 	bool m_ready = false;
+	SharedPtr<Material> m_defaultMaterial;
 	Stage m_lit;
 	Stage m_skin;
 	Stage m_instanced;

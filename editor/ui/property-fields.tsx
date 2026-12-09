@@ -18,6 +18,16 @@ export function PropertyRow(props: { label: string; children: JSX.Element }) {
 		<div class="editor-detail-value">{props.children}</div></div>;
 }
 
+export function BooleanField(props: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+	return <PropertyRow label={props.label}>
+		<button class={props.checked ? "editor-checkbox editor-checkbox-checked" : "editor-checkbox"}
+			role="checkbox" aria-label={props.label} aria-checked={props.checked ? "true" : "false"}
+			onClick={() => props.onChange(!props.checked)}>
+			<span aria-hidden="true">{props.checked ? "\uF00C" : ""}</span>
+		</button>
+	</PropertyRow>;
+}
+
 export function NumberInput(props: { label: string; read: () => number; write: (value: number) => boolean }) {
 	const display = () => String(Number(props.read().toPrecision(7)));
 	const [invalid, setInvalid] = createSignal(false);

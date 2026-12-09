@@ -213,14 +213,13 @@ bool Terrain::rebuildGrass(SDL_GPUDevice* device, Patch& p, int patchX, int patc
 			indices.data(), uint32_t(indices.size() * sizeof(uint32_t)));
 		if (!mesh) return false;
 		mesh->setBounds(bounds);
-		mesh->materials.push_back(m_grassMaterial);
-		mesh->primitives.push_back({0, uint32_t(indices.size()), 0});
+		mesh->subMeshes.push_back({0, uint32_t(indices.size())});
 		if (!p.grassNode)
 		{
 			p.grassNode = makeShared<Node>();
 			p.grassNode->setEditorVisible(false);
 			p.grassNode->setName("Grass Patch");
-			p.grassNode->createComponent<InstancedMeshDrawable>();
+			p.grassNode->createComponent<InstancedMeshDrawable>()->setMaterial(0, m_grassMaterial.get());
 			getNode()->addChild(p.grassNode.get());
 		}
 	}

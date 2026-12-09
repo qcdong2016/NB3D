@@ -13,7 +13,7 @@ import { assets, project, selectAsset, selectedAssetEntry, updateProject, Projec
 import { projects } from "./project-store";
 import { errorMessage } from "./assets/database";
 import { materialSuffix } from "./assets/materials";
-import { SceneReferences, type ResourceIssue } from "./scene-references";
+import { SceneReferences, twoSidedMaterial, type ResourceIssue } from "./scene-references";
 import { editorAsset } from "./paths";
 import { componentTypes, documentSuffix, isDocumentPath, type DocumentKind } from "./scene-document";
 export { default as editorStyles } from "./editor.uss?raw";
@@ -375,7 +375,7 @@ class EditorScene {
 
 	addPrimitive(name: string) {
 		const current = document();
-		if (!current || !editable()) return false;
+		if (!current || current.kind === "preview") return false;
 		const mesh = ResourceCache.load(Mesh, "builtin:" + name);
 		if (!mesh) return false;
 		const node = new Node();
@@ -389,6 +389,10 @@ class EditorScene {
 		const parent = current.root;
 		const index = parent.childCount();
 		parent.addChild(node);
+		if (name === "plane") {
+			current.resources.setMaterial(node, 0, 0, twoSidedMaterial);
+			this.refreshReferences();
+		}
 		batch(() => { select(sceneItem(node, parent, index)); refreshHierarchy(); });
 		return true;
 	}

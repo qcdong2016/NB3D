@@ -1,13 +1,16 @@
 #include "MeshDrawable.h"
 #include "RenderStats.h"
 #include "SkinMeshDrawable.h"
+#include "StandardMaterial.h"
 #include "Scene.h"
 #include "GpuObjects.h"
 #include "Light.h"
 #include "PipelineCache.h"
 #include <SDL3/SDL.h>
 #include <cglm/cglm.h>
+#include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <tracy/Tracy.hpp>
 
 static void frameBasis(const Matrix& viewProj, const Matrix& world, float* out)
@@ -32,35 +35,63 @@ AABB InstancedMeshDrawable::localBounds() const
 	return m_mesh ? m_mesh->bounds() : AABB();
 }
 
-static void syncMeshDrawable(Drawable& drawable, const Mesh* mesh)
+void MeshRenderer::assignMesh(Mesh* mesh)
 {
+	m_mesh = mesh;
+	refreshRenderPasses();
+	setDrawable(mesh && !mesh->subMeshes.empty());
+	if (auto* scene = getScene()) scene->noteMoved(getNode());
+}
+
+void MeshRenderer::assignMaterial(int slot, Material* material)
+{
+	if (slot < 0) return;
+	const auto index = size_t(slot);
+	if (index >= m_materials.size())
+	{
+		if (!material) return;
+		m_materials.resize(index + 1);
+	}
+	m_materials[index] = material;
+	while (!m_materials.empty() && !m_materials.back()) m_materials.pop_back();
+	refreshRenderPasses();
+}
+
+Material* MeshRenderer::assignedMaterial(int slot) const
+{
+	return slot >= 0 && size_t(slot) < m_materials.size() ? m_materials[slot].get() : nullptr;
+}
+
+const Material& MeshRenderer::effectiveMaterial(int slot, const Material& fallback) const
+{
+	const auto* material = assignedMaterial(slot);
+	return material ? *material : fallback;
+}
+
+RenderPassKind MeshRenderer::renderPass(const Material* material) const
+{
+	const auto* standard = dynamic_cast<const StandardMaterial*>(material);
+	if (standard && standard->alphaMode == AlphaMode::Blend) return RenderPassKind::Transparent;
+	return material ? material->pass : RenderPassKind::Opaque;
+}
+
+void MeshRenderer::refreshRenderPasses()
+{
+	if (!m_mesh) return;
 	uint8_t mask = 0;
-	if (mesh)
-	{
-		for (const Primitive& p : mesh->primitives)
-		{
-			if (p.material < 0 || p.material >= (int)mesh->materials.size())
-				continue;
-			const Material* mat = mesh->materials[p.material];
-			if (mat)
-				mask |= uint8_t(1u << uint8_t(mat->pass));
-		}
-	}
-	if (!mask)
-	{
-		drawable.setDrawable(false);
-		return;
-	}
-	drawable.setPassMask(mask);
-	drawable.setDrawable(true);
-	if (Scene* scene = drawable.getScene())
-		scene->noteMoved(drawable.getNode());
+	for (int slot = 0; slot < m_mesh->subMeshCount(); ++slot)
+		mask |= 1u << uint8_t(renderPass(assignedMaterial(slot)));
+	setPassMask(mask);
 }
 
 void InstancedMeshDrawable::setMesh(Mesh* mesh)
 {
-	m_mesh = mesh && !mesh->skinned() ? mesh : nullptr;
-	syncMeshDrawable(*this, m_mesh.get());
+	assignMesh(mesh && !mesh->skinned() ? mesh : nullptr);
+}
+
+RenderPassKind InstancedMeshDrawable::renderPass(const Material* material) const
+{
+	return m_opacity < 0.999f ? RenderPassKind::Transparent : MeshRenderer::renderPass(material);
 }
 
 void InstancedMeshDrawable::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket)
@@ -70,70 +101,77 @@ void InstancedMeshDrawable::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* p
 
 bool InstancedMeshDrawable::canInstance() const
 {
-	const auto* node = getNode();
-	if (!m_instancing || !node || !m_mesh || !m_mesh->vb || !m_mesh->ib ||
-		!hasPass(RenderPassKind::Opaque) || m_opacity < 0.999f || node->meshMaterial())
-		return false;
-	bool found = false;
-	for (const auto& p : m_mesh->primitives)
-	{
-		if (!p.count || p.material < 0 || p.material >= (int)m_mesh->materials.size())
-			continue;
-		const Material* mat = m_mesh->materials[p.material];
-		if (!mat || mat->pass != RenderPassKind::Opaque || !mat->map || !mat->sampler)
-			continue;
-		if (mat->kind != MaterialKind::Lit || !mat->depthTest || mat->wireframe)
-			return false;
-		found = true;
-	}
-	return found;
+	return m_instancing && getNode() && m_mesh && m_mesh->vb && m_mesh->ib &&
+		m_materials.empty() && m_opacity >= 0.999f;
+}
+
+namespace {
+const VertexBind kLit[] = {
+	{ VertexAttr::Position, 0 }, { VertexAttr::Normal, 1 }, { VertexAttr::Uv0, 2 }, { VertexAttr::Color, 3 },
+};
+const VertexBind kWater[] = {
+	{ VertexAttr::Position, 0 }, { VertexAttr::Uv0, 1 }, { VertexAttr::Uv1, 2 },
+};
+const VertexBind kSkin[] = {
+	{ VertexAttr::Position, 0 }, { VertexAttr::Normal, 1 }, { VertexAttr::Uv0, 2 }, { VertexAttr::JointWeight, 3 }, { VertexAttr::JointIndex, 4 },
+};
+
+void bindGeometry(SDL_GPURenderPass* pass, const Mesh& mesh)
+{
+	const SDL_GPUBufferBinding vb{ mesh.vb->handle(), 0 };
+	const SDL_GPUBufferBinding ib{ mesh.ib->handle(), 0 };
+	SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
+	SDL_BindGPUIndexBuffer(pass, &ib, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+}
+
+float alphaReference(const Material& material, const StandardMaterial* standard, bool fade = false)
+{
+	if (standard && standard->alphaMode == AlphaMode::Mask) return standard->alphaCutoff;
+	if (standard && standard->alphaMode == AlphaMode::Opaque) return 0.f;
+	return fade ? (10.f / 255.f) : material.alphaRef;
+}
+
+SDL_GPUTexture* colorTexture(const Material& material, const StandardMaterial* standard, const Material& fallback)
+{
+	if (standard && standard->baseColorTexture) return standard->baseColorTexture->handle();
+	return (material.map ? material.map : fallback.map)->handle();
+}
+
+void setColor(float* frame, const Material& material, const StandardMaterial* standard)
+{
+	const auto& color = standard ? standard->baseColor : material.color;
+	frame[48] = color.r;
+	frame[49] = color.g;
+	frame[50] = color.b;
+	frame[51] = color.a;
+}
+
+void recordDraw(RenderPassKind bucket, const SubMesh& subMesh, const Material& material, uint32_t instances)
+{
+	RenderStats::draw(bucket == RenderPassKind::Opaque ? RenderStats::Pass::Opaque : RenderStats::Pass::Transparent,
+		subMesh.count, instances, material.wireframe ? RenderStats::Primitive::Lines : RenderStats::Primitive::Triangles);
+}
 }
 
 uint32_t InstancedMeshDrawable::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj,
 	RenderPassKind bucket, SDL_GPUBuffer* instances, uint32_t offset, uint32_t count)
 {
-	Node* node = getNode();
-	Scene* scene = getScene();
-	if (!scene || !node || !m_mesh || !m_mesh->vb || !m_mesh->ib)
-		return 0;
+	auto* node = getNode();
+	auto* scene = getScene();
+	auto* pipelines = scene ? scene->getPipelineCache() : nullptr;
+	if (!node || !pipelines || !m_mesh || !m_mesh->vb || !m_mesh->ib) return 0;
 	ZoneScopedN("Static");
-	PipelineCache* mp = scene->getPipelineCache();
-	StandardMaterial* sm = node->meshMaterial();
-	if (sm && sm->alphaMode == AlphaMode::Blend)
-	{
-		uint8_t bit = (uint8_t)(1u << (uint8_t)RenderPassKind::Transparent);
-		if ((passMask() & bit) == 0)
-			setPassMask(passMask() | bit);
-	}
-	const bool fade = m_opacity < 0.999f;
-	if (fade && bucket != RenderPassKind::Transparent)
-		return 0;
-	bool bound = false;
-	float frame[132]{};
-	frame[48] = frame[49] = frame[50] = frame[51] = 1.f;
-	memcpy(frame + 36, scene->gpuLight(), 12 * sizeof(float));
-	const auto layout = m_mesh->layout();
-	static const VertexBind kLit[] = {
-		{ VertexAttr::Position, 0 }, { VertexAttr::Normal, 1 }, { VertexAttr::Uv0, 2 }, { VertexAttr::Color, 3 },
-	};
-	static const VertexBind kWater[] = {
-		{ VertexAttr::Position, 0 }, { VertexAttr::Uv0, 1 }, { VertexAttr::Uv1, 2 },
-	};
+
+	const auto& fallback = pipelines->defaultMaterial();
+	const auto& layout = m_mesh->layout();
 	Matrix world;
+	float frame[132]{};
+	memcpy(frame + 36, scene->gpuLight(), 12 * sizeof(float));
+	SDL_GPUGraphicsPipeline* instancePipeline = nullptr;
 	if (instances)
 	{
-		// Validate every pipeline before drawing so failure can fall back for the entire batch.
-		for (const auto& p : m_mesh->primitives)
-		{
-			if (!p.count || p.material < 0 || p.material >= (int)m_mesh->materials.size())
-				continue;
-			Material* mat = m_mesh->materials[p.material];
-			if (!mat || mat->pass != bucket || !mat->map || !mat->sampler)
-				continue;
-			mat->transparent = false;
-			mat->depthWrite = true;
-			if (!mp || !mp->get(mat, layout, kLit, 4, true)) return 0;
-		}
+		instancePipeline = pipelines->get(fallback, layout, kLit, 4, false, true, true);
+		if (!instancePipeline) return 0;
 		memcpy(frame, viewProj.v, sizeof(viewProj.v));
 	}
 	else
@@ -142,96 +180,56 @@ uint32_t InstancedMeshDrawable::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURende
 		frameBasis(viewProj, world, frame);
 		frameTail(scene, world, m_mesh->bounds().transform(world), frame);
 	}
-	uint32_t draws = 0;
-	for (const Primitive& p : m_mesh->primitives)
-	{
-		if (p.material < 0 || p.material >= (int)m_mesh->materials.size() || !p.count)
-			continue;
-		Material* mat = m_mesh->materials[p.material];
-		if (!mat || !mat->map || !mat->sampler)
-			continue;
-		if (mat->kind == MaterialKind::Water && !mat->map2)
-			continue;
-		bool smBlend = sm && sm->alphaMode == AlphaMode::Blend && mat->kind != MaterialKind::Water;
-		if (smBlend)
-		{
-			if (bucket != RenderPassKind::Transparent)
-				continue;
-		}
-		else if (!fade && mat->pass != bucket)
-			continue;
-		bool blend = fade || smBlend || bucket == RenderPassKind::Transparent;
-		mat->transparent = blend;
-		mat->depthWrite = !blend || scene->litAlphaDepth();
-		if (sm && sm->doubleSided)
-			mat->doubleSided = true;
 
-		const bool water = mat->kind == MaterialKind::Water;
-		SDL_GPUGraphicsPipeline* pipe = mp ? mp->get(mat, layout, water ? kWater : kLit, water ? 3u : 4u, instances != nullptr) : nullptr;
-		if (!pipe)
-			continue;
-		if (!bound)
+	uint32_t draws = 0;
+	for (int slot = 0; slot < m_mesh->subMeshCount(); ++slot)
+	{
+		const auto& subMesh = m_mesh->subMeshes[slot];
+		const auto& material = effectiveMaterial(slot, fallback);
+		if (!subMesh.count || renderPass(&material) != bucket) continue;
+		const bool water = material.kind == MaterialKind::Water;
+		if (water && !material.map2) continue;
+		const bool blend = bucket == RenderPassKind::Transparent;
+		auto* pipe = instancePipeline ? instancePipeline : pipelines->get(material, layout, water ? kWater : kLit,
+			water ? 3u : 4u, blend, material.depthWrite && (!blend || scene->litAlphaDepth()));
+		if (!pipe) continue;
+		SDL_BindGPUGraphicsPipeline(pass, pipe);
+		if (!draws)
 		{
-			SDL_BindGPUGraphicsPipeline(pass, pipe);
-			SDL_GPUBufferBinding vb{ m_mesh->vb->handle(), 0 };
-			SDL_GPUBufferBinding ib{ m_mesh->ib->handle(), 0 };
-			SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
-			SDL_BindGPUIndexBuffer(pass, &ib, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+			bindGeometry(pass, *m_mesh);
 			if (instances)
 			{
 				SDL_BindGPUVertexStorageBuffers(pass, 0, &instances, 1);
 				SDL_BindGPUFragmentStorageBuffers(pass, 0, &instances, 1);
 			}
-			bound = true;
 		}
-		else
-			SDL_BindGPUGraphicsPipeline(pass, pipe);
-		if (mat->kind == MaterialKind::Water)
+		auto* sampler = (material.sampler ? material.sampler : fallback.sampler)->handle();
+		if (water)
 		{
 			float cb[20]{};
-			Matrix mvp = viewProj * world;
+			const Matrix mvp = viewProj * world;
 			memcpy(cb, mvp.v, 64);
-			cb[16] = (float)SDL_GetTicks() / 1000.f;
+			cb[16] = float(SDL_GetTicks()) / 1000.f;
 			SDL_PushGPUVertexUniformData(cmd, 0, cb, sizeof(cb));
-			SDL_GPUTextureSamplerBinding samp[2]{};
-			samp[0].texture = mat->map->handle();
-			samp[0].sampler = mat->sampler->handle();
-			samp[1].texture = mat->map2->handle();
-			samp[1].sampler = mat->sampler->handle();
-			SDL_BindGPUFragmentSamplers(pass, 0, samp, 2);
+			const SDL_GPUTextureSamplerBinding textures[] = {
+				{ colorTexture(material, nullptr, fallback), sampler }, { material.map2->handle(), sampler },
+			};
+			SDL_BindGPUFragmentSamplers(pass, 0, textures, 2);
 		}
 		else
 		{
-			float aref = fade ? (10.f / 255.f) : mat->alphaRef;
-			float opacity = fade ? m_opacity : 1.f;
-			Texture2D* tex = mat->map.get();
-			frame[48] = frame[49] = frame[50] = frame[51] = 1.f;
-			if (sm)
-			{
-				frame[48] = sm->baseColor.r;
-				frame[49] = sm->baseColor.g;
-				frame[50] = sm->baseColor.b;
-				opacity *= sm->baseColor.a;
-				if (sm->alphaMode == AlphaMode::Mask)
-					aref = sm->alphaCutoff;
-				else if (sm->alphaMode == AlphaMode::Opaque)
-					aref = 0.f;
-				if (sm->baseColorTexture)
-					tex = sm->baseColorTexture.get();
-			}
-			frame[32] = aref;
-			frame[33] = opacity;
-			// Apply the buffer offset in the shader and leave SDL's first_instance at zero.
+			const auto* standard = dynamic_cast<const StandardMaterial*>(&material);
+			setColor(frame, material, standard);
+			frame[32] = alphaReference(material, standard, m_opacity < 0.999f);
+			frame[33] = m_opacity * frame[51];
 			memcpy(frame + 34, &offset, sizeof(offset));
-			frame[35] = 0.f;
 			SDL_PushGPUVertexUniformData(cmd, 0, frame, sizeof(frame));
 			SDL_PushGPUFragmentUniformData(cmd, 0, frame, sizeof(frame));
-			SDL_GPUTextureSamplerBinding bind{ tex->handle(), mat->sampler->handle() };
-			SDL_BindGPUFragmentSamplers(pass, 0, &bind, 1);
+			const SDL_GPUTextureSamplerBinding texture{ colorTexture(material, standard, fallback), sampler };
+			SDL_BindGPUFragmentSamplers(pass, 0, &texture, 1);
 		}
-		SDL_DrawGPUIndexedPrimitives(pass, p.count, count, p.first, 0, 0);
-		RenderStats::draw(bucket == RenderPassKind::Opaque ? RenderStats::Pass::Opaque : RenderStats::Pass::Transparent,
-			p.count, count, mat->wireframe ? RenderStats::Primitive::Lines : RenderStats::Primitive::Triangles);
+		SDL_DrawGPUIndexedPrimitives(pass, subMesh.count, count, subMesh.first, 0, 0);
+		recordDraw(bucket, subMesh, material, count);
 		++draws;
 	}
 	return draws;
@@ -244,8 +242,7 @@ AABB SkinMeshDrawable::localBounds() const
 
 void SkinMeshDrawable::setMesh(Mesh* mesh)
 {
-	m_mesh = mesh && mesh->skinned() ? mesh : nullptr;
-	syncMeshDrawable(*this, m_mesh.get());
+	assignMesh(mesh && mesh->skinned() ? mesh : nullptr);
 	setInverseBindposes(m_mesh ? m_mesh->inverseBindposes() : nullptr);
 }
 
@@ -281,99 +278,55 @@ void SkinMeshDrawable::setTint(float r, float g, float b)
 
 void SkinMeshDrawable::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket)
 {
-	Node* node = getNode();
-	Scene* scene = getScene();
-	if (!scene || !node || !m_mesh || !m_mesh->vb || !m_mesh->ib)
-		return;
-	Matrix world = node->worldMatrix();
+	auto* node = getNode();
+	auto* scene = getScene();
+	auto* pipelines = scene ? scene->getPipelineCache() : nullptr;
+	if (!node || !pipelines || !m_mesh || !m_mesh->vb || !m_mesh->ib) return;
 	ZoneScopedN("Skin");
-	PipelineCache* mp = scene->getPipelineCache();
-	StandardMaterial* sm = node->meshMaterial();
-	bool blend = m_blendSet ? m_blend : scene->skinBlend(bucket);
-	if (sm && sm->alphaMode == AlphaMode::Blend)
+	const Matrix world = node->worldMatrix();
+	const Matrix meshInv = world.inverse();
+	const auto& fallback = pipelines->defaultMaterial();
+	Matrix palette[128];
+	const size_t joints = m_inverseBindposes ? std::min(m_joints.size(), m_inverseBindposes->mats.size()) : 0;
+	for (size_t i = 0; i < std::min(joints, std::size(palette)); ++i)
 	{
-		blend = true;
-		uint8_t bit = (uint8_t)(1u << (uint8_t)RenderPassKind::Transparent);
-		if ((passMask() & bit) == 0)
-			setPassMask(passMask() | bit);
-		if (bucket != RenderPassKind::Transparent)
-			return;
+		const auto* joint = m_joints[i].get();
+		palette[i] = meshInv * (joint ? joint->worldMatrix() : world) * m_inverseBindposes->mats[i];
 	}
-	SDL_GPUGraphicsPipeline* pipe = nullptr;
-	Matrix pal[128];
-	int nj = (int)m_joints.size();
-	int nb = m_inverseBindposes ? (int)m_inverseBindposes->mats.size() : 0;
-	int n = nj < nb ? nj : nb;
-	if (n > 128)
-		n = 128;
-	Matrix meshInv = world.inverse();
-	for (int i = 0; i < 128; ++i)
-		pal[i] = Matrix();
-	for (int i = 0; i < n; ++i)
-	{
-		Matrix jw = m_joints[i] ? m_joints[i]->worldMatrix() : world;
-		pal[i] = meshInv * jw * m_inverseBindposes->mats[i];
-	}
+
 	float frame[132]{};
-	frame[48] = frame[49] = frame[50] = frame[51] = 1.f;
-	if (sm)
-	{
-		frame[48] = sm->baseColor.r;
-		frame[49] = sm->baseColor.g;
-		frame[50] = sm->baseColor.b;
-		frame[51] = sm->baseColor.a;
-	}
 	memcpy(frame + 36, scene->gpuLight(), 12 * sizeof(float));
 	frameBasis(viewProj, world, frame);
 	frameTail(scene, world, m_mesh->bounds().transform(world), frame);
-	for (const Primitive& p : m_mesh->primitives)
+	bool bound = false;
+	for (int slot = 0; slot < m_mesh->subMeshCount(); ++slot)
 	{
-		if (p.material < 0 || p.material >= (int)m_mesh->materials.size() || !p.count)
-			continue;
-		Material* mat = m_mesh->materials[p.material];
-		if (!mat || mat->pass != bucket || !mat->map || !mat->sampler)
-			continue;
-		if (!pipe)
+		const auto& subMesh = m_mesh->subMeshes[slot];
+		const auto& material = effectiveMaterial(slot, fallback);
+		if (!subMesh.count || material.kind != MaterialKind::Lit || renderPass(&material) != bucket) continue;
+		const auto* standard = dynamic_cast<const StandardMaterial*>(&material);
+		const bool blend = (standard && standard->alphaMode == AlphaMode::Blend) ||
+			(m_blendSet ? m_blend : scene->skinBlend(bucket));
+		auto* pipe = pipelines->get(material, m_mesh->layout(), kSkin, 5, blend, material.depthWrite);
+		if (!pipe) continue;
+		SDL_BindGPUGraphicsPipeline(pass, pipe);
+		if (!bound)
 		{
-			mat->transparent = blend;
-			mat->depthWrite = true;
-			if (sm && sm->doubleSided)
-				mat->doubleSided = true;
-			const MeshVertexBufferLayout layout = m_mesh->layout();
-			static const VertexBind kSkin[] = {
-				{ VertexAttr::Position, 0 }, { VertexAttr::Normal, 1 }, { VertexAttr::Uv0, 2 }, { VertexAttr::JointWeight, 3 }, { VertexAttr::JointIndex, 4 },
-			};
-			pipe = mp ? mp->get(mat, layout, kSkin, 5) : nullptr;
-			if (!pipe)
-				return;
-			SDL_BindGPUGraphicsPipeline(pass, pipe);
-			SDL_GPUBufferBinding vb{ m_mesh->vb->handle(), 0 };
-			SDL_GPUBufferBinding ib{ m_mesh->ib->handle(), 0 };
-			SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
-			SDL_BindGPUIndexBuffer(pass, &ib, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-			SDL_PushGPUVertexUniformData(cmd, 1, pal, sizeof(pal));
+			bindGeometry(pass, *m_mesh);
+			SDL_PushGPUVertexUniformData(cmd, 1, palette, sizeof(palette));
+			bound = true;
 		}
-		float aref = mat->alphaRef;
-		Texture2D* tex = mat->map.get();
-		if (sm)
-		{
-			if (sm->alphaMode == AlphaMode::Mask)
-				aref = sm->alphaCutoff;
-			else if (sm->alphaMode == AlphaMode::Opaque)
-				aref = 0.f;
-			if (sm->baseColorTexture)
-				tex = sm->baseColorTexture.get();
-		}
-		frame[32] = aref;
+		setColor(frame, material, standard);
+		frame[32] = alphaReference(material, standard);
 		frame[33] = m_tint[0];
 		frame[34] = m_tint[1];
 		frame[35] = m_tint[2];
 		SDL_PushGPUVertexUniformData(cmd, 0, frame, sizeof(frame));
 		SDL_PushGPUFragmentUniformData(cmd, 0, frame, sizeof(frame));
-		SDL_GPUTextureSamplerBinding bind{ tex->handle(), mat->sampler->handle() };
-		SDL_BindGPUFragmentSamplers(pass, 0, &bind, 1);
-		SDL_DrawGPUIndexedPrimitives(pass, p.count, 1, p.first, 0, 0);
-		RenderStats::draw(bucket == RenderPassKind::Opaque ? RenderStats::Pass::Opaque : RenderStats::Pass::Transparent,
-			p.count, 1, mat->wireframe ? RenderStats::Primitive::Lines : RenderStats::Primitive::Triangles);
+		auto* sampler = (material.sampler ? material.sampler : fallback.sampler)->handle();
+		const SDL_GPUTextureSamplerBinding texture{ colorTexture(material, standard, fallback), sampler };
+		SDL_BindGPUFragmentSamplers(pass, 0, &texture, 1);
+		SDL_DrawGPUIndexedPrimitives(pass, subMesh.count, 1, subMesh.first, 0, 0);
+		recordDraw(bucket, subMesh, material, 1);
 	}
 }

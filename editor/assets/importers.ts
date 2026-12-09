@@ -11,6 +11,7 @@ export interface MeshInfo {
 	kind: "mesh";
 	vertices: number;
 	triangles: number;
+	subMeshes: number;
 }
 
 export type ImportInfo = TextureInfo | MeshInfo;
@@ -41,17 +42,19 @@ const textureImporter: AssetImporter = {
 
 const objImporter: AssetImporter = {
 	name: "MeshImporter",
-	version: 1,
+	version: 2,
 	extension: "vmesh",
 	run(source, output) {
-		const [vertices, triangles] = Mesh.importObj(source, output);
-		return { kind: "mesh", vertices, triangles };
+		const [vertices, triangles, subMeshes] = Mesh.importObj(source, output);
+		return { kind: "mesh", vertices, triangles, subMeshes };
 	},
 	readInfo(value) {
 		if (!isRecord(value) || value.kind !== "mesh" || typeof value.vertices !== "number" ||
 			typeof value.triangles !== "number" || !Number.isSafeInteger(value.triangles) ||
-			value.triangles <= 0 || value.vertices !== value.triangles * 3) return;
-		return { kind: "mesh", vertices: value.vertices, triangles: value.triangles };
+			value.triangles <= 0 || value.vertices !== value.triangles * 3 ||
+			typeof value.subMeshes !== "number" || !Number.isSafeInteger(value.subMeshes) ||
+			value.subMeshes <= 0 || value.subMeshes > value.triangles) return;
+		return { kind: "mesh", vertices: value.vertices, triangles: value.triangles, subMeshes: value.subMeshes };
 	},
 };
 

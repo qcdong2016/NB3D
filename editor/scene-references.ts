@@ -1,3 +1,5 @@
+export const twoSidedMaterial = "builtin:two-sided";
+
 export interface ResourceIssue {
 	node: Node;
 	message: string;
@@ -12,9 +14,14 @@ export interface SceneAssets {
 }
 
 type NodeReferences = {
-	meshes: Map<number, string | null>;
+	renderers: Map<number, RendererReferences>;
 	terrainTextures: Map<number, string>;
-	material?: string | null;
+};
+
+type RendererReferences = {
+	mesh?: string | null;
+	materials: (string | null)[];
+	materialFallback?: string;
 };
 
 export function meshDrawable(node: Node, index: number) {
@@ -35,25 +42,44 @@ export class SceneReferences {
 	private entry(node: Node) {
 		const id = node.id();
 		let entry = this.entries.get(id);
-		if (!entry) this.entries.set(id, entry = { meshes: new Map(), terrainTextures: new Map() });
+		if (!entry) this.entries.set(id, entry = { renderers: new Map(), terrainTextures: new Map() });
 		return entry;
 	}
 
+	private renderer(node: Node, index: number) {
+		const renderers = this.entry(node).renderers;
+		let value = renderers.get(index);
+		if (!value) renderers.set(index, value = { materials: [] });
+		return value;
+	}
+
 	setMesh(node: Node, index: number, reference: string | null) {
-		this.entry(node).meshes.set(index, reference);
+		this.renderer(node, index).mesh = reference;
 	}
 
 	mesh(node: Node, index: number) {
-		const stored = this.entries.get(node.id())?.meshes.get(index);
+		const stored = this.entries.get(node.id())?.renderers.get(index)?.mesh;
 		return stored === undefined ? currentMesh(meshDrawable(node, index))?.assetPath() : stored;
 	}
 
-	setMaterial(node: Node, reference: string | null) {
-		this.entry(node).material = reference;
+	setMaterialSlots(node: Node, index: number, materials: (string | null)[], materialFallback?: string) {
+		const renderer = this.renderer(node, index);
+		renderer.materials = materials;
+		renderer.materialFallback = materialFallback;
 	}
 
-	material(node: Node) {
-		return this.entries.get(node.id())?.material;
+	materialSlots(node: Node, index: number) {
+		return this.entries.get(node.id())?.renderers.get(index)?.materials ?? [];
+	}
+
+	materialFallback(node: Node, index: number) {
+		return this.entries.get(node.id())?.renderers.get(index)?.materialFallback;
+	}
+
+	setMaterial(node: Node, index: number, slot: number, reference: string | null) {
+		const renderer = this.renderer(node, index);
+		while (renderer.materials.length <= slot) renderer.materials.push(renderer.materialFallback ?? null);
+		renderer.materials[slot] = reference;
 	}
 
 	setTerrainTexture(node: Node, layer: number, reference: string) {
@@ -75,16 +101,6 @@ export class SceneReferences {
 		const liveNodes = new Set<number>();
 		const visit = (node: Node) => {
 			liveNodes.add(node.id());
-			const material = this.material(node);
-			if (material !== undefined) {
-				if (!material) node.setMeshMaterial();
-				else {
-					if (!materials.has(material)) materials.set(material, assets.loadMaterial(material));
-					const loaded = materials.get(material)!;
-					node.setMeshMaterial(loaded.value);
-					if (loaded.error) issues.push({ node, message: loaded.error });
-				}
-			}
 			for (let index = 0; index < node.componentCount(); index++) {
 				if (node.componentType(index) === "Terrain") {
 					const terrain = node.component(index) as Terrain;
@@ -106,23 +122,38 @@ export class SceneReferences {
 				}
 				const drawable = meshDrawable(node, index);
 				if (!drawable) continue;
+				const renderer = this.renderer(node, index);
 				const current = this.mesh(node, index);
-				if (current === undefined) continue;
-				if (current === null) {
-					drawable.setMesh();
-					continue;
+				let loaded: Mesh | undefined;
+				if (current) {
+					const existing = currentMesh(drawable);
+					const reference = renderer.mesh !== undefined || !existing ? current : assets.meshReference(existing);
+					renderer.mesh = reference;
+					if (!meshes.has(reference)) meshes.set(reference, assets.loadMesh(reference));
+					loaded = meshes.get(reference);
+					if (loaded?.skinned() !== (node.componentType(index) === "SkinMeshDrawable")) loaded = undefined;
+					if (!loaded) issues.push({ node, message: "无法加载网格 " + reference });
 				}
-				const mesh = currentMesh(drawable);
-				const reference = this.entries.get(node.id())?.meshes.has(index) || !mesh ? current : assets.meshReference(mesh);
-				this.setMesh(node, index, reference);
-				if (!meshes.has(reference)) meshes.set(reference, assets.loadMesh(reference));
-				const loaded = meshes.get(reference);
-				if (loaded && loaded.skinned() === (node.componentType(index) === "SkinMeshDrawable")) {
-					drawable.setMesh(loaded);
-				} else {
-					drawable.setMesh();
-					issues.push({ node, message: "无法加载网格 " + reference });
+				drawable.setMesh(loaded);
+
+				// A v1 node material covered the whole mesh. Expand it once the
+				// reimported geometry is available, while retaining it if the mesh is missing.
+				const count = loaded?.subMeshCount() ?? 0;
+				if (count && renderer.materialFallback) {
+					while (renderer.materials.length < count) renderer.materials.push(renderer.materialFallback);
+					renderer.materialFallback = undefined;
 				}
+
+				drawable.clearMaterials();
+				for (let slot = 0; slot < renderer.materials.length; ++slot) {
+					const material = renderer.materials[slot];
+					if (!material) continue;
+					if (!materials.has(material)) materials.set(material, assets.loadMaterial(material));
+					const result = materials.get(material)!;
+					if (slot < count && result.value) drawable.setMaterial(slot, result.value);
+					if (result.error) issues.push({ node, message: "材质槽 " + (slot + 1) + " · " + result.error });
+				}
+
 			}
 			for (let i = 0; i < node.childCount(); i++) {
 				const child = node.child(i);

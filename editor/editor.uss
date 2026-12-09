@@ -254,6 +254,40 @@ input.editor-detail-input#editor-document-name { min-height: 28px; }
 .scene-dialog-path { flex-grow: 1; flex-shrink: 1; min-width: 0; color: #aeb4bd; }
 .scene-dialog-actions button { min-width: 56px; flex-shrink: 0; align-items: center; }
 
+button.color-field-button {
+	flex-direction: row; align-items: center; gap: 6px; flex-grow: 1;
+	min-width: 0; padding: 3px 5px; font-size: 11px;
+}
+.color-swatch {
+	position: relative; width: 30px; height: 16px; flex-shrink: 0;
+	border-width: 1px; border-color: #686c73; overflow: hidden;
+}
+.color-swatch-fill, .color-checker, .color-plane-base, .color-strips {
+	position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none;
+}
+.color-checker-row, .color-strips-horizontal { flex-direction: row; }
+.color-checker-row, .color-checker-row > div, .color-strips > div { flex-grow: 1; pointer-events: none; }
+.color-checker-light { background-color: #b3b6bc; }
+.color-checker-dark { background-color: #737880; }
+.color-swatch .color-checker-row { width: 128px; }
+
+.color-dialog { width: 340px; overflow-y: hidden; }
+.color-dialog-content { padding: 12px; gap: 8px; min-height: 0; flex-shrink: 1; overflow-y: auto; }
+.color-surface { position: relative; overflow: hidden; flex-shrink: 0; pointer-events: auto; }
+.color-plane { height: 154px; }
+.color-track { height: 15px; }
+.color-plane-marker, .color-track-marker {
+	position: absolute; pointer-events: none; border-width: 1px; border-color: #ffffff;
+	box-shadow: 0 0 0 #000000; background-color: #17181a60;
+}
+.color-plane-marker { width: 12px; height: 12px; margin: -6px; border-radius: 6px; }
+.color-track-marker { width: 6px; height: 100%; top: 0; margin: -1px; border-radius: 2px; }
+.color-values .color-swatch { width: 42px; height: 24px; }
+.color-values input.editor-detail-input { min-height: 24px; }
+.color-channels { align-items: center; gap: 5px; }
+.color-channel { width: 0; min-width: 0; flex-grow: 1; gap: 3px; }
+.color-channel span { flex-shrink: 0; font-size: 11px; color: #b9bec7; }
+
 .editor-details { gap: 5px; }
 .editor-details-header { padding: 5px 6px; background-color: #191a1d; border-radius: 3px; }
 .editor-details-header .editor-detail-input { width: 100%; }

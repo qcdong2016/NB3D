@@ -2,6 +2,7 @@
 
 #include "Component.h"
 #include "Mesh.h"
+#include "Material.h"
 #include "Node.h"
 #include <array>
 #include <string>

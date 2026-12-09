@@ -16,6 +16,8 @@ public:
 	void setBaseColorTexture(Texture2D* texture = nullptr) { baseColorTexture = texture; }
 	VibeFunction()
 	Texture2D* getBaseColorTexture() const { return baseColorTexture.get(); }
+	VibeFunction()
+	void setDoubleSided(bool value) { doubleSided = value; }
 	VibeProperty()
 	AlphaMode alphaMode = AlphaMode::Opaque;
 	VibeProperty()

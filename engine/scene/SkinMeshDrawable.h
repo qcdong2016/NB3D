@@ -3,12 +3,18 @@
 #include "SkinMeshDrawable.generated.h"
 
 VibeClass()
-class SkinMeshDrawable : public Drawable
+class SkinMeshDrawable : public MeshRenderer
 {
 	GENERATED_BODY()
 public:
 	VibeFunction()
 	void setMesh(Mesh* mesh = nullptr);
+	VibeFunction()
+	void setMaterial(int slot, Material* material = nullptr) { assignMaterial(slot, material); }
+	VibeFunction()
+	Material* material(int slot) const { return assignedMaterial(slot); }
+	VibeFunction()
+	void clearMaterials() { m_materials.clear(); refreshRenderPasses(); }
 	VibeFunction()
 	Mesh* mesh() const { return m_mesh.get(); }
 	void setInverseBindposes(InverseBindposes* poses);
@@ -26,7 +32,6 @@ public:
 	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket) override;
 
 private:
-	SharedPtr<Mesh> m_mesh;
 	SharedPtr<InverseBindposes> m_inverseBindposes;
 	std::vector<WeakPtr<Node>> m_joints;
 	float m_tint[3] = { 1.f, 1.f, 1.f };

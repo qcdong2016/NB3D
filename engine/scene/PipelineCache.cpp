@@ -1,6 +1,7 @@
 #include "PipelineCache.h"
 #include "Embed.h"
 #include "Log.h"
+#include "Texture2D.h"
 #include "PipelineCache.embed.h"
 
 EMBED(kMeshSlang, "../shaders/mesh.slang")
@@ -27,6 +28,15 @@ bool PipelineCache::init(SDL_GPUDevice* device, SDL_GPUTextureFormat color)
 	shutdown();
 	m_device = device;
 	m_format = color;
+	const uint8_t white[] = {255, 255, 255, 255};
+	m_defaultMaterial = makeShared<Material>();
+	m_defaultMaterial->map = Texture2D::uploadRGBA(device, white, 1, 1);
+	m_defaultMaterial->sampler = GpuSampler::linearRepeat(device);
+	if (!m_defaultMaterial->map || !m_defaultMaterial->sampler)
+	{
+		shutdown();
+		return false;
+	}
 	const ShaderDefine lit[] = { { "VERTEX_NORMALS", "1" }, { "VERTEX_UVS", "1" }, { "VERTEX_COLORS", "1" } };
 	const auto formats = SDL_GetGPUShaderFormats(device);
 	const char* hlsl = !(formats & SDL_GPU_SHADERFORMAT_SPIRV) &&
@@ -55,6 +65,7 @@ bool PipelineCache::init(SDL_GPUDevice* device, SDL_GPUTextureFormat color)
 void PipelineCache::shutdown()
 {
 	m_cache.clear();
+	m_defaultMaterial = nullptr;
 	m_lit = {};
 	m_skin = {};
 	m_instanced = {};
@@ -97,32 +108,33 @@ static bool layoutSkinned(const MeshVertexBufferLayout& layout)
 	return layout.has(VertexAttr::JointWeight) || layout.has(VertexAttr::JointIndex);
 }
 
-static uint32_t pipelineHash(const Material* m, const MeshVertexBufferLayout& layout)
+static uint32_t pipelineHash(const Material& m, const MeshVertexBufferLayout& layout, bool alpha, bool depthWrite)
 {
 	bool skinned = layoutSkinned(layout);
-	uint32_t h = (uint32_t)m->kind;
+	uint32_t h = (uint32_t)m.kind;
 	if (skinned)
 		h |= 1u << 8;
-	if (m->doubleSided || skinned || m->kind == MaterialKind::Water)
+	if (m.doubleSided || skinned || m.kind == MaterialKind::Water)
 		h |= 1u << 9;
-	if (m->kind == MaterialKind::Water)
+	if (m.kind == MaterialKind::Water)
 		h |= 1u << 10;
-	else if (m->transparent)
+	else if (alpha)
 		h |= 1u << 11;
-	if (m->kind == MaterialKind::Water || m->depthWrite)
+	if (m.kind == MaterialKind::Water || depthWrite)
 		h |= 1u << 12;
-	if (!m->depthTest)
+	if (!m.depthTest)
 		h |= 1u << 13;
-	if (m->wireframe)
+	if (m.wireframe)
 		h |= 1u << 14;
 	return h;
 }
 
-SDL_GPUGraphicsPipeline* PipelineCache::get(const Material* material, const MeshVertexBufferLayout& layout, const VertexBind* attrs, uint32_t nattr, bool instanced)
+SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const MeshVertexBufferLayout& layout,
+	const VertexBind* attrs, uint32_t nattr, bool blend, bool depthWrite, bool instanced)
 {
-	if (!m_ready || !material || !layout.stride || !attrs || !nattr || nattr > 8)
+	if (!m_ready || !layout.stride || !attrs || !nattr || nattr > 8)
 		return nullptr;
-	uint32_t hash = pipelineHash(material, layout) | (instanced ? 1u << 15 : 0u);
+	uint32_t hash = pipelineHash(material, layout, blend, depthWrite) | (instanced ? 1u << 15 : 0u);
 	uint64_t key = ((uint64_t)layout.Hash() << 32) | hash;
 	for (uint32_t i = 0; i < nattr; ++i)
 		key = key * 0x100000001b3ull ^ (((uint64_t)attrs[i].attr << 8) | attrs[i].location);

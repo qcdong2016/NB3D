@@ -233,6 +233,12 @@ static bool loadMesh(Component& component, const nlohmann::json& json)
 	auto resource = ResourceCache::get().load(typeid(Mesh), reference.get<std::string>());
 	auto* mesh = static_cast<Mesh*>(resource.get());
 	if (!mesh || mesh->skinned()) return false;
+	if (reference == "builtin:plane")
+	{
+		auto material = makeShared<Material>();
+		material->doubleSided = true;
+		drawable->setMaterial(0, material.get());
+	}
 	drawable->setMesh(mesh);
 	return true;
 }

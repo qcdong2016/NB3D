@@ -2,6 +2,7 @@
 #include "Bvh.h"
 #include "Camera.h"
 #include "Light.h"
+#include "MeshRenderer.h"
 #include "Terrain.h"
 #include "Texture2D.h"
 #include <algorithm>
@@ -193,6 +194,8 @@ void Scene::collectVisible()
 	}
 	else
 		m_visible.clear();
+	for (auto* drawable : m_visible)
+		if (auto* renderer = dynamic_cast<MeshRenderer*>(drawable)) renderer->refreshRenderPasses();
 	sort();
 	m_sorted = true;
 }

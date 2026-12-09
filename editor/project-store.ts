@@ -1,8 +1,8 @@
 import { AssetDatabase, errorMessage } from "./assets/database";
 import { basename, isRecord, parentPath, readJson, writeJson } from "./assets/files";
 import { deserializeDocument, documentSuffix, isDocumentPath, serializeDocument, type DocumentKind } from "./scene-document";
-import { SceneReferences, type SceneAssets } from "./scene-references";
-import type { MaterialData } from "./assets/materials";
+import { SceneReferences, twoSidedMaterial, type SceneAssets } from "./scene-references";
+import { alphaModes, type MaterialData } from "./assets/materials";
 import { isGuid } from "./assets/meta";
 
 const projectFile = "vibe.project.json";
@@ -101,12 +101,20 @@ function documentAssets(database: AssetDatabase): SceneAssets {
 		textureReference: path => database.textureReference(path),
 		textureArtifact: guid => database.textureArtifact(guid),
 		loadMaterial(reference) {
+			if (reference === twoSidedMaterial) {
+				const value = new StandardMaterial();
+				value.setDoubleSided(true);
+				return { value };
+			}
 			const entry = database.entry(reference);
 			const label = entry?.path ?? reference;
 			if (!entry?.material) return { error: "无法加载材质 " + label + (entry?.error ? " · " + entry.error : "") };
 			const material = new StandardMaterial();
-			material.baseColor = new Color(...entry.material.color);
-			const texture = entry.material.texture;
+			material.baseColor = new Color(...entry.material.baseColor);
+			material.alphaMode = alphaModes.indexOf(entry.material.alphaMode);
+			material.alphaCutoff = entry.material.alphaCutoff;
+			material.setDoubleSided(entry.material.doubleSided);
+			const texture = entry.material.baseColorTexture;
 			if (texture) {
 				const image = database.texture(texture);
 				if (!image) return { value: material, error: "材质 " + label + " 缺少贴图 " + (database.assetPath(texture) || texture) };

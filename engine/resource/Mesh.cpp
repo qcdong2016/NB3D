@@ -1,7 +1,6 @@
 #include "Mesh.h"
 #include "ObjMesh.h"
 #include "GpuObjects.h"
-#include "Texture2D.h"
 #include "ResourceCache.h"
 #include <SDL3/SDL_gpu.h>
 #include <algorithm>
@@ -126,21 +125,13 @@ SharedPtr<Mesh> loadPrimitive(SDL_GPUDevice* device, const std::string& name)
 	else
 		return nullptr;
 
-	const uint8_t white[] = {255, 255, 255, 255};
-	auto material = makeShared<Material>();
-	material->map = Texture2D::uploadRGBA(device, white, 1, 1);
-	material->sampler = GpuSampler::linearRepeat(device);
-	material->doubleSided = name == "plane";
-	if (!material->map || !material->sampler) return nullptr;
-
 	auto& builder = geometry.builder;
 	const auto count = (uint32_t)geometry.points.size();
 	builder.insertAttribute(VertexAttr::Position, geometry.points.data(), count);
 	builder.insertAttribute(VertexAttr::Normal, geometry.normals.data(), count);
 	builder.insertAttribute(VertexAttr::Uv0, geometry.uv.data(), count);
 	builder.insertAttribute(VertexAttr::Color, geometry.colors.data(), count);
-	builder.primitives.push_back({0, (uint32_t)builder.indices.size(), 0});
-	builder.materials.push_back(material);
+	builder.subMeshes.push_back({0, (uint32_t)builder.indices.size()});
 	auto mesh = builder.build(device);
 	if (mesh)
 		mesh->setBounds(AABB::from(Vector3(-0.5f, name == "plane" ? 0.f : -0.5f, -0.5f),
@@ -162,8 +153,7 @@ bool Mesh::load(const std::string& path)
 	else if (extension == ".vmesh") made = ObjMesh::loadArtifact(device, path);
 	if (!made)
 		return false;
-	primitives = std::move(made->primitives);
-	materials = std::move(made->materials);
+	subMeshes = std::move(made->subMeshes);
 	vb = std::move(made->vb);
 	ib = std::move(made->ib);
 	m_layout = made->m_layout;
@@ -215,7 +205,7 @@ void MeshBuilder::insertAttribute(VertexAttr attr, const void* data, uint32_t co
 SharedPtr<Mesh> MeshBuilder::build(SDL_GPUDevice* device)
 {
 	uint32_t n = vertexCount();
-	if (!device || !n || indices.empty() || primitives.empty())
+	if (!device || !n || indices.empty() || subMeshes.empty())
 		return nullptr;
 	MeshVertexBufferLayout layout;
 	for (uint32_t i = 0; i < (uint32_t)VertexAttr::Count; ++i)
@@ -237,8 +227,7 @@ SharedPtr<Mesh> MeshBuilder::build(SDL_GPUDevice* device)
 	}
 	auto mesh = makeShared<Mesh>();
 	mesh->m_layout = layout;
-	mesh->primitives = std::move(primitives);
-	mesh->materials = std::move(materials);
+	mesh->subMeshes = std::move(subMeshes);
 	mesh->vb = GpuBuffer::upload(device, verts.data(), (uint32_t)verts.size(), SDL_GPU_BUFFERUSAGE_VERTEX);
 	mesh->ib = GpuBuffer::upload(device, indices.data(), (uint32_t)(indices.size() * sizeof(uint32_t)), SDL_GPU_BUFFERUSAGE_INDEX);
 	if (!mesh->vb || !mesh->ib)

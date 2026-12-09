@@ -1,5 +1,5 @@
 import { isRecord } from "./assets/files";
-import { SceneReferences, currentMesh, meshDrawable, type SceneAssets } from "./scene-references";
+import { SceneReferences, currentMesh, meshDrawable, twoSidedMaterial, type SceneAssets } from "./scene-references";
 import { isGuid } from "./assets/meta";
 
 export type DocumentKind = "scene" | "prefab";
@@ -40,6 +40,12 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 		return loaded ? assets.meshReference(loaded) : value;
 	};
 
+	const renderer = (node: Node, index: number) => ({
+		mesh: mesh(node, index),
+		materials: resources.materialSlots(node, index),
+		materialFallback: resources.materialFallback(node, index),
+	});
+
 	function serializeComponent(node: Node, index: number) {
 		const type = node.componentType(index);
 		const component = node.component(index);
@@ -47,11 +53,11 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 		let state: unknown;
 		switch (type) {
 		case "InstancedMeshDrawable":
-			state = { mesh: mesh(node, index) };
+			state = renderer(node, index);
 			break;
 		case "SkinMeshDrawable": {
 			const skin = component as SkinMeshDrawable;
-			state = { mesh: mesh(node, index), joints: Array.from({ length: skin.jointCount() }, (_, i) => reference(skin.joint(i))) };
+			state = { ...renderer(node, index), joints: Array.from({ length: skin.jointCount() }, (_, i) => reference(skin.joint(i))) };
 			break;
 		}
 		case "AnimationPlayer": {
@@ -90,19 +96,17 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 		const local = node.local();
 		return {
 			id: ids.get(node.id())!, name: node.name(), local: matrixFields.map(field => local[field]),
-			material: resources.material(node) ?? undefined,
 			components: Array.from({ length: node.componentCount() }, (_, i) => serializeComponent(node, i)),
 			children: children(node).map(serializeNode),
 		};
 	}
-	return { version: 1, kind, root: serializeNode(root) };
+	return { version: 2, kind, root: serializeNode(root) };
 }
 
 interface SavedNode {
 	id: number;
 	name: string;
 	local: number[];
-	material?: string;
 	components: { type: string; properties: unknown; state: unknown }[];
 	children: SavedNode[];
 }
@@ -144,7 +148,8 @@ function color(value: unknown) {
 
 export function deserializeDocument(value: unknown, kind: DocumentKind, resources = new SceneReferences()) {
 	const data = record(value, "文档");
-	expect(data.version === 1, "不支持的文档版本");
+	expect(data.version === 1 || data.version === 2, "不支持的文档版本");
+	const legacy = data.version === 1;
 	expect(data.kind === kind, "文档类型不匹配");
 	const types = componentTypes();
 	const nodes = new Map<number, Node>();
@@ -209,7 +214,25 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 		});
 	}
 
-	function restoreComponent(id: number, node: Node, value: unknown) {
+	function materialReference(value: unknown) {
+		expect(isGuid(value) || value === twoSidedMaterial, "材质引用无效");
+		return value;
+	}
+
+	function restoreRenderer(node: Node, index: number, state: Record<string, unknown>, legacyMaterial?: string) {
+		const mesh = state.mesh === null ? null : string(state.mesh);
+		resources.setMesh(node, index, mesh);
+		if (legacy) {
+			const fallback = legacyMaterial ?? (mesh === "builtin:plane" ? twoSidedMaterial : undefined);
+			resources.setMaterialSlots(node, index, [], fallback);
+			return;
+		}
+		const slots = list(state.materials).map(value => value === null ? null : materialReference(value));
+		const fallback = state.materialFallback === undefined ? undefined : materialReference(state.materialFallback);
+		resources.setMaterialSlots(node, index, slots, fallback);
+	}
+
+	function restoreComponent(id: number, node: Node, value: unknown, legacyMaterial?: string) {
 		const data = record(value, "组件");
 		const type = string(data.type);
 		expect(Object.hasOwn(types, type), "未知组件 " + type);
@@ -218,14 +241,13 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 		expect(component && node.setComponentProperties(index, JSON.stringify(record(data.properties, "组件属性"))), "组件属性无效");
 		switch (type) {
 		case "InstancedMeshDrawable": {
-			const mesh = record(data.state, "网格数据").mesh;
-			resources.setMesh(node, index, mesh === null ? null : string(mesh));
+			restoreRenderer(node, index, record(data.state, "网格数据"), legacyMaterial);
 			break;
 		}
 		case "SkinMeshDrawable": {
 			const skin = component as SkinMeshDrawable;
 			const state = record(data.state, "骨骼网格数据");
-			resources.setMesh(node, index, state.mesh === null ? null : string(state.mesh));
+			restoreRenderer(node, index, state, legacyMaterial);
 			resolveReferences.push(() => list(state.joints).forEach((ref, i) => skin.setJoint(i, ref === null ? undefined : findNode(ref))));
 			break;
 		}
@@ -261,14 +283,11 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 		const node = new Node();
 		nodes.set(id, node);
 		node.setName(string(data.name));
-		if (data.material !== undefined) {
-			expect(isGuid(data.material), "材质 GUID 无效");
-			resources.setMaterial(node, data.material);
-		}
+		const legacyMaterial = legacy && data.material !== undefined ? materialReference(data.material) : undefined;
 		const matrix = Matrix.identity();
 		list(data.local, matrixFields.length).forEach((v, i) => { matrix[matrixFields[i]] = number(v); });
 		node.setLocal(matrix);
-		for (const component of list(data.components)) restoreComponent(id, node, component);
+		for (const component of list(data.components)) restoreComponent(id, node, component, legacyMaterial);
 		for (const child of list(data.children)) node.addChild(restoreNode(child));
 		return node;
 	}

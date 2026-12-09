@@ -1459,13 +1459,14 @@ bool Ui::handle(const SDL_Event& windowEvent)
 	}
 	if (event.type == SDL_EVENT_KEY_DOWN)
 	{
-		if (event.key.key == SDLK_ESCAPE)
+		if (event.key.key == SDLK_ESCAPE && !composition_.empty())
 		{
-			if (composition_.empty()) return false;
 			SDL_ClearComposition(window_);
 			composition_.clear();
 			return true;
 		}
+		if (current && dispatch && dispatch(current->id, "keydown", SDL_GetKeyName(event.key.key))) return true;
+		if (event.key.key == SDLK_ESCAPE) return false;
 		if (event.key.key == SDLK_TAB) tab((event.key.mod & SDL_KMOD_SHIFT) != 0);
 		const bool enter = event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER;
 		if (current && current->input && composition_.empty())

@@ -292,6 +292,26 @@ button.menu-trigger-open { background-color: #323436; border-color: #404347; }
 	height: 100%;
 }
 
+.editor-popover {
+	position: absolute; pointer-events: auto; overflow: hidden auto;
+	border-width: 1px; border-color: #494b52; border-radius: 5px;
+	background-color: #232425; box-shadow: 0 5px 14px #000000a0;
+}
+.editor-dropdown { padding: 3px; }
+button.editor-dropdown-trigger {
+	flex-direction: row; align-items: center; flex-grow: 1; min-width: 0;
+	justify-content: space-between; min-height: 25px; gap: 8px;
+}
+.editor-dropdown-value { min-width: 0; flex-shrink: 1; }
+.editor-dropdown-arrow { flex-shrink: 0; font-family: icons; color: #bac4d0; }
+button.editor-dropdown-option {
+	align-items: flex-start; justify-content: center;
+	min-height: 25px; padding: 4px 6px; flex-shrink: 0;
+	border-color: #00000000; background-color: #00000000;
+}
+button.editor-dropdown-option.on { background-color: #214b74; }
+button.editor-dropdown-option:hover, button.editor-dropdown-option:focus { border-color: #4da6ff; }
+
 .editor-detail-section { gap: 1px; background-color: #191b1e; }
 button.editor-detail-heading {
 	flex-direction: row; align-items: center; gap: 7px; min-height: 25px;
@@ -303,6 +323,15 @@ button.editor-detail-heading:hover { background-color: #383b40; }
 .editor-detail-row { flex-direction: row; align-items: center; min-height: 25px; gap: 5px; background-color: #242629; }
 .editor-detail-label { width: 26%; max-width: 110px; flex-shrink: 0; padding-left: 4px; color: #c2c6cc; }
 .editor-detail-value { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-width: 0; gap: 3px; align-items: center; }
+button.editor-checkbox {
+	width: 16px; height: 16px; flex-shrink: 0;
+	padding: 0; align-items: center; justify-content: center;
+	border-radius: 3px; border-color: #62666d; background-color: #17181a;
+	font-family: icons; font-size: 10px; color: #e5f1ff;
+}
+button.editor-checkbox-checked { background-color: #265784; border-color: #4a84b9; }
+button.editor-checkbox:hover { border-color: #92a4b8; }
+button.editor-checkbox:focus { border-color: #6cb8ee; }
 input.editor-detail-input {
 	width: 0; min-width: 0; flex-grow: 1; flex-shrink: 1; padding: 2px 4px;
 	min-height: 21px; border-color: #42464b; background-color: #17181a; font-size: 12px;

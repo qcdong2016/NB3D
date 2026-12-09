@@ -1,5 +1,4 @@
 #include "ObjMesh.h"
-#include "Texture2D.h"
 #include <SDL3/SDL_gpu.h>
 #include <tiny_obj_loader.h>
 #include <algorithm>
@@ -8,6 +7,10 @@
 #include <limits>
 #include <numeric>
 #include <stdexcept>
+#include <sstream>
+#include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 
 namespace {
 
@@ -20,7 +23,8 @@ struct Vertex
 };
 static_assert(sizeof(Vertex) == 11 * sizeof(float));
 
-constexpr char magic[] = "VIBMESH1";
+constexpr char magic[] = "VIBMESH2";
+static_assert(sizeof(SubMesh) == 2 * sizeof(uint32_t));
 constexpr uint32_t maxVertices = std::numeric_limits<uint32_t>::max() / sizeof(Vertex);
 
 bool validIndex(int index, size_t size, size_t stride)
@@ -53,19 +57,55 @@ bool finite(const Vector3& value)
 	return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
 }
 
-std::vector<Vertex> parse(const std::string& path)
+struct Geometry
+{
+	std::vector<Vertex> vertices;
+	std::vector<SubMesh> subMeshes;
+};
+
+Geometry parse(const std::string& path)
 {
 	std::ifstream input(path);
 	if (!input) throw std::runtime_error("Could not open OBJ file");
 
+	// Supply only symbolic material names to the OBJ triangulator. Mesh caching
+	// depends on the OBJ bytes, and external MTL shading stays outside the mesh.
+	std::stringstream geometry, names;
+	geometry << "mtllib slots.mtl\n";
+	std::unordered_set<std::string> seen;
+	for (std::string line; std::getline(input, line);)
+	{
+		const auto first = line.find_first_not_of(" \t");
+		if (first != std::string::npos)
+		{
+			const auto last = line.find_first_of(" \t\r", first);
+			const auto tag = std::string_view(line).substr(first, last == std::string::npos ? last : last - first);
+			if (tag == "mtllib") continue;
+			if (tag == "usemtl" && last != std::string::npos)
+			{
+				const auto start = line.find_first_not_of(" \t", last);
+				if (start != std::string::npos)
+				{
+					const auto end = line.find_first_of(" \t\r", start);
+					auto name = line.substr(start, end == std::string::npos ? end : end - start);
+					if (!name.empty() && seen.insert(name).second) names << "newmtl " << name << '\n';
+				}
+			}
+		}
+		geometry << line << '\n';
+	}
+
 	tinyobj::attrib_t attributes;
 	std::vector<tinyobj::shape_t> shapes;
 	std::vector<tinyobj::material_t> materials;
+	tinyobj::MaterialStreamReader reader(names);
 	std::string warning, error;
-	if (!tinyobj::LoadObj(&attributes, &shapes, &materials, &warning, &error, &input))
+	if (!tinyobj::LoadObj(&attributes, &shapes, &materials, &warning, &error, &geometry, &reader))
 		throw std::runtime_error(error.empty() ? "Could not parse OBJ file" : error);
 
-	std::vector<Vertex> vertices;
+	std::unordered_map<int, size_t> slots;
+	std::vector<std::vector<Vertex>> groups;
+	uint32_t total = 0;
 	for (const auto& shape : shapes)
 	{
 		const auto& mesh = shape.mesh;
@@ -90,7 +130,13 @@ std::vector<Vertex> parse(const std::string& path)
 			const Vector3 cross(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
 			const auto normal = normalized(cross, Vector3(0, 0, 0));
 			if (normal.x == 0 && normal.y == 0 && normal.z == 0) continue;
-			if (vertices.size() > maxVertices - 3) throw std::runtime_error("OBJ exceeds the vertex buffer size limit");
+			if (total > maxVertices - 3) throw std::runtime_error("OBJ exceeds the vertex buffer size limit");
+
+			total += 3;
+			const int material = face < mesh.material_ids.size() ? mesh.material_ids[face] : -1;
+			auto [slot, inserted] = slots.try_emplace(material, groups.size());
+			if (inserted) groups.emplace_back();
+			auto& vertices = groups[slot->second];
 
 			for (size_t i = 0; i < 3; ++i)
 			{
@@ -111,12 +157,20 @@ std::vector<Vertex> parse(const std::string& path)
 			}
 		}
 	}
-	if (vertices.empty()) throw std::runtime_error("OBJ contains no renderable triangles");
-	return vertices;
+	if (!total) throw std::runtime_error("OBJ contains no renderable triangles");
+	Geometry result;
+	result.vertices.reserve(total);
+	for (const auto& group : groups)
+	{
+		result.subMeshes.push_back({uint32_t(result.vertices.size()), uint32_t(group.size())});
+		result.vertices.insert(result.vertices.end(), group.begin(), group.end());
+	}
+	return result;
 }
 
-SharedPtr<Mesh> upload(SDL_GPUDevice* device, const std::vector<Vertex>& vertices)
+SharedPtr<Mesh> upload(SDL_GPUDevice* device, Geometry geometry)
 {
+	const auto& vertices = geometry.vertices;
 	MeshVertexBufferLayout layout;
 	layout.add(VertexAttr::Position);
 	layout.add(VertexAttr::Normal);
@@ -128,13 +182,7 @@ SharedPtr<Mesh> upload(SDL_GPUDevice* device, const std::vector<Vertex>& vertice
 	auto mesh = Mesh::create(device, layout, vertices.data(), count * sizeof(Vertex), indices.data(), count * sizeof(uint32_t));
 	if (!mesh) return nullptr;
 
-	const uint8_t white[] = {255, 255, 255, 255};
-	auto material = makeShared<Material>();
-	material->map = Texture2D::uploadRGBA(device, white, 1, 1);
-	material->sampler = GpuSampler::linearRepeat(device);
-	if (!material->map || !material->sampler) return nullptr;
-	mesh->materials.push_back(material);
-	mesh->primitives.push_back({0, count, 0});
+	mesh->subMeshes = std::move(geometry.subMeshes);
 
 	AABB bounds;
 	for (const auto& vertex : vertices)
@@ -147,15 +195,18 @@ SharedPtr<Mesh> upload(SDL_GPUDevice* device, const std::vector<Vertex>& vertice
 
 std::vector<double> ObjMesh::import(const std::string& source, const std::string& output)
 {
-	const auto vertices = parse(source);
-	const auto count = static_cast<uint32_t>(vertices.size());
+	const auto geometry = parse(source);
+	const auto count = uint32_t(geometry.vertices.size());
+	const auto slots = uint32_t(geometry.subMeshes.size());
 	std::ofstream file(output, std::ios::binary);
 	file.write(magic, sizeof(magic));
 	file.write(reinterpret_cast<const char*>(&count), sizeof(count));
-	file.write(reinterpret_cast<const char*>(vertices.data()), count * sizeof(Vertex));
+	file.write(reinterpret_cast<const char*>(&slots), sizeof(slots));
+	file.write(reinterpret_cast<const char*>(geometry.subMeshes.data()), slots * sizeof(SubMesh));
+	file.write(reinterpret_cast<const char*>(geometry.vertices.data()), count * sizeof(Vertex));
 	file.close();
 	if (!file) throw std::runtime_error("Could not write imported mesh");
-	return {double(count), double(count / 3)};
+	return {double(count), double(count / 3), double(slots)};
 }
 
 SharedPtr<Mesh> ObjMesh::loadSource(SDL_GPUDevice* device, const std::string& path)
@@ -172,12 +223,24 @@ SharedPtr<Mesh> ObjMesh::loadArtifact(SDL_GPUDevice* device, const std::string& 
 	const auto length = file.tellg();
 	file.seekg(0);
 	char tag[sizeof(magic)];
-	uint32_t count;
+	uint32_t count, slots;
 	if (!file.read(tag, sizeof(tag)) || !std::equal(std::begin(tag), std::end(tag), std::begin(magic)) ||
 		!file.read(reinterpret_cast<char*>(&count), sizeof(count)) || count == 0 || count % 3 || count > maxVertices ||
-		length != std::streamoff(sizeof(tag) + sizeof(count) + size_t(count) * sizeof(Vertex)))
+		!file.read(reinterpret_cast<char*>(&slots), sizeof(slots)) || slots == 0 || slots > count / 3 ||
+		length != std::streamoff(sizeof(tag) + sizeof(count) + sizeof(slots) + size_t(slots) * sizeof(SubMesh) + size_t(count) * sizeof(Vertex)))
 		return nullptr;
-	std::vector<Vertex> vertices(count);
-	if (!file.read(reinterpret_cast<char*>(vertices.data()), count * sizeof(Vertex))) return nullptr;
-	return upload(device, vertices);
+	Geometry geometry;
+	geometry.subMeshes.resize(slots);
+	if (!file.read(reinterpret_cast<char*>(geometry.subMeshes.data()), slots * sizeof(SubMesh))) return nullptr;
+	uint32_t end = 0;
+	for (const auto& subMesh : geometry.subMeshes)
+	{
+		if (subMesh.first != end || !subMesh.count || subMesh.count % 3 || subMesh.count > count - end)
+			return nullptr;
+		end += subMesh.count;
+	}
+	if (end != count) return nullptr;
+	geometry.vertices.resize(count);
+	if (!file.read(reinterpret_cast<char*>(geometry.vertices.data()), count * sizeof(Vertex))) return nullptr;
+	return upload(device, std::move(geometry));
 }

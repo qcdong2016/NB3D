@@ -1,7 +1,8 @@
 export function installUi(native) {
 	const kebab = name => name.replace(/[A-Z]/g, char => "-" + char.toLowerCase());
 	const pointerEvents = new Set(["pointerdown", "pointermove", "pointerup", "pointercancel"]);
-	const bubblingEvents = new Set(["click", "dblclick", "input", "change", "wheel", ...pointerEvents]);
+	const bubblingEvents = new Set(["click", "dblclick", "input", "change", "wheel", "keydown", ...pointerEvents]);
+	const keyNames = { Up: "ArrowUp", Down: "ArrowDown", Left: "ArrowLeft", Right: "ArrowRight", Return: "Enter", "Keypad Enter": "Enter" };
 
 	class UIEvent {
 		constructor(type, target, deltaX = 0, deltaY = 0) {
@@ -17,7 +18,8 @@ export function installUi(native) {
 
 		stopPropagation() { this.propagationStopped = true; }
 		preventDefault() {
-			if (this.type === "wheel" || this.type === "pointerdown" || this.type === "pointerup") this.defaultPrevented = true;
+			if (this.type === "wheel" || this.type === "pointerdown" || this.type === "pointerup" || this.type === "keydown")
+				this.defaultPrevented = true;
 		}
 	}
 
@@ -132,6 +134,11 @@ export function installUi(native) {
 	globalThis.__vibeDispatch = (target, type, value) => {
 		if (pointerEvents.has(type))
 			return !target.dispatchEvent(new PointerEvent(type, target, value.split(" ").map(Number)));
+		if (type === "keydown") {
+			const event = new UIEvent(type, target);
+			event.key = Object.hasOwn(keyNames, value) ? keyNames[value] : value;
+			return !target.dispatchEvent(event);
+		}
 		const [x, y] = type === "wheel" ? value.split(" ").map(Number) : [];
 		return !target.dispatchEvent(new UIEvent(type, target, x, y));
 	};

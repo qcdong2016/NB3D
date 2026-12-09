@@ -1,6 +1,6 @@
 #pragma once
-#include "Material.h"
-#include "Ptr.h"
+#include "GpuObjects.h"
+#include "Resource.h"
 #include "math_types.hpp"
 #include <SDL3/SDL_gpu.h>
 #include <cstdint>
@@ -71,11 +71,10 @@ struct MeshVertexBufferLayout
 	bool write(const VertexBind* desc, uint32_t n, SDL_GPUVertexAttribute* out) const;
 };
 
-struct Primitive
+struct SubMesh
 {
 	uint32_t first = 0;
 	uint32_t count = 0;
-	int material = 0;
 };
 
 class InverseBindposes : public RefCounted
@@ -97,8 +96,9 @@ public:
 	VibeFunction()
 	static SharedPtr<Mesh> loadImported(std::string source, std::string artifact);
 
-	std::vector<Primitive> primitives;
-	std::vector<SharedPtr<Material>> materials;
+	std::vector<SubMesh> subMeshes;
+	VibeFunction()
+	int subMeshCount() const { return int(subMeshes.size()); }
 	SharedPtr<GpuBuffer> vb;
 	SharedPtr<GpuBuffer> ib;
 
@@ -125,8 +125,7 @@ class MeshBuilder
 {
 public:
 	std::vector<uint32_t> indices;
-	std::vector<Primitive> primitives;
-	std::vector<SharedPtr<Material>> materials;
+	std::vector<SubMesh> subMeshes;
 
 	void insertAttribute(VertexAttr attr, const void* data, uint32_t count);
 	SharedPtr<Mesh> build(SDL_GPUDevice* device);

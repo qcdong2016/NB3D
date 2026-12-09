@@ -650,8 +650,7 @@ SharedPtr<Mesh> Terrain::buildMesh(SDL_GPUDevice* device, const Patch& p, int x,
 		indices.data(), uint32_t(indices.size() * sizeof(uint32_t)));
 	if (!mesh) return {};
 	mesh->setBounds(p.bounds);
-	mesh->materials.push_back(p.material);
-	mesh->primitives.push_back({0, uint32_t(indices.size()), 0});
+	mesh->subMeshes.push_back({0, uint32_t(indices.size())});
 	return mesh;
 }
 
@@ -704,7 +703,7 @@ void Terrain::prepare(Scene& scene, SDL_GPUDevice* device)
 						{
 							p.node = makeShared<Node>();
 							p.node->setEditorVisible(false);
-							p.node->createComponent<InstancedMeshDrawable>();
+							p.node->createComponent<InstancedMeshDrawable>()->setMaterial(0, p.material.get());
 							getNode()->addChild(p.node.get());
 						}
 						p.node->getComponent<InstancedMeshDrawable>()->setMesh(p.meshes[lod].get());
