@@ -1,32 +1,47 @@
-import {
-	editor, hasDocument, hasPrefabs, hasProject, openFolderDialog, openImportDialog, openPrefabDialog,
-	openSceneDialog, returnToProjects,
-} from "../index";
-import { refreshAssets } from "../project";
-import { VibeMenu } from "./registry";
+import { createMenuRegistry } from "./registry";
 
-class FileMenus {
-	@VibeMenu("File/新建 Prefab", { icon: "\uF0FE" })
-	static newPrefab() { editor.newPrefab(); }
+interface EditorMenuActions {
+	newPrefab: () => void;
+	hasPrefabs: () => boolean;
+	openPrefabDialog: () => void;
+	openSceneDialog: () => void;
+	hasDocument: () => boolean;
+	closeDocument: () => void;
+	hasProject: () => boolean;
+	openImportDialog: () => void;
+	openFolderDialog: () => void;
+	refreshAssets: () => void;
+	returnToProjects: () => void;
+}
 
-	@VibeMenu("File/打开 Prefab…", { icon: "\uF1B3", disabled: () => !hasPrefabs() })
-	static openPrefab() { openPrefabDialog(); }
+export function createEditorMenus(actions: EditorMenuActions) {
+	const { VibeMenu, menuGroups } = createMenuRegistry();
 
-	@VibeMenu("File/预览场景…", { icon: "\uF07C" })
-	static openScene() { openSceneDialog(); }
+	class FileMenus {
+		@VibeMenu("File/新建 Prefab", { icon: "\uF0FE" })
+		static newPrefab() { actions.newPrefab(); }
 
-	@VibeMenu("File/关闭", { icon: "\uF00D", disabled: () => !hasDocument() })
-	static closeDocument() { editor.closeDocument(); }
+		@VibeMenu("File/打开 Prefab…", { icon: "\uF1B3", disabled: () => !actions.hasPrefabs() })
+		static openPrefab() { actions.openPrefabDialog(); }
 
-	@VibeMenu("File/导入贴图…", { icon: "\uF03E", disabled: () => !hasProject() })
-	static importTexture() { openImportDialog(); }
+		@VibeMenu("File/预览场景…", { icon: "\uF07C" })
+		static openScene() { actions.openSceneDialog(); }
 
-	@VibeMenu("File/新建资源文件夹…", { icon: "\uF07B", disabled: () => !hasProject() })
-	static newFolder() { openFolderDialog(); }
+		@VibeMenu("File/关闭", { icon: "\uF00D", disabled: () => !actions.hasDocument() })
+		static closeDocument() { actions.closeDocument(); }
 
-	@VibeMenu("File/刷新资源库", { icon: "\uF021", disabled: () => !hasProject() })
-	static refresh() { refreshAssets(); }
+		@VibeMenu("File/导入贴图…", { icon: "\uF03E", disabled: () => !actions.hasProject() })
+		static importTexture() { actions.openImportDialog(); }
 
-	@VibeMenu("File/项目列表", { icon: "\uF060" })
-	static projects() { returnToProjects(); }
+		@VibeMenu("File/新建资源文件夹…", { icon: "\uF07B", disabled: () => !actions.hasProject() })
+		static newFolder() { actions.openFolderDialog(); }
+
+		@VibeMenu("File/刷新资源库", { icon: "\uF021", disabled: () => !actions.hasProject() })
+		static refresh() { actions.refreshAssets(); }
+
+		@VibeMenu("File/项目列表", { icon: "\uF060" })
+		static projects() { actions.returnToProjects(); }
+	}
+
+	return menuGroups();
 }

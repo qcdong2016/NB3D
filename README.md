@@ -4,7 +4,7 @@ Vibe 是独立的 C++ 场景引擎和原生 SolidJS 编辑器。引擎代码位�
 
 ## 构建
 
-准备 CMake 3.25+、支持 C++20 的编译器、Bun 和 vcpkg。在本目录执行 `bun install`，并设置 `VCPKG_ROOT` 指向本机 vcpkg 目录。
+准备 CMake 3.25+、支持 C++20 的编译器、Bun 1.3.10+ 和 vcpkg。在本目录执行 `bun install`，并设置 `VCPKG_ROOT` 指向本机 vcpkg 目录。
 
 使用 Xcode 生成工程并构建 Debug 编辑器。
 
@@ -16,7 +16,7 @@ open build-xcode/Vibe.xcodeproj
 
 打开工程后，选择 `engine` scheme 并构建。原生模块会输出到 `build-xcode/bin/engine.node`。
 
-在项目根目录启动编辑器。Bun 执行编辑器的 TypeScript 入口，通过 `require()` 加载 Xcode 编译的原生模块。Vite 在启动时按需转换 Solid TSX 和 USS，无需提前打包。
+在项目根目录启动编辑器。Bun 执行编辑器的 TypeScript 入口，通过 `require()` 加载 Xcode 编译的原生模块。菜单命令的 `@VibeMenu` 由 Bun 原生执行。Vite 在启动时按需转换 Solid TSX 和 USS，无需提前打包。
 
 ```sh
 bun run editor

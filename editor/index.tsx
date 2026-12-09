@@ -6,7 +6,7 @@ import { drawSelectedGizmos } from "./gizmos";
 import type { Element, PointerEvent } from "./vibe-ui";
 import { mountEditorDock } from "./layout";
 import { FloatingWindow } from "./ui/floating-window";
-import { MenuBar, MenuOverlay } from "./menu";
+import { MenuBar, MenuOverlay, type MenuGroup } from "./menu";
 import { TreeView, type TreeDropPlacement, type TreeItem } from "./ui/tree-view";
 import { project, setAssetError, updateProject, ProjectDialog } from "./project";
 import { projects } from "./project-store";
@@ -562,7 +562,7 @@ function SceneViewport(props: { canEdit: boolean }) {
 	);
 }
 
-export function EditorView(props: { leave: () => void }) {
+export function EditorView(props: { leave: () => void; menus: readonly MenuGroup[] }) {
 	bindEditorLeave(props.leave);
 	const closePicker = () => {
 		setPicker(undefined);
@@ -574,7 +574,7 @@ export function EditorView(props: { leave: () => void }) {
 	});
 	return (
 		<div class="editor-workspace">
-			<MenuBar />
+			<MenuBar menus={props.menus} />
 			<div id="dock-area" class="stage editor-stage">
 				<FloatingWindow id="editor-hierarchy" title="节点树" dockOnly>
 					<Show when={document()} keyed fallback={<span class="editor-hint">{emptyHint}</span>}>

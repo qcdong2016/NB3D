@@ -1,6 +1,6 @@
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
 import type { Element } from "../vibe-ui";
-import { menuGroups, type MenuGroup } from "./registry";
+import type { MenuGroup } from "./registry";
 
 let dismissOverlay: (() => void) | undefined;
 
@@ -36,8 +36,7 @@ export function MenuOverlay(props: { dismiss: () => void; modal?: boolean; initi
 	return null;
 }
 
-export function MenuBar() {
-	const menus = () => menuGroups();
+export function MenuBar(props: { menus: readonly MenuGroup[] }) {
 	const [open, setOpen] = createSignal<{ menu: MenuGroup; left: number; top: number; trigger: Element }>();
 	const close = () => {
 		const trigger = open()?.trigger;
@@ -46,7 +45,7 @@ export function MenuBar() {
 	};
 	return (
 		<div id="editor-menu-bar" class="menu-bar" role="menubar">
-			<For each={menus()}>{menu => (
+			<For each={props.menus}>{menu => (
 				<button id={menu.id} class={open()?.menu === menu ? "menu-trigger menu-trigger-open" : "menu-trigger"}
 					aria-haspopup="menu" aria-expanded={open()?.menu === menu ? "true" : "false"}
 					onClick={event => {

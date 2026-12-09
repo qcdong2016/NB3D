@@ -1,20 +1,23 @@
 import { createSignal, Show } from "solid-js";
 import { render } from "./renderer";
-import { editor, EditorView, editorStyles } from "./index";
+import {
+	editor, EditorView, editorStyles, hasDocument, hasPrefabs, hasProject, openFolderDialog, openImportDialog,
+	openPrefabDialog, openSceneDialog, returnToProjects,
+} from "./index";
 import { Dashboard } from "./dashboard";
 import { OverlayHost } from "./menu";
-import "./menu/commands";
+import type { createEditorMenus } from "./menu/commands";
 import { WindowLayer } from "./ui/floating-window";
 import { loadUiFonts } from "./ui/fonts";
 import { editorAsset, setEditorAssets } from "./paths";
 import { projects } from "./project-store";
-import { updateProject } from "./project";
+import { refreshAssets, updateProject } from "./project";
 import baseStyles from "./ui/base.uss?raw";
 
 export { dismissActiveOverlay } from "./menu";
 export const prepareScene = (width: number, height: number) => editor.prepare(width, height);
 
-export function mountEditor(projectPath: string, assetsDirectory: string) {
+export function mountEditor(projectPath: string, assetsDirectory: string, createMenus: typeof createEditorMenus) {
 	const { document, setStyleSheet } = globalThis.__vibeUI;
 	setEditorAssets(assetsDirectory);
 	projects.initialize(projectPath);
@@ -22,10 +25,16 @@ export function mountEditor(projectPath: string, assetsDirectory: string) {
 	loadUiFonts(editorAsset("fonts/fa-solid-900.ttf"));
 	setStyleSheet(baseStyles + "\n" + editorStyles);
 	editor.start();
+	const menus = createMenus({
+		newPrefab: () => editor.newPrefab(),
+		closeDocument: () => editor.closeDocument(),
+		hasDocument, hasPrefabs, hasProject, openFolderDialog, openImportDialog, openPrefabDialog,
+		openSceneDialog, refreshAssets, returnToProjects,
+	});
 	const [editing, setEditing] = createSignal(Boolean(projectPath));
 	return render(() => <div class="screen">
 		<Show when={editing()} fallback={<Dashboard enter={() => setEditing(true)} />}>
-			<EditorView leave={() => setEditing(false)} />
+			<EditorView leave={() => setEditing(false)} menus={menus} />
 		</Show>
 		<WindowLayer /><OverlayHost />
 	</div>, document.body);
