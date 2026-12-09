@@ -8,7 +8,7 @@ import { mountEditorDock } from "./layout";
 import { FloatingWindow } from "./ui/floating-window";
 import { MenuBar, MenuOverlay, type MenuGroup } from "./menu";
 import { TreeView, type TreeDropPlacement, type TreeItem } from "./ui/tree-view";
-import { project, setAssetError, updateProject, ProjectDialog } from "./project";
+import { assets, project, setAssetError, updateProject, ProjectDialog } from "./project";
 import { projects } from "./project-store";
 export { default as editorStyles } from "./editor.uss?raw";
 
@@ -251,6 +251,35 @@ class EditorScene {
 		return true;
 	}
 
+	addModel(parent: Node, path: string, name: string) {
+		if (!this.canEdit(parent)) return false;
+		const mesh = projects.importedMesh(path);
+		if (!mesh) return false;
+		const box = mesh.bounds();
+		let cx = 0, cy = 0, cz = 0, scale = 1;
+		if (box.valid()) {
+			const min = box.min(), max = box.max();
+			cx = (min.x + max.x) * 0.5;
+			cy = (min.y + max.y) * 0.5;
+			cz = (min.z + max.z) * 0.5;
+			const extent = Math.max(max.x - min.x, max.y - min.y, max.z - min.z);
+			if (extent > 0) scale = 1 / extent;
+		}
+		const node = new Node();
+		node.setName(name);
+		const placed = Matrix.translate(this.center)
+			.mul(Matrix.scale(new Vector3(scale, scale, scale)))
+			.mul(Matrix.translate(new Vector3(-cx, -cy, -cz)));
+		node.setLocal(parent.worldMatrix().inverse().mul(placed));
+		const drawable = new InstancedMeshDrawable();
+		drawable.setMesh(mesh);
+		node.addComponent(drawable);
+		const index = parent.childCount();
+		parent.addChild(node);
+		batch(() => { select(sceneItem(node, parent, index)); refreshHierarchy(); });
+		return true;
+	}
+
 	resetView() {
 		const node = selection()?.value, terrain = selectedTerrain();
 		if (node && terrain?.patchCount()) {
@@ -370,13 +399,30 @@ function dropSlot(target: SceneTreeItem, placement: TreeDropPlacement) {
 
 const componentNames = ["Camera", "InstancedMeshDrawable", "SkinMeshDrawable", "AnimationPlayer",
 	"AmbientLight", "DirectionalLight", "PointLight", "SpotLight", "Terrain", "DebugRenderer"];
+const modelLabels: Record<string, string> = {
+	teapot: "茶壶", cube: "立方体", sphere: "球体", cylinder: "圆柱", torus: "环面", cone: "圆锥", plane: "平面",
+};
+const modelRank = Object.keys(modelLabels);
+
+function modelLibrary() {
+	return assets().flatMap(entry => {
+		if (entry.imported?.kind !== "mesh") return [];
+		const path = entry.path;
+		const file = path.slice(path.lastIndexOf("/") + 1);
+		const key = file.slice(0, -4).toLowerCase();
+		return [{ path, key, label: modelLabels[key] ?? file.slice(0, -4) }];
+	}).sort((a, b) => {
+		const ar = modelRank.indexOf(a.key), br = modelRank.indexOf(b.key);
+		return (ar < 0 ? modelRank.length : ar) - (br < 0 ? modelRank.length : br) || a.label.localeCompare(b.label);
+	});
+}
 
 function SceneTree(props: { node: Node }) {
 	const items = createMemo(() => { hierarchyRevision(); return [sceneItem(props.node)]; });
 	const [expandRequest, setExpandRequest] = createSignal<{ key: string }>();
 	const [context, setContext] = createSignal<{ item: SceneTreeItem; x: number; y: number }>();
-	const [addingComponent, setAddingComponent] = createSignal(false);
-	const close = () => { setContext(undefined); setAddingComponent(false); };
+	const [submenu, setSubmenu] = createSignal<"component" | "model">();
+	const close = () => { setContext(undefined); setSubmenu(undefined); };
 	const components = componentNames.flatMap(name => {
 		const ctor = (globalThis as unknown as Record<string, new () => Component>)[name];
 		return typeof ctor === "function" ? [{ name, ctor }] : [];
@@ -411,25 +457,41 @@ function SceneTree(props: { node: Node }) {
 			}} />
 		<Show when={context()} keyed fallback={<div />}>{menu => {
 			const frame = globalThis.__vibeUI.document.body.getBoundingClientRect();
-			const height = () => Math.min(frame.height, (addingComponent() ? components.length + 1 : 3) * 28 + 10);
+			const models = modelLibrary();
+			const rows = () => submenu() === "component" ? components.length + 1 : submenu() === "model" ? models.length + 1 : 4;
+			const height = () => Math.min(frame.height, rows() * 28 + 10);
 			return (
 				<MenuOverlay dismiss={close} initialFocus="editor-node-add">
 					<div id="editor-node-menu" class="menu-popup editor-node-menu" role="menu"
 						style={{ left: Math.max(0, Math.min(menu.x, frame.width - 208)) + "px",
 							top: Math.max(0, Math.min(menu.y, frame.height - height())) + "px",
 							"max-height": height() + "px" }}>
-						<Show when={addingComponent()} fallback={<>
-							<button id="editor-node-add" class="menu-item" role="menuitem" onClick={() => {
-									editor.addNode(menu.item.value);
-									setExpandRequest({ key: menu.item.key });
-									close();
-								}}>添加子节点</button>
-							<button id="editor-node-add-component" class="menu-item" role="menuitem"
-								disabled={!components.length} onClick={() => setAddingComponent(true)}>添加组件…</button>
-							<button id="editor-node-delete" class="menu-item" role="menuitem"
-								disabled={!editor.canMoveOrDelete(menu.item)} onClick={() => { editor.deleteNode(menu.item); close(); }}>删除节点</button>
-						</>}>
-							<button class="menu-item" onClick={() => setAddingComponent(false)}>‹ 添加组件</button>
+						<Show when={submenu() === "component"} fallback={
+							<Show when={submenu() === "model"} fallback={<>
+								<button id="editor-node-add" class="menu-item" role="menuitem" onClick={() => {
+										editor.addNode(menu.item.value);
+										setExpandRequest({ key: menu.item.key });
+										close();
+									}}>添加子节点</button>
+								<button id="editor-node-add-model" class="menu-item" role="menuitem"
+									disabled={!models.length} onClick={() => setSubmenu("model")}>添加模型…</button>
+								<button id="editor-node-add-component" class="menu-item" role="menuitem"
+									disabled={!components.length} onClick={() => setSubmenu("component")}>添加组件…</button>
+								<button id="editor-node-delete" class="menu-item" role="menuitem"
+									disabled={!editor.canMoveOrDelete(menu.item)} onClick={() => { editor.deleteNode(menu.item); close(); }}>删除节点</button>
+							</>}>
+								<button class="menu-item" onClick={() => setSubmenu(undefined)}>‹ 添加模型</button>
+								<For each={models}>{model => (
+									<button class="menu-item" role="menuitem" id={"editor-add-model-" + model.path}
+										onClick={() => {
+											setSceneError(editor.addModel(menu.item.value, model.path, model.label) ? "" : "无法添加" + model.label);
+											setExpandRequest({ key: menu.item.key });
+											close();
+										}}>{model.label}</button>
+								)}</For>
+							</Show>
+						}>
+							<button class="menu-item" onClick={() => setSubmenu(undefined)}>‹ 添加组件</button>
 							<For each={components}>{component => (
 								<button class="menu-item" role="menuitem" id={"editor-add-component-" + component.name}
 									onClick={() => { editor.addComponent(menu.item, component.ctor); close(); }}>{component.name}</button>
@@ -594,7 +656,7 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 					</Show>
 				</FloatingWindow>
 				<FloatingWindow id="editor-files" title="文件浏览器" dockOnly>
-					<FileTree openScene={path => editor.openScene(path)} importTexture={() => setProjectDialog("import")} />
+					<FileTree openScene={path => editor.openScene(path)} importResource={() => setProjectDialog("import")} />
 				</FloatingWindow>
 				<FloatingWindow id="editor-scene" title="视口" dockOnly>
 					<Show when={document()} keyed fallback={<div class="viewport-empty">

@@ -158,8 +158,11 @@ export const projects = {
 	importedTexture(guid: string) {
 		return active?.database.texture(guid);
 	},
-	importTexture(path: string, destination: string) {
-		try { return { path: requireProject().database.importTexture(path, destination) }; }
+	importedMesh(path: string) {
+		return active?.database.mesh(path);
+	},
+	importResource(path: string, destination: string) {
+		try { return { path: requireProject().database.importResource(path, destination) }; }
 		catch (error) { return { error: errorMessage(error) }; }
 	},
 	createAssetFolder(path: string) {

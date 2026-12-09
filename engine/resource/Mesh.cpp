@@ -1,8 +1,12 @@
 #include "Mesh.h"
+#include "ObjMesh.h"
 #include "GpuObjects.h"
 #include "Texture2D.h"
 #include "ResourceCache.h"
 #include <SDL3/SDL_gpu.h>
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
 #include <cmath>
 #include <cstring>
 #include <utility>
@@ -144,13 +148,18 @@ SharedPtr<Mesh> loadPrimitive(SDL_GPUDevice* device, const std::string& name)
 	return mesh;
 }
 
+
 }
 
 bool Mesh::load(const std::string& path)
 {
 	auto* device = ResourceCache::get().device();
-	SharedPtr<Mesh> made = path.starts_with("builtin:")
-		? loadPrimitive(device, path.substr(8)) : nullptr;
+	auto extension = std::filesystem::path(path).extension().string();
+	std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return std::tolower(c); });
+	SharedPtr<Mesh> made;
+	if (path.starts_with("builtin:")) made = loadPrimitive(device, path.substr(8));
+	else if (extension == ".obj") made = ObjMesh::loadSource(device, path);
+	else if (extension == ".vmesh") made = ObjMesh::loadArtifact(device, path);
 	if (!made)
 		return false;
 	primitives = std::move(made->primitives);
@@ -162,6 +171,18 @@ bool Mesh::load(const std::string& path)
 	m_binds = std::move(made->m_binds);
 	path_ = path;
 	return true;
+}
+
+std::vector<double> Mesh::importObj(std::string source, std::string output)
+{
+	return ObjMesh::import(source, output);
+}
+
+SharedPtr<Mesh> Mesh::loadImported(std::string source, std::string artifact)
+{
+	auto mesh = ResourceCache::get().load<Mesh>(artifact);
+	if (mesh) mesh->path_ = std::move(source);
+	return mesh;
 }
 
 bool Mesh::skinned() const

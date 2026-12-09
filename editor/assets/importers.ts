@@ -1,16 +1,26 @@
 import { isRecord, readJson, writeJson } from "./files";
 
 export interface TextureInfo {
+	kind: "texture";
 	width: number;
 	height: number;
 	format: string;
 }
 
+export interface MeshInfo {
+	kind: "mesh";
+	vertices: number;
+	triangles: number;
+}
+
+export type ImportInfo = TextureInfo | MeshInfo;
+
 export interface AssetImporter {
 	name: string;
 	version: number;
 	extension: string;
-	run(source: string, output: string): TextureInfo;
+	run(source: string, output: string): ImportInfo;
+	readInfo(value: unknown): ImportInfo | undefined;
 }
 
 const textureImporter: AssetImporter = {
@@ -20,23 +30,40 @@ const textureImporter: AssetImporter = {
 	run(source, output) {
 		const [width, height] = app.transcodeImagePng(source, output);
 		if (!width || !height) throw new Error("无法解码贴图或写入导入缓存");
-		return { width, height, format: "RGBA8" };
+		return { kind: "texture", width, height, format: "RGBA8" };
+	},
+	readInfo(value) {
+		if (!isRecord(value) || typeof value.width !== "number" || value.width <= 0 ||
+			typeof value.height !== "number" || value.height <= 0 || typeof value.format !== "string") return;
+		return { kind: "texture", width: value.width, height: value.height, format: value.format };
+	},
+};
+
+const objImporter: AssetImporter = {
+	name: "MeshImporter",
+	version: 1,
+	extension: "vmesh",
+	run(source, output) {
+		const [vertices, triangles] = Mesh.importObj(source, output);
+		return { kind: "mesh", vertices, triangles };
+	},
+	readInfo(value) {
+		if (!isRecord(value) || value.kind !== "mesh" || typeof value.vertices !== "number" ||
+			typeof value.triangles !== "number" || !Number.isSafeInteger(value.triangles) ||
+			value.triangles <= 0 || value.vertices !== value.triangles * 3) return;
+		return { kind: "mesh", vertices: value.vertices, triangles: value.triangles };
 	},
 };
 
 const importers = new Map([
 	["png", textureImporter],
 	["bmp", textureImporter],
+	["obj", objImporter],
 ]);
 
 export function importerFor(path: string) {
 	const dot = path.lastIndexOf(".");
 	return dot > path.lastIndexOf("/") ? importers.get(path.slice(dot + 1).toLowerCase()) : undefined;
-}
-
-function textureInfo(value: unknown): value is TextureInfo {
-	return isRecord(value) && typeof value.width === "number" && value.width > 0 &&
-		typeof value.height === "number" && value.height > 0 && typeof value.format === "string";
 }
 
 export function importAsset(importer: AssetImporter, source: string, cache: string) {
@@ -48,14 +75,14 @@ export function importAsset(importer: AssetImporter, source: string, cache: stri
 	const key = `${cache}/${importer.version}-${hash}`;
 	const artifact = `${key}.${importer.extension}`;
 	const record = key + ".json";
-	const cached = Filesystem.pathKind(artifact) === "file" && Filesystem.pathKind(record) === "file" && readJson(record);
-	if (textureInfo(cached)) return { artifact, imported: cached };
+	const cached = Filesystem.pathKind(artifact) === "file" && importer.readInfo(readJson(record));
+	if (cached) return { artifact, imported: cached };
 
 	const temporary = cache + "/.import-" + Filesystem.randomToken();
 	try {
 		const imported = importer.run(source, temporary);
-		if (!Filesystem.rename(temporary, artifact)) throw new Error("无法发布贴图缓存");
-		if (!writeJson(record, imported)) throw new Error("无法写入贴图缓存信息");
+		if (!Filesystem.rename(temporary, artifact)) throw new Error("无法发布资源缓存");
+		if (!writeJson(record, imported)) throw new Error("无法写入资源缓存信息");
 		return { artifact, imported };
 	} finally {
 		Filesystem.remove(temporary);

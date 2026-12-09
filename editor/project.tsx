@@ -31,7 +31,7 @@ const labels = {
 	create: "新建项目",
 	open: "打开项目",
 	settings: "项目设置",
-	import: "导入贴图",
+	import: "导入资源",
 	folder: "新建资源文件夹",
 };
 
@@ -46,8 +46,8 @@ export function ProjectDialog(props: {
 	const [destination, setDestination] = createSignal("Assets");
 	const [error, setError] = createSignal("");
 	const needName = props.kind === "create" || props.kind === "settings";
-	const pathLabel = props.kind === "import" ? "贴图文件路径" : props.kind === "folder" ? "文件夹路径" : "项目路径";
-	const placeholder = props.kind === "import" ? "PNG 或 BMP 文件路径"
+	const pathLabel = props.kind === "import" ? "资源文件路径" : props.kind === "folder" ? "文件夹路径" : "项目路径";
+	const placeholder = props.kind === "import" ? "PNG、BMP 或 OBJ 文件路径"
 		: props.kind === "folder" ? "Assets/Textures"
 		: props.kind === "open" ? "项目目录或 vibe.project.json" : "新项目目录";
 
@@ -61,7 +61,7 @@ export function ProjectDialog(props: {
 			case "settings": message = projects.renameProject(name().trim()); break;
 			case "folder": message = projects.createAssetFolder(input); break;
 			case "import": {
-				const result = projects.importTexture(input, destination().trim());
+				const result = projects.importResource(input, destination().trim());
 				message = result.error ?? "";
 				imported = result.path ?? "";
 				break;

@@ -1,5 +1,12 @@
 import { isRecord, readJson, writeJson } from "./files";
 
+declare const Bun: { SHA256: { hash(input: string, encoding: "hex"): string } };
+
+export function internalAssetGuid(path: string) {
+	const hash = Bun.SHA256.hash("vibe:internal:" + path, "hex");
+	return hash.slice(0, 12) + "8" + hash.slice(13, 16) + "8" + hash.slice(17, 32);
+}
+
 export function isGuid(value: unknown): value is string {
 	return typeof value === "string" && /^[0-9a-f]{32}$/.test(value);
 }

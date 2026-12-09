@@ -30,8 +30,8 @@ export function createEditorMenus(actions: EditorMenuActions) {
 		@VibeMenu("File/关闭", { icon: "\uF00D", disabled: () => !actions.hasDocument() })
 		static closeDocument() { actions.closeDocument(); }
 
-		@VibeMenu("File/导入贴图…", { icon: "\uF03E", disabled: () => !actions.hasProject() })
-		static importTexture() { actions.openImportDialog(); }
+		@VibeMenu("File/导入资源…", { icon: "\uF03E", disabled: () => !actions.hasProject() })
+		static importResource() { actions.openImportDialog(); }
 
 		@VibeMenu("File/新建资源文件夹…", { icon: "\uF07B", disabled: () => !actions.hasProject() })
 		static newFolder() { actions.openFolderDialog(); }

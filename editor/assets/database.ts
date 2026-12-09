@@ -1,6 +1,7 @@
 import { basename, parentPath } from "./files";
-import { importAsset, importerFor, type TextureInfo } from "./importers";
-import { ensureMeta } from "./meta";
+import { importAsset, importerFor, type ImportInfo } from "./importers";
+import { editorAsset } from "../paths";
+import { ensureMeta, internalAssetGuid } from "./meta";
 
 export interface AssetEntry {
 	path: string;
@@ -9,10 +10,12 @@ export interface AssetEntry {
 	guid?: string;
 	error?: string;
 	artifact?: string;
-	imported?: TextureInfo;
+	imported?: ImportInfo;
 }
 
 const assetsDirectory = "Assets";
+const internalDirectory = "Internal";
+export const assetDirectories = [assetsDirectory, internalDirectory] as const;
 const isHidden = (name: string) => name.startsWith(".") || name.endsWith(".meta") || name.includes(".meta.tmp-");
 
 export function errorMessage(error: unknown) {
@@ -34,23 +37,38 @@ export class AssetDatabase {
 	}
 
 	texture(guid: string) {
-		const path = this.entries.get(this.assetPath(guid))?.artifact;
-		return path ? ResourceCache.load(Texture2D, path) : undefined;
+		const entry = this.entries.get(this.assetPath(guid));
+		return entry?.imported?.kind === "texture" && entry.artifact
+			? ResourceCache.load(Texture2D, entry.artifact) : undefined;
+	}
+
+	mesh(path: string) {
+		const entry = this.entries.get(path);
+		return entry?.imported?.kind === "mesh" && entry.artifact
+			? Mesh.loadImported(path, entry.artifact) : undefined;
 	}
 
 	private collect() {
-		const pending = [assetsDirectory];
-		const entries: { path: string; directory: boolean }[] = [];
-		for (let path = pending.pop(); path; path = pending.pop()) {
-			for (const item of Filesystem.list(this.root + "/" + path)) {
-				const name = basename(item);
+		type Source = { path: string; source: string; directory: boolean; internal: boolean };
+		const entries: Source[] = [];
+		const pending: Source[] = [{
+			path: assetsDirectory, source: this.root + "/" + assetsDirectory, directory: true, internal: false,
+		}];
+		const bundled = editorAsset("models");
+		if (Filesystem.pathKind(bundled) === "directory") {
+			const models = { path: internalDirectory + "/Models", source: bundled, directory: true, internal: true };
+			entries.push(models);
+			pending.push(models);
+		}
+		for (let folder = pending.pop(); folder; folder = pending.pop()) {
+			for (const source of Filesystem.list(folder.source)) {
+				const name = basename(source);
 				if (isHidden(name)) continue;
-				const relative = path + "/" + name;
-				const kind = Filesystem.pathKind(this.root + "/" + relative);
+				const kind = Filesystem.pathKind(source);
 				if (kind !== "file" && kind !== "directory") continue;
-				const directory = kind === "directory";
-				entries.push({ path: relative, directory });
-				if (directory) pending.push(relative);
+				const entry = { path: folder.path + "/" + name, source, directory: kind === "directory", internal: folder.internal };
+				entries.push(entry);
+				if (entry.directory) pending.push(entry);
 			}
 		}
 		return entries;
@@ -65,20 +83,21 @@ export class AssetDatabase {
 				throw new Error("导入缓存目录不可用: " + directory);
 		}
 		const files = this.collect().sort((a, b) =>
+			Number(a.internal) - Number(b.internal) ||
 			Number(this.entries.has(b.path)) - Number(this.entries.has(a.path)) || a.path.localeCompare(b.path));
 		const entries = new Map<string, AssetEntry>();
 		const paths = new Map<string, string>();
 		for (const file of files) {
 			const importer = file.directory ? undefined : importerFor(file.path);
 			const name = importer?.name ?? (file.directory ? "FolderImporter" : "DefaultImporter");
-			const entry: AssetEntry = { ...file, importer: name };
+			const entry: AssetEntry = { path: file.path, directory: file.directory, importer: name };
 			entries.set(file.path, entry);
 			try {
-				const source = this.root + "/" + file.path;
-				const guid = ensureMeta(source, name, paths);
+				const guid = file.internal ? internalAssetGuid(file.path) : ensureMeta(file.source, name, paths);
+				if (paths.has(guid)) throw new Error("内置资源 GUID 冲突");
 				entry.guid = guid;
 				paths.set(guid, file.path);
-				if (importer) Object.assign(entry, importAsset(importer, source, this.root + "/Library/Imported/" + guid));
+				if (importer) Object.assign(entry, importAsset(importer, file.source, this.root + "/Library/Imported/" + guid));
 			} catch (error) {
 				entry.error = errorMessage(error);
 			}
@@ -100,23 +119,23 @@ export class AssetDatabase {
 		return folder;
 	}
 
-	importTexture(path: string, destination: string) {
+	importResource(path: string, destination: string) {
 		const source = Filesystem.absolutePath(path);
 		const name = basename(source);
 		if (Filesystem.pathKind(source) !== "file" || !importerFor(name) || isHidden(name))
-			throw new Error("请选择 PNG 或 BMP 贴图文件");
+			throw new Error("请选择 PNG、BMP 或 OBJ 文件");
 		const target = this.resolveFolder(destination) + "/" + name;
 		const relative = destination + "/" + name;
 		const inPlace = source === target;
 		if (!inPlace) {
 			if (Filesystem.pathKind(target) !== "missing" || Filesystem.pathKind(target + ".meta") !== "missing")
 				throw new Error("目标已有同名资源或 .meta 文件");
-			if (!Filesystem.copyFile(source, target)) throw new Error("无法复制贴图");
+			if (!Filesystem.copyFile(source, target)) throw new Error("无法复制资源");
 		}
 		try {
 			this.refresh();
 			const entry = this.entries.get(relative);
-			if (!entry?.imported) throw new Error(entry?.error ?? "贴图导入失败");
+			if (!entry?.imported) throw new Error(entry?.error ?? "资源导入失败");
 			return relative;
 		} catch (error) {
 			if (!inPlace) {

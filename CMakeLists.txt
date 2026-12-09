@@ -10,6 +10,7 @@ find_package(Tracy CONFIG REQUIRED)
 find_package(unofficial-node-api-headers CONFIG REQUIRED)
 find_package(yoga CONFIG REQUIRED)
 find_package(Freetype REQUIRED)
+find_package(tinyobjloader CONFIG REQUIRED)
 find_path(STB_INCLUDE_DIR NAMES stb_textedit.h REQUIRED)
 find_program(BUN_EXECUTABLE bun HINTS "$ENV{HOME}/.bun/bin" REQUIRED)
 
@@ -58,6 +59,7 @@ add_library(engine MODULE
   engine/core/Reflect.cpp
   engine/core/Shader.cpp
   engine/resource/Mesh.cpp
+  engine/resource/ObjMesh.cpp
   engine/resource/ResourceCache.cpp
   engine/resource/Texture2D.cpp
   engine/scene/Animation.cpp
@@ -99,7 +101,7 @@ target_include_directories(engine SYSTEM PRIVATE "${STB_INCLUDE_DIR}")
 target_link_libraries(engine PRIVATE
   SDL3::SDL3 SDL3_image::SDL3_image slang::slang cglm::cglm
   spdlog::spdlog Tracy::TracyClient yoga::yogacore Freetype::Freetype
-  unofficial::node-api-headers::node-api-headers
+  unofficial::node-api-headers::node-api-headers tinyobjloader::tinyobjloader
 )
 if(MSVC)
   target_sources(engine PRIVATE engine/script/napi/WindowsHost.cpp)

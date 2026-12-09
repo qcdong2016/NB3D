@@ -1,0 +1,3 @@
+teapot.obj — Utah teapot, Martin Newell. Public domain mesh from the Stanford CS148 course materials.
+cube.obj, sphere.obj, cylinder.obj — libigl tutorial data, https://github.com/libigl/libigl-tutorial-data
+torus.obj — Copyright 2013 Pixar. Apache License 2.0, from tinyobjloader test models.

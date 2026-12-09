@@ -11,6 +11,7 @@
     "yoga",
     "freetype",
     "stb",
+    "tinyobjloader",
     { "name": "sdl3-image", "default-features": false, "features": ["png"] }
   ]
 }

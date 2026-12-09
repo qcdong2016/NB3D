@@ -4,7 +4,7 @@ import { batch, createMemo, createSignal, Show } from "solid-js";
 import { TreeView, type TreeItem } from "./ui/tree-view";
 import { MenuOverlay } from "./menu";
 import { assets, assetError, project, selectAsset, selectedAsset } from "./project";
-import type { AssetEntry } from "./assets/database";
+import { assetDirectories, type AssetEntry } from "./assets/database";
 
 type Entry = { path: string; name: string; directory: boolean; asset?: AssetEntry };
 
@@ -40,7 +40,7 @@ function iconPath(entry: Entry, expanded: boolean) {
 		return editorAsset("editor-icons/" + (icon ?? "default_file") + ".svg");
 	}
 	const theme = folderTheme.get(entry.name.toLowerCase());
-	const icon = (entry.path === "." || entry.path === "Assets") ? "default_root_folder" : theme ? "folder_type_" + theme : "default_folder";
+	const icon = (entry.path === "." || assetDirectories.some(root => root === entry.path)) ? "default_root_folder" : theme ? "folder_type_" + theme : "default_folder";
 	return editorAsset("editor-icons/" + icon + (expanded ? "_opened" : "") + ".svg");
 }
 
@@ -77,8 +77,8 @@ function ResourceTree(props: { scenesOnly?: boolean; selected?: string; select: 
 		}
 		for (const entries of byParent.values())
 			entries.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name));
-		return [fileItem({ path: "Assets", name: "Assets", directory: true },
-			path => byParent.get(path) ?? [], Boolean(props.scenesOnly))];
+		return assetDirectories.map(root => fileItem({ path: root, name: root, directory: true },
+			path => byParent.get(path) ?? [], Boolean(props.scenesOnly)));
 	});
 	return <TreeView items={items()}
 		label={props.scenesOnly ? "场景文件" : "文件浏览器"}
@@ -115,7 +115,7 @@ export function OpenSceneDialog(props: { openScene: (path: string) => boolean; c
 	);
 }
 
-export function FileTree(props: { openScene: (path: string) => boolean; importTexture: () => void }) {
+export function FileTree(props: { openScene: (path: string) => boolean; importResource: () => void }) {
 	const [looseFile, setLooseFile] = createSignal<Entry>();
 	const [error, setError] = createSignal("");
 	const asset = () => project() ? assets().find(entry => entry.path === selectedAsset()) : undefined;
@@ -125,7 +125,7 @@ export function FileTree(props: { openScene: (path: string) => boolean; importTe
 		<>
 			<Show when={project()}>
 				<div class="row editor-toolbar">
-					<button id="file-import-texture" onClick={props.importTexture}>导入贴图</button>
+					<button id="file-import-resource" onClick={props.importResource}>导入资源</button>
 					<span class="editor-tree-name">{project()?.name}</span>
 				</div>
 			</Show>
@@ -143,16 +143,19 @@ export function FileTree(props: { openScene: (path: string) => boolean; importTe
 			</Show>
 			<Show when={asset()} keyed>{entry => (
 				<div class="asset-details" id="asset-details">
-					<Show when={entry.imported && entry.artifact ? entry.imported : undefined}>{imported => {
+					<Show when={entry.imported?.kind === "texture" && entry.artifact ? entry.imported : undefined}>{imported => {
 						const scale = Math.min(84 / imported().width, 60 / imported().height);
 						return <img class="asset-preview" src={entry.artifact!} alt=""
 							style={{ width: (imported().width * scale) + "px", height: (imported().height * scale) + "px" }} />;
 					}}</Show>
 					<div class="asset-fields">
 						<span>{entry.importer}</span>
-						<Show when={entry.imported}>{result => (
-							<span>{result().width} × {result().height} · {result().format}</span>
-						)}</Show>
+						<Show when={entry.imported}>{result => {
+							const info = result();
+							return <span>{info.kind === "mesh"
+								? `${info.triangles} 个三角形 · ${info.vertices} 个顶点`
+								: `${info.width} × ${info.height} · ${info.format}`}</span>;
+						}}</Show>
 						<Show when={entry.guid}><span id="asset-guid">{entry.guid}</span></Show>
 						<Show when={entry.error}><span class="editor-error">{entry.error}</span></Show>
 					</div>

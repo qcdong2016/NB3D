@@ -41,6 +41,8 @@ bun run editor
 从 **File → 新建项目** 创建项目。输入项目名称和一个空目录或新的项目目录。通过 **File → 打开项目** 选择项目目录或 `vibe.project.json`，也可在命令行通过 `--project` 打开。**Project → 项目设置** 可以修改项目名称。
 
 - `Assets/` 保存源资源和对应的 `.meta`。两个文件一起移动、重命名或提交到版本库，GUID 会保持稳定。
-- **Project → 导入贴图** 支持 PNG 和 BMP。导入会复制源文件，并在文件浏览器显示缩略图、尺寸、像素格式和 GUID。目标文件夹默认是 `Assets`。
+- **File → 导入资源** 支持 PNG、BMP 和 OBJ。导入会复制源文件到 `Assets/` 下的目标文件夹。文件浏览器显示贴图预览或模型的顶点、三角形数量，以及资源 GUID。
+- 编辑器在资源树中把 `Internal/Models/` 作为与 `Assets/` 平级的只读资源目录。模型直接引用编辑器自带文件，导入结果写入当前项目的 `Library/Imported/`。
+- 在 Prefab 的节点树中右键选择 **添加模型**，可使用已导入的 OBJ。OBJ 导入使用顶点、UV、法线和颜色，模型使用引擎默认材质。
 - **Project → 刷新资源库** 扫描外部改动。源内容或 importer 版本变化时会重新导入，未变化的资源复用缓存。
 - `Library/Imported/` 保存可重建的导入结果。新项目的 `.gitignore` 已排除整个 `Library/`。
