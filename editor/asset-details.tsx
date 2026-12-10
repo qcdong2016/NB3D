@@ -4,7 +4,7 @@ import { selectedAssetEntry } from "./project";
 
 export function AssetDetails() {
 	return (
-		<Show when={selectedAssetEntry()} keyed fallback={<span class="editor-hint">选择资源查看详情</span>}>{entry => (
+		<Show when={selectedAssetEntry()} keyed>{entry => (
 			<div class="asset-details" id="asset-details">
 				<Show when={entry.imported?.kind === "texture" && entry.artifact ? entry.imported : undefined}>{imported => {
 					const scale = Math.min(84 / imported().width, 60 / imported().height);

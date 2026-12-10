@@ -1,4 +1,4 @@
-import { basename, parentPath, readJson, writeJson } from "./files";
+import { basename, isRecord, parentPath, readJson, writeJson } from "./files";
 import { importAsset, importerFor, type ImportInfo } from "./importers";
 import { isShaderSource, shaderSources } from "./slang";
 import { editorAsset } from "../paths";
@@ -17,6 +17,8 @@ export interface AssetEntry {
 	materialHash?: string;
 }
 
+type Source = { path: string; source: string; directory: boolean; internal: boolean };
+
 const assetsDirectory = "Assets";
 const internalDirectory = "Internal";
 export const assetDirectories = [assetsDirectory, internalDirectory] as const;
@@ -34,6 +36,13 @@ export class AssetDatabase {
 
 	assets(): readonly AssetEntry[] {
 		return [...this.entries.values()];
+	}
+
+	metadataChanged(path: string) {
+		const entry = this.entries.get(path);
+		if (!entry) return false;
+		const value = readJson(this.root + "/" + path + ".meta");
+		return !isRecord(value) || value.version !== 1 || value.guid !== entry.guid || value.importer !== entry.importer;
 	}
 
 	assetPath(guid: string) {
@@ -118,11 +127,11 @@ export class AssetDatabase {
 	}
 
 	private collect() {
-		type Source = { path: string; source: string; directory: boolean; internal: boolean };
 		const entries: Source[] = [];
-		const pending: Source[] = [{
+		const assets = this.root + "/" + assetsDirectory;
+		const pending: Source[] = Filesystem.pathKind(assets) === "directory" ? [{
 			path: assetsDirectory, source: this.root + "/" + assetsDirectory, directory: true, internal: false,
-		}];
+		}] : [];
 		const bundled = editorAsset("models");
 		if (Filesystem.pathKind(bundled) === "directory") {
 			const models = { path: internalDirectory + "/Models", source: bundled, directory: true, internal: true };
@@ -143,14 +152,37 @@ export class AssetDatabase {
 		return entries;
 	}
 
-	refresh() {
-		if (Filesystem.pathKind(this.root + "/" + assetsDirectory) !== "directory")
-			throw new Error("项目缺少 Assets 目录");
+	private validateCache() {
 		for (const directory of ["Library", "Library/Imported"]) {
 			const kind = Filesystem.pathKind(this.root + "/" + directory);
 			if (kind !== "directory" && kind !== "missing")
 				throw new Error("导入缓存目录不可用: " + directory);
 		}
+	}
+
+	private indexSource(file: Source, paths: Map<string, string>, shaders: ReturnType<typeof shaderSources>) {
+		const importer = file.directory ? undefined : importerFor(file.path);
+		const material = !file.directory && isMaterialPath(file.path);
+		const name = importer?.name ?? (material ? "MaterialImporter" : file.directory ? "FolderImporter" : "DefaultImporter");
+		const entry: AssetEntry = { path: file.path, directory: file.directory, importer: name };
+		try {
+			const guid = file.internal ? internalAssetGuid(file.path) : ensureMeta(file.source, name, paths);
+			if (paths.has(guid)) throw new Error("内置资源 GUID 冲突");
+			entry.guid = guid;
+			paths.set(guid, file.path);
+			if (importer) Object.assign(entry, importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, shaders));
+			if (material) {
+				entry.materialHash = Filesystem.contentHash(file.source);
+				entry.material = readMaterial(readJson(file.source));
+			}
+		} catch (error) {
+			entry.error = errorMessage(error);
+		}
+		return entry;
+	}
+
+	refresh() {
+		this.validateCache();
 		const files = this.collect().sort((a, b) =>
 			Number(a.internal) - Number(b.internal) ||
 			Number(this.entries.has(b.path)) - Number(this.entries.has(a.path)) || a.path.localeCompare(b.path));
@@ -158,28 +190,41 @@ export class AssetDatabase {
 		const paths = new Map<string, string>();
 		const shaders = shaderSources(files.filter(file => !file.internal && !file.directory && isShaderSource(file.path))
 			.sort((a, b) => a.path.localeCompare(b.path)));
-		for (const file of files) {
-			const importer = file.directory ? undefined : importerFor(file.path);
-			const material = !file.directory && isMaterialPath(file.path);
-			const name = importer?.name ?? (material ? "MaterialImporter" : file.directory ? "FolderImporter" : "DefaultImporter");
-			const entry: AssetEntry = { path: file.path, directory: file.directory, importer: name };
-			entries.set(file.path, entry);
-			try {
-				const guid = file.internal ? internalAssetGuid(file.path) : ensureMeta(file.source, name, paths);
-				if (paths.has(guid)) throw new Error("内置资源 GUID 冲突");
-				entry.guid = guid;
-				paths.set(guid, file.path);
-				if (importer) Object.assign(entry, importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, shaders));
-				if (material) {
-					entry.materialHash = Filesystem.contentHash(file.source);
-					entry.material = readMaterial(readJson(file.source));
-				}
-			} catch (error) {
-				entry.error = errorMessage(error);
-			}
-		}
+		for (const file of files) entries.set(file.path, this.indexSource(file, paths, shaders));
 		this.entries = entries;
 		this.pathsByGuid = paths;
+	}
+
+	canRefreshFiles(paths: readonly string[]) {
+		for (const path of paths) {
+			if (!path.startsWith(assetsDirectory + "/") || this.entries.get(path)?.directory || isShaderSource(path))
+				return false;
+			const kind = Filesystem.pathKind(this.root + "/" + path);
+			if (kind !== "file" && kind !== "missing") return false;
+			for (let folder = parentPath(path); folder !== assetsDirectory; folder = parentPath(folder)) {
+				if (!this.entries.get(folder)?.directory) return false;
+			}
+			try { this.resolveFolder(parentPath(path)); }
+			catch { return false; }
+		}
+		return true;
+	}
+
+	refreshFiles(paths: readonly string[]) {
+		this.validateCache();
+		const ordered = [...paths].sort((a, b) =>
+			Number(this.entries.has(b)) - Number(this.entries.has(a)) || a.localeCompare(b));
+		// Release removed paths first so a file moved with its sidecar keeps its GUID.
+		for (const path of ordered) {
+			const guid = this.entries.get(path)?.guid;
+			if (guid) this.pathsByGuid.delete(guid);
+		}
+		const shaders = shaderSources([]);
+		for (const path of ordered) {
+			const source = this.root + "/" + path;
+			if (Filesystem.pathKind(source) !== "file") this.entries.delete(path);
+			else this.entries.set(path, this.indexSource({ path, source, directory: false, internal: false }, this.pathsByGuid, shaders));
+		}
 	}
 
 	private resolveFolder(relative: string) {

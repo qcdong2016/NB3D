@@ -11,13 +11,11 @@
 
 #editor-viewport { flex-grow: 1; min-height: 0; pointer-events: auto; background-color: #16161a; }
 
-.viewport-frame, .viewport-empty {
+.viewport-frame {
 	flex-grow: 1;
 	min-height: 0;
+	position: relative;
 }
-.viewport-frame { position: relative; }
-.viewport-empty { align-items: center; justify-content: center; background-color: #16161a; }
-.viewport-empty button { padding: 7px 12px; }
 .viewport-toolbar {
 	position: absolute;
 	left: 8px;
@@ -178,8 +176,8 @@ button.dashboard-open-action {
 	border-color: #47494b;
 	box-shadow: 0 4px 12px #000000a0;
 }
-.editor-node-menu { overflow-y: auto; }
-.editor-node-menu .menu-item { flex-shrink: 0; }
+.editor-node-menu, .editor-resource-menu { overflow-y: auto; }
+.editor-node-menu .menu-item, .editor-resource-menu .menu-item { flex-shrink: 0; }
 
 button.menu-item {
 	min-height: 28px;
@@ -198,9 +196,6 @@ button.menu-item:hover, button.menu-item:focus {
 }
 
 .menu-item-icon { width: 16px; font-family: icons; color: #a8b8c8; }
-
-.editor-node-menu { overflow-y: auto; }
-.editor-node-menu .menu-item { flex-shrink: 0; }
 
 .scene-dialog-frame {
 	position: absolute;

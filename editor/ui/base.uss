@@ -8,6 +8,25 @@
 	font-family: ui;
 }
 
+.asset-refresh-overlay {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	align-items: center;
+	justify-content: center;
+	background-color: #00000085;
+}
+
+.asset-refresh-overlay span {
+	padding: 12px 20px;
+	background-color: #262728;
+	border-width: 1px;
+	border-color: #47494b;
+	border-radius: 5px;
+}
+
 .stage {
 	flex-grow: 1;
 	flex-shrink: 1;
@@ -198,6 +217,7 @@ button.editor-tree-row {
 }
 button.editor-tree-row:hover { background-color: #2b3037; }
 button.editor-tree-row.editor-tree-selected { background-color: #244867; color: #ffffff; }
+button.editor-tree-row.editor-tree-refreshed { background-color: #5a461b; border-color: #e7bd54; color: #fff1c4; }
 button.editor-tree-row.editor-tree-drop-inside { border-color: #6cb8ee; background-color: #285674; }
 button.editor-tree-row:focus { border-color: #5a9cce; }
 .editor-tree-arrow { flex-shrink: 0; }

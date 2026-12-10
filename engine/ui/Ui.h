@@ -109,6 +109,7 @@ public:
 	bool hasLayout(const Node& node) const;
 	void scrollTo(Node& node, float left, float top);
 	void dispatchScrollEvents();
+	void cancelInput();
 	SDL_FPoint toWindow(float x, float y) const;
 	bool handle(const SDL_Event& event);
 

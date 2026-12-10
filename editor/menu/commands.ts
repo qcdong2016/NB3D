@@ -4,14 +4,11 @@ interface EditorMenuActions {
 	newPrefab: () => void;
 	newScene: () => void;
 	saveDocument: () => void;
-	canSaveDocument: () => boolean;
 	canInstantiatePrefab: () => boolean;
 	instantiatePrefab: () => void;
 	hasPrefabs: () => boolean;
 	openPrefabDialog: () => void;
 	openSceneDialog: () => void;
-	hasDocument: () => boolean;
-	closeDocument: () => void;
 	hasProject: () => boolean;
 	openImportDialog: () => void;
 	openFolderDialog: () => void;
@@ -35,14 +32,11 @@ export function createEditorMenus(actions: EditorMenuActions) {
 		@VibeMenu("File/打开场景…", { icon: "\uF07C", disabled: () => !actions.hasProject() })
 		static openScene() { actions.openSceneDialog(); }
 
-		@VibeMenu("File/保存", { icon: "\uF0C7", disabled: () => !actions.canSaveDocument() })
+		@VibeMenu("File/保存", { icon: "\uF0C7", disabled: () => !actions.hasProject() })
 		static save() { actions.saveDocument(); }
 
 		@VibeMenu("File/实例化 Prefab…", { icon: "\uF0C5", disabled: () => !actions.canInstantiatePrefab() })
 		static instantiatePrefab() { actions.instantiatePrefab(); }
-
-		@VibeMenu("File/关闭", { icon: "\uF00D", disabled: () => !actions.hasDocument() })
-		static closeDocument() { actions.closeDocument(); }
 
 		@VibeMenu("File/导入资源…", { icon: "\uF03E", disabled: () => !actions.hasProject() })
 		static importResource() { actions.openImportDialog(); }

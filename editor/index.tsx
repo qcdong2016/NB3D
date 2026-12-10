@@ -13,6 +13,7 @@ import { TreeView, type TreeDropPlacement, type TreeItem } from "./ui/tree-view"
 import { assets, project, selectAsset, selectedAssetEntry, updateProject, ProjectDialog } from "./project";
 import { projects } from "./project-store";
 import { errorMessage } from "./assets/database";
+import { basename } from "./assets/files";
 import { materialSuffix } from "./assets/materials";
 import { SceneReferences, type ResourceIssue } from "./scene-references";
 import { componentTypes, documentSuffix, isDocumentPath, type DocumentKind } from "./scene-document";
@@ -28,22 +29,26 @@ type Document = {
 	issues?: readonly ResourceIssue[];
 };
 
-const [document, setDocument] = createSignal<Document>();
+function createDocument(kind: DocumentKind): Document {
+	const root = new Node();
+	root.setName(kind === "scene" ? "新场景" : "新 Prefab");
+	return { kind, root, resources: new SceneReferences() };
+}
+
+const [document, setDocument] = createSignal(createDocument("prefab"));
 const [dirty, setDirty] = createSignal(false);
 const [documentError, setDocumentError] = createSignal("");
 const [resourceIssues, setResourceIssues] = createSignal<readonly ResourceIssue[]>([]);
 const [resourceRevision, setResourceRevision] = createSignal(0);
-const [materialFolder, setMaterialFolder] = createSignal<string>();
-const [materialError, setMaterialError] = createSignal("");
+const [assetCreation, setAssetCreation] = createSignal<{ kind: "prefab" | "material"; folder: string }>();
+const [assetCreationError, setAssetCreationError] = createSignal("");
 const [picker, setPicker] = createSignal<"scene" | "prefab" | "instantiate">();
-const [projectDialog, setProjectDialog] = createSignal<"import" | "folder">();
+const [projectDialog, setProjectDialog] = createSignal<{ kind: "import" | "folder"; folder?: string }>();
 const [confirmChange, setConfirmChange] = createSignal<{ run: () => void }>();
 const [saveRequest, setSaveRequest] = createSignal<{ kind: DocumentKind; afterSave?: () => void }>();
 const [exitRequested, setExitRequested] = createSignal(false);
 let leaveEditor = () => {};
-const editable = () => document() !== undefined;
-const emptyHint = "打开或新建场景或 Prefab";
-const markDirty = () => { if (editable()) setDirty(true); };
+const markDirty = () => setDirty(true);
 
 function beforeLeaving(run: () => void) {
 	if (dirty()) setConfirmChange({ run });
@@ -113,7 +118,8 @@ class EditorScene {
 		camera.addComponent(lens);
 		scene.addChild(camera);
 		app.setSceneCamera(lens);
-		this.resetView();
+		app.setSceneViewport(viewportId);
+		this.showDocument(document());
 	}
 
 	prepare(width: number, height: number) {
@@ -142,16 +148,14 @@ class EditorScene {
 	newDocument(kind: DocumentKind) {
 		if (!hasProject()) return;
 		beforeLeaving(() => {
-			const root = new Node();
-			root.setName(kind === "scene" ? "新场景" : "新 Prefab");
-			this.showDocument({ kind, root, resources: new SceneReferences() });
+			this.showDocument(createDocument(kind));
 			markDirty();
 		});
 	}
 
 	openDocument(path: string, kind?: DocumentKind) {
 		if (!isDocumentPath(path)) return;
-		if (document()?.path === path) return;
+		if (document().path === path) return;
 		beforeLeaving(() => {
 			try {
 				this.showDocument(projects.readDocument(path, kind));
@@ -162,8 +166,8 @@ class EditorScene {
 	}
 
 	save(afterSave?: () => void) {
+		if (!hasProject()) return;
 		const current = document();
-		if (!current) return;
 		if (current.path) {
 			if (this.saveTo(current.path)) afterSave?.();
 		} else {
@@ -174,7 +178,6 @@ class EditorScene {
 
 	saveTo(path: string) {
 		const current = document();
-		if (!current) return false;
 		try {
 			const saved = projects.saveDocument(path, current.kind, current.root, current.hash, current.resources);
 			// The root stays mounted so saving retains selection and inspector focus.
@@ -192,7 +195,7 @@ class EditorScene {
 
 	instantiatePrefab(path: string) {
 		const current = document();
-		if (current?.kind !== "scene") return;
+		if (current.kind !== "scene") return;
 		const parent = selection()?.value ?? current.root;
 		if (!this.canEdit(parent)) return;
 		try {
@@ -209,8 +212,8 @@ class EditorScene {
 	}
 
 	refreshReferences() {
+		if (!hasProject()) return;
 		const current = document();
-		if (!current) return;
 		setResourceIssues(projects.applySceneReferences(current.root, current.resources));
 		setResourceRevision(value => value + 1);
 	}
@@ -220,22 +223,23 @@ class EditorScene {
 		this.refreshReferences();
 	}
 
-	createMaterial(path: string) {
+	createAsset(kind: "prefab" | "material", path: string) {
 		try {
-			projects.createMaterial(path);
+			if (kind === "material") projects.createMaterial(path);
+			else {
+				const prefab = createDocument("prefab");
+				prefab.root.setName(basename(path).slice(0, -documentSuffix.length));
+				projects.saveDocument(path, prefab.kind, prefab.root, undefined, prefab.resources);
+			}
 			batch(() => {
 				updateProject();
 				selectAsset(path);
 				select(undefined);
-				setMaterialFolder(undefined);
+				setAssetCreation(undefined);
 			});
 		} catch (error) {
-			setMaterialError(errorMessage(error));
+			setAssetCreationError(errorMessage(error));
 		}
-	}
-
-	closeDocument() {
-		beforeLeaving(() => this.showDocument());
 	}
 
 	returnToProjects() {
@@ -243,18 +247,17 @@ class EditorScene {
 			const error = projects.closeProject();
 			if (error) setDocumentError(error);
 			else {
-				this.showDocument();
+				this.showDocument(createDocument("prefab"));
 				updateProject();
 				leaveEditor();
 			}
 		});
 	}
 
-	private showDocument(next?: Document) {
-		document()?.root.removeFromParent();
+	private showDocument(next: Document) {
+		if (document() !== next) document().root.removeFromParent();
 		const scene = app.sceneRoot();
-		if (next && scene && !scene.contains(next.root)) scene.addChild(next.root);
-		app.setSceneViewport(next ? viewportId : "");
+		if (scene && !scene.contains(next.root)) scene.addChild(next.root);
 		this.gizmos?.clear();
 		batch(() => {
 			resetTerrainTools();
@@ -262,17 +265,15 @@ class EditorScene {
 			setSceneError("");
 			setDocumentError("");
 			setDirty(false);
-			select(undefined);
 			setDocument(next);
-			setResourceIssues(next?.issues ?? []);
+			setResourceIssues(next.issues ?? []);
 			this.resetView();
-			if (next) select(sceneItem(next.root));
+			select(sceneItem(next.root));
 		});
 	}
 
 	private canEdit(node: Node) {
-		const current = document();
-		return Boolean(current && editable() && current.root.contains(node));
+		return document().root.contains(node);
 	}
 
 	canMoveOrDelete(item: SceneTreeItem) {
@@ -378,7 +379,7 @@ class EditorScene {
 
 	resetView() {
 		const current = document();
-		const authored = current && current.kind !== "prefab" ? findCamera(current.root) : undefined;
+		const authored = current.kind === "scene" ? findCamera(current.root) : undefined;
 		if (this.lens) {
 			this.lens.fov = authored?.camera.fov ?? Math.PI / 4;
 			this.lens.nearClip = authored?.camera.nearClip ?? 0.1;
@@ -428,19 +429,17 @@ export function bindEditorLeave(leave: () => void) { leaveEditor = leave; }
 const prefabFiles = () => assets().filter(entry => !entry.directory && isDocumentPath(entry.path) &&
 	projects.documentKind(entry.path) === "prefab");
 export function hasPrefabs() { return prefabFiles().length > 0; }
-export function hasDocument() { return Boolean(document()); }
-export function canSaveDocument() { return editable(); }
-export function canInstantiatePrefab() { return document()?.kind === "scene" && hasPrefabs(); }
+export function canInstantiatePrefab() { return document().kind === "scene" && hasPrefabs(); }
 export function hasProject() { return Boolean(project()); }
 export function openPrefabDialog() { setPicker("prefab"); }
 export function openSceneDialog() { setPicker("scene"); }
 export function instantiatePrefabDialog() { setPicker("instantiate"); }
-export function openImportDialog() { setProjectDialog("import"); }
-export function openFolderDialog() { setProjectDialog("folder"); }
+export function openImportDialog(folder?: string) { setProjectDialog({ kind: "import", folder }); }
+export function openFolderDialog(folder?: string) { setProjectDialog({ kind: "folder", folder }); }
 export { exitRequested };
 export function canCloseEditor() {
 	if (exitRequested()) return true;
-	if (confirmChange() || saveRequest() || materialFolder()) return false;
+	if (confirmChange() || saveRequest() || assetCreation()) return false;
 	globalThis.__vibeUI.document.getElementById("editor-menu-file")?.focus();
 	if (!dirty()) return true;
 	dismissActiveOverlay();
@@ -518,7 +517,7 @@ function SceneTree(props: { node: Node }) {
 	const components = Object.entries(componentTypes()).map(([name, ctor]) => ({ name, ctor }));
 	const canDrop = (source: TreeItem<Node>, target: TreeItem<Node>, placement: TreeDropPlacement) => {
 		const slot = dropSlot(target as SceneTreeItem, placement);
-		return editable() && !!slot && source.key !== target.key &&
+		return !!slot && source.key !== target.key &&
 			!source.value.contains(slot.parent);
 	};
 
@@ -526,11 +525,11 @@ function SceneTree(props: { node: Node }) {
 		<>
 		<TreeView items={items()} label="节点树" selectedKey={selection()?.key} onSelect={select}
 			expandRequest={expandRequest()}
-			onContextMenu={editable() ? (item, event) => {
+			onContextMenu={(item, event) => {
 				select(item);
 				setContext({ item: item as SceneTreeItem, x: event.clientX, y: event.clientY });
-			} : undefined}
-			drag={editable() ? {
+			}}
+			drag={{
 				canDrag: item => editor.canMoveOrDelete(item as SceneTreeItem),
 				reorder: {
 					canDrop,
@@ -540,7 +539,7 @@ function SceneTree(props: { node: Node }) {
 							editor.moveNode(source as SceneTreeItem, slot.parent, slot.index);
 					},
 				},
-			} : undefined}
+			}}
 			renderIcon={entry => {
 				const icon = treeIcon(entry.value, !(entry as SceneTreeItem).parent);
 				return <span class={`editor-tree-icon editor-node-icon editor-node-icon-${icon.kind}`}
@@ -710,7 +709,7 @@ function SceneViewport() {
 	);
 }
 
-export function EditorView(props: { leave: () => void; menus: readonly MenuGroup[] }) {
+export function EditorView(props: { leave: () => void; menus: readonly MenuGroup[]; refreshAssets: () => void }) {
 	bindEditorLeave(props.leave);
 	const inspectedAsset = () => {
 		const entry = selectedAssetEntry();
@@ -728,21 +727,18 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 			<MenuBar menus={props.menus} />
 			<div id="dock-area" class="stage editor-stage">
 				<FloatingWindow id="editor-hierarchy" title="节点树" dockOnly>
-					<Show when={document()} keyed fallback={<span class="editor-hint">{emptyHint}</span>}>
+					<Show when={document()} keyed>
 						{current => <SceneTree node={current.root} />}
 					</Show>
 				</FloatingWindow>
 				<FloatingWindow id="editor-inspector" title="检查器" dockOnly>
-					<Show when={editable() && selection()} keyed fallback={
-						<Show when={inspectedAsset()?.path} keyed fallback={<span class="editor-hint">{
-							document() ? "选择节点或资源" : emptyHint
-						}</span>}>
+					<Show when={selection()} keyed fallback={
+						<Show when={inspectedAsset()?.path} keyed>
 							<AssetInspector entry={inspectedAsset()!} onSaved={() => editor.refreshReferences()} />
 						</Show>
 					}>
 						{item => {
 							const current = document();
-							if (!current) return;
 							return <Inspector node={item.value} resources={current.resources} resourceRevision={resourceRevision()}
 								resourceErrors={resourceIssues().filter(issue => issue.node.id() === item.value.id()).map(issue => issue.message)}
 								onResourceEdit={() => editor.resourceEdited()}
@@ -760,23 +756,21 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 				</FloatingWindow>
 				<FloatingWindow id="editor-files" title="文件浏览器" dockOnly>
 					<FileTree openDocument={path => editor.openDocument(path)} inspectAsset={() => select(undefined)}
-						createMaterial={folder => { setMaterialError(""); setMaterialFolder(folder); }} />
+						createFolder={openFolderDialog} importResource={openImportDialog} refresh={props.refreshAssets}
+						createAsset={(kind, folder) => {
+							setAssetCreationError("");
+							setAssetCreation({ kind, folder });
+						}} />
 				</FloatingWindow>
 				<FloatingWindow id="editor-scene" title="视口" dockOnly>
-					<Show when={document()} keyed fallback={<div class="viewport-empty">
-						<Show when={documentError()}><span class="editor-error" role="alert">{documentError()}</span></Show>
-						<Show when={hasProject()} fallback={<span class="editor-hint">请先新建或打开项目</span>}>
-							<button id="editor-viewport-new-scene" class="primary-action" onClick={() => editor.newDocument("scene")}>新建场景</button>
-							<button id="editor-viewport-new-prefab" onClick={() => editor.newDocument("prefab")}>新建 Prefab</button>
-						</Show>
-					</div>}>
+					<Show when={document()} keyed>
 						<SceneViewport />
 					</Show>
 				</FloatingWindow>
 			</div>
 			<div class="editor-dialog-slot">
-				<Show when={projectDialog()} keyed>{kind => (
-					<ProjectDialog kind={kind} close={() => setProjectDialog(undefined)} />
+				<Show when={projectDialog()} keyed>{request => (
+					<ProjectDialog kind={request.kind} initialFolder={request.folder} close={() => setProjectDialog(undefined)} />
 				)}</Show>
 				<Show when={picker() === "scene"}>
 					<OpenSceneDialog openScene={path => { closePicker(); editor.openDocument(path, "scene"); }}
@@ -809,22 +803,28 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 						<div class="scene-dialog-frame">
 							<div class="scene-dialog document-dialog" role="dialog" aria-modal="true" aria-label="未保存的更改">
 								<div class="scene-dialog-title">保存更改？</div>
-								<span class="document-dialog-text">{document()?.path ?? document()?.root.name()} 有未保存的更改。</span>
+								<span class="document-dialog-text">{document().path ?? document().root.name()} 有未保存的更改。</span>
 								<div class="row scene-dialog-actions">
 									<button id="editor-keep-editing" onClick={() => setConfirmChange(undefined)}>取消</button>
 									<button onClick={() => { setConfirmChange(undefined); change.run(); }}>放弃更改</button>
-									<button class="primary-action" onClick={() => { setConfirmChange(undefined); editor.save(change.run); }}>保存</button>
+									<Show when={hasProject()}>
+										<button class="primary-action" onClick={() => { setConfirmChange(undefined); editor.save(change.run); }}>保存</button>
+									</Show>
 								</div>
 							</div>
 						</div>
 					</MenuOverlay>
 				)}</Show>
-				<Show when={materialFolder()} keyed>{folder => (
-					<SaveDocumentDialog title="新建材质" initialName={"新材质" + materialSuffix} initialFolder={folder} suffix={materialSuffix}
-						error={materialError()} save={path => editor.createMaterial(path)} close={() => setMaterialFolder(undefined)} />
-				)}</Show>
+				<Show when={assetCreation()} keyed>{request => {
+					const prefab = request.kind === "prefab";
+					const suffix = prefab ? documentSuffix : materialSuffix;
+					return <SaveDocumentDialog title={prefab ? "新建 Prefab" : "新建材质"}
+						initialName={(prefab ? "新 Prefab" : "新材质") + suffix}
+						initialFolder={request.folder} suffix={suffix} error={assetCreationError()}
+						save={path => editor.createAsset(request.kind, path)} close={() => setAssetCreation(undefined)} />;
+				}}</Show>
 				<Show when={saveRequest()} keyed>{request => {
-					const name = document()?.root.name().replace(/[\\/:\x00-\x1f]/g, "_").replace(/^\.+/, "").trim() || request.kind;
+					const name = document().root.name().replace(/[\\/:\x00-\x1f]/g, "_").replace(/^\.+/, "").trim() || request.kind;
 					return <SaveDocumentDialog title={request.kind === "scene" ? "保存场景" : "保存 Prefab"}
 						initialName={isDocumentPath(name) ? name : name + documentSuffix} error={documentError()} save={path => {
 							if (!editor.saveTo(path)) return;

@@ -20,16 +20,20 @@ namespace {
 using Window = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>;
 using Device = std::unique_ptr<SDL_GPUDevice, decltype(&SDL_DestroyGPUDevice)>;
 
-bool handleEvents(VibeUI::Ui& ui, const WindowRuntime::HandleEscape& handleEscape, const WindowRuntime::CanClose& canClose)
+bool handleEvents(VibeUI::Ui& ui, const WindowRuntime::HandleEscape& handleEscape,
+	const WindowRuntime::CanClose& canClose, bool inputBlocked)
 {
 	SDL_Event event;
 	while (SDL_PollEvent(&event))
 	{
 		if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
 		{
-			if (!canClose || canClose()) return false;
+			if (!inputBlocked && (!canClose || canClose())) return false;
 			continue;
 		}
+		if (inputBlocked && ((event.type >= SDL_EVENT_KEY_DOWN && event.type <= SDL_EVENT_TEXT_INPUT) ||
+			(event.type >= SDL_EVENT_MOUSE_MOTION && event.type <= SDL_EVENT_MOUSE_WHEEL)))
+			continue;
 		if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE && !ui.textFocused() &&
 			!event.key.repeat && handleEscape && handleEscape())
 			continue;
@@ -122,6 +126,7 @@ struct WindowRuntime::State
 	bool initialized{};
 	bool claimed{};
 	bool booted{};
+	bool inputBlocked{};
 
 	~State()
 	{
@@ -177,10 +182,13 @@ VibeUI::Ui& WindowRuntime::ui()
 	return *state_->ui;
 }
 
-bool WindowRuntime::step(const PrepareScene& prepareScene, const HandleEscape& handleEscape, const CanClose& canClose)
+bool WindowRuntime::step(const PrepareScene& prepareScene, const HandleEscape& handleEscape,
+	const CanClose& canClose, bool inputBlocked)
 {
 	auto& state = *state_;
-	if (!handleEvents(*state.ui, handleEscape, canClose)) return false;
+	if (inputBlocked && !state.inputBlocked) state.ui->cancelInput();
+	state.inputBlocked = inputBlocked;
+	if (!handleEvents(*state.ui, handleEscape, canClose, inputBlocked)) return false;
 	state.ui->dispatchScrollEvents();
 	RenderStats::recording = {};
 	if (!renderFrame(state.window.get(), state.device.get(), *state.ui, state.viewport, prepareScene))

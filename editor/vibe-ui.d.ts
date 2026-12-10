@@ -6,6 +6,7 @@ export interface PointerEvent {
 	readonly clientX: number;
 	readonly clientY: number;
 	preventDefault(): void;
+	stopPropagation(): void;
 }
 
 export interface KeyEvent {

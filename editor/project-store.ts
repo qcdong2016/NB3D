@@ -1,4 +1,4 @@
-import { AssetDatabase, errorMessage } from "./assets/database";
+import { assetDirectories, AssetDatabase, errorMessage } from "./assets/database";
 import { basename, isRecord, parentPath, readJson, writeJson } from "./assets/files";
 import { deserializeDocument, documentSuffix, isDocumentPath, serializeDocument, type DocumentKind } from "./scene-document";
 import { SceneReferences, twoSidedMaterial, type SceneAssets } from "./scene-references";
@@ -68,6 +68,8 @@ function open(directory: string) {
 	const config = readJson(file);
 	if (!isRecord(config) || config.version !== 1 || typeof config.name !== "string" || !validName(config.name))
 		throw new Error("缺少有效的 " + projectFile);
+	if (Filesystem.pathKind(root + "/" + assetDirectories[0]) !== "directory")
+		throw new Error("项目缺少 Assets 目录");
 	const database = new AssetDatabase(root);
 	database.refresh();
 	changeDirectory(root);
@@ -189,11 +191,21 @@ export const projects = {
 			project.name = name;
 		});
 	},
-	refreshAssets() {
-		return result(() => requireProject().database.refresh());
+	canRefreshFiles(paths: readonly string[]) {
+		return active?.database.canRefreshFiles(paths) ?? false;
+	},
+	refreshAssets(paths?: readonly string[]) {
+		return result(() => {
+			const { database } = requireProject();
+			if (paths) database.refreshFiles(paths);
+			else database.refresh();
+		});
 	},
 	assetEntries() {
 		return active?.database.assets() ?? [];
+	},
+	metadataChanged(path: string) {
+		return active?.database.metadataChanged(path) ?? false;
 	},
 	assetPath(guid: string) {
 		return active?.database.assetPath(guid) ?? "";

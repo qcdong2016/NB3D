@@ -55,9 +55,15 @@ export async function startEditor(
 		if (!engine.Filesystem.setCurrentDirectory(assets))
 			throw new Error("无法打开编辑器资源目录 " + assets);
 		const { mountEditor, prepareScene, dismissActiveOverlay, canCloseEditor, exitRequested } = await loadEditor();
-		const dispose = mountEditor(projectPath, assets, createEditorMenus, slang);
+		const { dispose, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, slang);
 		try {
-			while (!exitRequested() && engine.step(prepareScene, dismissActiveOverlay, canCloseEditor)) await Bun.sleep(0);
+			while (!exitRequested()) {
+				const blocked = inputBlocked();
+				if (!engine.step(prepareScene, dismissActiveOverlay, canCloseEditor, blocked)) break;
+				// Draw the overlay before scanning. Keep input blocked while the next frame drains queued events.
+				if (blocked) afterBlockedFrame();
+				await Bun.sleep(0);
+			}
 		} finally {
 			dispose();
 		}

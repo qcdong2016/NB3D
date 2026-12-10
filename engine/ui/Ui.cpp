@@ -1336,6 +1336,25 @@ bool Ui::emitPointer(const std::shared_ptr<Node>& node, const char* type, float 
 		" " + ((SDL_GetModState() & SDL_KMOD_CTRL) ? "1" : "0"));
 }
 
+void Ui::cancelInput()
+{
+	if (scrollDragAxis_ != ScrollAxis::None) SDL_CaptureMouse(false);
+	scrollDragAxis_ = ScrollAxis::None;
+	scrollDrag_.reset();
+	primaryPointerDown_ = false;
+	const auto target = pointerCapture_ ? pointerCapture_ : pressed_.lock();
+	emitPointer(target, "pointercancel", 0, 0, -1);
+	releasePointerCapture(pointerCapture_);
+	pressed_.reset();
+	lastClicked_.reset();
+	hover({});
+	if (!composition_.empty())
+	{
+		SDL_ClearComposition(window_);
+		composition_.clear();
+	}
+}
+
 bool Ui::handle(const SDL_Event& windowEvent)
 {
 	updateGeometry();
@@ -1357,18 +1376,12 @@ bool Ui::handle(const SDL_Event& windowEvent)
 	if (current && !attached(current)) { focus({}); current.reset(); }
 	if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST)
 	{
-		if (scrollDragAxis_ != ScrollAxis::None) SDL_CaptureMouse(false);
-		scrollDragAxis_ = ScrollAxis::None;
-		scrollDrag_.reset();
-		primaryPointerDown_ = false;
-		const auto target = pointerCapture_ ? pointerCapture_ : pressed_.lock();
-		emitPointer(target, "pointercancel", 0, 0, -1);
-		releasePointerCapture(pointerCapture_);
-		pressed_.reset();
-		lastClicked_.reset();
-		hover({});
+		cancelInput();
 		focus({});
+		emit(root, "windowblur");
 	}
+	else if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED)
+		emit(root, "windowfocus");
 	if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE) hover({});
 	if (event.type == SDL_EVENT_MOUSE_MOTION)
 	{

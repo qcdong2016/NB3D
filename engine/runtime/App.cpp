@@ -62,3 +62,8 @@ std::vector<double> App::transcodeImagePng(std::string source, std::string desti
 {
 	return Texture2D::transcodePng(std::move(source), std::move(destination));
 }
+
+bool App::setClipboardText(std::string text)
+{
+	return SDL_SetClipboardText(text.c_str());
+}

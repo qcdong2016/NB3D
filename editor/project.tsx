@@ -2,7 +2,7 @@ import { batch, createSignal, Show } from "solid-js";
 import { MenuOverlay } from "./menu";
 
 import { projects } from "./project-store";
-import type { AssetEntry } from "./assets/database";
+import { assetDirectories, type AssetEntry } from "./assets/database";
 
 export type ProjectDialogKind = "create" | "open" | "settings" | "import" | "folder";
 
@@ -10,6 +10,7 @@ export const [project, setProject] = createSignal(projects.info());
 export const [assets, setAssets] = createSignal<readonly AssetEntry[]>(projects.assetEntries());
 export const [selectedAsset, selectAsset] = createSignal("");
 export const [assetError, setAssetError] = createSignal("");
+export const [flashingAssets, setFlashingAssets] = createSignal<ReadonlySet<string>>(new Set());
 
 export function selectedAssetEntry() {
 	return project() ? assets().find(entry => entry.path === selectedAsset()) : undefined;
@@ -17,16 +18,19 @@ export function selectedAssetEntry() {
 
 export function updateProject() {
 	const active = projects.info();
+	const entries = projects.assetEntries();
+	const selection = selectedAsset();
 	batch(() => {
-		if (active?.root !== project()?.root) selectAsset("");
+		if (active?.root !== project()?.root || (selection && !assetDirectories.some(root => root === selection) &&
+			!entries.some(entry => entry.path === selection))) selectAsset("");
 		setProject(active);
-		setAssets(projects.assetEntries());
+		setAssets(entries);
 		setAssetError("");
 	});
 }
 
-export function refreshAssets() {
-	const error = projects.refreshAssets();
+export function refreshAssets(paths?: readonly string[]) {
+	const error = projects.refreshAssets(paths);
 	if (error) setAssetError(error);
 	else updateProject();
 	return !error;
@@ -45,10 +49,12 @@ export function ProjectDialog(props: {
 	close: () => void;
 	onSwitch?: () => void;
 	initialPath?: string;
+	initialFolder?: string;
 }) {
 	const [name, setName] = createSignal(props.kind === "settings" ? project()?.name ?? "" : "");
-	const [path, setPath] = createSignal(props.initialPath ?? "");
-	const [destination, setDestination] = createSignal("Assets");
+	const [path, setPath] = createSignal(props.initialPath ?? (props.kind === "folder" && props.initialFolder
+		? props.initialFolder + "/" : ""));
+	const [destination, setDestination] = createSignal(props.initialFolder ?? assetDirectories[0]);
 	const [error, setError] = createSignal("");
 	const needName = props.kind === "create" || props.kind === "settings";
 	const pathLabel = props.kind === "import" ? "资源文件路径" : props.kind === "folder" ? "文件夹路径" : "项目路径";
@@ -77,7 +83,7 @@ export function ProjectDialog(props: {
 			return;
 		}
 		updateProject();
-		if (imported) selectAsset(imported);
+		if (imported || props.kind === "folder") selectAsset(imported || input);
 		if (props.kind === "create" || props.kind === "open") props.onSwitch?.();
 		props.close();
 	}

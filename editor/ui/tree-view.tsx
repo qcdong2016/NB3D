@@ -15,10 +15,12 @@ interface TreeViewProps<T> {
 	onSelect: (item: TreeItem<T>) => void;
 	onDoubleClick?: (item: TreeItem<T>) => void;
 	renderIcon: (item: TreeItem<T>, expanded: boolean) => JSX.Element;
+	highlightRow?: (item: TreeItem<T>, expanded: boolean) => boolean;
 	emptyBranch?: string;
 	expandInitially?: readonly string[];
 	expandRequest?: { key: string; ancestors?: readonly string[] };
 	onContextMenu?: (item: TreeItem<T>, event: PointerEvent) => void;
+	onBackgroundContextMenu?: (event: PointerEvent) => void;
 	drag?: {
 		canDrag: (item: TreeItem<T>) => boolean;
 		reorder?: {
@@ -232,17 +234,20 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 		const arrow = () => open() ? "\uF0D7" : "\uF0DA";
 		const expandedState = () => open() ? "true" : "false";
 		const placement = () => dropTarget()?.key === item.key ? dropTarget()?.placement : undefined;
+		const highlighted = () => props.highlightRow?.(item, open());
 		return (
-			<div class="editor-tree-item" style={{ height: rowHeight + "px" }}>
-				<button class={`editor-tree-row${selected() ? " editor-tree-selected" : ""}${placement() === "inside" ? " editor-tree-drop-inside" : ""}`}
+			<div class="editor-tree-item" style={{ height: rowHeight + "px" }} onPointerDown={(event: PointerEvent) => {
+				if (event.button !== 2 || !props.onContextMenu || drag) return;
+				event.preventDefault();
+				event.stopPropagation();
+				props.onContextMenu(item, event);
+			}}>
+				<button class={`editor-tree-row${selected() ? " editor-tree-selected" : ""}${highlighted() ? " editor-tree-refreshed" : ""}${placement() === "inside" ? " editor-tree-drop-inside" : ""}`}
 					ref={(node: Element) => { button = node; }}
 					data-tree-key={item.key} title={item.label}
 					aria-pressed={selected() ? "true" : "false"}
 					onPointerDown={(event: PointerEvent) => {
-						if (event.button === 2 && props.onContextMenu && !drag) {
-							event.preventDefault();
-							props.onContextMenu(item, event);
-						} else if (event.button === 0 && !drag && props.drag?.canDrag(item)) {
+						if (event.button === 0 && !drag && props.drag?.canDrag(item)) {
 							drag = {
 								item, id: event.pointerId, x: event.clientX, y: event.clientY,
 								moving: false, onEnd: props.drag.onEnd,
@@ -275,6 +280,11 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 	return (
 		<>
 			<div class="editor-tree-list" aria-label={props.label}
+				onPointerDown={(event: PointerEvent) => {
+					if (event.button !== 2 || drag || !props.onBackgroundContextMenu) return;
+					event.preventDefault();
+					props.onBackgroundContextMenu(event);
+				}}
 				onPointerMove={(event: PointerEvent) => dragOver(event, true)} onPointerUp={finishDrag}
 				onPointerCancel={cancelDrag}
 				ref={(node: Element) => { viewport = node; }} onScroll={() => setScrollTop(viewport.scrollTop)}>

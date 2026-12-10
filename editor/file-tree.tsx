@@ -1,12 +1,13 @@
 import { documentSuffix, isDocumentPath } from "./scene-document";
 import { editorAsset } from "./paths";
+import { revealFile, systemFilePath } from "./reveal-file";
 import { createMemo, createSignal, For, Show } from "solid-js";
 
 import { TreeView, type TreeItem } from "./ui/tree-view";
 import { MenuOverlay } from "./menu";
-import { assets, assetError, project, selectAsset, selectedAsset } from "./project";
+import { assets, assetError, flashingAssets, project, selectAsset, selectedAsset, setAssetError } from "./project";
 import { clearAssetDrop, findAssetDrop } from "./assets/drag";
-import { assetDirectories, type AssetEntry } from "./assets/database";
+import { assetDirectories, errorMessage, type AssetEntry } from "./assets/database";
 import { parentPath } from "./assets/files";
 import { projects } from "./project-store";
 import type { PointerEvent } from "./vibe-ui";
@@ -73,10 +74,12 @@ function ResourceTree(props: {
 	saveLocation?: { key: string };
 	saveSuffix?: string;
 	reveal?: { key: string };
+	flashRefresh?: boolean;
 	selected?: string;
 	select: (file: Entry) => void;
 	open?: (file: Entry) => void;
 	contextMenu?: (file: Entry, event: PointerEvent) => void;
+	backgroundMenu?: (event: PointerEvent) => void;
 }) {
 	const saving = Boolean(props.saveLocation);
 	const filter = (file: Entry) => {
@@ -105,6 +108,14 @@ function ResourceTree(props: {
 		expandInitially={props.scenesOnly ? ["./scene", "scene", "Assets/Scenes"] : undefined}
 		expandRequest={props.saveLocation ?? props.reveal}
 		emptyBranch={props.scenesOnly ? "无场景文件" : "空文件夹"}
+		highlightRow={props.flashRefresh ? (item, expanded) => {
+			const paths = flashingAssets();
+			if (paths.has(item.key)) return true;
+			if (item.value.directory && !expanded) {
+				for (const path of paths) if (path.startsWith(item.key + "/")) return true;
+			}
+			return false;
+		} : undefined}
 		selectedKey={props.selected} onSelect={item => {
 			if (!props.scenesOnly || !item.value.directory) props.select(item.value);
 		}}
@@ -112,6 +123,7 @@ function ResourceTree(props: {
 			if (item.value.directory ? saving : isDocumentPath(item.value.path)) props.open?.(item.value);
 		}}
 		onContextMenu={props.contextMenu ? (item, event) => props.contextMenu?.(item.value, event) : undefined}
+		onBackgroundContextMenu={props.backgroundMenu}
 		drag={!props.scenesOnly && !saving && project() ? {
 			canDrag: item => Boolean(item.value.asset?.imported || item.value.asset?.material),
 			findDrop: (item, event) => item.value.asset && findAssetDrop(item.value.asset, event.clientX, event.clientY),
@@ -225,45 +237,89 @@ export function OpenSceneDialog(props: { openScene: (path: string) => void; clos
 
 export function FileTree(props: {
 	openDocument: (path: string) => void;
-	createMaterial: (folder: string) => void;
+	createAsset: (kind: "prefab" | "material", folder: string) => void;
+	createFolder: (folder: string) => void;
+	importResource: (folder: string) => void;
+	refresh: () => void;
 	inspectAsset: () => void;
 }) {
+	const [assetRoot, internalRoot] = assetDirectories;
+	type Action = { id: string; label: string; run: () => void };
 	const [looseFile, setLooseFile] = createSignal<Entry>();
-	const [context, setContext] = createSignal<{ folder: string; x: number; y: number }>();
+	const [context, setContext] = createSignal<{ actions: Action[]; x: number; y: number }>();
 	const closeContext = () => setContext(undefined);
 	const open = (entry: Entry) => props.openDocument(entry.path);
 	const reveal = createMemo(() => {
 		const path = selectedAsset();
 		return path ? { key: parentPath(path) || path } : undefined;
 	});
+
+	function openContext(entry: Entry, event: PointerEvent) {
+		const active = project();
+		const managedAsset = Boolean(active && (entry.path === assetRoot || entry.path.startsWith(assetRoot + "/")));
+		const models = internalRoot + "/Models";
+		let path = "";
+		if (!active) path = Filesystem.absolutePath(entry.path);
+		else if (managedAsset) path = active.root + "/" + entry.path;
+		else if (entry.path === models || entry.path.startsWith(models + "/"))
+			path = editorAsset(entry.path.slice(internalRoot.length + 1));
+		const actions: Action[] = [];
+		if (managedAsset) {
+			const folder = entry.directory ? entry.path : parentPath(entry.path);
+			if (!entry.directory && isDocumentPath(entry.path))
+				actions.push({ id: "open", label: "打开", run: () => open(entry) });
+			actions.push(
+				{ id: "create-prefab", label: "新建 Prefab…", run: () => props.createAsset("prefab", folder) },
+				{ id: "create-material", label: "新建材质…", run: () => props.createAsset("material", folder) },
+				{ id: "create-folder", label: "新建文件夹…", run: () => props.createFolder(folder) },
+				{ id: "import", label: "导入资源…", run: () => props.importResource(folder) },
+			);
+		}
+		if (path) {
+			actions.push(
+				{ id: "reveal", label: "在系统文件管理器中显示", run: () => {
+					void revealFile(path, entry.directory).catch(error => {
+						if (project()?.root === active?.root) setAssetError(errorMessage(error));
+					});
+				} },
+				{ id: "copy-path", label: "复制绝对路径", run: () => {
+					if (!app.setClipboardText(systemFilePath(path))) setAssetError("无法复制路径");
+				} },
+			);
+		}
+		if (active) actions.push({ id: "refresh", label: "刷新资源库", run: props.refresh });
+		if (actions.length) setContext({ actions, x: event.clientX, y: event.clientY });
+	}
+
 	return (
 		<>
 			<Show when={assetError()}><span class="editor-error">{assetError()}</span></Show>
 			<Show when={project()?.root} keyed fallback={
-				<ResourceTree selected={looseFile()?.path} select={setLooseFile} open={open} />
+				<ResourceTree selected={looseFile()?.path} select={setLooseFile} open={open} contextMenu={openContext} />
 			}>
-				<ResourceTree selected={selectedAsset()} reveal={reveal()} select={entry => {
+				<ResourceTree selected={selectedAsset()} reveal={reveal()} flashRefresh select={entry => {
 					selectAsset(entry.path);
 					if (entry.asset && !entry.directory) props.inspectAsset();
-				}} open={open} contextMenu={(entry, event) => {
-					const root = assetDirectories[0];
-					if (!entry.directory || (entry.path !== root && !entry.path.startsWith(root + "/"))) return;
-					setContext({ folder: entry.path, x: event.clientX, y: event.clientY });
-				}} />
-				<Show when={context()} keyed>{menu => {
-					const bounds = globalThis.__vibeUI.document.body.getBoundingClientRect();
-					return <MenuOverlay dismiss={closeContext} initialFocus="editor-asset-create-material">
-						<div class="menu-popup" role="menu" aria-label="资源目录"
-							style={{ left: Math.max(0, Math.min(menu.x, bounds.width - 208)) + "px",
-								top: Math.max(0, Math.min(menu.y, bounds.height - 40)) + "px" }}>
-							<button id="editor-asset-create-material" class="menu-item" role="menuitem" onClick={() => {
-								closeContext();
-								props.createMaterial(menu.folder);
-							}}>新建材质…</button>
-						</div>
-					</MenuOverlay>;
-				}}</Show>
+				}} open={open} contextMenu={openContext} backgroundMenu={event =>
+					openContext({ path: assetRoot, name: assetRoot, directory: true }, event)} />
 			</Show>
+			<Show when={context()} keyed>{menu => {
+				const bounds = globalThis.__vibeUI.document.body.getBoundingClientRect();
+				const height = Math.min(bounds.height, menu.actions.length * 28 + 10);
+				return <MenuOverlay dismiss={closeContext} initialFocus={"editor-asset-" + menu.actions[0].id}>
+					<div class="menu-popup editor-resource-menu" role="menu" aria-label="资源操作"
+						style={{ left: Math.max(0, Math.min(menu.x, bounds.width - 208)) + "px",
+							top: Math.max(0, Math.min(menu.y, bounds.height - height)) + "px",
+							"max-height": height + "px" }}>
+						<For each={menu.actions}>{action => (
+							<button id={"editor-asset-" + action.id} class="menu-item" role="menuitem" onClick={() => {
+								closeContext();
+								action.run();
+							}}>{action.label}</button>
+						)}</For>
+					</div>
+				</MenuOverlay>;
+			}}</Show>
 		</>
 	);
 }

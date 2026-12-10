@@ -37,6 +37,8 @@ public:
 	void clearResourceCache();
 	VibeFunction()
 	std::vector<double> transcodeImagePng(std::string source, std::string destination);
+	VibeFunction()
+	bool setClipboardText(std::string text);
 
 private:
 	App();
