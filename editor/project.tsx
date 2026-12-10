@@ -58,7 +58,7 @@ export function ProjectDialog(props: {
 	const [error, setError] = createSignal("");
 	const needName = props.kind === "create" || props.kind === "settings";
 	const pathLabel = props.kind === "import" ? "资源文件路径" : props.kind === "folder" ? "文件夹路径" : "项目路径";
-	const placeholder = props.kind === "import" ? "PNG、BMP、OBJ 或 Slang 文件路径"
+	const placeholder = props.kind === "import" ? "PNG、BMP、OBJ、Slang、WAV 或 OGG 文件路径"
 		: props.kind === "folder" ? "Assets/Textures"
 		: props.kind === "open" ? "项目目录或 vibe.project.json" : "新项目目录";
 

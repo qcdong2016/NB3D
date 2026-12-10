@@ -1,4 +1,5 @@
 #include "App.h"
+#include "Audio.h"
 #include "Camera.h"
 #include "PipelineCache.h"
 #include "ResourceCache.h"
@@ -32,6 +33,7 @@ void App::shutdown()
 {
 	camera_ = nullptr;
 	scene_ = nullptr;
+	AudioMixer::shutdown();
 	PipelineCache::get().shutdown();
 	ResourceCache::get().setDevice(nullptr);
 	viewport_.clear();

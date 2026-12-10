@@ -16,7 +16,7 @@ const matrixFields = [
 const colorValues = (color: Color) => [color.r, color.g, color.b, color.a];
 
 export function componentTypes() {
-	return { Camera, InstancedMeshDrawable, SkinMeshDrawable, AnimationPlayer, AmbientLight,
+	return { Camera, AudioSource, InstancedMeshDrawable, SkinMeshDrawable, AnimationPlayer, AmbientLight,
 		DirectionalLight, PointLight, SpotLight, Terrain, DebugRenderer } satisfies Record<string, new () => Component>;
 }
 
@@ -52,6 +52,9 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 		const properties: unknown = JSON.parse(node.componentProperties(index));
 		let state: unknown;
 		switch (type) {
+		case "AudioSource":
+			state = { clip: resources.audioClip(node, index) ?? null };
+			break;
 		case "InstancedMeshDrawable":
 			state = renderer(node, index);
 			break;
@@ -239,6 +242,12 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 		const component = node.createComponent<Component>(types[type as keyof typeof types]);
 		expect(component && node.setComponentProperties(index, JSON.stringify(record(data.properties, "组件属性"))), "组件属性无效");
 		switch (type) {
+		case "AudioSource": {
+			const clip = record(data.state, "音频源数据").clip;
+			expect(clip === null || isGuid(clip), "音频 GUID 无效");
+			resources.setAudioClip(node, index, clip);
+			break;
+		}
 		case "InstancedMeshDrawable": {
 			restoreRenderer(node, index, record(data.state, "网格数据"), legacyMaterial);
 			break;

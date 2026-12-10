@@ -80,6 +80,11 @@ export class AssetDatabase {
 		return entry?.imported?.kind === "texture" ? entry.artifact : undefined;
 	}
 
+	audioArtifact(guid: string) {
+		const entry = this.entry(guid);
+		return entry?.imported?.kind === "audio" ? entry.artifact : undefined;
+	}
+
 	textureReference(path: string) {
 		const direct = this.entries.get(path);
 		if (direct?.imported?.kind === "texture") return direct.guid;
@@ -244,7 +249,7 @@ export class AssetDatabase {
 		const source = Filesystem.absolutePath(path);
 		const name = basename(source);
 		if (Filesystem.pathKind(source) !== "file" || !importerFor(name) || isHidden(name))
-			throw new Error("请选择 PNG、BMP、OBJ 或 Slang 文件");
+			throw new Error("请选择 PNG、BMP、OBJ、Slang、WAV 或 OGG 文件");
 		const target = this.resolveFolder(destination) + "/" + name;
 		const relative = destination + "/" + name;
 		const inPlace = source === target;

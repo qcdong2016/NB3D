@@ -1,4 +1,4 @@
-import { createSignal, For, Show, type JSX } from "solid-js";
+import { createSignal, For, onCleanup, Show, type JSX } from "solid-js";
 
 import { BooleanField, DetailSection, NumberInput, PropertyRow, VectorProperty, axes, type Axis } from "./ui/property-fields";
 
@@ -150,6 +150,65 @@ function ComponentFields(props: { component: Component; type: string; onEdit: ()
 	);
 }
 
+function AudioSourceFields(props: {
+	source: AudioSource;
+	reference: () => string | undefined;
+	setReference: (reference: string | null) => void;
+	onEdit: () => void;
+}) {
+	const [loop, setLoop] = createSignal(props.source.loop);
+	const [error, setError] = createSignal("");
+	const [previewing, setPreviewing] = createSignal(false);
+	const stop = () => {
+		if (previewing()) props.source.stop();
+		setPreviewing(false);
+		setError("");
+	};
+	onCleanup(stop);
+	const setReference = (reference: string | null) => {
+		stop();
+		props.setReference(reference);
+	};
+	return <DetailSection title="AudioSource">
+		<PropertyRow label="音频片段">
+			<AssetDropField typeLabel="AudioClip"
+				value={props.reference() ? referenceLabel(props.reference()!) : undefined}
+				title={props.reference()} accepts={entry => entry.imported?.kind === "audio"}
+				onDrop={entry => { if (entry.guid) setReference(entry.guid); }}
+				onClear={() => setReference(null)} />
+		</PropertyRow>
+		<BooleanField label="循环" checked={loop()} onChange={value => {
+			props.source.loop = value;
+			setLoop(value);
+			props.onEdit();
+		}} />
+		<PropertyRow label="音量">
+			<NumberInput label="音源音量" read={() => props.source.volume} write={value => {
+				if (value < 0 || value > 1) return false;
+				props.source.volume = value;
+				props.onEdit();
+				return true;
+			}} />
+		</PropertyRow>
+		<PropertyRow label="主音量">
+			<NumberInput label="主音量" read={() => AudioMixer.masterVolume()} write={value => {
+				if (value < 0 || value > 1) return false;
+				AudioMixer.setMasterVolume(value);
+				return true;
+			}} />
+		</PropertyRow>
+		<div class="row">
+			<button disabled={!props.reference()} onClick={() => {
+				const played = props.source.play();
+				setPreviewing(played);
+				setError(played ? "" : "无法播放音频，请检查音频资源和输出设备");
+			}}>试听</button>
+			<button disabled={!previewing()} onClick={stop}>停止</button>
+		</div>
+		<Show when={error()}><span class="editor-error" role="alert">{error()}</span></Show>
+	</DetailSection>;
+}
+
 export function Inspector(props: {
 	node: Node;
 	onRename: () => void;
@@ -180,6 +239,12 @@ export function Inspector(props: {
 			<For each={components}>{(item, index) => {
 				if (!item.value) return;
 				if (item.type === "Terrain") return props.terrain(item.value as Terrain);
+				if (item.type === "AudioSource") return <AudioSourceFields source={item.value as AudioSource}
+					reference={() => { props.resourceRevision; return props.resources.audioClip(props.node, index()); }}
+					setReference={reference => {
+						props.resources.setAudioClip(props.node, index(), reference);
+						props.onResourceEdit();
+					}} onEdit={props.onEdit} />;
 				if (item.type === "InstancedMeshDrawable" || item.type === "SkinMeshDrawable") {
 					const slots = () => {
 						props.resourceRevision;

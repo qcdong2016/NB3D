@@ -1,0 +1,58 @@
+import { Show, type JSX } from "solid-js";
+import type { AssetEntry } from "./database";
+import { basename } from "./files";
+import { AudioPreviewPlayer } from "./audio-preview";
+
+function PreviewLayout(props: { entry: AssetEntry; visual?: JSX.Element; children?: JSX.Element }) {
+	return (
+		<>
+			{props.visual}
+			<div class="asset-fields">
+				<span>{basename(props.entry.path)}</span>
+				<span>{props.entry.importer}</span>
+				{props.children}
+				<Show when={props.entry.guid}><span id="asset-guid">{props.entry.guid}</span></Show>
+				<Show when={props.entry.error}><span class="editor-error">{props.entry.error}</span></Show>
+			</div>
+		</>
+	);
+}
+
+export function defaultPreview(entry: AssetEntry) {
+	return <PreviewLayout entry={entry} />;
+}
+
+export function texturePreview(entry: AssetEntry) {
+	const info = entry.imported;
+	if (info?.kind !== "texture") return defaultPreview(entry);
+	const scale = Math.min(84 / info.width, 60 / info.height);
+	return <PreviewLayout entry={entry} visual={entry.artifact
+		? <img class="asset-preview" src={entry.artifact} alt=""
+			style={{ width: (info.width * scale) + "px", height: (info.height * scale) + "px" }} />
+		: undefined}>
+		<span>{info.width} × {info.height} · {info.format}</span>
+	</PreviewLayout>;
+}
+
+export function meshPreview(entry: AssetEntry) {
+	const info = entry.imported;
+	if (info?.kind !== "mesh") return defaultPreview(entry);
+	return <PreviewLayout entry={entry}>
+		<span>{info.triangles} 个三角形 · {info.vertices} 个顶点 · {info.subMeshes} 个子网格</span>
+	</PreviewLayout>;
+}
+
+export function shaderPreview(entry: AssetEntry) {
+	const info = entry.imported;
+	if (info?.kind !== "shader") return defaultPreview(entry);
+	return <PreviewLayout entry={entry}><span>{info.entries} 个 shader 入口</span></PreviewLayout>;
+}
+
+export function audioPreview(entry: AssetEntry) {
+	const info = entry.imported;
+	if (info?.kind !== "audio") return defaultPreview(entry);
+	return <PreviewLayout entry={entry}>
+		{entry.artifact ? <AudioPreviewPlayer path={entry.artifact} duration={info.duration} />
+			: <span>{info.duration.toFixed(2)} 秒</span>}
+	</PreviewLayout>;
+}

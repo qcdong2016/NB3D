@@ -3,6 +3,12 @@ project(Vibe VERSION 0.1.0 LANGUAGES CXX)
 
 find_package(SDL3 CONFIG REQUIRED)
 find_package(SDL3_image CONFIG REQUIRED)
+find_package(SDL3_mixer 3.0 CONFIG REQUIRED)
+if(TARGET SDL3_mixer::SDL3_mixer)
+  set(VIBE_SDL_MIXER SDL3_mixer::SDL3_mixer)
+else()
+  set(VIBE_SDL_MIXER SDL3_mixer::SDL3_mixer-static)
+endif()
 find_package(slang CONFIG REQUIRED)
 find_package(cglm CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
@@ -73,6 +79,7 @@ add_library(engine MODULE
   engine/resource/ResourceCache.cpp
   engine/resource/Texture2D.cpp
   engine/scene/Animation.cpp
+  engine/scene/Audio.cpp
   engine/scene/Bvh.cpp
   engine/scene/Camera.cpp
   engine/scene/Component.cpp
@@ -107,7 +114,7 @@ target_include_directories(engine PRIVATE
 )
 target_include_directories(engine SYSTEM PRIVATE "${STB_INCLUDE_DIR}")
 target_link_libraries(engine PRIVATE
-  SDL3::SDL3 SDL3_image::SDL3_image cglm::cglm
+  SDL3::SDL3 SDL3_image::SDL3_image ${VIBE_SDL_MIXER} cglm::cglm
   spdlog::spdlog Tracy::TracyClient yoga::yogacore Freetype::Freetype
   tinyobjloader::tinyobjloader editor_support
   unofficial::node-api-headers::node-api-headers

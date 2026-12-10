@@ -3,6 +3,7 @@
   "version-string": "0.1.0",
   "dependencies": [
     "sdl3",
+    "sdl3-mixer",
     "shader-slang",
     { "name": "directx-dxc", "platform": "windows" },
     "cglm",

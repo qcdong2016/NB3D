@@ -65,12 +65,18 @@ Slang 编译器封装放在 `engine/editor_support`。`editor_support` 静态库
 从 **File → 新建项目** 创建项目。输入项目名称和一个空目录或新的项目目录。通过 **File → 打开项目** 选择项目目录或 `vibe.project.json`，也可在命令行通过 `--project` 打开。**Project → 项目设置** 可以修改项目名称。
 
 - `Assets/` 保存源资源和对应的 `.meta`。两个文件一起移动、重命名或提交到版本库，GUID 会保持稳定。
-- **File → 导入资源** 支持 PNG、BMP、OBJ 和 `.slang`。导入会复制源文件到 `Assets/` 下的目标文件夹。文件浏览器显示贴图预览或模型的顶点、三角形数量，以及资源 GUID。
+- **File → 导入资源** 支持 PNG、BMP、OBJ、Slang、WAV 和 OGG。导入会复制源文件到 `Assets/` 下的目标文件夹。资源详情显示贴图预览、模型统计、音频时长或资源 GUID。
 - Slang importer 为使用 `[shader("...")]` 标记的入口生成 Metal 和 SPIR-V，并把目标代码与反射写入 `Library/Imported/` 下的 `.vshader`。同目录和 `Assets/` 根目录下的模块可用于 `import` 和 `#include`。导入器会在项目 shader 源文件、头文件或编译器版本变化时更新缓存。资源详情会显示入口数或编译诊断。
 - 编辑器在资源树中把 `Internal/Models/` 作为与 `Assets/` 平级的只读资源目录。模型直接引用编辑器自带文件，导入结果写入当前项目的 `Library/Imported/`。
 - 在场景或 Prefab 的节点树中右键选择 **添加模型**，可使用已导入的 OBJ。导入器按 OBJ 的 `usemtl` 分组建立子网格，槽位按首次出现的顺序排列。材质属性在编辑器里绑定。
 - 在文件浏览器中右键点击 `Assets/` 下的目录，选择 **新建材质**。单击 `.material` 可在检查器中修改基础颜色、贴图、透明模式和双面设置。把材质拖到渲染组件的对应材质槽即可分配。编辑共享材质会立即更新当前文档中使用它的渲染器。
 - **File → 刷新资源库** 扫描外部改动并重新加载打开的文档所引用的资源。源内容或 importer 版本变化时会重新导入，未变化的资源复用缓存。视口上的缺失资源按钮可以逐个定位受影响的节点，检查器会列出相应的资源引用。
+
+## 音频
+
+在资源详情中可以播放、暂停音频，点击或拖动进度条跳转。在节点上添加 `AudioSource`，把 WAV 或 Ogg Vorbis 资源拖到「音频片段」槽。检查器可以设置音源音量、循环和主音量，也可以试听和停止。场景与 Prefab 保存音源设置和音频资源的 GUID，主音量在当前应用会话中生效。
+
+SDL3_mixer 负责 2D 播放。脚本用 `AudioSource.play()` 播放绑定的片段，循环音源可作为背景音乐。用 `AudioSource.playOneShot(clip)` 播放可叠加的短音效，用 `AudioSource.stop()` 停止该音源。用 `AudioClip.load(path, true)` 预解码短音效，或用 `AudioClip.load(path, false)` 在播放时解码。音量范围为 0–1，可用 `AudioMixer.setMasterVolume(volume)` 调整整体输出。
 - `Library/Imported/` 保存可重建的导入结果。新项目的 `.gitignore` 已排除整个 `Library/`。
 
 ## 网格与材质格式

@@ -11,11 +11,13 @@ export interface SceneAssets {
 	loadMaterial(reference: string): { value?: StandardMaterial; error?: string };
 	textureReference(path: string): string | undefined;
 	textureArtifact(reference: string): string | undefined;
+	audioArtifact(reference: string): string | undefined;
 }
 
 type NodeReferences = {
 	renderers: Map<number, RendererReferences>;
 	terrainTextures: Map<number, string>;
+	audioClips: Map<number, string>;
 };
 
 type RendererReferences = {
@@ -42,7 +44,7 @@ export class SceneReferences {
 	private entry(node: Node) {
 		const id = node.id();
 		let entry = this.entries.get(id);
-		if (!entry) this.entries.set(id, entry = { renderers: new Map(), terrainTextures: new Map() });
+		if (!entry) this.entries.set(id, entry = { renderers: new Map(), terrainTextures: new Map(), audioClips: new Map() });
 		return entry;
 	}
 
@@ -90,6 +92,16 @@ export class SceneReferences {
 		return this.entries.get(node.id())?.terrainTextures.get(layer);
 	}
 
+	setAudioClip(node: Node, index: number, reference: string | null) {
+		const clips = this.entry(node).audioClips;
+		if (reference) clips.set(index, reference);
+		else clips.delete(index);
+	}
+
+	audioClip(node: Node, index: number) {
+		return this.entries.get(node.id())?.audioClips.get(index);
+	}
+
 	absorb(other: SceneReferences) {
 		for (const [id, entry] of other.entries) this.entries.set(id, entry);
 	}
@@ -98,10 +110,22 @@ export class SceneReferences {
 		const issues: ResourceIssue[] = [];
 		const materials = new Map<string, ReturnType<SceneAssets["loadMaterial"]>>();
 		const meshes = new Map<string, Mesh | undefined>();
+		const clips = new Map<string, AudioClip | undefined>();
 		const liveNodes = new Set<number>();
 		const visit = (node: Node) => {
 			liveNodes.add(node.id());
 			for (let index = 0; index < node.componentCount(); index++) {
+				if (node.componentType(index) === "AudioSource") {
+					const source = node.component(index) as AudioSource;
+					const reference = this.audioClip(node, index);
+					const artifact = reference && assets.audioArtifact(reference);
+					if ((artifact || "") !== source.clipPath()) {
+						if (artifact && !clips.has(artifact)) clips.set(artifact, AudioClip.load(artifact, false));
+						source.setClip(artifact ? clips.get(artifact) : undefined);
+					}
+					if (reference && !source.clipPath()) issues.push({ node, message: "无法加载音频 " + reference });
+					continue;
+				}
 				if (node.componentType(index) === "Terrain") {
 					const terrain = node.component(index) as Terrain;
 					for (let slot = 0; slot < 4; slot++) {

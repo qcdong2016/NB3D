@@ -1,4 +1,7 @@
+import type { JSX } from "solid-js";
+import type { AssetEntry } from "./database";
 import { isRecord, readJson, writeJson } from "./files";
+import { audioPreview, meshPreview, shaderPreview, texturePreview } from "./previews";
 import type { shaderSources } from "./slang";
 
 export interface TextureInfo {
@@ -20,13 +23,19 @@ interface ShaderInfo {
 	entries: number;
 }
 
-export type ImportInfo = TextureInfo | MeshInfo | ShaderInfo;
+interface AudioInfo {
+	kind: "audio";
+	duration: number;
+}
+
+export type ImportInfo = TextureInfo | MeshInfo | ShaderInfo | AudioInfo;
 type ImportContext = ReturnType<typeof shaderSources>;
 
 export interface AssetImporter {
 	name: string;
 	version: number;
 	extension: string;
+	preview?(entry: AssetEntry): JSX.Element;
 	fingerprint?(context: ImportContext): string;
 	run(source: string, output: string, context: ImportContext): ImportInfo;
 	readInfo(value: unknown): ImportInfo | undefined;
@@ -36,6 +45,7 @@ const textureImporter: AssetImporter = {
 	name: "TextureImporter",
 	version: 1,
 	extension: "png",
+	preview: texturePreview,
 	run(source, output) {
 		const [width, height] = app.transcodeImagePng(source, output);
 		if (!width || !height) throw new Error("无法解码贴图或写入导入缓存");
@@ -52,6 +62,7 @@ const objImporter: AssetImporter = {
 	name: "MeshImporter",
 	version: 2,
 	extension: "vmesh",
+	preview: meshPreview,
 	run(source, output) {
 		const [vertices, triangles, subMeshes] = Mesh.importObj(source, output);
 		return { kind: "mesh", vertices, triangles, subMeshes };
@@ -70,6 +81,7 @@ const slangImporter: AssetImporter = {
 	name: "SlangImporter",
 	version: 2,
 	extension: "vshader",
+	preview: shaderPreview,
 	fingerprint: context => context.fingerprint(),
 	run(source, output, context) {
 		const shader = context.compile(source);
@@ -83,11 +95,31 @@ const slangImporter: AssetImporter = {
 	},
 };
 
+const audioImporter: AssetImporter = {
+	name: "AudioImporter",
+	version: 1,
+	extension: "vaudio",
+	preview: audioPreview,
+	run(source, output) {
+		const duration = AudioClip.probeDuration(source);
+		if (duration < 0) throw new Error("无法解码音频");
+		if (!Filesystem.copyFile(source, output)) throw new Error("无法写入音频导入缓存");
+		return { kind: "audio", duration };
+	},
+	readInfo(value) {
+		if (isRecord(value) && value.kind === "audio" && typeof value.duration === "number" &&
+			Number.isFinite(value.duration) && value.duration >= 0)
+			return { kind: "audio", duration: value.duration };
+	},
+};
+
 const importers = new Map([
 	["png", textureImporter],
 	["bmp", textureImporter],
 	["obj", objImporter],
 	["slang", slangImporter],
+	["wav", audioImporter],
+	["ogg", audioImporter],
 ]);
 
 export function importerFor(path: string) {

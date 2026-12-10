@@ -102,6 +102,7 @@ function documentAssets(database: AssetDatabase): SceneAssets {
 		},
 		textureReference: path => database.textureReference(path),
 		textureArtifact: guid => database.textureArtifact(guid),
+		audioArtifact: guid => database.audioArtifact(guid),
 		loadMaterial(reference) {
 			if (reference === twoSidedMaterial) {
 				const value = new StandardMaterial();
