@@ -68,7 +68,7 @@ const objImporter: AssetImporter = {
 
 const slangImporter: AssetImporter = {
 	name: "SlangImporter",
-	version: 1,
+	version: 2,
 	extension: "vshader",
 	fingerprint: context => context.fingerprint(),
 	run(source, output, context) {

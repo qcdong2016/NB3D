@@ -19,25 +19,30 @@ void <%= sym %>(Call& c)
 	<%= s %>
 <% } -%>
 <% if (typeNew) { -%>
-	const VibeClass* cls = c.typeClass(<%= typeIndex %>);
-	if (!cls || !cls->create || !cls->isInherit<<%= typeBase %>>() || cls->isType<<%= typeBase %>>()) {
+	const VibeClassInfo* cls = c.typeClass(<%= typeIndex %>);
+	if (!cls || !cls->create || !cls->isReflectedSubclass<<%= typeBase %>>() || cls->isReflectedType<<%= typeBase %>>()) {
 		c.nil();
 		return;
 	}
-	void* created = cls->create();
-	self->addComponent(static_cast<<%= typeBase %>*>(created));
-	c.box(created, *cls->type);
+	auto created = cls->create();
+	auto* component = dynamic_cast<<%= typeBase %>*>(created.get());
+	if (!component) {
+		c.nil();
+		return;
+	}
+	self->addComponent(component);
+	c.box(dynamic_cast<void*>(component), *cls->type);
 <% } else if (typeCases) { -%>
-	const VibeClass* cls = c.typeClass(<%= typeIndex %>);
-	if (!cls || !cls->type || !cls->isInherit<<%= typeBase %>>() || cls->isType<<%= typeBase %>>()) {
+	const VibeClassInfo* cls = c.typeClass(<%= typeIndex %>);
+	if (!cls || !cls->type || !cls->isReflectedSubclass<<%= typeBase %>>() || cls->isReflectedType<<%= typeBase %>>()) {
 		c.nil();
 		return;
 	}
-	void* loaded = ::<%= owner %>::get().<%= member %>(*cls->type, a<%= loadIndex %>).get();
+	auto loaded = ::<%= owner %>::get().<%= member %>(*cls->type, a<%= loadIndex %>);
 	if (!loaded)
 		c.nil();
 	else
-		c.box(loaded, *cls->type);
+		c.box(dynamic_cast<void*>(loaded.get()), *cls->type);
 <% } else if (ret.cpp === "void") { -%>
 	<%= call %>;
 <% } else if (ret.a) { -%>

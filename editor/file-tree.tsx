@@ -226,7 +226,7 @@ export function OpenSceneDialog(props: { openScene: (path: string) => void; clos
 export function FileTree(props: {
 	openDocument: (path: string) => void;
 	createMaterial: (folder: string) => void;
-	selectMaterial: () => void;
+	inspectAsset: () => void;
 }) {
 	const [looseFile, setLooseFile] = createSignal<Entry>();
 	const [context, setContext] = createSignal<{ folder: string; x: number; y: number }>();
@@ -244,7 +244,7 @@ export function FileTree(props: {
 			}>
 				<ResourceTree selected={selectedAsset()} reveal={reveal()} select={entry => {
 					selectAsset(entry.path);
-					if (entry.asset?.importer === "MaterialImporter") props.selectMaterial();
+					if (entry.asset && !entry.directory) props.inspectAsset();
 				}} open={open} contextMenu={(entry, event) => {
 					const root = assetDirectories[0];
 					if (!entry.directory || (entry.path !== root && !entry.path.startsWith(root + "/"))) return;

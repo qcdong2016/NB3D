@@ -42,7 +42,7 @@ macOS 两个目标都可以在 Apple Silicon Mac 上构建，最低系统版本�
 
 执行程序支持 `--project <目录或 vibe.project.json>` 和 `--frames <帧数>`。例如在 macOS 上运行 `./vibe-editor --frames 3` 可以验证编辑器能否启动并渲染后退出。分发给其他 Mac 用户时，可以按发布渠道的要求为产物做 Developer ID 签名和公证。
 
-内置 shader 的构建脚本和编辑器的 `.slang` importer 共用 Slang WASM 编译模块。内置 shader 的目标代码和资源绑定信息随 `engine.node` 发布。Windows 构建额外使用 DXC 将 Slang 生成的 HLSL 编译成 DXIL。分发包内附 Slang WASM、许可证和第三方声明。首次构建 `slang-wasm` 目标会下载并校验固定版本的官方 ZIP。离线构建可用 `-DVIBE_SLANG_WASM_ARCHIVE=/path/to/slang-2026.23.1-wasm.zip` 指定本地副本。
+Slang 编译器封装放在 `engine/editor_support`。`editor_support` 静态库目前链接进 `engine.node`，脚本通过自动绑定的 `EditorSlang` 使用引擎的 `Buffer` 传递数据。启动时，编辑器脚本通过同一接口编译内置 shader，再通过 `Shader.setCompiledShaders()` 将目标代码和绑定信息交给渲染层。分发包附带内置 shader 源码和 Slang 动态库，Windows 包也附带生成 DXIL 所需的动态库。
 
 ## 原生模块
 

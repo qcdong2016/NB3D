@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstring>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -65,8 +66,8 @@ inline bool boxIs(const Box* b, const std::type_info& type)
 void freeBox(Box* b);
 Box* bindWrap(void* ptr, const std::type_info& type);
 bool bindDerives(const std::type_info& type, const std::type_info& base);
-struct VibeClass;
-const VibeClass* bindClass(int index);
+struct VibeClassInfo;
+const VibeClassInfo* bindClass(int index);
 const std::type_info& bindComponentType(const Component& component);
 
 struct BindError : std::runtime_error
@@ -120,6 +121,7 @@ public:
 	virtual void retNum(double v) = 0;
 	virtual void retStr(std::string_view v) = 0;
 	virtual void retBox(void* ptr, bool owned, const std::type_info& type) = 0;
+	virtual void retBytes(std::span<const uint8_t> bytes) = 0;
 	virtual void retNums(const double* v, int n) = 0;
 	virtual void retStrs(const std::string* v, int n) = 0;
 	virtual void retPair(const char* a, int av, const char* b, int bv) = 0;
@@ -139,7 +141,7 @@ public:
 	std::string str(int i) const { return vm->argStr(i); }
 	Box* box(int i) const { return vm->argBox(i); }
 	int typeArg(int i) const { return vm->argType(i); }
-	const VibeClass* typeClass(int i) const { return bindClass(vm->argType(i)); }
+	const VibeClassInfo* typeClass(int i) const { return bindClass(vm->argType(i)); }
 
 	void box(void* p, const std::type_info& type)
 	{
@@ -157,13 +159,6 @@ public:
 	void set(uint64_t v) { vm->retNum(static_cast<double>(v)); }
 	void set(std::string_view v) { vm->retStr(v); }
 	void set(const std::string& v) { vm->retStr(v); }
-	void set(Buffer* b)
-	{
-		if (!b)
-			nil();
-		else
-			vm->retBox(b, true, typeid(Buffer));
-	}
 	template<class T>
 	std::enable_if_t<std::is_base_of_v<RefCounted, T>, void> set(T* p)
 	{
@@ -199,6 +194,7 @@ public:
 	{
 		vm->retBox(new T(v), true, typeid(T));
 	}
+	void set(std::span<const uint8_t> bytes) { vm->retBytes(bytes); }
 	void set(const std::vector<double>& xs)
 	{
 		if (xs.empty())
@@ -303,15 +299,6 @@ public:
 			if (n() <= i || vm->argKind(i) != ArgKind::Str)
 				bindFail("bad arg");
 			return str(i);
-		}
-		else if constexpr (std::is_same_v<T, Buffer*>)
-		{
-			if (n() <= i || vm->argKind(i) != ArgKind::Box)
-				bindFail("bad arg");
-			T v = cast<T>(box(i));
-			if (!v)
-				bindFail("bad arg");
-			return v;
 		}
 		else if constexpr (std::is_same_v<T, void*>)
 		{

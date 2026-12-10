@@ -1,7 +1,8 @@
 import { batch, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { AssetDetails } from "./asset-details";
 import { FileTree, OpenSceneDialog, SaveDocumentDialog } from "./file-tree";
-import { Inspector, MaterialInspector } from "./inspector";
+import { Inspector } from "./inspector";
+import { AssetInspector } from "./asset-inspector";
 import { applyTerrainBrush, loadDefaultTerrain, resetTerrainTools, TerrainInspector, terrainBrush, terrainBrushHint } from "./terrain";
 import { drawSelectedGizmos } from "./gizmos";
 import type { Element, PointerEvent } from "./vibe-ui";
@@ -711,9 +712,9 @@ function SceneViewport() {
 
 export function EditorView(props: { leave: () => void; menus: readonly MenuGroup[] }) {
 	bindEditorLeave(props.leave);
-	const materialGuid = () => {
+	const inspectedAsset = () => {
 		const entry = selectedAssetEntry();
-		return entry?.importer === "MaterialImporter" ? entry.guid : undefined;
+		return entry && !entry.directory ? entry : undefined;
 	};
 	const closePicker = () => {
 		setPicker(undefined);
@@ -733,10 +734,10 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 				</FloatingWindow>
 				<FloatingWindow id="editor-inspector" title="检查器" dockOnly>
 					<Show when={editable() && selection()} keyed fallback={
-						<Show when={materialGuid()} keyed fallback={<span class="editor-hint">{
-							document() ? "选择节点或材质" : emptyHint
+						<Show when={inspectedAsset()?.path} keyed fallback={<span class="editor-hint">{
+							document() ? "选择节点或资源" : emptyHint
 						}</span>}>
-							{guid => <MaterialInspector guid={guid} onSaved={() => editor.refreshReferences()} />}
+							<AssetInspector entry={inspectedAsset()!} onSaved={() => editor.refreshReferences()} />
 						</Show>
 					}>
 						{item => {
@@ -758,7 +759,7 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 					<AssetDetails />
 				</FloatingWindow>
 				<FloatingWindow id="editor-files" title="文件浏览器" dockOnly>
-					<FileTree openDocument={path => editor.openDocument(path)} selectMaterial={() => select(undefined)}
+					<FileTree openDocument={path => editor.openDocument(path)} inspectAsset={() => select(undefined)}
 						createMaterial={folder => { setMaterialError(""); setMaterialFolder(folder); }} />
 				</FloatingWindow>
 				<FloatingWindow id="editor-scene" title="视口" dockOnly>

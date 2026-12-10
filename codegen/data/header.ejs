@@ -14,8 +14,8 @@ public: \
 <% } else { -%>
 	template<class T> static constexpr bool isInherit() { return std::is_same_v<T, <%= c.name %>>; } \
 <% } -%>
-	static const ::VibeClass* staticClass();<% if (c.kind === "class") { -%> \
-	virtual const ::VibeClass* getClass() const;<% } %>
+	static const ::VibeClassInfo* staticClass();<% if (c.kind === "class") { -%> \
+	virtual const ::VibeClassInfo* getClass() const;<% } %>
 <% if (c !== classes.at(-1)) { %>
 <% } -%>
 <% } -%>

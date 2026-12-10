@@ -58,7 +58,8 @@ function invokeCall(q: string, f: Fn): string {
 function classView(headers: Header[], c: Klass) {
 	const id = `${c.fileId}_${c.name}`;
 	const q = qual(c);
-	const fnList = c.fns.filter((f) => !f.meta.some((m) => m.key === "Type"));
+	const fnList = c.fns.filter((f) => !f.meta.some((m) => m.key === "Type" ||
+		(m.key === "ScriptOnly" && m.value === "true")));
 	const params = fnList.flatMap((f) => f.params.map((p) => ({ name: cppString(p.name), type: cppString(p.type) })));
 	const propList = c.props.filter(p => !p.meta.some(m => m.key === "ScriptOnly" && m.value === "true"));
 	const meta: Meta[] = [...c.meta];
@@ -129,8 +130,8 @@ function classView(headers: Header[], c: Klass) {
 		invokes: fns,
 		fns,
 		props,
-		fnPtr: c.fns.length ? `${id}_Fns` : "nullptr",
-		fnCount: c.fns.length,
+		fnPtr: fns.length ? `${id}_Fns` : "nullptr",
+		fnCount: fns.length,
 		propPtr: props.length ? `${id}_Props` : "nullptr",
 		propCount: props.length,
 		metaPtr: c.meta.length ? `${id}_Meta` : "nullptr",

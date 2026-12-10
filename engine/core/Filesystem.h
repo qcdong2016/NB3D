@@ -14,7 +14,7 @@ public:
 	VibeFunction()
 	static bool writeText(std::string path, std::string text);
 	VibeFunction()
-	static Buffer* readBytes(std::string path);
+	static SharedPtr<Buffer> readBytes(std::string path);
 	VibeFunction()
 	// With markDirectories, directory paths end in a slash.
 	static std::vector<std::string> list(std::string path, bool markDirectories = false);

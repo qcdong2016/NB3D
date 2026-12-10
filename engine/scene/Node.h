@@ -49,7 +49,7 @@ public:
 		return item ? item->getClass()->name : "";
 	}
 	VibeFunction({ Type: "Component", New: true, Call: "self->createComponent<@type>()" })
-	template <class T> T* createComponent();
+	template <class T> SharedPtr<T> createComponent();
 	template <class T> T* getComponent() const;
 	VibeFunction()
 	void setLocal(const Matrix& m);
@@ -101,11 +101,11 @@ private:
 	mutable bool m_worldOk = false;
 };
 
-template <class T> T* Node::createComponent()
+template <class T> SharedPtr<T> Node::createComponent()
 {
 	SharedPtr<T> created = makeShared<T>();
 	addComponent(created.get());
-	return created.get();
+	return created;
 }
 
 template <class T> T* Node::getComponent() const

@@ -21,6 +21,9 @@ export type Header = { path: string; include: string; fileId: string; classes: K
 
 /** VibeFunction({ ... }) */
 export interface VibeFunctionSpec {
+	/** 仅有注解、没有 C++ 声明时，指定脚本方法名和返回类型 */
+	Name?: string;
+	Return?: string;
 	/** 模板基类。JS 传入该类的构造函数 */
 	Type?: string;
 	/** 用默认构造创建，再交给调用处 */
@@ -35,6 +38,7 @@ export interface VibeFunctionSpec {
 
 /** VibeProperty({ ... }) */
 export interface VibePropertySpec {
+	EditAnywhere?: boolean;
 	/** 没有后接字段时的属性名 */
 	Name?: string;
 	/** 没有后接字段时的类型 */
@@ -517,7 +521,7 @@ export function parseHeaderText(src: string, path: string, root: string): Header
 					}
 					continue;
 				}
-				if (depth === 1 && (x.t === "VibeFunction" || x.t === "VibeProperty")) {
+				if (depth === 1 && toks[i + 1]?.t === "(" && (x.t === "VibeFunction" || x.t === "VibeProperty")) {
 					const kindTag = x.t;
 					const where = `${path}:${x.line}`;
 					i++;
@@ -544,13 +548,23 @@ export function parseHeaderText(src: string, path: string, root: string): Header
 							}
 						}
 					}
+					if (kindTag === "VibeFunction" && toks[i]?.t === ";") {
+						const name = a.meta.find((m) => m.key === "Name")?.value;
+						const ret = a.meta.find((m) => m.key === "Return")?.value ?? "void";
+						if (!name || !/^[A-Za-z_]\w*$/.test(name) || !a.meta.some((m) => m.key === "Call" && m.value))
+							throw new SyntaxError(`${where}: script-only VibeFunction requires a Name and Call`);
+						fns.push({ name, ret, params: [], isStatic: false, script: [], editor: [],
+							meta: [...a.meta, { key: "ScriptOnly", value: "true" }] });
+						i++;
+						continue;
+					}
 					if (kindTag === "VibeProperty" && toks[i]?.t === ";") {
 						i++;
 						const meta = (key: string) => a.meta.find((m) => m.key === key)?.value;
 						props.push({
 							name: meta("Name") ?? "",
 							type: normType(meta("Type") ?? "float"),
-							flags: [],
+							flags: a.meta.some(({ key, value }) => key === "EditAnywhere" && value === "true") ? ["EditAnywhere"] : [],
 							meta: a.meta,
 							count: 1,
 						});
@@ -617,7 +631,7 @@ export function parseHeaderText(src: string, path: string, root: string): Header
 						props.push({
 							name: pname,
 							type,
-							flags: [],
+							flags: a.meta.some(({ key, value }) => key === "EditAnywhere" && value === "true") ? ["EditAnywhere"] : [],
 							meta: a.meta,
 							count,
 						});

@@ -1,8 +1,10 @@
 import { installUi } from "../engine/ui/vibe-dom.js";
+import { compileBuiltins } from "./builtin-shaders";
 import { loadSlang } from "./assets/slang-compiler";
 import { createEditorMenus } from "./menu/commands";
 
 declare function require(path: string): unknown;
+declare const process: { platform: string };
 
 declare const Bun: {
 	argv: string[];
@@ -29,7 +31,7 @@ function options(args: string[]) {
 export async function startEditor(
 	enginePath: string,
 	assetsPath: string,
-	slangDirectory: string,
+	shaderPath: string,
 	loadEditor: () => Promise<typeof import("./main")>,
 ) {
 	const { frames, project } = options(Bun.argv.slice(2));
@@ -38,7 +40,12 @@ export async function startEditor(
 	const assets = engine.Filesystem.absolutePath(assetsPath);
 	const projectPath = project ? engine.Filesystem.absolutePath(project) : "";
 	if (project && !projectPath) throw new Error("无法解析项目路径 " + project);
-	using slang = await loadSlang(slangDirectory);
+	const slang = loadSlang(engine);
+	const shaderRoot = engine.Filesystem.absolutePath(shaderPath);
+	if (process.platform === "win32")
+		engine.EditorSlang.setDxcDirectory(engine.Filesystem.absolutePath(enginePath).replace(/[/\\][^/\\]+$/, ""));
+	const shaders = compileBuiltins(engine, slang, shaderRoot, process.platform);
+	if (!engine.Shader.setCompiledShaders(shaders)) throw new Error("无法提交编译后的内置 shader");
 	const nativeUi = engine.start("Vibe Editor", 1280, 720, frames);
 	try {
 		// Preserve the editor's binding names while leaving Bun's own Buffer available.

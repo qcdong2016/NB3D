@@ -44,7 +44,7 @@ void Buffer::writeString(std::string_view s)
 std::string Buffer::readString()
 {
 	uint64_t n = readVarint();
-	if (err || pos + n > buf.size())
+	if (err || pos > buf.size() || n > buf.size() - pos)
 	{
 		err = true;
 		return {};
@@ -54,11 +54,11 @@ std::string Buffer::readString()
 	return s;
 }
 
-Buffer* Buffer::readBytes()
+SharedPtr<Buffer> Buffer::readBytes()
 {
 	uint64_t n = readVarint();
-	auto* o = new Buffer();
-	if (!err && pos + n <= buf.size())
+	auto o = makeShared<Buffer>();
+	if (!err && pos <= buf.size() && n <= buf.size() - pos)
 	{
 		o->buf.assign(buf.data() + pos, buf.data() + pos + static_cast<size_t>(n));
 		pos += static_cast<size_t>(n);
@@ -68,15 +68,29 @@ Buffer* Buffer::readBytes()
 	return o;
 }
 
-void Buffer::writeBytes(const Buffer& o)
+void Buffer::writeBytes(Buffer* other)
 {
-	writeVarint(o.buf.size());
-	buf.insert(buf.end(), o.buf.begin(), o.buf.end());
+	if (!other) return;
+	if (other == this)
+	{
+		const auto copy = buf;
+		writeVarint(copy.size());
+		buf.insert(buf.end(), copy.begin(), copy.end());
+		return;
+	}
+	writeVarint(other->buf.size());
+	append(other);
 }
 
-void Buffer::append(const Buffer& o)
+void Buffer::append(Buffer* other)
 {
-	buf.insert(buf.end(), o.buf.begin(), o.buf.end());
+	if (!other) return;
+	if (other == this)
+	{
+		const auto copy = buf;
+		buf.insert(buf.end(), copy.begin(), copy.end());
+	}
+	else buf.insert(buf.end(), other->buf.begin(), other->buf.end());
 }
 
 void Buffer::writeU16(unsigned v)

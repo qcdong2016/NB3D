@@ -36,7 +36,7 @@ public:
 	RenderPassKind pass = RenderPassKind::Opaque;
 	VibeProperty()
 	MaterialKind kind = MaterialKind::Lit;
-	VibeProperty()
+	VibeProperty({ EditAnywhere: true })
 	bool doubleSided = false;
 	bool depthTest = true;
 	bool depthWrite = true;

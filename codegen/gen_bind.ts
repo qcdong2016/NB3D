@@ -312,7 +312,7 @@ function bindClasses(classes: ClassDef[], items: Item[]) {
 			typeCpp: stripPtr(cls.self),
 			fnAcc: `${name}Fns`,
 			propAcc: items.some((it) => it.table === table && it.kind !== "fn") ? `${name}Props` : null,
-			alloc: true,
+			alloc: cls.ctor !== false,
 			superCpp: root?.self ? stripPtr(root.self) : null,
 			kind,
 			ctorFloats: kind === "Value" ? (cls.props ?? []).filter((p) => p.type === "float" || p.type === "double").map((p) => ({ def: p.def ?? "0" })) : [],
@@ -430,7 +430,7 @@ function pushClass(c: Klass, modules: ModuleDef[], enums: Set<string>, stem: str
 		self: free ? undefined : `${c.ns ? c.ns + "::" : ""}${c.name}*`,
 		super: c.superName || undefined,
 		free: free || undefined,
-		ctor: singleton || free ? undefined : true,
+		ctor: singleton || free ? undefined : metaOf(c.meta, "Constructible") !== "false",
 		singleton,
 		stem,
 		funcs: c.fns.map((f) => ({

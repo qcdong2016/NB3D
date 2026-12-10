@@ -21,6 +21,7 @@ function tsOf(classes: ClassDef[], raw: string, keys?: [string, string]): string
 	else if (t === "bool") s = "boolean";
 	else if (t === "int" || t === "float" || t === "double" || t === "uint64_t" || t === "unsigned") s = "number";
 	else if (t === "std::string" || t === "std::string_view" || t === "const std::string&") s = "string";
+	else if (t === "std::span<const uint8_t>") s = "Uint8Array";
 	else if (t === "...") s = "string";
 	else if (t === "void*") s = "(event: RmlEvent, element: Element, document: Element) => void";
 	else if (t === "StyleProxy") s = "{ [name: string]: string }";
@@ -123,11 +124,12 @@ export function emitDts(classes: ClassDef[], modules: ModuleDef[], out: string) 
 			exports.push(`		readonly ${c.singleton}: typeof ${c.singleton};`);
 			chunks.push(`interface ${name}${ext} {${inner ? "\n" + inner + "\n" : ""}}`);
 			chunks.push(`declare const ${c.singleton}: ${name};`);
-		} else if (c.kind === "value" || c.ctor) {
+		} else if (c.kind === "value" || c.ctor !== undefined) {
 			exports.push(`		readonly ${name}: typeof ${name};`);
 			const n = c.kind === "value" ? (c.props ?? []).filter((p) => p.type === "float" || p.type === "double").length : 0;
 			const args = c.kind === "value" ? Array.from({ length: n }, (_, i) => `a${i}?: number`).join(", ") : "";
-			const members = [statics, inner, `\tconstructor(${args});`].filter(Boolean).join("\n");
+			const constructor = c.ctor === false ? "\tprivate constructor();" : `\tconstructor(${args});`;
+			const members = [statics, inner, constructor].filter(Boolean).join("\n");
 			chunks.push(`declare class ${name}${ext} {\n${members}\n}`);
 		} else chunks.push(`interface ${name}${ext} {${inner ? "\n" + inner + "\n" : ""}}`);
 		for (const x of group) {

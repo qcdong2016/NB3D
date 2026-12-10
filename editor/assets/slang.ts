@@ -21,21 +21,8 @@ export function isShaderSource(path: string) {
 export function shaderSources(files: readonly ShaderSource[]) {
 	const sources = new Map(files.map(file => [file.source, file.path]));
 	const root = "/vibe-project";
-	const mounted: string[] = [];
-	const directories = new Set<string>();
+	let snapshot: { path: string; text: string }[] | undefined;
 	let fingerprint: string | undefined;
-
-	function mount(path: string) {
-		if (directories.has(path)) return;
-		if (path !== root) mount(parentPath(path));
-		slang!.FS.mkdir(path);
-		directories.add(path);
-	}
-
-	function close() {
-		for (const path of mounted.reverse()) slang!.FS.unlink(path);
-		for (const path of [...directories].reverse()) slang!.FS.rmdir(path);
-	}
 
 	return {
 		fingerprint() {
@@ -43,27 +30,21 @@ export function shaderSources(files: readonly ShaderSource[]) {
 				[file.path, Filesystem.contentHash(file.source)])]), "hex");
 		},
 		compile(source: string) {
-			if (!slang) throw new Error("缺少 Slang WASM，请构建 slang-wasm 目标");
+			if (!slang) throw new Error("Slang 编译器尚未初始化");
 			const path = sources.get(source);
 			if (!path) throw new Error("Shader 源文件不在项目 Assets 中");
-			if (!directories.size) {
-				for (const file of files) {
-					const destination = root + "/" + file.path;
-					mount(parentPath(destination));
-					slang.FS.writeFile(destination, Filesystem.readText(file.source));
-					mounted.push(destination);
-				}
-			}
+			snapshot ??= files.map(file => ({
+				path: root + "/" + file.path, text: Filesystem.readText(file.source),
+			}));
 			const virtualPath = root + "/" + path;
 			const entries = slang.compile({
-				text: Filesystem.readText(source), path: virtualPath, formats: editorShaderTargets,
+				sources: snapshot, path: virtualPath, formats: editorShaderTargets,
 				searchPaths: [parentPath(virtualPath), root + "/Assets"],
 			}).map(entry => ({
 				name: entry.name,
-				outputs: entry.outputs.map(output => ({ ...output, code: output.code.toBase64() })),
+				outputs: entry.outputs.map(output => ({ ...output, code: output.code.toBytes().toBase64() })),
 			}));
 			return { version: 1, compiler: slang.version, entries };
 		},
-		close,
 	};
 }

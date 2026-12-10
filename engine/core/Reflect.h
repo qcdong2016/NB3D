@@ -3,6 +3,23 @@
 #include <cstdint>
 #include <type_traits>
 #include <typeinfo>
+#include <string>
+#include <vector>
+#include "Ptr.h"
+
+#define VibeClass(...)
+#define VibeStruct(...)
+#define VibeEnum(...)
+#define VibeFunction(...)
+#define VibeProperty(...)
+
+#define VIBEreflect_CAT_INNER(a, b) a##b
+#define VIBEreflect_CAT(a, b) VIBEreflect_CAT_INNER(a, b)
+#define VIBEreflect_BODY_3(file, line) VIBEreflect_CAT(VIBEreflect_CAT(VIBEreflect_, file), VIBEreflect_CAT(_, VIBEreflect_CAT(line, _GENERATED_BODY)))
+#define VIBEreflect_BODY_2(file, line) VIBEreflect_BODY_3(file, line)
+#define GENERATED_BODY() VIBEreflect_BODY_2(VIBEreflect_FILE_ID, __LINE__)
+
+#include "Reflect.generated.h"
 
 namespace VibeProp {
 constexpr uint32_t EditAnywhere = 1u << 0;
@@ -38,7 +55,7 @@ struct VibeFunction {
 	VibeInvoke invoke;
 };
 
-struct VibeClass;
+class VibeClassInfo;
 
 struct VibeProperty {
 	const char* name;
@@ -49,7 +66,7 @@ struct VibeProperty {
 	int metaCount;
 	size_t offset;
 	int count;
-	const VibeClass* typeClass;
+	VibeClassInfo* (*typeClass)();
 };
 
 struct VibeEnum {
@@ -68,7 +85,14 @@ size_t VibeMemberOffset(M T::* member)
 	return (size_t)(reinterpret_cast<const char*>(&(obj->*member)) - reinterpret_cast<const char*>(obj));
 }
 
-struct VibeClass {
+VibeClass({ Constructible: false })
+class VibeClassInfo : public RefCounted
+{
+	GENERATED_BODY()
+public:
+	VibeClassInfo(const char* name, const char* superName, const VibeFunction* functions, int functionCount,
+		const VibeProperty* properties, int propertyCount, const VibeMeta* meta, int metaCount,
+		const std::type_info* type, const std::type_info* superType, SharedPtr<RefCounted> (*create)());
 	const char* name;
 	const char* superName;
 	const VibeFunction* functions;
@@ -79,50 +103,64 @@ struct VibeClass {
 	int metaCount;
 	const std::type_info* type;
 	const std::type_info* superType;
-	void* (*create)();
+	SharedPtr<RefCounted> (*create)();
+
+	VibeProperty({ Name: "name", Type: "std::string", GetCall: "std::string(self->name)", ScriptOnly: true });
+	VibeProperty({ Name: "superName", Type: "std::string", GetCall: "std::string(self->superName ? self->superName : \"\")", ScriptOnly: true });
+	VibeProperty({ Name: "propertyCount", Type: "int", GetCall: "self->propertyCount", ScriptOnly: true });
+	VibeFunction()
+	std::string propertyName(int index) const;
+	VibeFunction()
+	std::string propertyType(int index) const;
+	VibeFunction()
+	int propertyFlags(int index) const;
+	VibeFunction()
+	VibeClassInfo* propertyTypeClass(int index) const;
+	VibeFunction()
+	std::string propertyMeta(int index, std::string key) const;
 
 	template<class T>
-	bool isType() const
+	bool isReflectedType() const
 	{
 		return type && *type == typeid(T);
 	}
 
 	template<class T>
-	bool isInherit() const;
+	bool isReflectedSubclass() const;
 	const VibeFunction* findFunction(const char* name) const;
 };
 
-struct VibeRegistry {
-	static void add(const VibeClass* c);
+VibeClass()
+class VibeRegistry
+{
+	GENERATED_BODY()
+public:
+	static void add(VibeClassInfo* c);
 	static void addEnum(const VibeEnum* e);
-	static const VibeClass* find(const char* name);
-	static const VibeClass* find(const std::type_info& type);
+	static VibeClassInfo* find(const char* name);
+	VibeFunction()
+	static VibeClassInfo* find(std::string name);
+	static const VibeClassInfo* find(const std::type_info& type);
 	static const VibeEnum* findEnum(const char* name);
+	VibeFunction()
 	static int count();
-	static const VibeClass* at(int i);
+	VibeFunction()
+	static VibeClassInfo* at(int i);
+	VibeFunction()
+	static std::vector<std::string> enumNames(std::string name);
+	VibeFunction()
+	static std::vector<double> enumValues(std::string name);
 };
 
 template<class T>
-bool VibeClass::isInherit() const
+bool VibeClassInfo::isReflectedSubclass() const
 {
-	for (const VibeClass* c = this; c; c = c->superName ? VibeRegistry::find(c->superName) : nullptr)
+	for (const VibeClassInfo* c = this; c; c = c->superName ? VibeRegistry::find(c->superName) : nullptr)
 	{
-		if (c->isType<T>())
+		if (c->isReflectedType<T>())
 			return true;
 		if (c->superType && *c->superType == typeid(T))
 			return true;
 	}
 	return false;
 }
-
-#define VibeClass(...)
-#define VibeStruct(...)
-#define VibeEnum(...)
-#define VibeFunction(...)
-#define VibeProperty(...)
-
-#define VIBEreflect_CAT_INNER(a, b) a##b
-#define VIBEreflect_CAT(a, b) VIBEreflect_CAT_INNER(a, b)
-#define VIBEreflect_BODY_3(file, line) VIBEreflect_CAT(VIBEreflect_CAT(VIBEreflect_, file), VIBEreflect_CAT(_, VIBEreflect_CAT(line, _GENERATED_BODY)))
-#define VIBEreflect_BODY_2(file, line) VIBEreflect_BODY_3(file, line)
-#define GENERATED_BODY() VIBEreflect_BODY_2(VIBEreflect_FILE_ID, __LINE__)

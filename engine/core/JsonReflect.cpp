@@ -5,7 +5,7 @@
 #include <string>
 #include <stdexcept>
 
-nlohmann::json VibeJson::properties(const void* obj, const VibeClass* cls)
+nlohmann::json VibeJson::properties(const void* obj, const VibeClassInfo* cls)
 {
 	const auto* super = cls->superName ? VibeRegistry::find(cls->superName) : nullptr;
 	auto json = super ? properties(obj, super) : nlohmann::json::object();
@@ -154,7 +154,8 @@ static bool Apply(void* obj, const VibeProperty& p, const nlohmann::json& j, SDL
 			return false;
 		return true;
 	}
-	if (p.typeClass && p.typeClass->isInherit<Resource>())
+	const auto* typeClass = p.typeClass ? p.typeClass() : nullptr;
+	if (typeClass && typeClass->isReflectedSubclass<Resource>())
 	{
 		auto* slot = static_cast<SharedPtr<Resource>*>(addr);
 		if (j.is_null() || (j.is_string() && j.get<std::string>().empty()))
@@ -162,9 +163,9 @@ static bool Apply(void* obj, const VibeProperty& p, const nlohmann::json& j, SDL
 			*slot = nullptr;
 			return true;
 		}
-		if (!j.is_string() || !p.typeClass->type)
+		if (!j.is_string() || !typeClass->type)
 			return false;
-		SharedPtr<Resource> res = ResourceCache::get().load(*p.typeClass->type, j.get<std::string>());
+		SharedPtr<Resource> res = ResourceCache::get().load(*typeClass->type, j.get<std::string>());
 		if (!res)
 		{
 			*slot = nullptr;
@@ -176,14 +177,14 @@ static bool Apply(void* obj, const VibeProperty& p, const nlohmann::json& j, SDL
 	return false;
 }
 
-bool VibeJson::load(void* obj, const VibeClass* cls, const nlohmann::json& j, SDL_GPUDevice* device)
+bool VibeJson::load(void* obj, const VibeClassInfo* cls, const nlohmann::json& j, SDL_GPUDevice* device)
 {
 	if (!obj || !cls || !j.is_object())
 		return false;
 	bool ok = true;
 	if (cls->superName)
 	{
-		if (const VibeClass* super = VibeRegistry::find(cls->superName))
+		if (const VibeClassInfo* super = VibeRegistry::find(cls->superName))
 			ok = load(obj, super, j, device) && ok;
 	}
 	for (int i = 0; i < cls->propertyCount; i++)
@@ -196,7 +197,7 @@ bool VibeJson::load(void* obj, const VibeClass* cls, const nlohmann::json& j, SD
 	return ok;
 }
 
-bool VibeJson::load(void* obj, const VibeClass* cls, std::string_view text, SDL_GPUDevice* device)
+bool VibeJson::load(void* obj, const VibeClassInfo* cls, std::string_view text, SDL_GPUDevice* device)
 {
 	try
 	{

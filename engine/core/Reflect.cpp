@@ -2,26 +2,35 @@
 #include <cstring>
 #include <vector>
 
-static std::vector<const VibeClass*> g_cls;
-static std::vector<const VibeEnum*> g_enum;
+static auto& classes()
+{
+	static std::vector<SharedPtr<VibeClassInfo>> registry;
+	return registry;
+}
 
-void VibeRegistry::add(const VibeClass* c)
+static auto& enums()
+{
+	static std::vector<const VibeEnum*> registry;
+	return registry;
+}
+
+void VibeRegistry::add(VibeClassInfo* c)
 {
 	if (c)
-		g_cls.push_back(c);
+		classes().emplace_back(c);
 }
 
 void VibeRegistry::addEnum(const VibeEnum* e)
 {
 	if (e)
-		g_enum.push_back(e);
+		enums().push_back(e);
 }
 
-const VibeFunction* VibeClass::findFunction(const char* name) const
+const VibeFunction* VibeClassInfo::findFunction(const char* name) const
 {
 	if (!name)
 		return nullptr;
-	for (const VibeClass* c = this; c; c = c->superName ? VibeRegistry::find(c->superName) : nullptr)
+	for (const VibeClassInfo* c = this; c; c = c->superName ? VibeRegistry::find(c->superName) : nullptr)
 	{
 		for (int i = 0; i < c->functionCount; i++)
 		{
@@ -33,24 +42,24 @@ const VibeFunction* VibeClass::findFunction(const char* name) const
 	return nullptr;
 }
 
-const VibeClass* VibeRegistry::find(const char* name)
+VibeClassInfo* VibeRegistry::find(const char* name)
 {
 	if (!name)
 		return nullptr;
-	for (const VibeClass* c : g_cls)
+	for (const auto& c : classes())
 	{
 		if (c->name && std::strcmp(c->name, name) == 0)
-			return c;
+			return c.get();
 	}
 	return nullptr;
 }
 
-const VibeClass* VibeRegistry::find(const std::type_info& type)
+const VibeClassInfo* VibeRegistry::find(const std::type_info& type)
 {
-	for (const VibeClass* c : g_cls)
+	for (const auto& c : classes())
 	{
 		if (c && c->type && *c->type == type)
-			return c;
+			return c.get();
 	}
 	return nullptr;
 }
@@ -59,7 +68,7 @@ const VibeEnum* VibeRegistry::findEnum(const char* name)
 {
 	if (!name)
 		return nullptr;
-	for (const VibeEnum* e : g_enum)
+	for (const VibeEnum* e : enums())
 	{
 		if (e->name && std::strcmp(e->name, name) == 0)
 			return e;
@@ -69,12 +78,69 @@ const VibeEnum* VibeRegistry::findEnum(const char* name)
 
 int VibeRegistry::count()
 {
-	return (int)g_cls.size();
+	return (int)classes().size();
 }
 
-const VibeClass* VibeRegistry::at(int i)
+VibeClassInfo* VibeRegistry::at(int i)
 {
-	if (i < 0 || i >= (int)g_cls.size())
+	if (i < 0 || i >= (int)classes().size())
 		return nullptr;
-	return g_cls[i];
+	return classes()[i].get();
+}
+
+VibeClassInfo::VibeClassInfo(const char* name, const char* superName, const VibeFunction* functions, int functionCount,
+	const VibeProperty* properties, int propertyCount, const VibeMeta* meta, int metaCount,
+	const std::type_info* type, const std::type_info* superType, SharedPtr<RefCounted> (*create)())
+	: name(name), superName(superName), functions(functions), functionCount(functionCount),
+	  properties(properties), propertyCount(propertyCount), meta(meta), metaCount(metaCount),
+	  type(type), superType(superType), create(create)
+{
+}
+
+std::string VibeClassInfo::propertyName(int index) const
+{
+	return index >= 0 && index < propertyCount ? properties[index].name : "";
+}
+
+std::string VibeClassInfo::propertyType(int index) const
+{
+	return index >= 0 && index < propertyCount ? properties[index].type : "";
+}
+
+int VibeClassInfo::propertyFlags(int index) const
+{
+	return index >= 0 && index < propertyCount ? properties[index].flags : 0;
+}
+
+VibeClassInfo* VibeClassInfo::propertyTypeClass(int index) const
+{
+	return index >= 0 && index < propertyCount && properties[index].typeClass ? properties[index].typeClass() : nullptr;
+}
+
+std::string VibeClassInfo::propertyMeta(int index, std::string key) const
+{
+	if (index < 0 || index >= propertyCount) return {};
+	const auto& property = properties[index];
+	for (int i = 0; i < property.metaCount; ++i)
+		if (key == property.meta[i].key) return property.meta[i].value;
+	return {};
+}
+
+VibeClassInfo* VibeRegistry::find(std::string name)
+{
+	return find(name.c_str());
+}
+
+std::vector<std::string> VibeRegistry::enumNames(std::string name)
+{
+	std::vector<std::string> result;
+	if (const auto* type = findEnum(name.c_str()))
+		for (int i = 0; i < type->count; ++i) result.emplace_back(type->names[i]);
+	return result;
+}
+
+std::vector<double> VibeRegistry::enumValues(std::string name)
+{
+	const auto* type = findEnum(name.c_str());
+	return type ? std::vector<double>(type->values, type->values + type->count) : std::vector<double>();
 }

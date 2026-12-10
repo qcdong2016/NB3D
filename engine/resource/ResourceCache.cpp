@@ -43,16 +43,12 @@ SharedPtr<Resource> ResourceCache::load(const std::type_info& type, const std::s
 			return res;
 		}
 	}
-	const VibeClass* cls = VibeRegistry::find(type);
+	const VibeClassInfo* cls = VibeRegistry::find(type);
 	if (!cls || !cls->create)
 		return nullptr;
-	auto* raw = static_cast<Resource*>(cls->create());
-	if (!raw || !raw->load(path))
-	{
-		delete raw;
+	auto res = dynamicCast<Resource>(cls->create());
+	if (!res || !res->load(path))
 		return nullptr;
-	}
-	SharedPtr<Resource> res(raw);
 	items_.emplace(std::move(key), res);
 	return res;
 }

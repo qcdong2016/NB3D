@@ -133,6 +133,7 @@ struct WindowRuntime::State
 		device.reset();
 		window.reset();
 		if (initialized) SDL_Quit();
+		Shader::clearBuiltins();
 	}
 };
 
@@ -148,6 +149,8 @@ void WindowRuntime::start(const char* title, int width, int height, unsigned fra
 	auto fail = [](const char* message) {
 		throw std::runtime_error(std::string(message) + ": " + SDL_GetError());
 	};
+	const auto formats = Shader::formats();
+	if (!formats) throw std::runtime_error("No compiled shaders were supplied");
 	if (!SDL_Init(SDL_INIT_VIDEO)) fail("Could not initialize SDL");
 	state->initialized = true;
 	SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
@@ -156,7 +159,7 @@ void WindowRuntime::start(const char* title, int width, int height, unsigned fra
 	state->window.reset(SDL_CreateWindow(title, width, height,
 		SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY));
 	if (!state->window) fail("Could not create application window");
-	state->device.reset(SDL_CreateGPUDevice(Shader::formats(), false, nullptr));
+	state->device.reset(SDL_CreateGPUDevice(formats, false, nullptr));
 	auto* device = state->device.get();
 	auto* window = state->window.get();
 	if (!device || !SDL_ClaimWindowForGPUDevice(device, window)) fail("Could not initialize application GPU");

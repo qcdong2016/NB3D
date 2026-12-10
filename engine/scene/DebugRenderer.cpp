@@ -32,7 +32,7 @@ SharedPtr<Node> debugMount(Scene* scene, SDL_GPUDevice* device, SDL_GPUTextureFo
 	if (!scene || !scene->root())
 		return nullptr;
 	auto node = makeShared<Node>();
-	DebugRenderer* draw = node->createComponent<DebugRenderer>();
+	auto draw = node->createComponent<DebugRenderer>();
 	if (!draw->init(device, fmt))
 		return nullptr;
 	scene->root()->addChild(node.get());

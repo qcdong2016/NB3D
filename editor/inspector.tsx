@@ -4,16 +4,11 @@ import { BooleanField, DetailSection, NumberInput, PropertyRow, VectorProperty, 
 
 import { AssetDropField } from "./ui/asset-drop-field";
 import { ColorField } from "./ui/color-field";
-import { Dropdown } from "./ui/dropdown";
 import { basename } from "./assets/files";
-import { assets, updateProject } from "./project";
-import { projects } from "./project-store";
-import { errorMessage } from "./assets/database";
-import { alphaModes, type MaterialData } from "./assets/materials";
+import { assets } from "./project";
 import { currentMesh, meshDrawable, twoSidedMaterial, type SceneReferences } from "./scene-references";
 
 const degrees = 180 / Math.PI;
-const surfaceOptions = alphaModes.map((value, index) => ({ value, label: ["不透明", "裁剪", "混合"][index] }));
 
 function matrixScale(m: Matrix) {
 	const x = Math.hypot(m._11, m._12, m._13);
@@ -87,7 +82,7 @@ function isVector(value: unknown): value is Vector3 {
 	return typeof vector === "object" && vector !== null && axes.every(axis => typeof vector[axis] === "number");
 }
 
-function referenceLabel(reference: string) {
+export function referenceLabel(reference: string) {
 	if (reference === twoSidedMaterial) return "内置双面材质";
 	if (reference.startsWith("builtin:")) return reference.slice(8);
 	const entry = assets().find(asset => asset.guid === reference);
@@ -102,51 +97,6 @@ function MeshProperty(props: { reference: () => string | null | undefined; skinn
 			onDrop={entry => { if (entry.guid) props.set(entry.guid); }}
 			onClear={() => props.set(null)} />
 	</PropertyRow>;
-}
-
-export function MaterialInspector(props: { guid: string; onSaved: () => void }) {
-	const [error, setError] = createSignal("");
-	const entry = () => assets().find(asset => asset.guid === props.guid);
-	const material = () => entry()?.material;
-	function save(value: MaterialData) {
-		try {
-			projects.saveMaterial(props.guid, value);
-			setError("");
-			updateProject();
-			props.onSaved();
-			return true;
-		} catch (error) {
-			setError(errorMessage(error));
-			return false;
-		}
-	}
-	return <DetailSection title={basename(entry()?.path ?? "材质")}>
-		<Show when={entry()?.error}><span class="editor-error" role="alert">{entry()?.error}</span></Show>
-		<Show when={material()}>{data => (
-			<>
-				<ColorField label="基础颜色" read={() => data().baseColor} alpha={data().alphaMode === "blend"}
-					error={error()} write={baseColor => save({ ...data(), baseColor })} />
-				<PropertyRow label="基础贴图">
-					<AssetDropField typeLabel="Texture2D" value={data().baseColorTexture ? referenceLabel(data().baseColorTexture!) : undefined}
-						title={data().baseColorTexture ?? undefined} accepts={entry => entry.imported?.kind === "texture"}
-						onDrop={entry => { if (entry.guid) save({ ...data(), baseColorTexture: entry.guid }); }}
-						onClear={() => save({ ...data(), baseColorTexture: null })} />
-				</PropertyRow>
-				<PropertyRow label="表面">
-					<Dropdown label="表面" value={data().alphaMode} options={surfaceOptions}
-						onChange={alphaMode => save({ ...data(), alphaMode })} />
-				</PropertyRow>
-				<Show when={data().alphaMode === "mask"}>
-					<PropertyRow label="裁剪阈值">
-						<NumberInput label="裁剪阈值" read={() => data().alphaCutoff}
-							write={value => value >= 0 && value <= 1 && save({ ...data(), alphaCutoff: value })} />
-					</PropertyRow>
-				</Show>
-				<BooleanField label="双面渲染" checked={data().doubleSided} onChange={doubleSided => save({ ...data(), doubleSided })} />
-			</>
-		)}</Show>
-		<Show when={error()}><span class="editor-error" role="alert">{error()}</span></Show>
-	</DetailSection>;
 }
 
 function ComponentFields(props: { component: Component; type: string; onEdit: () => void }) {

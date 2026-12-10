@@ -10,7 +10,7 @@ install(TARGETS engine RUNTIME_DEPENDENCY_SET editor_dependencies
   RUNTIME DESTINATION . COMPONENT Editor
 )
 install(RUNTIME_DEPENDENCY_SET editor_dependencies
-  DIRECTORIES "$<TARGET_FILE_DIR:SDL3::SDL3>"
+  DIRECTORIES "$<TARGET_FILE_DIR:slang::slang>" "$<TARGET_FILE_DIR:SDL3::SDL3>"
     "$<TARGET_FILE_DIR:SDL3_image::SDL3_image>"
   PRE_EXCLUDE_REGEXES "^[Nn][Oo][Dd][Ee]\\.exe$" "^(api-ms-|ext-ms-)"
   POST_EXCLUDE_REGEXES "^(/System/Library/|/usr/lib/)" "[/\\\\][Ss]ystem32[/\\\\]"
@@ -18,13 +18,16 @@ install(RUNTIME_DEPENDENCY_SET editor_dependencies
   RUNTIME DESTINATION . COMPONENT Editor
 )
 install(PROGRAMS "${editor_package_stage}/${editor_executable}" DESTINATION . COMPONENT Editor)
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets" "${VIBE_SLANG_WASM_DIR}"
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets" "${CMAKE_CURRENT_SOURCE_DIR}/engine/shaders"
   DESTINATION . COMPONENT Editor)
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/solid-js/LICENSE"
   DESTINATION licenses/solid-js COMPONENT Editor)
+if(WIN32)
+  install(FILES ${VIBE_DXC_LIBRARIES} DESTINATION . COMPONENT Editor)
+endif()
 if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
   install(DIRECTORY "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/"
-    DESTINATION licenses COMPONENT Editor FILES_MATCHING PATTERN copyright PATTERN shader-slang EXCLUDE)
+    DESTINATION licenses COMPONENT Editor FILES_MATCHING PATTERN copyright)
 endif()
 
 if(MSVC)
@@ -58,6 +61,7 @@ elseif(VCPKG_TARGET_TRIPLET MATCHES "^x64-windows")
   set(editor_package_arch x86_64)
   set(editor_bun_target "bun-windows-x64")
 endif()
+
 set(VIBE_BUN_TARGET_EXECUTABLE "" CACHE FILEPATH "Optional Bun executable for the package target architecture")
 
 set(CPACK_GENERATOR ZIP)
@@ -70,7 +74,7 @@ add_custom_target(package-editor
   COMMAND "${BUN_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/compile-editor.ts" "${editor_package_stage}"
     "${editor_bun_target}" "${VIBE_BUN_TARGET_EXECUTABLE}"
   COMMAND "${CMAKE_CPACK_COMMAND}" --config "${CMAKE_CURRENT_BINARY_DIR}/CPackConfig.cmake" -C "$<CONFIG>"
-  DEPENDS engine slang-wasm
+  DEPENDS engine
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   USES_TERMINAL
   VERBATIM

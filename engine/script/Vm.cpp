@@ -23,7 +23,7 @@ bool bindDerives(const std::type_info& type, const std::type_info& base)
 	return false;
 }
 
-const VibeClass* bindClass(int index)
+const VibeClassInfo* bindClass(int index)
 {
 	if (index < 0 || index >= kBindClassCount)
 		return nullptr;

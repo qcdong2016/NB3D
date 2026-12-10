@@ -31,12 +31,12 @@ bool Filesystem::writeText(std::string path, std::string text)
 	return (bool)out;
 }
 
-Buffer* Filesystem::readBytes(std::string path)
+SharedPtr<Buffer> Filesystem::readBytes(std::string path)
 {
 	std::ifstream in(path, std::ios::binary);
 	if (!in)
 		return nullptr;
-	auto* b = new Buffer;
+	auto b = makeShared<Buffer>();
 	b->buf.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 	return b;
 }

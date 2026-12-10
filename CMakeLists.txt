@@ -3,6 +3,7 @@ project(Vibe VERSION 0.1.0 LANGUAGES CXX)
 
 find_package(SDL3 CONFIG REQUIRED)
 find_package(SDL3_image CONFIG REQUIRED)
+find_package(slang CONFIG REQUIRED)
 find_package(cglm CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 find_package(Tracy CONFIG REQUIRED)
@@ -48,46 +49,24 @@ add_custom_command(
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   VERBATIM
 )
-set(VIBE_SLANG_WASM_ARCHIVE "" CACHE FILEPATH "Local copy of the pinned Slang WebAssembly release ZIP")
-set(VIBE_SLANG_WASM_DIR "${VIBE_BIN}/slang")
-add_custom_command(
-  OUTPUT "${VIBE_SLANG_WASM_DIR}/slang-wasm.wasm" "${VIBE_SLANG_WASM_DIR}/slang-wasm.mjs"
-  COMMAND "${CMAKE_COMMAND}" "-DBUILD_DIR=${CMAKE_CURRENT_BINARY_DIR}"
-    "-DOUTPUT_DIR=${VIBE_SLANG_WASM_DIR}" "-DSLANG_WASM_ARCHIVE=${VIBE_SLANG_WASM_ARCHIVE}"
-    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/FetchSlangWasm.cmake"
-  DEPENDS cmake/FetchSlangWasm.cmake ${VIBE_SLANG_WASM_ARCHIVE}
-  VERBATIM
-)
-add_custom_target(slang-wasm DEPENDS "${VIBE_SLANG_WASM_DIR}/slang-wasm.wasm"
-  "${VIBE_SLANG_WASM_DIR}/slang-wasm.mjs")
+add_custom_target(vibe-codegen DEPENDS "${VIBE_GENERATED}/reflect.cpp" "${VIBE_GENERATED}/binding.cpp")
+add_library(editor_support STATIC engine/editor_support/EditorSlang.cpp)
+add_dependencies(editor_support vibe-codegen)
+set_target_properties(editor_support PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_features(editor_support PRIVATE cxx_std_20)
+target_include_directories(editor_support PRIVATE engine/core "${VIBE_GENERATED}")
+target_link_libraries(editor_support PRIVATE slang::slang)
 
-set(VIBE_SHADER_FORMATS spirv)
-if(APPLE)
-  list(APPEND VIBE_SHADER_FORMATS metal)
-elseif(WIN32)
-  find_package(directx-dxc CONFIG REQUIRED)
-  list(APPEND VIBE_SHADER_FORMATS dxil)
-endif()
-file(GLOB_RECURSE VIBE_SHADER_SOURCES CONFIGURE_DEPENDS engine/shaders/*)
-set(VIBE_COMPILED_SHADERS "${VIBE_GENERATED}/shaders.generated.h")
-add_custom_command(
-  OUTPUT "${VIBE_COMPILED_SHADERS}"
-  COMMAND "${CMAKE_COMMAND}" -E make_directory "${VIBE_GENERATED}"
-  COMMAND "${BUN_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/build-shaders.ts"
-    "${VIBE_SLANG_WASM_DIR}" "${VIBE_COMPILED_SHADERS}" "${DIRECTX_DXC_TOOL}" ${VIBE_SHADER_FORMATS}
-  DEPENDS slang-wasm "${VIBE_SLANG_WASM_DIR}/slang-wasm.wasm" "${VIBE_SLANG_WASM_DIR}/slang-wasm.mjs"
-    ${DIRECTX_DXC_TOOL} scripts/build-shaders.ts editor/assets/slang-compiler.ts ${VIBE_SHADER_SOURCES}
-  VERBATIM
-)
 add_library(engine MODULE
-  "${VIBE_COMPILED_SHADERS}"
-  engine/embed.cpp
   engine/core/Buffer.cpp
+  engine/core/Ptr.cpp
+  engine/core/Reflect.cpp
+  engine/script/Vm.cpp
+  engine/script/napi/Addon.cpp
+  engine/embed.cpp
   engine/core/Filesystem.cpp
   engine/core/GpuObjects.cpp
   engine/core/JsonReflect.cpp
-  engine/core/Ptr.cpp
-  engine/core/Reflect.cpp
   engine/core/Shader.cpp
   engine/resource/Mesh.cpp
   engine/resource/ObjMesh.cpp
@@ -118,21 +97,20 @@ add_library(engine MODULE
   engine/runtime/App.cpp
   engine/runtime/WindowRuntime.cpp
   engine/ui/UiJs.cpp
-  engine/script/Vm.cpp
-  engine/script/napi/Addon.cpp
   "${VIBE_GENERATED}/reflect.cpp"
   "${VIBE_GENERATED}/binding.cpp"
 )
 target_compile_features(engine PRIVATE cxx_std_20)
 target_include_directories(engine PRIVATE
   engine/core engine/resource engine/scene engine/backend engine/ui engine/runtime
-  engine/script engine/script/napi "${VIBE_GENERATED}"
+  engine/script engine/script/napi engine/editor_support "${VIBE_GENERATED}"
 )
 target_include_directories(engine SYSTEM PRIVATE "${STB_INCLUDE_DIR}")
 target_link_libraries(engine PRIVATE
   SDL3::SDL3 SDL3_image::SDL3_image cglm::cglm
   spdlog::spdlog Tracy::TracyClient yoga::yogacore Freetype::Freetype
-  unofficial::node-api-headers::node-api-headers tinyobjloader::tinyobjloader
+  tinyobjloader::tinyobjloader editor_support
+  unofficial::node-api-headers::node-api-headers
 )
 if(MSVC)
   target_sources(engine PRIVATE engine/script/napi/WindowsHost.cpp)
@@ -143,6 +121,16 @@ set_target_properties(engine PROPERTIES PREFIX "" SUFFIX ".node"
   LIBRARY_OUTPUT_DIRECTORY "${VIBE_BIN}/$<0:>"
   RUNTIME_OUTPUT_DIRECTORY "${VIBE_BIN}/$<0:>"
 )
+
+if(WIN32)
+  find_package(directx-dxc CONFIG REQUIRED)
+  get_filename_component(VIBE_DXC_DIR "${DIRECTX_DXC_TOOL}" DIRECTORY)
+  set(VIBE_DXC_LIBRARIES "${VIBE_DXC_DIR}/dxcompiler.dll" "${VIBE_DXC_DIR}/dxil.dll")
+  add_custom_command(TARGET engine POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${VIBE_DXC_LIBRARIES} "$<TARGET_FILE_DIR:engine>"
+    VERBATIM
+  )
+endif()
 
 if(APPLE OR WIN32)
   include(cmake/PackageEditor.cmake)

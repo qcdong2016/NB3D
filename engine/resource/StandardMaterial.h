@@ -8,9 +8,9 @@ class StandardMaterial : public Material
 {
 	GENERATED_BODY()
 public:
-	VibeProperty()
+	VibeProperty({ EditAnywhere: true, AlphaWhen: "alphaMode=Blend" })
 	Color baseColor{ 1.f, 1.f, 1.f, 1.f };
-	VibeProperty()
+	VibeProperty({ EditAnywhere: true })
 	SharedPtr<Texture2D> baseColorTexture;
 	VibeFunction()
 	void setBaseColorTexture(Texture2D* texture = nullptr) { baseColorTexture = texture; }
@@ -18,8 +18,8 @@ public:
 	Texture2D* getBaseColorTexture() const { return baseColorTexture.get(); }
 	VibeFunction()
 	void setDoubleSided(bool value) { doubleSided = value; }
-	VibeProperty()
+	VibeProperty({ EditAnywhere: true })
 	AlphaMode alphaMode = AlphaMode::Opaque;
-	VibeProperty()
+	VibeProperty({ EditAnywhere: true, EditCondition: "alphaMode=Mask", ClampMin: 0, ClampMax: 1 })
 	float alphaCutoff = 0.5f;
 };

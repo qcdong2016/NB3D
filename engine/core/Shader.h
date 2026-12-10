@@ -2,11 +2,19 @@
 
 #include <string_view>
 #include "GpuObjects.h"
+#include "Shader.generated.h"
 
+class Buffer;
+
+VibeClass()
 class Shader : public GpuObject
 {
+	GENERATED_BODY()
 public:
 	static SharedPtr<Shader> create(SDL_GPUDevice* device, const SDL_GPUShaderCreateInfo& info);
+	VibeFunction()
+	static bool setCompiledShaders(Buffer* data);
+	static void clearBuiltins();
 	static SDL_GPUShaderFormat formats();
 	static SharedPtr<Shader> load(SDL_GPUDevice* device, std::string_view name);
 	~Shader() override;

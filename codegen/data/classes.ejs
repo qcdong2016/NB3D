@@ -34,16 +34,27 @@ inline const PropDef* <%= t.propAcc %>(int* n)
 }
 <% } -%>
 <% } -%>
+#include <memory>
 #include <typeinfo>
 #include <type_traits>
 
 template<class T>
-void* BindNew()
+Box* BindNew(Box* (*wrap)(void*))
 {
-	if constexpr (std::is_default_constructible_v<T>)
-		return new T();
-	else
+	if constexpr (!std::is_default_constructible_v<T>)
 		return nullptr;
+	else if constexpr (std::is_base_of_v<RefCounted, T>)
+	{
+		auto object = makeShared<T>();
+		return wrap(object.get());
+	}
+	else
+	{
+		auto object = std::make_unique<T>();
+		auto* box = wrap(object.get());
+		object.release();
+		return box;
+	}
 }
 
 struct BindClass {
@@ -52,25 +63,11 @@ struct BindClass {
 	const PropDef* (*props)(int*);
 	const std::type_info& type;
 	const std::type_info* superType;
-	void* (*alloc)(const double* a, int n);
+	Box* (*alloc)(const double* a, int n);
 	Box* (*wrap)(void*);
 };
 
 <% for (const c of classes) { -%>
-inline void* BindAlloc_<%= c.name %>(const double* a, int n)
-{
-<% if (c.kind === "Value") { -%>
-	return new <%= c.typeCpp %>(
-<% for (const [i, p] of c.ctorFloats.entries()) { -%>
-		n > <%= i %> ? (float)a[<%= i %>] : <%= p.def %>.f<%= i + 1 < c.ctorFloats.length ? "," : "" %>
-<% } -%>
-	);
-<% } else { -%>
-	(void)a;
-	(void)n;
-	return BindNew<<%= c.typeCpp %>>();
-<% } -%>
-}
 inline Box* BindWrap_<%= c.name %>(void* p)
 {
 <% if (c.kind === "Ref") { -%>
@@ -87,6 +84,25 @@ inline Box* BindWrap_<%= c.name %>(void* p)
 	b->ptr = p;
 	b->retain();
 	return b;
+}
+inline Box* BindAlloc_<%= c.name %>(const double* a, int n)
+{
+<% if (!c.alloc) { -%>
+	return nullptr;
+<% } else if (c.kind === "Value") { -%>
+	auto object = std::make_unique<<%= c.typeCpp %>>(
+<% for (const [i, p] of c.ctorFloats.entries()) { -%>
+		n > <%= i %> ? (float)a[<%= i %>] : <%= p.def %>.f<%= i + 1 < c.ctorFloats.length ? "," : "" %>
+<% } -%>
+	);
+	auto* box = BindWrap_<%= c.name %>(object.get());
+	object.release();
+	return box;
+<% } else { -%>
+	(void)a;
+	(void)n;
+	return BindNew<<%= c.typeCpp %>>(BindWrap_<%= c.name %>);
+<% } -%>
 }
 <% } -%>
 

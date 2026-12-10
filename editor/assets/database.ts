@@ -158,29 +158,25 @@ export class AssetDatabase {
 		const paths = new Map<string, string>();
 		const shaders = shaderSources(files.filter(file => !file.internal && !file.directory && isShaderSource(file.path))
 			.sort((a, b) => a.path.localeCompare(b.path)));
-		try {
-			for (const file of files) {
-				const importer = file.directory ? undefined : importerFor(file.path);
-				const material = !file.directory && isMaterialPath(file.path);
-				const name = importer?.name ?? (material ? "MaterialImporter" : file.directory ? "FolderImporter" : "DefaultImporter");
-				const entry: AssetEntry = { path: file.path, directory: file.directory, importer: name };
-				entries.set(file.path, entry);
-				try {
-					const guid = file.internal ? internalAssetGuid(file.path) : ensureMeta(file.source, name, paths);
-					if (paths.has(guid)) throw new Error("内置资源 GUID 冲突");
-					entry.guid = guid;
-					paths.set(guid, file.path);
-					if (importer) Object.assign(entry, importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, shaders));
-					if (material) {
-						entry.materialHash = Filesystem.contentHash(file.source);
-						entry.material = readMaterial(readJson(file.source));
-					}
-				} catch (error) {
-					entry.error = errorMessage(error);
+		for (const file of files) {
+			const importer = file.directory ? undefined : importerFor(file.path);
+			const material = !file.directory && isMaterialPath(file.path);
+			const name = importer?.name ?? (material ? "MaterialImporter" : file.directory ? "FolderImporter" : "DefaultImporter");
+			const entry: AssetEntry = { path: file.path, directory: file.directory, importer: name };
+			entries.set(file.path, entry);
+			try {
+				const guid = file.internal ? internalAssetGuid(file.path) : ensureMeta(file.source, name, paths);
+				if (paths.has(guid)) throw new Error("内置资源 GUID 冲突");
+				entry.guid = guid;
+				paths.set(guid, file.path);
+				if (importer) Object.assign(entry, importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, shaders));
+				if (material) {
+					entry.materialHash = Filesystem.contentHash(file.source);
+					entry.material = readMaterial(readJson(file.source));
 				}
+			} catch (error) {
+				entry.error = errorMessage(error);
 			}
-		} finally {
-			shaders.close();
 		}
 		this.entries = entries;
 		this.pathsByGuid = paths;

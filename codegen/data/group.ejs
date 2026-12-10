@@ -3,7 +3,10 @@
 #include <%= inc %>
 <% } -%>
 <% for (const id of externs) { -%>
-extern const ::VibeClass <%= id %>_Class;
+extern ::VibeClassInfo* <%= id %>_Class();
+<% } -%>
+<% for (const id of regs) { -%>
+extern ::VibeClassInfo* <%= id %>();
 <% } -%>
 <% for (const h of headers) { -%>
 <% for (const e of h.enums) { -%>
@@ -56,15 +59,19 @@ static const ::VibeProperty <%= c.id %>_Props[] = {
 };
 <% } -%>
 <% if (c.create) { -%>
-static void* <%= c.id %>_New() { return new <%= c.q %>; }
+static SharedPtr<RefCounted> <%= c.id %>_New() { return makeShared<<%= c.q %>>(); }
 <% } -%>
-extern const ::VibeClass <%= c.id %>_Class{<%= c.name %>, <%= c.super %>, <%= c.fnPtr %>, <%= c.fnCount %>, <%= c.propPtr %>, <%= c.propCount %>, <%= c.metaPtr %>, <%= c.metaCount %>, &typeid(<%= c.q %>), <%= c.superType %>, <%= c.create ? c.id + "_New" : "nullptr" %>};
-const ::VibeClass* <%= c.q %>::staticClass() { return &<%= c.id %>_Class; }
+::VibeClassInfo* <%= c.id %>_Class()
+{
+	static const auto descriptor = makeShared<::VibeClassInfo>(<%= c.name %>, <%= c.super %>, <%= c.fnPtr %>, <%= c.fnCount %>, <%= c.propPtr %>, <%= c.propCount %>, <%= c.metaPtr %>, <%= c.metaCount %>, &typeid(<%= c.q %>), <%= c.superType %>, <%= c.create ? c.id + "_New" : "nullptr" %>);
+	return descriptor.get();
+}
+const ::VibeClassInfo* <%= c.q %>::staticClass() { return <%= c.id %>_Class(); }
 <% if (c.kind === "class") { -%>
-const ::VibeClass* <%= c.q %>::getClass() const { return &<%= c.id %>_Class; }
+const ::VibeClassInfo* <%= c.q %>::getClass() const { return <%= c.id %>_Class(); }
 <% } -%>
 <% } -%>
 <% } -%>
 <% for (const id of regs) { -%>
-static const bool <%= id %>_Reg = (::VibeRegistry::add(&<%= id %>), true);
+static const bool <%= id %>_Reg = (::VibeRegistry::add(<%= id %>()), true);
 <% } -%>

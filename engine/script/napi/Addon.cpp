@@ -5,6 +5,7 @@
 #include <atomic>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include <memory>
 #include <unordered_set>
@@ -55,9 +56,10 @@ struct Addon
 		windowOpen.clear();
 	}
 
-	void wrap(napi_value value, void* ptr, const std::type_info& type, bool singleton = false)
+	void wrap(napi_value value, Box* box, bool singleton = false)
 	{
-		auto wrapper = std::unique_ptr<WrappedBox>(new WrappedBox{boxes, bindWrap(ptr, type), singleton});
+		std::unique_ptr<Box, decltype(&freeBox)> owned(box, freeBox);
+		auto wrapper = std::unique_ptr<WrappedBox>(new WrappedBox{boxes, owned.release(), singleton});
 		boxes->insert(wrapper.get());
 		Napi::check(napi_type_tag_object(env, value, &engineTag));
 		Napi::check(napi_wrap(env, value, wrapper.get(),
@@ -71,7 +73,7 @@ struct Addon
 		{
 			if (kBindClasses[i].type != type) continue;
 			const auto value = Napi::withPrototype(env, Napi::value(env, prototypes[i]));
-			wrap(value, ptr, type, singleton);
+			wrap(value, bindWrap(ptr, type), singleton);
 			return value;
 		}
 		throw std::runtime_error("Unknown engine binding type");
@@ -189,6 +191,15 @@ public:
 	void retStr(std::string_view v) override { result = Napi::string(env_, v); }
 	void retBox(void* ptr, bool, const std::type_info& type) override { result = addon(env_).makeBox(ptr, type); }
 
+	void retBytes(std::span<const uint8_t> bytes) override
+	{
+		void* data;
+		napi_value buffer;
+		Napi::check(napi_create_arraybuffer(env_, bytes.size(), &data, &buffer));
+		if (!bytes.empty()) std::memcpy(data, bytes.data(), bytes.size());
+		Napi::check(napi_create_typedarray(env_, napi_uint8_array, bytes.size(), buffer, 0, &result));
+	}
+
 	void retNums(const double* values, int count) override
 	{
 		result = Napi::array(env_, count);
@@ -251,9 +262,9 @@ napi_value construct(napi_env env, napi_callback_info info)
 		double values[8]{};
 		const auto count = std::min(args.values.size(), std::size(values));
 		for (size_t i = 0; i < count; ++i) values[i] = Napi::numberValue(env, args.values[i]);
-		void* ptr = cls.alloc(values, static_cast<int>(count));
-		if (!ptr) return Napi::typeError(env, "Engine type cannot be constructed");
-		addon(env).wrap(args.self, ptr, cls.type);
+		auto* box = cls.alloc(values, static_cast<int>(count));
+		if (!box) return Napi::typeError(env, "Engine type cannot be constructed");
+		addon(env).wrap(args.self, box);
 		return args.self;
 	});
 }

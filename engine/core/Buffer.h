@@ -3,10 +3,11 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include "Ptr.h"
 #include "Buffer.generated.h"
 
 VibeClass()
-class Buffer
+class Buffer : public RefCounted
 {
 	GENERATED_BODY()
 public:
@@ -22,11 +23,11 @@ public:
 	VibeFunction()
 	std::string readString();
 	VibeFunction()
-	Buffer* readBytes();
+	SharedPtr<Buffer> readBytes();
 	VibeFunction()
-	void writeBytes(const Buffer& o);
+	void writeBytes(Buffer* other);
 	VibeFunction()
-	void append(const Buffer& o);
+	void append(Buffer* other);
 	VibeFunction()
 	void writeU16(unsigned v);
 	VibeFunction()
@@ -37,4 +38,6 @@ public:
 	uint64_t readU32();
 	VibeFunction()
 	uint64_t size() const;
+	VibeFunction({ Name: "toBytes", Return: "std::span<const uint8_t>",
+		Call: "std::span<const uint8_t>(self->buf)" });
 };
