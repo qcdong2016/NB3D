@@ -1,5 +1,5 @@
 import { batch, createSignal, For, Show } from "solid-js";
-import { DetailSection, NumberInput, PropertyRow } from "./ui/property-fields";
+import { NumberInput, PropertyRow } from "./ui/property-fields";
 
 type Mode = "view" | "raise" | "lower" | "layer" | "grass" | "eraseGrass";
 const modes: { id: Mode; label: string }[] = [
@@ -80,7 +80,7 @@ export function TerrainInspector(props: {
 		return source && source.node.id() !== props.node.id() && app.sceneRoot()?.contains(source.node) ? source : undefined;
 	};
 	return (
-		<DetailSection title="Terrain · 地形">
+		<>
 			<Show when={configured()} fallback={<button id="editor-terrain-initialize" onClick={() => {
 				if (props.initialize()) refresh(value => value + 1);
 			}}>加载默认地形</button>}>
@@ -124,6 +124,6 @@ export function TerrainInspector(props: {
 					<Show when={linkMessage()}><span class="editor-hint">{linkMessage()}</span></Show>
 				</Show>
 			</Show>
-		</DetailSection>
+		</>
 	);
 }

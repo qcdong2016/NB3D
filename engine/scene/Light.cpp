@@ -161,9 +161,9 @@ void writeGpuLight(const Scene* scene, float* dst)
 	if (!scene->Ambients().empty())
 	{
 		const AmbientLight* a = scene->Ambients()[0];
-		dst[0] = a->color[0] * a->brightness;
-		dst[1] = a->color[1] * a->brightness;
-		dst[2] = a->color[2] * a->brightness;
+		dst[0] = a->color.r * a->brightness;
+		dst[1] = a->color.g * a->brightness;
+		dst[2] = a->color.b * a->brightness;
 	}
 	if (!scene->Directionals().empty())
 	{
@@ -176,9 +176,9 @@ void writeGpuLight(const Scene* scene, float* dst)
 			dst[5] = dir.y / l;
 			dst[6] = dir.z / l;
 		}
-		dst[8] = d->color[0] * d->illuminance;
-		dst[9] = d->color[1] * d->illuminance;
-		dst[10] = d->color[2] * d->illuminance;
+		dst[8] = d->color.r * d->illuminance;
+		dst[9] = d->color.g * d->illuminance;
+		dst[10] = d->color.b * d->illuminance;
 	}
 }
 
@@ -235,9 +235,9 @@ void writeObjectLights(Scene* scene, const AABB& box, float* dst)
 			o[1] = pos.y;
 			o[2] = pos.z;
 			o[3] = p->range;
-			o[4] = p->color[0] * p->intensity;
-			o[5] = p->color[1] * p->intensity;
-			o[6] = p->color[2] * p->intensity;
+			o[4] = p->color.r * p->intensity;
+			o[5] = p->color.g * p->intensity;
+			o[6] = p->color.b * p->intensity;
 			o[7] = 1.f;
 		}
 		else if (near[i].spot)
@@ -258,9 +258,9 @@ void writeObjectLights(Scene* scene, const AABB& box, float* dst)
 			o[1] = pos.y;
 			o[2] = pos.z;
 			o[3] = s->range;
-			o[4] = s->color[0] * s->intensity;
-			o[5] = s->color[1] * s->intensity;
-			o[6] = s->color[2] * s->intensity;
+			o[4] = s->color.r * s->intensity;
+			o[5] = s->color.g * s->intensity;
+			o[6] = s->color.b * s->intensity;
 			o[7] = 2.f;
 			o[8] = dir.x;
 			o[9] = dir.y;

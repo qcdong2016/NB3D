@@ -28,36 +28,56 @@ export function BooleanField(props: { label: string; checked: boolean; onChange:
 	</PropertyRow>;
 }
 
-export function NumberInput(props: { label: string; read: () => number; write: (value: number) => boolean }) {
+interface NumericMetadata {
+	range?: readonly [number, number];
+	step?: number;
+}
+
+export function NumberInput(props: NumericMetadata & { label: string; read: () => number; write: (value: number) => boolean }) {
 	const display = () => String(Number(props.read().toPrecision(7)));
 	const [invalid, setInvalid] = createSignal(false);
+	const inRange = (value: number) => !props.range || (value >= props.range[0] && value <= props.range[1]);
 	const commit = (input: { value: string }) => {
 		const text = input.value.trim();
-		if (text === display()) return;
-		const value = Math.fround(Number(text));
-		const accepted = text !== "" && Number.isFinite(value) && props.write(value);
+		if (text === display()) {
+			setInvalid(false);
+			return;
+		}
+		const value = Number(text);
+		const rounded = Math.fround(value);
+		const accepted = text !== "" && Number.isFinite(rounded) && inRange(value) && props.write(rounded);
 		setInvalid(!accepted);
 		if (accepted) input.value = display();
 	};
 	return <input class={invalid() ? "editor-detail-input editor-invalid" : "editor-detail-input"}
 		aria-label={props.label} value={display()} onInput={() => setInvalid(false)}
+		onKeyDown={event => {
+			const step = props.step;
+			if (!step || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+			event.preventDefault();
+			const value = Number((Number(display()) + (event.key === "ArrowUp" ? step : -step)).toPrecision(12));
+			const [min, max] = props.range ?? [-Infinity, Infinity];
+			event.currentTarget.value = String(Math.min(max, Math.max(min, value)));
+			commit(event.currentTarget);
+		}}
 		onChange={event => commit(event.currentTarget)} onBlur={event => commit(event.currentTarget)} />;
 }
 
 export const axes = ["x", "y", "z"] as const;
 export type Axis = typeof axes[number];
 
-export function VectorProperty(props: { label: string; read: () => Vector3; write: (value: Vector3) => boolean }) {
+export function VectorProperty(props: NumericMetadata & { label: string; read: () => Vector3; write: (value: Vector3) => boolean }) {
 	return <PropertyRow label={props.label}>
 		<For each={axes}>{axis => (
 			<div class="editor-vector-axis">
 				<span class={`editor-axis-label editor-axis-${axis}`}>{axis.toUpperCase()}</span>
-				<NumberInput label={props.label + " " + axis.toUpperCase()} read={() => props.read()[axis]} write={number => {
-					const current = props.read();
-					const vector = new Vector3(current.x, current.y, current.z);
-					vector[axis] = number;
-					return props.write(vector);
-				}} />
+				<NumberInput label={props.label + " " + axis.toUpperCase()} range={props.range} step={props.step}
+					read={() => props.read()[axis]} write={number => {
+						const current = props.read();
+						const vector = new Vector3(current.x, current.y, current.z);
+						vector[axis] = number;
+						return props.write(vector);
+					}} />
 			</div>
 		)}</For>
 	</PropertyRow>;

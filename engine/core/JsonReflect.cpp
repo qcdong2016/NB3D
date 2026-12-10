@@ -1,6 +1,7 @@
 #include "JsonReflect.h"
 #include "GpuObjects.h"
 #include "ResourceCache.h"
+#include "math_types.hpp"
 #include <cstring>
 #include <string>
 #include <stdexcept>
@@ -21,6 +22,11 @@ nlohmann::json VibeJson::properties(const void* obj, const VibeClassInfo* cls)
 		}
 		else if (std::strcmp(p.type, "bool") == 0)
 			json[p.name] = *static_cast<const bool*>(addr);
+		else if (std::strcmp(p.type, "Color") == 0)
+		{
+			const auto& color = *static_cast<const Color*>(addr);
+			json[p.name] = {color.r, color.g, color.b, color.a};
+		}
 		else
 			throw std::runtime_error(std::string("Unsupported reflected property: ") + p.name);
 	}

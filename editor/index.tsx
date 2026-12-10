@@ -2,6 +2,7 @@ import { batch, createMemo, createSignal, For, onCleanup, onMount, Show } from "
 import { AssetDetails } from "./asset-details";
 import { FileTree, OpenSceneDialog, SaveDocumentDialog } from "./file-tree";
 import { Inspector } from "./inspector";
+import { registerInspectorSection } from "./inspector-sections";
 import { AssetInspector } from "./asset-inspector";
 import { applyTerrainBrush, loadDefaultTerrain, resetTerrainTools, TerrainInspector, terrainBrush, terrainBrushHint } from "./terrain";
 import { drawSelectedGizmos } from "./gizmos";
@@ -425,6 +426,14 @@ class EditorScene {
 
 export const editor = new EditorScene();
 
+registerInspectorSection("Terrain", props => {
+	const terrain = props.component as Terrain;
+	return <TerrainInspector node={props.node} terrain={terrain}
+		transformRevision={transformRevision()} onEdit={props.onEdit}
+		focus={() => editor.focusTerrain(props.node, terrain)}
+		initialize={() => editor.initializeTerrain(props.node, terrain)} />;
+});
+
 export function bindEditorLeave(leave: () => void) { leaveEditor = leave; }
 const prefabFiles = () => assets().filter(entry => !entry.directory && isDocumentPath(entry.path) &&
 	projects.documentKind(entry.path) === "prefab");
@@ -743,11 +752,7 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 								resourceErrors={resourceIssues().filter(issue => issue.node.id() === item.value.id()).map(issue => issue.message)}
 								onResourceEdit={() => editor.resourceEdited()}
 								onEdit={markDirty} onRename={() => { markDirty(); bumpNames(value => value + 1); }}
-								onTransform={() => { markDirty(); setTransformRevision(value => value + 1); setBrushPreview(undefined); }}
-								terrain={terrain => <TerrainInspector node={item.value} terrain={terrain}
-									transformRevision={transformRevision()} onEdit={markDirty}
-									focus={() => editor.focusTerrain(item.value, terrain)}
-									initialize={() => editor.initializeTerrain(item.value, terrain)} />} />;
+								onTransform={() => { setTransformRevision(value => value + 1); setBrushPreview(undefined); }} />;
 						}}
 					</Show>
 				</FloatingWindow>

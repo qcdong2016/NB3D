@@ -39,6 +39,8 @@ export interface VibeFunctionSpec {
 /** VibeProperty({ ... }) */
 export interface VibePropertySpec {
 	EditAnywhere?: boolean;
+	Range?: [number, number];
+	Step?: number;
 	/** 没有后接字段时的属性名 */
 	Name?: string;
 	/** 没有后接字段时的类型 */

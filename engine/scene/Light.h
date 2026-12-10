@@ -8,7 +8,7 @@ class DirectionalLight : public Component
 	GENERATED_BODY()
 public:
 	VibeProperty()
-	float color[3] = { 1.f, 1.f, 1.f };
+	Color color{1.f, 1.f, 1.f};
 	VibeProperty()
 	float illuminance = 0.7f;
 	Vector3 direction() const;
@@ -23,7 +23,7 @@ class PointLight : public Drawable
 	GENERATED_BODY()
 public:
 	VibeProperty()
-	float color[3] = { 1.f, 1.f, 1.f };
+	Color color{1.f, 1.f, 1.f};
 	VibeProperty()
 	float intensity = 1.f;
 	VibeProperty({ GetCall: "self->range", SetCall: "self->setRange((float)a0)" })
@@ -44,7 +44,7 @@ class SpotLight : public Drawable
 	GENERATED_BODY()
 public:
 	VibeProperty()
-	float color[3] = { 1.f, 1.f, 1.f };
+	Color color{1.f, 1.f, 1.f};
 	VibeProperty()
 	float intensity = 1.f;
 	VibeProperty({ GetCall: "self->range", SetCall: "self->setRange((float)a0)" })
@@ -71,7 +71,7 @@ class AmbientLight : public Component
 	GENERATED_BODY()
 public:
 	VibeProperty()
-	float color[3] = { 1.f, 1.f, 1.f };
+	Color color{1.f, 1.f, 1.f};
 	VibeProperty()
 	float brightness = 0.3f;
 

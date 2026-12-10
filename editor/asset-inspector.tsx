@@ -2,7 +2,8 @@ import { createSignal, For, Show } from "solid-js";
 import { type AssetEntry, errorMessage } from "./assets/database";
 import { basename } from "./assets/files";
 import { alphaModes, readMaterial } from "./assets/materials";
-import { referenceLabel } from "./inspector";
+import { referenceLabel } from "./inspector-sections";
+import { assignable, labels, matches, propertyLabel, reflectedFields, type ReflectedField } from "./reflected-fields";
 import { updateProject } from "./project";
 import { projects } from "./project-store";
 import { AssetDropField } from "./ui/asset-drop-field";
@@ -12,51 +13,6 @@ import { BooleanField, DetailSection, NumberInput, PropertyRow } from "./ui/prop
 
 type Values = Record<string, unknown>;
 type ColorValue = [number, number, number, number];
-
-interface ReflectedField {
-	name: string;
-	type: string;
-	meta: (key: string) => string;
-	owner: string;
-	options?: { name: string; value: number }[];
-	resource?: string;
-}
-
-function baseClass(type: VibeClassInfo) {
-	return type.superName ? VibeRegistry.find(type.superName) : undefined;
-}
-
-function assignable(type: VibeClassInfo | undefined, base: string) {
-	for (let current = type; current; current = baseClass(current)) {
-		if (current.name === base || current.superName === base) return true;
-	}
-	return false;
-}
-
-function reflectedFields(type: string) {
-	const fields: ReflectedField[] = [];
-	const names = new Set<string>();
-	for (let current = VibeRegistry.find(type); current; current = baseClass(current)) {
-		for (let index = 0; index < current.propertyCount; index++) {
-			const name = current.propertyName(index);
-			if (names.has(name)) continue;
-			names.add(name);
-			const owner = current;
-			const meta = (key: string) => owner.propertyMeta(index, key);
-			if (meta("EditAnywhere") !== "true") continue;
-			const type = current.propertyType(index);
-			const typeClass = current.propertyTypeClass(index);
-			const enumNames = VibeRegistry.enumNames(type);
-			const enumValues = enumNames.length ? VibeRegistry.enumValues(type) : [];
-			fields.push({
-				name, type, meta, owner: current.name,
-				options: enumNames.length ? enumNames.map((name, i) => ({ name, value: enumValues[i] })) : undefined,
-				resource: assignable(typeClass, "Resource") ? typeClass?.name : undefined,
-			});
-		}
-	}
-	return fields;
-}
 
 interface AssetEditor {
 	type: string;
@@ -74,23 +30,6 @@ const editors: ReadonlyMap<string, AssetEditor> = new Map([
 ]);
 
 const resourceTypes: Readonly<Record<string, string>> = { texture: "Texture2D", mesh: "Mesh" };
-
-const labels: Readonly<Record<string, string>> = {
-	"StandardMaterial.baseColor": "基础颜色",
-	"StandardMaterial.baseColorTexture": "基础贴图",
-	"StandardMaterial.alphaMode": "表面",
-	"StandardMaterial.alphaCutoff": "裁剪阈值",
-	"Material.doubleSided": "双面渲染",
-	"AlphaMode.Opaque": "不透明",
-	"AlphaMode.Mask": "裁剪",
-	"AlphaMode.Blend": "混合",
-};
-
-function matches(condition: string, fields: readonly ReflectedField[], values: Values) {
-	const [name, expected] = condition.split("=");
-	const option = fields.find(field => field.name === name)?.options?.find(option => option.name === expected);
-	return option ? values[name] === option.value : String(values[name]) === expected;
-}
 
 function Field(props: {
 	field: ReflectedField;
@@ -122,10 +61,8 @@ function Field(props: {
 		read={() => read() as ColorValue} write={write} />;
 	if (field.type === "bool") return <BooleanField label={label} checked={Boolean(read())} onChange={write} />;
 	if (field.type === "float" && typeof read() === "number") {
-		const min = Number(field.meta("ClampMin") || -Infinity);
-		const max = Number(field.meta("ClampMax") || Infinity);
 		return <PropertyRow label={label}><NumberInput label={label} read={() => Number(read())}
-			write={value => value >= min && value <= max && write(value)} /></PropertyRow>;
+			range={field.range} step={field.step} write={write} /></PropertyRow>;
 	}
 	if (typeof read() === "string") {
 		const commit = (value: string) => { if (value !== read()) write(value); };
@@ -137,7 +74,7 @@ function Field(props: {
 export function AssetInspector(props: { entry: AssetEntry; onSaved: () => void }) {
 	const [error, setError] = createSignal("");
 	const editor = editors.get(props.entry.importer);
-	const fields = editor ? reflectedFields(editor.type) : [];
+	const fields = editor ? reflectedFields(editor.type, meta => meta("EditAnywhere") === "true") : [];
 	const values = () => editor?.read(props.entry);
 
 	function save(field: string, value: unknown) {
@@ -162,9 +99,9 @@ export function AssetInspector(props: { entry: AssetEntry; onSaved: () => void }
 		</Show>}>{data => (
 			<For each={fields}>{field => (
 				<Show when={Object.hasOwn(data(), field.name) &&
-					(!field.meta("EditCondition") || matches(field.meta("EditCondition"), fields, data()))}>
-					<Field field={field} label={labels[editor?.type + "." + field.name] ?? labels[field.owner + "." + field.name] ?? field.name}
-						alpha={!field.meta("AlphaWhen") || matches(field.meta("AlphaWhen"), fields, data())}
+					(!field.meta("EditCondition") || matches(field.meta("EditCondition"), fields, name => data()[name]))}>
+					<Field field={field} label={propertyLabel(editor!.type, field)}
+						alpha={!field.meta("AlphaWhen") || matches(field.meta("AlphaWhen"), fields, name => data()[name])}
 						read={() => data()[field.name]} write={value => save(field.name, value)} />
 				</Show>
 			)}</For>

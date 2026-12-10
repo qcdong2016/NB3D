@@ -20,6 +20,6 @@ public:
 	void setDoubleSided(bool value) { doubleSided = value; }
 	VibeProperty({ EditAnywhere: true })
 	AlphaMode alphaMode = AlphaMode::Opaque;
-	VibeProperty({ EditAnywhere: true, EditCondition: "alphaMode=Mask", ClampMin: 0, ClampMax: 1 })
+	VibeProperty({ EditAnywhere: true, EditCondition: "alphaMode=Mask", Range: [0, 1], Step: 0.01 })
 	float alphaCutoff = 0.5f;
 };

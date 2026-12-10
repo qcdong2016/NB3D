@@ -51,7 +51,7 @@ class AudioSource : public Component
 public:
 	~AudioSource() override;
 
-	VibeProperty({ GetCall: "self->volume", SetCall: "self->setVolume((float)a0)" })
+	VibeProperty({ Range: [0, 1], Step: 0.01, GetCall: "self->volume", SetCall: "self->setVolume((float)a0)" })
 	float volume = 1.f;
 	VibeProperty({ GetCall: "self->loop", SetCall: "self->setLoop(a0)" })
 	bool loop = false;
