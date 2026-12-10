@@ -4,6 +4,7 @@ import { deserializeDocument, documentSuffix, isDocumentPath, serializeDocument,
 import { SceneReferences, twoSidedMaterial, type SceneAssets } from "./scene-references";
 import { alphaModes, type MaterialData } from "./assets/materials";
 import { isGuid } from "./assets/meta";
+import { changeAsset, type AssetOperation } from "./assets/operations";
 
 const projectFile = "vibe.project.json";
 const unmanagedRoot = Filesystem.currentDirectory();
@@ -193,6 +194,9 @@ export const projects = {
 	},
 	canRefreshFiles(paths: readonly string[]) {
 		return active?.database.canRefreshFiles(paths) ?? false;
+	},
+	changeAsset(operation: AssetOperation, source: string, folder?: string) {
+		return changeAsset(requireProject().root, operation, source, folder);
 	},
 	refreshAssets(paths?: readonly string[]) {
 		return result(() => {

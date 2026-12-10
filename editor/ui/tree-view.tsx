@@ -24,6 +24,7 @@ interface TreeViewProps<T> {
 	drag?: {
 		canDrag: (item: TreeItem<T>) => boolean;
 		reorder?: {
+			insideOnly?: boolean;
 			canDrop: (source: TreeItem<T>, target: TreeItem<T>, placement: TreeDropPlacement) => boolean;
 			drop: (source: TreeItem<T>, target: TreeItem<T>, placement: TreeDropPlacement) => boolean;
 		};
@@ -179,7 +180,7 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 			const row = rows()[Math.floor(position / rowHeight)];
 			if (row && !row.empty) {
 				const fraction = position % rowHeight / rowHeight;
-				const placement = fraction < 0.25 ? "before" : fraction > 0.75 ? "after" : "inside";
+				const placement = reorder.insideOnly ? "inside" : fraction < 0.25 ? "before" : fraction > 0.75 ? "after" : "inside";
 				if (reorder.canDrop(source, row.item, placement)) target = { item: row.item, placement };
 			}
 		}

@@ -5,7 +5,8 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 
 import { TreeView, type TreeItem } from "./ui/tree-view";
 import { MenuOverlay } from "./menu";
-import { assets, assetError, flashingAssets, project, selectAsset, selectedAsset, setAssetError } from "./project";
+import { assets, assetError, flashingAssets, project, refreshAssets, selectAsset, selectedAsset, setAssetError } from "./project";
+import type { AssetOperation } from "./assets/operations";
 import { clearAssetDrop, findAssetDrop } from "./assets/drag";
 import { assetDirectories, errorMessage, type AssetEntry } from "./assets/database";
 import { parentPath } from "./assets/files";
@@ -80,6 +81,7 @@ function ResourceTree(props: {
 	open?: (file: Entry) => void;
 	contextMenu?: (file: Entry, event: PointerEvent) => void;
 	backgroundMenu?: (event: PointerEvent) => void;
+	move?: (source: string, folder: string) => boolean;
 }) {
 	const saving = Boolean(props.saveLocation);
 	const filter = (file: Entry) => {
@@ -125,12 +127,24 @@ function ResourceTree(props: {
 		onContextMenu={props.contextMenu ? (item, event) => props.contextMenu?.(item.value, event) : undefined}
 		onBackgroundContextMenu={props.backgroundMenu}
 		drag={!props.scenesOnly && !saving && project() ? {
-			canDrag: item => Boolean(item.value.asset?.imported || item.value.asset?.material),
+			canDrag: item => Boolean((props.move && item.key.startsWith(assetDirectories[0] + "/")) ||
+				item.value.asset?.imported || item.value.asset?.material),
+			reorder: props.move ? {
+				insideOnly: true,
+				canDrop: (source, target) => target.value.directory && canMove(source.key, target.key),
+				drop: (source, target) => props.move!(source.key, target.key),
+			} : undefined,
 			findDrop: (item, event) => item.value.asset && findAssetDrop(item.value.asset, event.clientX, event.clientY),
 			onEnd: clearAssetDrop,
 			allowPreviewOverflow: true,
 		} : undefined}
 		renderIcon={(item, expanded) => <img class="editor-tree-icon" src={iconPath(item.value, expanded)} alt="" />} />;
+}
+
+function canMove(source: string, folder: string) {
+	const [root] = assetDirectories;
+	return source.startsWith(root + "/") && (folder === root || folder.startsWith(root + "/")) &&
+		folder !== parentPath(source) && folder !== source && !folder.startsWith(source + "/");
 }
 
 export function SaveDocumentDialog(props: {
@@ -242,17 +256,36 @@ export function FileTree(props: {
 	importResource: (folder: string) => void;
 	refresh: () => void;
 	inspectAsset: () => void;
+	onAssetChange: (operation: AssetOperation, source: string, target?: string) => void;
 }) {
 	const [assetRoot, internalRoot] = assetDirectories;
-	type Action = { id: string; label: string; run: () => void };
+	type Action = { id: string; label: string; run: () => void; group?: string; disabled?: boolean };
 	const [looseFile, setLooseFile] = createSignal<Entry>();
-	const [context, setContext] = createSignal<{ actions: Action[]; x: number; y: number }>();
-	const closeContext = () => setContext(undefined);
+	const [clipboard, setClipboard] = createSignal<{ root: string; path: string; operation: "copy" | "move" }>();
+	const [deletion, setDeletion] = createSignal<string>();
+	const [creating, setCreating] = createSignal(false);
+	const [context, setContext] = createSignal<{ actions: Action[]; creation: Action[]; x: number; y: number }>();
+	const closeContext = () => { setCreating(false); setContext(undefined); };
 	const open = (entry: Entry) => props.openDocument(entry.path);
 	const reveal = createMemo(() => {
 		const path = selectedAsset();
 		return path ? { key: parentPath(path) || path } : undefined;
 	});
+
+	function change(operation: AssetOperation, source: string, folder?: string) {
+		try {
+			const target = projects.changeAsset(operation, source, folder);
+			if (operation === "move" && clipboard()?.path === source) setClipboard(undefined);
+			if (operation === "delete" && clipboard()?.path === source) setClipboard(undefined);
+			const refreshed = refreshAssets();
+			if (target && refreshed) selectAsset(target);
+			props.onAssetChange(operation, source, target);
+			return true;
+		} catch (error) {
+			setAssetError(errorMessage(error));
+			return false;
+		}
+	}
 
 	function openContext(entry: Entry, event: PointerEvent) {
 		const active = project();
@@ -264,31 +297,48 @@ export function FileTree(props: {
 		else if (entry.path === models || entry.path.startsWith(models + "/"))
 			path = editorAsset(entry.path.slice(internalRoot.length + 1));
 		const actions: Action[] = [];
-		if (managedAsset) {
+		const creation: Action[] = [];
+		if (active && managedAsset) {
 			const folder = entry.directory ? entry.path : parentPath(entry.path);
 			if (!entry.directory && isDocumentPath(entry.path))
 				actions.push({ id: "open", label: "打开", run: () => open(entry) });
-			actions.push(
+			creation.push(
 				{ id: "create-prefab", label: "新建 Prefab…", run: () => props.createAsset("prefab", folder) },
 				{ id: "create-material", label: "新建材质…", run: () => props.createAsset("material", folder) },
 				{ id: "create-folder", label: "新建文件夹…", run: () => props.createFolder(folder) },
-				{ id: "import", label: "导入资源…", run: () => props.importResource(folder) },
 			);
+			actions.push(
+				{ id: "new", label: "新建", group: "create", run: () => setCreating(true) },
+				{ id: "import", label: "导入资源…", group: "create", run: () => props.importResource(folder) },
+			);
+			if (entry.path !== assetRoot) actions.push(
+				{ id: "cut", label: "剪切", group: "edit", run: () => setClipboard({ root: active.root, path: entry.path, operation: "move" }) },
+				{ id: "copy", label: "复制", group: "edit", run: () => setClipboard({ root: active.root, path: entry.path, operation: "copy" }) },
+			);
+			const copied = clipboard();
+			const canPaste = copied?.root === active.root && (copied.operation === "move"
+				? canMove(copied.path, folder)
+				: folder !== copied.path && !folder.startsWith(copied.path + "/"));
+			actions.push({ id: "paste", label: "粘贴", group: "edit", disabled: !canPaste, run: () => {
+				if (copied) change(copied.operation, copied.path, folder);
+			} });
+			if (entry.path !== assetRoot)
+				actions.push({ id: "delete", label: "删除…", group: "edit", run: () => setDeletion(entry.path) });
 		}
 		if (path) {
 			actions.push(
-				{ id: "reveal", label: "在系统文件管理器中显示", run: () => {
+				{ id: "reveal", label: "在系统文件管理器中显示", group: "system", run: () => {
 					void revealFile(path, entry.directory).catch(error => {
 						if (project()?.root === active?.root) setAssetError(errorMessage(error));
 					});
 				} },
-				{ id: "copy-path", label: "复制绝对路径", run: () => {
+				{ id: "copy-path", label: "复制绝对路径", group: "system", run: () => {
 					if (!app.setClipboardText(systemFilePath(path))) setAssetError("无法复制路径");
 				} },
 			);
 		}
-		if (active) actions.push({ id: "refresh", label: "刷新资源库", run: props.refresh });
-		if (actions.length) setContext({ actions, x: event.clientX, y: event.clientY });
+		if (active) actions.push({ id: "refresh", label: "刷新资源库", group: "refresh", run: props.refresh });
+		if (actions.length) setContext({ actions, creation, x: event.clientX, y: event.clientY });
 	}
 
 	return (
@@ -300,26 +350,61 @@ export function FileTree(props: {
 				<ResourceTree selected={selectedAsset()} reveal={reveal()} flashRefresh select={entry => {
 					selectAsset(entry.path);
 					if (entry.asset && !entry.directory) props.inspectAsset();
-				}} open={open} contextMenu={openContext} backgroundMenu={event =>
+				}} open={open} move={(source, folder) => change("move", source, folder)} contextMenu={openContext} backgroundMenu={event =>
 					openContext({ path: assetRoot, name: assetRoot, directory: true }, event)} />
 			</Show>
 			<Show when={context()} keyed>{menu => {
 				const bounds = globalThis.__vibeUI.document.body.getBoundingClientRect();
-				const height = Math.min(bounds.height, menu.actions.length * 28 + 10);
+				const height = Math.min(bounds.height, menu.actions.length * 28 + 30);
+				const left = Math.max(0, Math.min(menu.x, bounds.width - 208));
+				const top = Math.max(0, Math.min(menu.y, bounds.height - height));
+				const newIndex = menu.actions.findIndex(action => action.id === "new");
 				return <MenuOverlay dismiss={closeContext} initialFocus={"editor-asset-" + menu.actions[0].id}>
 					<div class="menu-popup editor-resource-menu" role="menu" aria-label="资源操作"
 						style={{ left: Math.max(0, Math.min(menu.x, bounds.width - 208)) + "px",
 							top: Math.max(0, Math.min(menu.y, bounds.height - height)) + "px",
 							"max-height": height + "px" }}>
-						<For each={menu.actions}>{action => (
-							<button id={"editor-asset-" + action.id} class="menu-item" role="menuitem" onClick={() => {
-								closeContext();
+							<For each={menu.actions}>{(action, index) => (<>
+								<Show when={index() > 0 && menu.actions[index() - 1].group !== action.group}>
+									<div class="resource-menu-separator" role="separator" />
+								</Show>
+								<button id={"editor-asset-" + action.id} class="menu-item" role="menuitem" disabled={action.disabled}
+									aria-haspopup={action.id === "new" ? "menu" : undefined}
+									aria-expanded={action.id === "new" ? creating() : undefined}
+									onMouseEnter={() => setCreating(action.id === "new")} onClick={() => {
+									if (action.id !== "new") closeContext();
 								action.run();
-							}}>{action.label}</button>
-						)}</For>
+								}}><span>{action.label}</span><Show when={action.id === "new"}><span aria-hidden="true">▸</span></Show></button>
+							</>)}</For>
 					</div>
+						<Show when={creating()}>
+							<div class="menu-popup editor-resource-menu" role="menu" aria-label="新建" style={{
+								left: (left + 416 <= bounds.width ? left + 208 : Math.max(0, left - 208)) + "px",
+								top: Math.min(top + newIndex * 28, Math.max(0, bounds.height - 94)) + "px",
+							}}>
+								<For each={menu.creation}>{action => (
+									<button id={"editor-asset-" + action.id} class="menu-item" role="menuitem"
+										onClick={() => { closeContext(); action.run(); }}>{action.label}</button>
+								)}</For>
+							</div>
+						</Show>
 				</MenuOverlay>;
 			}}</Show>
+				<Show when={deletion()} keyed>{path => (
+					<MenuOverlay modal dismiss={() => setDeletion(undefined)} initialFocus="editor-asset-cancel-delete">
+						<div class="scene-dialog-frame"><div class="scene-dialog" role="dialog" aria-label="删除资源">
+								<div class="scene-dialog-title">永久删除资源？</div>
+							<span>{path}</span>
+							<div class="row scene-dialog-actions">
+								<button id="editor-asset-cancel-delete" onClick={() => setDeletion(undefined)}>取消</button>
+								<button id="editor-asset-confirm-delete" onClick={() => {
+									setDeletion(undefined);
+									change("delete", path);
+								}}>删除</button>
+							</div>
+						</div></div>
+					</MenuOverlay>
+				)}</Show>
 		</>
 	);
 }

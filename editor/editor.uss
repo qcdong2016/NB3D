@@ -178,6 +178,8 @@ button.dashboard-open-action {
 }
 .editor-node-menu, .editor-resource-menu { overflow-y: auto; }
 .editor-node-menu .menu-item, .editor-resource-menu .menu-item { flex-shrink: 0; }
+.editor-resource-menu .menu-item { justify-content: space-between; }
+.resource-menu-separator { height: 1px; flex-shrink: 0; margin: 3px 4px; background-color: #494b52; }
 
 button.menu-item {
 	min-height: 28px;

@@ -756,6 +756,18 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 				</FloatingWindow>
 				<FloatingWindow id="editor-files" title="文件浏览器" dockOnly>
 					<FileTree openDocument={path => editor.openDocument(path)} inspectAsset={() => select(undefined)}
+						onAssetChange={(operation, source, target) => {
+							const current = document();
+							const path = current.path;
+							if (operation !== "copy" && path && (path === source || path.startsWith(source + "/"))) {
+								current.path = target ? target + path.slice(source.length) : undefined;
+								if (!target) {
+									current.hash = undefined;
+									markDirty();
+								}
+							}
+							editor.refreshReferences();
+						}}
 						createFolder={openFolderDialog} importResource={openImportDialog} refresh={props.refreshAssets}
 						createAsset={(kind, folder) => {
 							setAssetCreationError("");
