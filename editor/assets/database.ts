@@ -1,9 +1,12 @@
+import { writeFileSync } from "node:fs";
 import { basename, isRecord, parentPath, readJson, writeJson } from "./files";
-import { importAsset, importerFor, type ImportInfo } from "./importers";
+import { importAsset, importerFor, type ImportContext, type ImportInfo } from "./importers";
 import { isShaderSource, shaderSources } from "./slang";
 import { editorAsset } from "../runtime/paths";
 import { ensureMeta, internalAssetGuid } from "./meta";
 import { defaultMaterial, isMaterialPath, readMaterial, type MaterialData } from "./materials";
+import { isScriptDependency } from "../scripts/import";
+import { scriptTemplate } from "../scripts/template";
 
 export interface AssetEntry {
 	path: string;
@@ -165,7 +168,7 @@ export class AssetDatabase {
 		}
 	}
 
-	private indexSource(file: Source, paths: Map<string, string>, shaders: ReturnType<typeof shaderSources>) {
+	private indexSource(file: Source, paths: Map<string, string>, context: ImportContext) {
 		const importer = file.directory ? undefined : importerFor(file.path);
 		const material = !file.directory && isMaterialPath(file.path);
 		const name = importer?.name ?? (material ? "MaterialImporter" : file.directory ? "FolderImporter" : "DefaultImporter");
@@ -175,7 +178,7 @@ export class AssetDatabase {
 			if (paths.has(guid)) throw new Error("内置资源 GUID 冲突");
 			entry.guid = guid;
 			paths.set(guid, file.path);
-			if (importer) Object.assign(entry, importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, shaders));
+			if (importer) Object.assign(entry, importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, context));
 			if (material) {
 				entry.materialHash = Filesystem.contentHash(file.source);
 				entry.material = readMaterial(readJson(file.source));
@@ -193,16 +196,24 @@ export class AssetDatabase {
 			Number(this.entries.has(b.path)) - Number(this.entries.has(a.path)) || a.path.localeCompare(b.path));
 		const entries = new Map<string, AssetEntry>();
 		const paths = new Map<string, string>();
-		const shaders = shaderSources(files.filter(file => !file.internal && !file.directory && isShaderSource(file.path))
-			.sort((a, b) => a.path.localeCompare(b.path)));
-		for (const file of files) entries.set(file.path, this.indexSource(file, paths, shaders));
+		const sources = files.filter(file => !file.internal && !file.directory).sort((a, b) => a.path.localeCompare(b.path));
+		let scriptFingerprint: string | undefined;
+		const context = {
+			projectRoot: this.root,
+			shaders: shaderSources(sources.filter(file => isShaderSource(file.path))),
+			scriptFingerprint: () => scriptFingerprint ??= Bun.SHA256.hash(JSON.stringify([Bun.version, Filesystem.contentHash(this.root + "/tsconfig.json"), sources
+				.filter(file => isScriptDependency(file.path))
+				.map(file => [file.path, Filesystem.contentHash(file.source)])]), "hex"),
+		};
+		for (const file of files) entries.set(file.path, this.indexSource(file, paths, context));
 		this.entries = entries;
 		this.pathsByGuid = paths;
 	}
 
 	canRefreshFiles(paths: readonly string[]) {
 		for (const path of paths) {
-			if (!path.startsWith(assetsDirectory + "/") || this.entries.get(path)?.directory || isShaderSource(path))
+			if (!path.startsWith(assetsDirectory + "/") || this.entries.get(path)?.directory ||
+				isShaderSource(path) || isScriptDependency(path))
 				return false;
 			const kind = Filesystem.pathKind(this.root + "/" + path);
 			if (kind !== "file" && kind !== "missing") return false;
@@ -216,6 +227,7 @@ export class AssetDatabase {
 	}
 
 	refreshFiles(paths: readonly string[]) {
+		if (paths.some(isScriptDependency)) return this.refresh();
 		this.validateCache();
 		const ordered = [...paths].sort((a, b) =>
 			Number(this.entries.has(b)) - Number(this.entries.has(a)) || a.localeCompare(b));
@@ -224,11 +236,11 @@ export class AssetDatabase {
 			const guid = this.entries.get(path)?.guid;
 			if (guid) this.pathsByGuid.delete(guid);
 		}
-		const shaders = shaderSources([]);
+		const context = { projectRoot: this.root, shaders: shaderSources([]), scriptFingerprint: () => "" };
 		for (const path of ordered) {
 			const source = this.root + "/" + path;
 			if (Filesystem.pathKind(source) !== "file") this.entries.delete(path);
-			else this.entries.set(path, this.indexSource({ path, source, directory: false, internal: false }, this.pathsByGuid, shaders));
+			else this.entries.set(path, this.indexSource({ path, source, directory: false, internal: false }, this.pathsByGuid, context));
 		}
 	}
 
@@ -249,22 +261,35 @@ export class AssetDatabase {
 		const source = Filesystem.absolutePath(path);
 		const name = basename(source);
 		if (Filesystem.pathKind(source) !== "file" || !importerFor(name) || isHidden(name))
-			throw new Error("请选择 PNG、BMP、OBJ、Slang、WAV 或 OGG 文件");
+			throw new Error("请选择 PNG、BMP、OBJ、Slang、WAV、OGG 或 TS 文件");
 		const target = this.resolveFolder(destination) + "/" + name;
 		const relative = destination + "/" + name;
-		const inPlace = source === target;
-		if (!inPlace) {
+		const copied = source !== target;
+		if (copied) {
 			if (Filesystem.pathKind(target) !== "missing" || Filesystem.pathKind(target + ".meta") !== "missing")
 				throw new Error("目标已有同名资源或 .meta 文件");
 			if (!Filesystem.copyFile(source, target)) throw new Error("无法复制资源");
 		}
+		return this.importNewResource(relative, target, copied);
+	}
+
+	createScript(relative: string) {
+		const target = this.documentPath(relative);
+		const code = scriptTemplate(basename(relative));
+		if (Filesystem.pathKind(target) !== "missing" || Filesystem.pathKind(target + ".meta") !== "missing")
+			throw new Error("目标已有同名资源或 .meta 文件");
+		writeFileSync(target, code, { flag: "wx" });
+		return this.importNewResource(relative, target, true);
+	}
+
+	private importNewResource(relative: string, target: string, removeOnFailure: boolean) {
 		try {
 			this.refresh();
 			const entry = this.entries.get(relative);
 			if (!entry?.imported) throw new Error(entry?.error ?? "资源导入失败");
 			return relative;
 		} catch (error) {
-			if (!inPlace) {
+			if (removeOnFailure) {
 				Filesystem.remove(target);
 				Filesystem.remove(target + ".meta");
 				const guid = this.entries.get(relative)?.guid;

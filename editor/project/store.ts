@@ -5,8 +5,10 @@ import { SceneReferences, twoSidedMaterial, type SceneAssets } from "../scene/sc
 import { alphaModes, type MaterialData } from "../assets/materials";
 import { isGuid } from "../assets/meta";
 import { changeAsset, type AssetOperation } from "../assets/operations";
+import { editorAsset } from "../runtime/paths";
 
 const projectFile = "vibe.project.json";
+const scriptProjectFiles = ["tsconfig.json", "vibe-script.d.ts"];
 const unmanagedRoot = Filesystem.currentDirectory();
 
 interface OpenProject {
@@ -64,7 +66,7 @@ function open(directory: string) {
 	if (!directory) throw new Error("请输入项目目录");
 	let root = Filesystem.absolutePath(directory);
 	if (!root) throw new Error("无法解析项目目录");
-	if (basename(root) === projectFile) root = parentPath(root);
+	if (basename(root) === projectFile && Filesystem.pathKind(root) !== "directory") root = parentPath(root);
 	const file = root + "/" + projectFile;
 	const config = readJson(file);
 	if (!isRecord(config) || config.version !== 1 || typeof config.name !== "string" || !validName(config.name))
@@ -147,29 +149,36 @@ export const projects = {
 		if (basename(root) === projectFile || Filesystem.pathKind(root + "/" + projectFile) === "file") open(root);
 		else changeDirectory(root);
 	},
-	createProject(directory: string, name: string) {
+	createProject(parentDirectory: string, name: string) {
 		return result(() => {
-			if (!directory || !validName(name)) throw new Error("请输入项目名称和目录");
-			if (Filesystem.pathKind(directory) === "symlink") throw new Error("项目目录不能是符号链接");
-			const root = Filesystem.absolutePath(directory);
-			if (!root) throw new Error("无效的项目目录");
-			const kind = Filesystem.pathKind(root);
-			if (kind !== "missing" && !Filesystem.isEmptyDirectory(root))
-				throw new Error("请选择空目录或输入新目录");
+			name = name.trim();
+			if (!validName(name) || /[\\/:*?"<>|\x00-\x1f]|\.$/.test(name))
+				throw new Error("项目名称必须是有效的文件夹名称");
+			const parent = parentDirectory && Filesystem.absolutePath(parentDirectory);
+			if (!parent || Filesystem.pathKind(parent) !== "directory")
+				throw new Error("请选择已有的父目录");
+			const root = parent.replace(/\/$/, "") + "/" + name;
+			if (Filesystem.pathKind(root) !== "missing") throw new Error("父目录中已存在同名文件或文件夹");
+			if (!Filesystem.createDirectory(root, false)) throw new Error("无法创建项目目录");
 
 			const assets = root + "/Assets";
 			const ignore = root + "/.gitignore";
 			const config = root + "/" + projectFile;
-			if (!Filesystem.createDirectory(assets, true)) throw new Error("无法创建项目目录");
 			try {
+				if (!Filesystem.createDirectory(assets, false)) throw new Error("无法创建 Assets 目录");
 				if (!Filesystem.writeText(ignore, "/Library/\n")) throw new Error("无法写入项目 .gitignore");
 				if (!writeJson(config, { version: 1, name })) throw new Error("无法写入项目配置");
+				for (const file of scriptProjectFiles) {
+					if (!Filesystem.copyFile(editorAsset("project-template/" + file), root + "/" + file))
+						throw new Error("无法写入 TypeScript 项目模板：" + file);
+				}
 				open(root);
 			} catch (error) {
 				Filesystem.remove(config);
 				Filesystem.remove(ignore);
+				for (const file of scriptProjectFiles) Filesystem.remove(root + "/" + file);
 				Filesystem.remove(assets);
-				if (kind === "missing") Filesystem.remove(root);
+				Filesystem.remove(root);
 				throw error;
 			}
 		});
@@ -215,6 +224,10 @@ export const projects = {
 	assetPath(guid: string) {
 		return active?.database.assetPath(guid) ?? "";
 	},
+	scriptAsset(guid: string) {
+		const entry = active?.database.entry(guid);
+		return entry?.importer === "ScriptImporter" ? entry : undefined;
+	},
 	importedTexture(guid: string) {
 		return active?.database.texture(guid);
 	},
@@ -223,6 +236,9 @@ export const projects = {
 	},
 	createMaterial(path: string) {
 		return requireProject().database.createMaterial(path);
+	},
+	createScript(path: string) {
+		return requireProject().database.createScript(path);
 	},
 	saveMaterial(guid: string, data: MaterialData) {
 		requireProject().database.saveMaterial(guid, data);

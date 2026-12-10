@@ -69,15 +69,38 @@ Slang 编译器封装放在 `engine/editor_support`。`editor_support` 静态库
 
 ## 项目与资源
 
-从 **File → 新建项目** 创建项目。输入项目名称和一个空目录或新的项目目录。通过 **File → 打开项目** 选择项目目录或 `vibe.project.json`，也可在命令行通过 `--project` 打开。**Project → 项目设置** 可以修改项目名称。
+在 Dashboard 点击 **新建**，选择父目录并输入项目名称。编辑器会在父目录下创建同名项目文件夹。通过 **导入项目** 选择已有项目目录，也可在命令行通过 `--project` 打开。项目列表中的 **打开目录** 会打开系统文件管理器，**移除** 会把项目从最近列表取消登记，磁盘上的工程文件会保留。
 
 - `Assets/` 保存源资源和对应的 `.meta`。两个文件一起移动、重命名或提交到版本库，GUID 会保持稳定。
-- **File → 导入资源** 支持 PNG、BMP、OBJ、Slang、WAV 和 OGG。导入会复制源文件到 `Assets/` 下的目标文件夹。资源详情显示贴图预览、模型统计、音频时长或资源 GUID。
+- **File → 导入资源** 支持 PNG、BMP、OBJ、Slang、WAV、OGG 和 TypeScript。导入会复制源文件到 `Assets/` 下的目标文件夹。资源详情显示贴图预览、模型统计、音频时长、脚本组件数量或资源 GUID。
 - Slang importer 为使用 `[shader("...")]` 标记的入口生成 Metal 和 SPIR-V，并把目标代码与反射写入 `Library/Imported/` 下的 `.vshader`。同目录和 `Assets/` 根目录下的模块可用于 `import` 和 `#include`。导入器会在项目 shader 源文件、头文件或编译器版本变化时更新缓存。资源详情会显示入口数或编译诊断。
 - 编辑器在资源树中把 `Internal/Models/` 作为与 `Assets/` 平级的只读资源目录。模型直接引用编辑器自带文件，导入结果写入当前项目的 `Library/Imported/`。
 - 在场景或 Prefab 的节点树中右键选择 **添加模型**，可使用已导入的 OBJ。导入器按 OBJ 的 `usemtl` 分组建立子网格，槽位按首次出现的顺序排列。材质属性在编辑器里绑定。
 - 在文件浏览器中右键点击 `Assets/` 下的目录，选择 **新建材质**。单击 `.material` 可在检查器中修改基础颜色、贴图、透明模式和双面设置。把材质拖到渲染组件的对应材质槽即可分配。编辑共享材质会立即更新当前文档中使用它的渲染器。
 - **File → 刷新资源库** 扫描外部改动并重新加载打开的文档所引用的资源。源内容或 importer 版本变化时会重新导入，未变化的资源复用缓存。视口上的缺失资源按钮可以逐个定位受影响的节点，检查器会列出相应的资源引用。
+
+## TypeScript 脚本组件
+
+在文件浏览器中右键单击 `Assets/` 或其子目录，选择 **新建 → 新建脚本**，输入有效的 TypeScript 类名。编辑器会生成同名的 `.ts` 文件与组件类，并自动导入。新建项目时，编辑器从 [项目模板](assets/project-template) 复制 `tsconfig.json` 和 `vibe-script.d.ts`。已有项目可以按需把这两份文件加入自己的配置。
+
+```ts
+import { VibeComponent, VibeProperty } from "vibe:script";
+
+@VibeComponent({ id: "player-movement", label: "角色移动" })
+class PlayerMovement {
+	@VibeProperty(5, { label: "速度" })
+	speed = 5;
+
+	@VibeProperty(true, { label: "允许移动" })
+	enabled = true;
+
+	distanceTravelled = 0;
+}
+```
+
+刷新资源库后，在节点树右键选择 **添加组件 → 角色移动 · 脚本**。检查器只显示使用 `@VibeProperty` 登记的公开实例字段。首版支持有限数字、布尔值和字符串，检查器的默认值取自装饰器参数。场景和 Prefab 保存脚本资源 GUID、组件 ID 及编辑过的属性值。组件 ID 默认使用类名，指定显式 ID 后可独立修改类名和显示名称。
+
+导入时，编辑器按项目的 `tsconfig.json` 解析模块，在 Bun 的隔离执行上下文中求值脚本顶层代码，并将注册信息写入导入缓存。注册阶段支持 `vibe:script` 和项目 `Assets/` 内的模块，使用独立的全局对象并限制执行时间。检查器读取缓存中的元数据，组件构造和游戏生命周期由游戏运行阶段负责。
 
 ## 音频
 

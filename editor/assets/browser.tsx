@@ -11,9 +11,11 @@ import type { AssetOperation } from "./operations";
 import { ResourceTree, canMove, type ResourceTreeEntry } from "./resource-tree";
 import { revealFile, systemFilePath } from "./reveal-file";
 
+export type CreatableAssetKind = "prefab" | "material" | "script";
+
 export function AssetBrowser(props: {
 	openDocument: (path: string) => void;
-	createAsset: (kind: "prefab" | "material", folder: string) => void;
+	createAsset: (kind: CreatableAssetKind, folder: string) => void;
 	createFolder: (folder: string) => void;
 	importResource: (folder: string) => void;
 	refresh: () => void;
@@ -67,6 +69,7 @@ export function AssetBrowser(props: {
 			creation.push(
 				{ id: "create-prefab", label: "新建 Prefab…", run: () => props.createAsset("prefab", folder) },
 				{ id: "create-material", label: "新建材质…", run: () => props.createAsset("material", folder) },
+				{ id: "create-script", label: "新建脚本…", run: () => props.createAsset("script", folder) },
 				{ id: "create-folder", label: "新建文件夹…", run: () => props.createFolder(folder) },
 			);
 			actions.push(
@@ -142,7 +145,7 @@ export function AssetBrowser(props: {
 						<Show when={creating()}>
 							<div class="menu-popup editor-resource-menu" role="menu" aria-label="新建" style={{
 								left: (left + 416 <= bounds.width ? left + 208 : Math.max(0, left - 208)) + "px",
-								top: Math.min(top + newIndex * 28, Math.max(0, bounds.height - 94)) + "px",
+								top: Math.min(top + newIndex * 28, Math.max(0, bounds.height - (menu.creation.length * 28 + 10))) + "px",
 							}}>
 								<For each={menu.creation}>{action => (
 									<button id={"editor-asset-" + action.id} class="menu-item" role="menuitem"

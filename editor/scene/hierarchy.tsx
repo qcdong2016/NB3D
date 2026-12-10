@@ -47,6 +47,11 @@ export function SceneTree(props: { node: Node }) {
 	const [submenu, setSubmenu] = createSignal<"component" | "model">();
 	const close = () => { setContext(undefined); setSubmenu(undefined); };
 	const components = Object.entries(componentTypes()).map(([name, ctor]) => ({ name, ctor }));
+	const scripts = () => assets().flatMap(entry => {
+		const info = entry.imported, guid = entry.guid;
+		return info?.kind === "script" && guid
+			? info.components.map(component => ({ ...component, guid, path: entry.path })) : [];
+	});
 	const canDrop = (source: TreeItem<Node>, target: TreeItem<Node>, placement: TreeDropPlacement) => {
 		const slot = dropSlot(target as SceneTreeItem, placement);
 		return !!slot && source.key !== target.key &&
@@ -80,7 +85,7 @@ export function SceneTree(props: { node: Node }) {
 		<Show when={context()} keyed fallback={<div />}>{menu => {
 			const frame = globalThis.__vibeUI.document.body.getBoundingClientRect();
 			const models = modelLibrary();
-			const rows = () => submenu() === "component" ? components.length + 1 : submenu() === "model" ? models.length + 1 : 4;
+			const rows = () => submenu() === "component" ? components.length + scripts().length + 1 : submenu() === "model" ? models.length + 1 : 4;
 			const height = () => Math.min(frame.height, rows() * 28 + 10);
 			return (
 				<MenuOverlay dismiss={close} initialFocus="editor-node-add">
@@ -98,7 +103,7 @@ export function SceneTree(props: { node: Node }) {
 								<button id="editor-node-add-model" class="menu-item" role="menuitem"
 									disabled={!models.length} onClick={() => setSubmenu("model")}>添加模型…</button>
 								<button id="editor-node-add-component" class="menu-item" role="menuitem"
-									disabled={!components.length} onClick={() => setSubmenu("component")}>添加组件…</button>
+									disabled={!components.length && !scripts().length} onClick={() => setSubmenu("component")}>添加组件…</button>
 								<button id="editor-node-delete" class="menu-item" role="menuitem"
 									disabled={!editor.canMoveOrDelete(menu.item)} onClick={() => { editor.deleteNode(menu.item); close(); }}>删除节点</button>
 							</>}>
@@ -118,6 +123,12 @@ export function SceneTree(props: { node: Node }) {
 								<button class="menu-item" role="menuitem" id={"editor-add-component-" + component.name}
 									onClick={() => { editor.addComponent(menu.item, component.ctor); close(); }}>{component.name}</button>
 							)}</For>
+						<For each={scripts()}>{component => (
+							<button class="menu-item" role="menuitem" title={component.path}
+								onClick={() => { editor.addScriptComponent(menu.item, component.guid, component.id); close(); }}>
+								{component.label} · 脚本
+							</button>
+						)}</For>
 						</Show>
 					</div>
 				</MenuOverlay>

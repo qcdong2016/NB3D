@@ -286,6 +286,14 @@ class EditorScene {
 		batch(() => { select({ ...item }); refreshHierarchy(); });
 	}
 
+	addScriptComponent(item: SceneTreeItem, script: string, component: string) {
+		if (!this.canEdit(item.value)) return;
+		const info = projects.scriptAsset(script)?.imported;
+		if (info?.kind !== "script" || !info.components.some(entry => entry.id === component)) return;
+		document().resources.addScript(item.value, { script, component, values: {} });
+		batch(() => { select({ ...item }); refreshHierarchy(); });
+	}
+
 	initializeTerrain(node: Node, terrain: Terrain) {
 		if (!this.canEdit(node)) return false;
 		const loaded = loadDefaultTerrain(terrain);

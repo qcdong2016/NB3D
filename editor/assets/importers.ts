@@ -1,7 +1,9 @@
 import type { JSX } from "solid-js";
+import { importScript } from "../scripts/import";
+import { readScriptInfo, type ScriptInfo } from "../scripts/schema";
 import type { AssetEntry } from "./database";
 import { isRecord, readJson, writeJson } from "./files";
-import { audioPreview, meshPreview, shaderPreview, texturePreview } from "./previews";
+import { audioPreview, meshPreview, scriptPreview, shaderPreview, texturePreview } from "./previews";
 import type { shaderSources } from "./slang";
 
 export interface TextureInfo {
@@ -28,8 +30,12 @@ interface AudioInfo {
 	duration: number;
 }
 
-export type ImportInfo = TextureInfo | MeshInfo | ShaderInfo | AudioInfo;
-type ImportContext = ReturnType<typeof shaderSources>;
+export type ImportInfo = TextureInfo | MeshInfo | ShaderInfo | AudioInfo | ScriptInfo;
+export interface ImportContext {
+	projectRoot: string;
+	shaders: ReturnType<typeof shaderSources>;
+	scriptFingerprint: () => string;
+}
 
 export interface AssetImporter {
 	name: string;
@@ -82,9 +88,9 @@ const slangImporter: AssetImporter = {
 	version: 2,
 	extension: "vshader",
 	preview: shaderPreview,
-	fingerprint: context => context.fingerprint(),
+	fingerprint: context => context.shaders.fingerprint(),
 	run(source, output, context) {
-		const shader = context.compile(source);
+		const shader = context.shaders.compile(source);
 		if (!writeJson(output, shader)) throw new Error("无法写入 shader 导入缓存");
 		return { kind: "shader", entries: shader.entries.length };
 	},
@@ -113,6 +119,16 @@ const audioImporter: AssetImporter = {
 	},
 };
 
+const scriptImporter: AssetImporter = {
+	name: "ScriptImporter",
+	version: 2,
+	extension: "vscript",
+	preview: scriptPreview,
+	fingerprint: context => context.scriptFingerprint(),
+	run: (source, output, context) => importScript(source, output, context.projectRoot),
+	readInfo: readScriptInfo,
+};
+
 const importers = new Map([
 	["png", textureImporter],
 	["bmp", textureImporter],
@@ -120,9 +136,11 @@ const importers = new Map([
 	["slang", slangImporter],
 	["wav", audioImporter],
 	["ogg", audioImporter],
+	["ts", scriptImporter],
 ]);
 
 export function importerFor(path: string) {
+	if (path.toLowerCase().endsWith(".d.ts")) return;
 	const dot = path.lastIndexOf(".");
 	return dot > path.lastIndexOf("/") ? importers.get(path.slice(dot + 1).toLowerCase()) : undefined;
 }

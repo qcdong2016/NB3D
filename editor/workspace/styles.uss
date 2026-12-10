@@ -146,8 +146,9 @@ button.viewport-tool:disabled {
 .dashboard-name { font-size: 16px; color: #f2f4f6; }
 .dashboard-path { color: #8b95a1; font-size: 12px; overflow-x: hidden; }
 .dashboard-missing { color: #ef9a92; }
-button.dashboard-open-action {
-	padding: 8px 18px;
+.dashboard-row-actions { flex-direction: row; gap: 6px; flex-shrink: 0; }
+.dashboard-row-actions button {
+	padding: 8px 12px;
 	flex-shrink: 0;
 	border-radius: 8px;
 	background-color: #14181d;

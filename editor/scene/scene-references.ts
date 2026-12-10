@@ -1,3 +1,5 @@
+import type { ScriptAttachment } from "../scripts/schema";
+
 export const twoSidedMaterial = "builtin:two-sided";
 
 export interface ResourceIssue {
@@ -18,6 +20,7 @@ type NodeReferences = {
 	renderers: Map<number, RendererReferences>;
 	terrainTextures: Map<number, string>;
 	audioClips: Map<number, string>;
+	scripts: ScriptAttachment[];
 };
 
 type RendererReferences = {
@@ -44,7 +47,7 @@ export class SceneReferences {
 	private entry(node: Node) {
 		const id = node.id();
 		let entry = this.entries.get(id);
-		if (!entry) this.entries.set(id, entry = { renderers: new Map(), terrainTextures: new Map(), audioClips: new Map() });
+		if (!entry) this.entries.set(id, entry = { renderers: new Map(), terrainTextures: new Map(), audioClips: new Map(), scripts: [] });
 		return entry;
 	}
 
@@ -100,6 +103,23 @@ export class SceneReferences {
 
 	audioClip(node: Node, index: number) {
 		return this.entries.get(node.id())?.audioClips.get(index);
+	}
+
+	scripts(node: Node): readonly ScriptAttachment[] {
+		return this.entries.get(node.id())?.scripts ?? [];
+	}
+
+	addScript(node: Node, attachment: ScriptAttachment) {
+		this.entry(node).scripts.push(attachment);
+	}
+
+	removeScript(node: Node, attachment: ScriptAttachment) {
+		const scripts = this.entries.get(node.id())?.scripts;
+		if (!scripts) return false;
+		const index = scripts.indexOf(attachment);
+		if (index < 0) return false;
+		scripts.splice(index, 1);
+		return true;
 	}
 
 	absorb(other: SceneReferences) {

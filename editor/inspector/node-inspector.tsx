@@ -4,6 +4,7 @@ import { ColorField } from "../ui/color-field";
 import { Dropdown } from "../ui/dropdown";
 import { labels, matches, propertyLabel, reflectedFields, type ReflectedField } from "./reflected-fields";
 import { inspectorSections, validateInspectorProperty } from "./sections";
+import { ScriptComponents } from "./script-components";
 import type { SceneReferences } from "../scene/scene-references";
 
 const degrees = 180 / Math.PI;
@@ -203,6 +204,7 @@ export function Inspector(props: {
 					</Show>
 				</DetailSection>;
 			}}</For>
+			<ScriptComponents node={props.node} resources={props.resources} onEdit={props.onEdit} />
 		</div>
 	);
 }

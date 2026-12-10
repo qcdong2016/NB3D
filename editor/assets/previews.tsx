@@ -48,6 +48,12 @@ export function shaderPreview(entry: AssetEntry) {
 	return <PreviewLayout entry={entry}><span>{info.entries} 个 shader 入口</span></PreviewLayout>;
 }
 
+export function scriptPreview(entry: AssetEntry) {
+	const info = entry.imported;
+	if (info?.kind !== "script") return defaultPreview(entry);
+	return <PreviewLayout entry={entry}><span>{info.components.length} 个脚本组件</span></PreviewLayout>;
+}
+
 export function audioPreview(entry: AssetEntry) {
 	const info = entry.imported;
 	if (info?.kind !== "audio") return defaultPreview(entry);

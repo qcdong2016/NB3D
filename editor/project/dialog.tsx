@@ -27,10 +27,11 @@ export function ProjectDialog(props: {
 	const [destination, setDestination] = createSignal(props.initialFolder ?? assetDirectories[0]);
 	const [error, setError] = createSignal("");
 	const needName = props.kind === "create" || props.kind === "settings";
-	const pathLabel = props.kind === "import" ? "资源文件路径" : props.kind === "folder" ? "文件夹路径" : "项目路径";
-	const placeholder = props.kind === "import" ? "PNG、BMP、OBJ、Slang、WAV 或 OGG 文件路径"
+	const pathLabel = props.kind === "import" ? "资源文件路径" : props.kind === "folder" ? "文件夹路径" :
+		props.kind === "create" ? "父目录" : "项目路径";
+	const placeholder = props.kind === "import" ? "PNG、BMP、OBJ、Slang、WAV、OGG 或 TS 文件路径"
 		: props.kind === "folder" ? "Assets/Textures"
-		: props.kind === "open" ? "项目目录或 vibe.project.json" : "新项目目录";
+		: props.kind === "open" ? "项目目录或 vibe.project.json" : "选择新项目的父目录";
 
 	function submit() {
 		const input = path().trim();
@@ -75,6 +76,10 @@ export function ProjectDialog(props: {
 						}>
 							<span class="project-path">{path()}</span>
 						</Show>
+					</Show>
+					<Show when={props.kind === "create" && path().trim() && name().trim()}>
+						<span>项目目录</span>
+						<span id="project-folder-preview" class="project-path">{path().trim().replace(/[\\/]+$/, "") + "/" + name().trim()}</span>
 					</Show>
 					<Show when={props.kind === "import"}>
 						<span>目标文件夹</span>

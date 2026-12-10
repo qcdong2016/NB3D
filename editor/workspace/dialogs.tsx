@@ -1,4 +1,5 @@
 import { batch, createSignal, For, Show } from "solid-js";
+import type { CreatableAssetKind } from "../assets/browser";
 import { errorMessage } from "../assets/database";
 import { basename } from "../assets/files";
 import { materialSuffix } from "../assets/materials";
@@ -10,8 +11,15 @@ import { projects } from "../project/store";
 import { canCloseEditor as canCloseScene, confirmChange, createDocument, document, documentError, editor, prefabFiles, saveRequest, select, setConfirmChange, setDocumentError, setSaveRequest } from "../scene/editor-scene";
 import { OpenSceneDialog } from "../scene/open-dialog";
 import { documentSuffix, isDocumentPath } from "../scene/scene-document";
+import { scriptSuffix } from "../scripts/template";
 
-const [assetCreation, setAssetCreation] = createSignal<{ kind: "prefab" | "material"; folder: string }>();
+const newAssets = {
+	prefab: { title: "新建 Prefab", name: "新 Prefab", suffix: documentSuffix },
+	material: { title: "新建材质", name: "新材质", suffix: materialSuffix },
+	script: { title: "新建脚本", name: "NewScript", suffix: scriptSuffix },
+};
+
+const [assetCreation, setAssetCreation] = createSignal<{ kind: CreatableAssetKind; folder: string }>();
 const [assetCreationError, setAssetCreationError] = createSignal("");
 const [picker, setPicker] = createSignal<"scene" | "prefab" | "instantiate">();
 const [projectDialog, setProjectDialog] = createSignal<{ kind: "import" | "folder"; folder?: string }>();
@@ -22,14 +30,15 @@ export function openImportDialog(folder?: string) { setProjectDialog({ kind: "im
 export function openFolderDialog(folder?: string) { setProjectDialog({ kind: "folder", folder }); }
 export function canCloseEditor() { return canCloseScene(Boolean(assetCreation())); }
 
-export function openCreateAssetDialog(kind: "prefab" | "material", folder: string) {
+export function openCreateAssetDialog(kind: CreatableAssetKind, folder: string) {
 	setAssetCreationError("");
 	setAssetCreation({ kind, folder });
 }
 
-function createAsset(kind: "prefab" | "material", path: string) {
+function createAsset(kind: CreatableAssetKind, path: string) {
 	try {
 		if (kind === "material") projects.createMaterial(path);
+		else if (kind === "script") projects.createScript(path);
 		else {
 			const prefab = createDocument("prefab");
 			prefab.root.setName(basename(path).slice(0, -documentSuffix.length));
@@ -100,10 +109,8 @@ export function EditorDialogs() {
 				</MenuOverlay>
 			)}</Show>
 			<Show when={assetCreation()} keyed>{request => {
-				const prefab = request.kind === "prefab";
-				const suffix = prefab ? documentSuffix : materialSuffix;
-				return <SaveDocumentDialog title={prefab ? "新建 Prefab" : "新建材质"}
-					initialName={(prefab ? "新 Prefab" : "新材质") + suffix}
+				const { title, name, suffix } = newAssets[request.kind];
+				return <SaveDocumentDialog title={title} initialName={name + suffix}
 					initialFolder={request.folder} suffix={suffix} error={assetCreationError()}
 					save={path => createAsset(request.kind, path)} close={() => setAssetCreation(undefined)} />;
 			}}</Show>

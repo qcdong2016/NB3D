@@ -1,6 +1,7 @@
 import { isRecord } from "../assets/files";
 import { SceneReferences, currentMesh, meshDrawable, twoSidedMaterial, type SceneAssets } from "./scene-references";
 import { isGuid } from "../assets/meta";
+import { isScriptValue, type ScriptAttachment } from "../scripts/schema";
 
 export type DocumentKind = "scene" | "prefab";
 export const documentSuffix = ".prefab";
@@ -97,9 +98,11 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 
 	function serializeNode(node: Node): SavedNode {
 		const local = node.local();
+		const scripts = resources.scripts(node);
 		return {
 			id: ids.get(node.id())!, name: node.name(), local: matrixFields.map(field => local[field]),
 			components: Array.from({ length: node.componentCount() }, (_, i) => serializeComponent(node, i)),
+			scripts: scripts.length ? scripts : undefined,
 			children: children(node).map(serializeNode),
 		};
 	}
@@ -111,6 +114,7 @@ interface SavedNode {
 	name: string;
 	local: number[];
 	components: { type: string; properties: unknown; state: unknown }[];
+	scripts?: readonly ScriptAttachment[];
 	children: SavedNode[];
 }
 
@@ -296,6 +300,16 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 		list(data.local, matrixFields.length).forEach((v, i) => { matrix[matrixFields[i]] = number(v); });
 		node.setLocal(matrix);
 		for (const component of list(data.components)) restoreComponent(id, node, component, legacyMaterial);
+		for (const value of list(data.scripts ?? [])) {
+			const script = record(value, "脚本组件");
+			expect(isGuid(script.script), "脚本 GUID 无效");
+			expect(typeof script.component === "string" && Boolean(script.component.trim()), "脚本组件 ID 无效");
+			const values = Object.entries(record(script.values, "脚本组件属性")).map(([name, field]) => {
+				expect(isScriptValue(field), "脚本组件属性值无效");
+				return [name, field] as const;
+			});
+			resources.addScript(node, { script: script.script, component: script.component, values: Object.fromEntries(values) });
+		}
 		for (const child of list(data.children)) node.addChild(restoreNode(child));
 		return node;
 	}
