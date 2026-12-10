@@ -112,7 +112,7 @@ function ReflectedProperties(props: {
 const editableProperty = (meta: ReflectedField["meta"]) =>
 	meta("EditAnywhere") !== "false" && meta("VisibleAnywhere") !== "true" && meta("BlueprintReadOnly") !== "true";
 
-function TransformFields(props: { node: Node; onTransform: () => void; onEdit: () => void }) {
+function TransformFields(props: { node: Node; revision: number; onTransform: () => void; onEdit: () => void }) {
 	const node = props.node;
 	const values = boundValues(node);
 	const transform = {
@@ -144,13 +144,17 @@ function TransformFields(props: { node: Node; onTransform: () => void; onEdit: (
 	}
 	return <DetailSection title="变换">
 		<ReflectedProperties type="Node" fields={reflectedFields("Node", editableProperty)}
-			read={name => isTransform(name) ? transform[name](node.local()) : values.read(name)}
+			read={name => {
+				props.revision;
+				return isTransform(name) ? transform[name](node.local()) : values.read(name);
+			}}
 			write={write} onEdit={props.onEdit} />
 	</DetailSection>;
 }
 
 export function Inspector(props: {
 	node: Node;
+	transformRevision: number;
 	onRename: () => void;
 	onEdit: () => void;
 	onTransform: () => void;
@@ -173,7 +177,7 @@ export function Inspector(props: {
 				<input class="editor-detail-input" aria-label="节点名称" value={props.node.name()}
 					onChange={event => rename(event.currentTarget.value)} onBlur={event => rename(event.currentTarget.value)} />
 			</div>
-			<TransformFields node={props.node} onTransform={props.onTransform} onEdit={props.onEdit} />
+			<TransformFields node={props.node} revision={props.transformRevision} onTransform={props.onTransform} onEdit={props.onEdit} />
 			<For each={props.resourceErrors}>{error => <span class="editor-error" role="alert">{error}</span>}</For>
 			<For each={components}>{(item, index) => {
 				const component = item.value;

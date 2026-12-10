@@ -20,7 +20,7 @@ import { parentPath } from "./assets/files";
 import { watchAssets } from "./assets/watch";
 import baseStyles from "./ui/base.uss?raw";
 
-export { dismissActiveOverlay } from "./menu";
+export { handleEditorEscape as dismissActiveOverlay } from "./index";
 export { canCloseEditor, exitRequested } from "./index";
 export const prepareScene = (width: number, height: number) => editor.prepare(width, height);
 

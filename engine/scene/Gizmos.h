@@ -24,6 +24,8 @@ public:
 	VibeFunction()
 	void drawLine(const Vector3& from, const Vector3& to);
 	VibeFunction()
+	void drawTriangle(const Vector3& a, const Vector3& b, const Vector3& c);
+	VibeFunction()
 	void drawRay(const Vector3& origin, const Vector3& direction);
 	VibeFunction()
 	void drawWireBounds(const AABB& bounds);

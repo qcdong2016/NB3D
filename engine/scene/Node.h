@@ -61,6 +61,8 @@ public:
 	void lookAt(const Vector3& eye, const Vector3& target, const Vector3& up = Vector3(0.f, 1.f, 0.f));
 	VibeFunction()
 	Matrix worldMatrix() const;
+	VibeFunction()
+	Node* parent() const { return Parent(); }
 	Node* Parent() const { return m_parent; }
 	VibeFunction()
 	void setName(const std::string& name) { m_name = name; }

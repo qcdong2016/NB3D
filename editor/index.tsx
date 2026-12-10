@@ -6,6 +6,7 @@ import { registerInspectorSection } from "./inspector-sections";
 import { AssetInspector } from "./asset-inspector";
 import { applyTerrainBrush, loadDefaultTerrain, resetTerrainTools, TerrainInspector, terrainBrush, terrainBrushHint } from "./terrain";
 import { drawSelectedGizmos } from "./gizmos";
+import { TransformGizmo, ViewportCamera, type TransformDrag, type TransformTool } from "./transform-gizmo";
 import type { Element, PointerEvent } from "./vibe-ui";
 import { mountEditorDock } from "./layout";
 import { FloatingWindow } from "./ui/floating-window";
@@ -52,6 +53,7 @@ let leaveEditor = () => {};
 const markDirty = () => setDirty(true);
 
 function beforeLeaving(run: () => void) {
+	cancelTransformDrag?.();
 	if (dirty()) setConfirmChange({ run });
 	else run();
 }
@@ -59,6 +61,20 @@ const [selection, select] = createSignal<TreeItem<Node>>();
 const [sceneError, setSceneError] = createSignal("");
 const [hierarchyRevision, setHierarchyRevision] = createSignal(0);
 const [transformRevision, setTransformRevision] = createSignal(0);
+const [transformTool, setTransformTool] = createSignal<TransformTool>("move");
+let highlightedHandle: string | undefined;
+let cancelTransformDrag: (() => void) | undefined;
+
+function refreshTransform() {
+	setTransformRevision(value => value + 1);
+	setBrushPreview(undefined);
+}
+
+export function handleEditorEscape() {
+	if (!cancelTransformDrag) return dismissActiveOverlay();
+	cancelTransformDrag();
+	return true;
+}
 const [brushPreview, setBrushPreview] = createSignal<{ terrain: Terrain; point: Vector3 }>();
 const selectedTerrain = createMemo(() => {
 	const node = selection()?.value;
@@ -138,6 +154,10 @@ class EditorScene {
 			(world._43 - eye._43) * eye._33;
 		const size = Math.max(depth, this.lens.nearClip) * Math.tan(this.lens.fov / 2) * 0.16;
 		drawSelectedGizmos(gizmos, { node, aspect: width / height, handleSize: Number.isFinite(size) && size > 0 ? size : 1 });
+		if (!brushPoint && !this.brushing()) {
+			const rect = globalThis.__vibeUI.document.getElementById(viewportId)?.getBoundingClientRect();
+			if (rect) this.transformGizmo(rect.width, rect.height)?.draw(gizmos, highlightedHandle);
+		}
 		if (brushPoint) {
 			gizmos.matrix = Matrix.identity();
 			gizmos.depthTest = false;
@@ -320,6 +340,20 @@ class EditorScene {
 		this.aim();
 	}
 
+	brushing() {
+		transformRevision();
+		const terrain = selectedTerrain();
+		return terrainBrush.mode() !== "view" && terrain?.brushEditable() ? terrain : undefined;
+	}
+
+	transformGizmo(width: number, height: number) {
+		const node = selection()?.value;
+		if (!node || !this.cameraNode || !this.lens || width <= 0 || height <= 0 || transformTool() === "view") return;
+		const camera = new ViewportCamera(this.cameraNode.worldMatrix(), this.lens.fov, this.lens.nearClip,
+			this.lens.farClip, width, height);
+		return new TransformGizmo(node, camera, transformTool());
+	}
+
 	terrainHit(terrain: Terrain, nx: number, ny: number, aspect: number) {
 		if (!this.cameraNode || !this.lens) return;
 		const world = this.cameraNode.worldMatrix();
@@ -410,6 +444,16 @@ class EditorScene {
 		this.aim();
 	}
 
+	pan(dx: number, dy: number, height: number) {
+		if (!this.cameraNode || !this.lens || height <= 0) return;
+		const camera = this.cameraNode.worldMatrix();
+		const scale = this.distance * 2 * Math.tan(this.lens.fov / 2) / height;
+		const c = this.center;
+		this.center = new Vector3(c.x + (-dx * camera._11 + dy * camera._21) * scale,
+			c.y + (-dx * camera._12 + dy * camera._22) * scale, c.z + (-dx * camera._13 + dy * camera._23) * scale);
+		this.aim();
+	}
+
 	zoom(delta: number) {
 		this.distance = Math.max(3, Math.min(500, this.distance * Math.exp(delta * 0.004)));
 		this.aim();
@@ -447,6 +491,7 @@ export function openImportDialog(folder?: string) { setProjectDialog({ kind: "im
 export function openFolderDialog(folder?: string) { setProjectDialog({ kind: "folder", folder }); }
 export { exitRequested };
 export function canCloseEditor() {
+	cancelTransformDrag?.();
 	if (exitRequested()) return true;
 	if (confirmChange() || saveRequest() || assetCreation()) return false;
 	globalThis.__vibeUI.document.getElementById("editor-menu-file")?.focus();
@@ -604,38 +649,59 @@ function SceneTree(props: { node: Node }) {
 	);
 }
 
-const transformTools = [
-	{ icon: "\uF256", label: "视图平移" },
-	{ icon: "\uF0B2", label: "移动" },
-	{ icon: "\uF01E", label: "旋转" },
-	{ icon: "\uF424", label: "缩放" },
+const transformTools: readonly { icon: string; label: string; mode?: TransformTool }[] = [
+	{ icon: "\uF256", label: "视图平移", mode: "view" },
+	{ icon: "\uF0B2", label: "移动", mode: "move" },
+	{ icon: "\uF01E", label: "旋转", mode: "rotate" },
+	{ icon: "\uF424", label: "缩放", mode: "scale" },
 	{ icon: "\uF065", label: "矩形变换" },
-	{ icon: "\uF047", label: "组合变换" },
+	{ icon: "\uF047", label: "组合变换", mode: "transform" },
 ];
 
 function ViewportToolbar() {
 	return (
 		<div class="viewport-toolbar" role="toolbar" aria-label="视口工具栏">
-			<For each={transformTools}>{tool => (
-				<button class="viewport-tool" disabled title={tool.label}
-					aria-label={tool.label}>{tool.icon}</button>
-			)}</For>
+			<For each={transformTools}>{tool => {
+				const active = () => transformTool() === tool.mode;
+				return <button class={active() ? "viewport-tool on" : "viewport-tool"} disabled={!tool.mode} title={tool.label}
+					aria-label={tool.label} aria-pressed={tool.mode ? active() : undefined}
+					onClick={() => {
+						if (!tool.mode) return;
+						cancelTransformDrag?.();
+						highlightedHandle = undefined;
+						setTransformTool(tool.mode);
+					}}>{tool.icon}</button>;
+			}}</For>
 		</div>
 	);
 }
 
 function SceneViewport() {
 	let viewport!: Element;
-	let drag: { id: number; x: number; y: number; terrain?: Terrain; last?: Vector3 } | undefined;
-	const brushTerrain = () => {
-		transformRevision();
-		const terrain = selectedTerrain();
-		return terrainBrush.mode() !== "view" && terrain?.brushEditable() ? terrain : undefined;
-	};
-	const endDrag = () => {
-		if (drag) viewport.releasePointerCapture(drag.id);
+	type Transform = { node: Node; drag: TransformDrag; changed: boolean };
+	let drag: { id: number; x: number; y: number; pan: boolean; terrain?: Terrain; last?: Vector3; transform?: Transform } | undefined;
+	const brushTerrain = () => editor.brushing();
+	const endDrag = (cancel = false) => {
+		const completed = drag;
 		drag = undefined;
+		if (completed) viewport.releasePointerCapture(completed.id);
+		const transform = completed?.transform;
+		if (!transform) return;
+		cancelTransformDrag = undefined;
+		highlightedHandle = undefined;
+		if (!transform.changed) return;
+		if (cancel) {
+			transform.node.setLocal(transform.drag.original);
+			refreshTransform();
+		} else {
+			markDirty();
+		}
 	};
+
+	function gizmoPointer(event: PointerEvent) {
+		const rect = viewport.getBoundingClientRect();
+		return { rect, pointer: { x: event.clientX - rect.x, y: event.clientY - rect.y } };
+	}
 
 	function hit(event: PointerEvent, terrain: Terrain) {
 		const rect = viewport.getBoundingClientRect();
@@ -671,12 +737,16 @@ function SceneViewport() {
 	onMount(() => {
 		const body = globalThis.__vibeUI.document.body;
 		const outside = (event: PointerEvent) => {
-			if (event.target !== viewport) setBrushPreview(undefined);
+			if (event.target !== viewport) {
+				setBrushPreview(undefined);
+				if (!drag?.transform) highlightedHandle = undefined;
+			}
 		};
 		body.addEventListener("pointermove", outside);
 		onCleanup(() => {
 			body.removeEventListener("pointermove", outside);
-			endDrag();
+			endDrag(true);
+			highlightedHandle = undefined;
 			setBrushPreview(undefined);
 		});
 	});
@@ -685,29 +755,70 @@ function SceneViewport() {
 		<div class="viewport-frame">
 			<div id={viewportId} ref={(node: Element) => { viewport = node; }}
 				onPointerDown={(event: PointerEvent) => {
+					if (event.button === 2 && drag?.transform) {
+						endDrag(true);
+						event.preventDefault();
+						return;
+					}
 					if (event.button !== 0 || drag) return;
 					const terrain = event.ctrlKey ? undefined : brushTerrain();
-					drag = { id: event.pointerId, x: event.clientX, y: event.clientY, terrain };
+					const pan = !event.ctrlKey && transformTool() === "view";
+					const { rect, pointer } = gizmoPointer(event);
+					const gizmo = !terrain && !event.ctrlKey ? editor.transformGizmo(rect.width, rect.height) : undefined;
+					const hit = gizmo?.pick(pointer);
+					const active = hit && gizmo?.begin(pointer, hit);
+					const node = selection()?.value;
+					const transform = active && node ? { node, drag: active, changed: false } : undefined;
+					drag = { id: event.pointerId, x: event.clientX, y: event.clientY, terrain, pan, transform };
 					viewport.setPointerCapture(event.pointerId);
 					event.preventDefault();
-					if (terrain) brushAt(event, terrain);
+					if (transform) {
+						cancelTransformDrag = () => endDrag(true);
+						highlightedHandle = hit?.handle.id;
+						setBrushPreview(undefined);
+					} else if (terrain) brushAt(event, terrain);
 				}}
 				onPointerMove={(event: PointerEvent) => {
-					if (drag?.id === event.pointerId && !drag.terrain) {
-						setBrushPreview(undefined);
-						editor.orbit(event.clientX - drag.x, event.clientY - drag.y);
-						drag.x = event.clientX;
-						drag.y = event.clientY;
-					} else if (drag?.terrain) {
-						if (drag.terrain === brushTerrain()) brushAt(event, drag.terrain);
+					const { rect, pointer } = gizmoPointer(event);
+					if (drag?.id === event.pointerId) {
+						if (drag.transform) {
+							const transform = drag.transform;
+							if (selection()?.value.id() !== transform.node.id()) {
+								endDrag(true);
+								return;
+							}
+							const local = transform.drag.update(pointer);
+							if (local && (local !== transform.drag.original || transform.changed)) {
+								transform.node.setLocal(local);
+								transform.changed = local !== transform.drag.original;
+								refreshTransform();
+							}
+						} else if (drag.terrain) {
+							if (drag.terrain === brushTerrain()) brushAt(event, drag.terrain);
+						} else {
+							setBrushPreview(undefined);
+							const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+							if (drag.pan) editor.pan(dx, dy, rect.height);
+							else editor.orbit(dx, dy);
+							drag.x = event.clientX;
+							drag.y = event.clientY;
+						}
 					} else {
 						const terrain = brushTerrain();
 						if (terrain) brushAt(event, terrain);
+						highlightedHandle = terrain || event.ctrlKey ? undefined :
+							editor.transformGizmo(rect.width, rect.height)?.pick(pointer)?.handle.id;
 					}
 				}}
 				onPointerUp={(event: PointerEvent) => { if (event.button === 0) endDrag(); }}
-				onPointerCancel={() => { endDrag(); setBrushPreview(undefined); }}
-				onWheel={event => { setBrushPreview(undefined); editor.zoom(event.deltaY); event.preventDefault(); }} />
+				onPointerCancel={() => { endDrag(true); setBrushPreview(undefined); highlightedHandle = undefined; }}
+				onWheel={event => {
+					if (!drag?.transform) {
+						setBrushPreview(undefined);
+						editor.zoom(event.deltaY);
+					}
+					event.preventDefault();
+				}} />
 			<ViewportToolbar />
 			<Show when={documentError() || sceneError() || (brushTerrain() ? terrainBrushHint : "")}>
 				{status => <div class="viewport-status">
@@ -752,7 +863,7 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 								resourceErrors={resourceIssues().filter(issue => issue.node.id() === item.value.id()).map(issue => issue.message)}
 								onResourceEdit={() => editor.resourceEdited()}
 								onEdit={markDirty} onRename={() => { markDirty(); bumpNames(value => value + 1); }}
-								onTransform={() => { setTransformRevision(value => value + 1); setBrushPreview(undefined); }} />;
+								transformRevision={transformRevision()} onTransform={refreshTransform} />;
 						}}
 					</Show>
 				</FloatingWindow>

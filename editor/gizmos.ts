@@ -15,26 +15,8 @@ export function onDrawGizmosSelected(type: string, draw: SelectedGizmo): () => v
 }
 
 export function drawSelectedGizmos(gizmos: Gizmos, context: GizmoContext) {
-	const { node, handleSize } = context;
+	const { node } = context;
 	const world = node.worldMatrix();
-	const axes = Matrix.identity();
-	const x = Math.hypot(world._11, world._12, world._13) || 1;
-	const y = Math.hypot(world._21, world._22, world._23) || 1;
-	const z = Math.hypot(world._31, world._32, world._33) || 1;
-	axes._11 = world._11 / x; axes._12 = world._12 / x; axes._13 = world._13 / x;
-	axes._21 = world._21 / y; axes._22 = world._22 / y; axes._23 = world._23 / y;
-	axes._31 = world._31 / z; axes._32 = world._32 / z; axes._33 = world._33 / z;
-	axes._41 = world._41; axes._42 = world._42; axes._43 = world._43;
-
-	const origin = new Vector3();
-	gizmos.matrix = axes;
-	gizmos.depthTest = false;
-	gizmos.color = new Color(1, 0.25, 0.25);
-	gizmos.drawRay(origin, new Vector3(handleSize, 0, 0));
-	gizmos.color = new Color(0.35, 1, 0.35);
-	gizmos.drawRay(origin, new Vector3(0, handleSize, 0));
-	gizmos.color = new Color(0.35, 0.65, 1);
-	gizmos.drawRay(origin, new Vector3(0, 0, handleSize));
 
 	for (let i = 0; i < node.componentCount(); i++) {
 		const type = node.componentType(i);
@@ -43,7 +25,7 @@ export function drawSelectedGizmos(gizmos: Gizmos, context: GizmoContext) {
 		const component = node.component(i);
 		if (!component) continue;
 		for (const draw of callbacks) {
-			gizmos.matrix = node.worldMatrix();
+			gizmos.matrix = world;
 			gizmos.color = new Color(1, 0.78, 0.18);
 			gizmos.depthTest = false;
 			draw(gizmos, component, context);

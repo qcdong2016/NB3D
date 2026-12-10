@@ -7,6 +7,11 @@ void Gizmos::drawLine(const Vector3& from, const Vector3& to)
 	m_renderer->addLine(matrix.transformPoint(from), matrix.transformPoint(to), color, depthTest);
 }
 
+void Gizmos::drawTriangle(const Vector3& a, const Vector3& b, const Vector3& c)
+{
+	m_renderer->addTriangle(matrix.transformPoint(a), matrix.transformPoint(b), matrix.transformPoint(c), color, depthTest);
+}
+
 void Gizmos::drawRay(const Vector3& origin, const Vector3& direction)
 {
 	drawLine(origin, Vector3(origin.x + direction.x, origin.y + direction.y, origin.z + direction.z));
