@@ -1,6 +1,6 @@
 import { createSignal, For, Show, type JSX } from "solid-js";
 import { Popover } from "./popover";
-import type { Element, PointerEvent } from "../vibe-ui";
+import type { Element, PointerEvent } from "../runtime/vibe-ui";
 import { NumberInput, PropertyRow } from "./property-fields";
 
 type RGBA = [number, number, number, number];

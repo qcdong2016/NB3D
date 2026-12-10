@@ -1,4 +1,4 @@
-import { mountDockLayout, type DockNode } from "./ui/docking";
+import { mountDockLayout, type DockNode } from "../ui/docking";
 
 export function mountEditorDock() {
 	const group = (id: string): DockNode => ({ kind: "group", key: id, tabs: [id], active: id });

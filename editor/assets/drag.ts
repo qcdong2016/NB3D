@@ -1,5 +1,5 @@
 import type { AssetEntry } from "./database";
-import type { Element } from "../vibe-ui";
+import type { Element } from "../runtime/vibe-ui";
 
 export type AssetDropFeedback = "accepted" | "rejected" | undefined;
 

@@ -1,15 +1,15 @@
 import { createSignal, For, Show } from "solid-js";
-import { type AssetEntry, errorMessage } from "./assets/database";
-import { basename } from "./assets/files";
-import { alphaModes, readMaterial } from "./assets/materials";
-import { referenceLabel } from "./inspector-sections";
+import { type AssetEntry, errorMessage } from "../assets/database";
+import { basename } from "../assets/files";
+import { alphaModes, readMaterial } from "../assets/materials";
+import { referenceLabel } from "./sections";
 import { assignable, labels, matches, propertyLabel, reflectedFields, type ReflectedField } from "./reflected-fields";
-import { updateProject } from "./project";
-import { projects } from "./project-store";
-import { AssetDropField } from "./ui/asset-drop-field";
-import { ColorField } from "./ui/color-field";
-import { Dropdown } from "./ui/dropdown";
-import { BooleanField, DetailSection, NumberInput, PropertyRow } from "./ui/property-fields";
+import { updateProject } from "../project/state";
+import { projects } from "../project/store";
+import { AssetDropField } from "../ui/asset-drop-field";
+import { ColorField } from "../ui/color-field";
+import { Dropdown } from "../ui/dropdown";
+import { BooleanField, DetailSection, NumberInput, PropertyRow } from "../ui/property-fields";
 
 type Values = Record<string, unknown>;
 type ColorValue = [number, number, number, number];

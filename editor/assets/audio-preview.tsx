@@ -1,5 +1,5 @@
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
-import type { Element, KeyEvent, PointerEvent } from "../vibe-ui";
+import type { Element, KeyEvent, PointerEvent } from "../runtime/vibe-ui";
 
 function formatTime(seconds: number, precise: boolean) {
 	const minutes = Math.floor(seconds / 60);

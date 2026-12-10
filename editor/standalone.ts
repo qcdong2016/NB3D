@@ -1,4 +1,4 @@
-import { startEditor } from "./start";
+import { startEditor } from "./runtime/start";
 
 declare const process: { execPath: string; platform: string };
 

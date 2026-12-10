@@ -1,10 +1,10 @@
 import { createSignal, For, onCleanup, Show, type JSX } from "solid-js";
-import { basename } from "./assets/files";
-import { assets } from "./project";
+import { basename } from "../assets/files";
+import { assets } from "../project/state";
 import { labels } from "./reflected-fields";
-import { currentMesh, meshDrawable, twoSidedMaterial, type SceneReferences } from "./scene-references";
-import { AssetDropField } from "./ui/asset-drop-field";
-import { NumberInput, PropertyRow } from "./ui/property-fields";
+import { currentMesh, meshDrawable, twoSidedMaterial, type SceneReferences } from "../scene/scene-references";
+import { AssetDropField } from "../ui/asset-drop-field";
+import { NumberInput, PropertyRow } from "../ui/property-fields";
 
 export interface InspectorSectionProps {
 	node: Node;

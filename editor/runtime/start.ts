@@ -1,7 +1,7 @@
-import { installUi } from "../engine/ui/vibe-dom.js";
+import { installUi } from "../../engine/ui/vibe-dom.js";
 import { compileBuiltins } from "./builtin-shaders";
-import { loadSlang } from "./assets/slang-compiler";
-import { createEditorMenus } from "./menu/commands";
+import { loadSlang } from "../assets/slang-compiler";
+import { createEditorMenus } from "../menu/commands";
 
 declare function require(path: string): unknown;
 declare const process: { platform: string };
@@ -32,10 +32,10 @@ export async function startEditor(
 	enginePath: string,
 	assetsPath: string,
 	shaderPath: string,
-	loadEditor: () => Promise<typeof import("./main")>,
+	loadEditor: () => Promise<typeof import("../main")>,
 ) {
 	const { frames, project } = options(Bun.argv.slice(2));
-	const engine = require(enginePath) as typeof import("../build-xcode/bin/engine.node").default;
+	const engine = require(enginePath) as typeof import("../../build-xcode/bin/engine.node").default;
 	const previousDirectory = engine.Filesystem.currentDirectory();
 	const assets = engine.Filesystem.absolutePath(assetsPath);
 	const projectPath = project ? engine.Filesystem.absolutePath(project) : "";

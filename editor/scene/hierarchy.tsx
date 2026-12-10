@@ -1,0 +1,128 @@
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { MenuOverlay } from "../menu";
+import { assets } from "../project/state";
+import { TreeView, type TreeDropPlacement, type TreeItem } from "../ui/tree-view";
+import { editor, hierarchyRevision, select, selection, setSceneError } from "./editor-scene";
+import { sceneItem, type SceneTreeItem } from "./hierarchy-items";
+import { componentTypes } from "./scene-document";
+
+function treeIcon(node: Node, isRoot: boolean) {
+	if (isRoot) return { glyph: "\uF5FD", kind: "scene" };
+	for (let i = 0; i < node.componentCount(); i++) {
+		const type = node.componentType(i);
+		if (type === "Camera") return { glyph: "\uF030", kind: "camera" };
+		if (type.endsWith("Light")) return { glyph: "\uF0EB", kind: "light" };
+		if (type.includes("MeshDrawable")) return { glyph: "\uF1B2", kind: "mesh" };
+	}
+	return { glyph: "\uF111", kind: "node" };
+}
+
+function dropSlot(target: SceneTreeItem, placement: TreeDropPlacement) {
+	if (placement === "inside") return { parent: target.value, index: target.value.childCount() };
+	return target.parent && { parent: target.parent, index: target.index + (placement === "after" ? 1 : 0) };
+}
+
+const modelLabels: Record<string, string> = {
+	teapot: "茶壶", cube: "立方体", sphere: "球体", cylinder: "圆柱", torus: "环面", cone: "圆锥", plane: "平面",
+};
+const modelRank = Object.keys(modelLabels);
+
+function modelLibrary() {
+	return assets().flatMap(entry => {
+		if (entry.imported?.kind !== "mesh") return [];
+		const path = entry.path;
+		const file = path.slice(path.lastIndexOf("/") + 1);
+		const key = file.slice(0, -4).toLowerCase();
+		return [{ path, key, label: modelLabels[key] ?? file.slice(0, -4) }];
+	}).sort((a, b) => {
+		const ar = modelRank.indexOf(a.key), br = modelRank.indexOf(b.key);
+		return (ar < 0 ? modelRank.length : ar) - (br < 0 ? modelRank.length : br) || a.label.localeCompare(b.label);
+	});
+}
+
+export function SceneTree(props: { node: Node }) {
+	const items = createMemo(() => { hierarchyRevision(); return [sceneItem(props.node)]; });
+	const [expandRequest, setExpandRequest] = createSignal<{ key: string }>();
+	const [context, setContext] = createSignal<{ item: SceneTreeItem; x: number; y: number }>();
+	const [submenu, setSubmenu] = createSignal<"component" | "model">();
+	const close = () => { setContext(undefined); setSubmenu(undefined); };
+	const components = Object.entries(componentTypes()).map(([name, ctor]) => ({ name, ctor }));
+	const canDrop = (source: TreeItem<Node>, target: TreeItem<Node>, placement: TreeDropPlacement) => {
+		const slot = dropSlot(target as SceneTreeItem, placement);
+		return !!slot && source.key !== target.key &&
+			!source.value.contains(slot.parent);
+	};
+
+	return (
+		<>
+		<TreeView items={items()} label="节点树" selectedKey={selection()?.key} onSelect={select}
+			expandRequest={expandRequest()}
+			onContextMenu={(item, event) => {
+				select(item);
+				setContext({ item: item as SceneTreeItem, x: event.clientX, y: event.clientY });
+			}}
+			drag={{
+				canDrag: item => editor.canMoveOrDelete(item as SceneTreeItem),
+				reorder: {
+					canDrop,
+					drop: (source, target, placement) => {
+						const slot = dropSlot(target as SceneTreeItem, placement);
+						return !!slot && canDrop(source, target, placement) &&
+							editor.moveNode(source as SceneTreeItem, slot.parent, slot.index);
+					},
+				},
+			}}
+			renderIcon={entry => {
+				const icon = treeIcon(entry.value, !(entry as SceneTreeItem).parent);
+				return <span class={`editor-tree-icon editor-node-icon editor-node-icon-${icon.kind}`}
+					aria-hidden="true">{icon.glyph}</span>;
+			}} />
+		<Show when={context()} keyed fallback={<div />}>{menu => {
+			const frame = globalThis.__vibeUI.document.body.getBoundingClientRect();
+			const models = modelLibrary();
+			const rows = () => submenu() === "component" ? components.length + 1 : submenu() === "model" ? models.length + 1 : 4;
+			const height = () => Math.min(frame.height, rows() * 28 + 10);
+			return (
+				<MenuOverlay dismiss={close} initialFocus="editor-node-add">
+					<div id="editor-node-menu" class="menu-popup editor-node-menu" role="menu"
+						style={{ left: Math.max(0, Math.min(menu.x, frame.width - 208)) + "px",
+							top: Math.max(0, Math.min(menu.y, frame.height - height())) + "px",
+							"max-height": height() + "px" }}>
+						<Show when={submenu() === "component"} fallback={
+							<Show when={submenu() === "model"} fallback={<>
+								<button id="editor-node-add" class="menu-item" role="menuitem" onClick={() => {
+										editor.addNode(menu.item.value);
+										setExpandRequest({ key: menu.item.key });
+										close();
+									}}>添加子节点</button>
+								<button id="editor-node-add-model" class="menu-item" role="menuitem"
+									disabled={!models.length} onClick={() => setSubmenu("model")}>添加模型…</button>
+								<button id="editor-node-add-component" class="menu-item" role="menuitem"
+									disabled={!components.length} onClick={() => setSubmenu("component")}>添加组件…</button>
+								<button id="editor-node-delete" class="menu-item" role="menuitem"
+									disabled={!editor.canMoveOrDelete(menu.item)} onClick={() => { editor.deleteNode(menu.item); close(); }}>删除节点</button>
+							</>}>
+								<button class="menu-item" onClick={() => setSubmenu(undefined)}>‹ 添加模型</button>
+								<For each={models}>{model => (
+									<button class="menu-item" role="menuitem" id={"editor-add-model-" + model.path}
+										onClick={() => {
+											setSceneError(editor.addModel(menu.item.value, model.path, model.label) ? "" : "无法添加" + model.label);
+											setExpandRequest({ key: menu.item.key });
+											close();
+										}}>{model.label}</button>
+								)}</For>
+							</Show>
+						}>
+							<button class="menu-item" onClick={() => setSubmenu(undefined)}>‹ 添加组件</button>
+							<For each={components}>{component => (
+								<button class="menu-item" role="menuitem" id={"editor-add-component-" + component.name}
+									onClick={() => { editor.addComponent(menu.item, component.ctor); close(); }}>{component.name}</button>
+							)}</For>
+						</Show>
+					</div>
+				</MenuOverlay>
+			);
+		}}</Show>
+		</>
+	);
+}

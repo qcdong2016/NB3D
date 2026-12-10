@@ -1,5 +1,5 @@
 import { createServer, createServerModuleRunner } from "vite";
-import { startEditor } from "./start";
+import { startEditor } from "./runtime/start";
 
 const root = import.meta.dir + "/..";
 const vite = await createServer({ root });

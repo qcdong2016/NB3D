@@ -1,6 +1,6 @@
 import { onCleanup, type JSX } from "solid-js";
 import { MenuOverlay } from "../menu";
-import type { Element, KeyEvent } from "../vibe-ui";
+import type { Element, KeyEvent } from "../runtime/vibe-ui";
 
 const edge = 8;
 const gap = 4;

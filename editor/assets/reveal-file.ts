@@ -1,6 +1,6 @@
 import { platform, env } from "node:process";
 import { win32 } from "node:path";
-import { parentPath } from "./assets/files";
+import { parentPath } from "./files";
 
 export function systemFilePath(path: string) {
 	return platform === "win32" ? win32.normalize(path) : path;

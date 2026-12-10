@@ -1,7 +1,7 @@
 import { basename, isRecord, parentPath, readJson, writeJson } from "./files";
 import { importAsset, importerFor, type ImportInfo } from "./importers";
 import { isShaderSource, shaderSources } from "./slang";
-import { editorAsset } from "../paths";
+import { editorAsset } from "../runtime/paths";
 import { ensureMeta, internalAssetGuid } from "./meta";
 import { defaultMaterial, isMaterialPath, readMaterial, type MaterialData } from "./materials";
 

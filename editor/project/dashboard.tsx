@@ -1,6 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
-import { ProjectDialog, updateProject } from "./project";
-import { projects } from "./project-store";
+import { ProjectDialog } from "./dialog";
+import { updateProject } from "./state";
+import { projects } from "./store";
 
 export function Dashboard(props: { enter: () => void }) {
 	const [entries, setEntries] = createSignal(projects.list());

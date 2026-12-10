@@ -1,27 +1,27 @@
 import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js";
 import { clearTimeout, setTimeout } from "node:timers";
-import { render } from "./renderer";
-import {
-	editor, EditorView, editorStyles, hasPrefabs, hasProject, openFolderDialog, openImportDialog,
-	openPrefabDialog, openSceneDialog, canInstantiatePrefab, instantiatePrefabDialog,
-} from "./index";
-import { Dashboard } from "./dashboard";
+import { render } from "./runtime/renderer";
+import { canInstantiatePrefab, editor, hasPrefabs } from "./scene/editor-scene";
+import { instantiatePrefabDialog, openFolderDialog, openImportDialog, openPrefabDialog, openSceneDialog } from "./workspace/dialogs";
+import { EditorView } from "./workspace/view";
+import { Dashboard } from "./project/dashboard";
 import { OverlayHost } from "./menu";
 import type { createEditorMenus } from "./menu/commands";
 import { WindowLayer } from "./ui/floating-window";
 import { loadUiFonts } from "./ui/fonts";
 import { configureSlang } from "./assets/slang";
 import type { SlangCompiler } from "./assets/slang-compiler";
-import { editorAsset, setEditorAssets } from "./paths";
-import { projects } from "./project-store";
-import { assets, project, refreshAssets, setAssetError, setFlashingAssets, updateProject } from "./project";
+import { editorAsset, setEditorAssets } from "./runtime/paths";
+import { projects } from "./project/store";
+import { assets, hasProject, project, refreshAssets, setAssetError, setFlashingAssets, updateProject } from "./project/state";
 import { errorMessage } from "./assets/database";
 import { parentPath } from "./assets/files";
 import { watchAssets } from "./assets/watch";
 import baseStyles from "./ui/base.uss?raw";
+import editorStyles from "./workspace/styles.uss?raw";
 
-export { handleEditorEscape as dismissActiveOverlay } from "./index";
-export { canCloseEditor, exitRequested } from "./index";
+export { exitRequested, handleEditorEscape as dismissActiveOverlay } from "./scene/editor-scene";
+export { canCloseEditor } from "./workspace/dialogs";
 export const prepareScene = (width: number, height: number) => editor.prepare(width, height);
 
 export function mountEditor(projectPath: string, assetsDirectory: string, createMenus: typeof createEditorMenus,

@@ -1,0 +1,452 @@
+import { batch, createMemo, createSignal } from "solid-js";
+import { errorMessage } from "../assets/database";
+import { dismissActiveOverlay } from "../menu";
+import { assets, hasProject, updateProject } from "../project/state";
+import { projects } from "../project/store";
+import type { TreeItem } from "../ui/tree-view";
+import { drawSelectedGizmos } from "./gizmos";
+import { nodeKey, sceneItem, type SceneTreeItem } from "./hierarchy-items";
+import { isDocumentPath, type DocumentKind } from "./scene-document";
+import { SceneReferences, type ResourceIssue } from "./scene-references";
+import { loadDefaultTerrain, resetTerrainTools, terrainBrush } from "./terrain";
+import { TransformGizmo, ViewportCamera } from "./transform-gizmo";
+import { transformTool, viewportInteraction } from "./viewport-state";
+
+export const viewportId = "editor-viewport";
+type Document = {
+	root: Node;
+	path?: string;
+	hash?: string;
+	kind: DocumentKind;
+	resources: SceneReferences;
+	issues?: readonly ResourceIssue[];
+};
+
+export function createDocument(kind: DocumentKind): Document {
+	const root = new Node();
+	root.setName(kind === "scene" ? "新场景" : "新 Prefab");
+	return { kind, root, resources: new SceneReferences() };
+}
+
+const [document, setDocument] = createSignal(createDocument("prefab"));
+const [dirty, setDirty] = createSignal(false);
+export const [documentError, setDocumentError] = createSignal("");
+const [resourceIssues, setResourceIssues] = createSignal<readonly ResourceIssue[]>([]);
+const [resourceRevision, setResourceRevision] = createSignal(0);
+export const [confirmChange, setConfirmChange] = createSignal<{ run: () => void }>();
+export const [saveRequest, setSaveRequest] = createSignal<{ kind: DocumentKind; afterSave?: () => void }>();
+const [exitRequested, setExitRequested] = createSignal(false);
+let leaveEditor = () => {};
+export const markDirty = () => setDirty(true);
+
+function beforeLeaving(run: () => void) {
+	viewportInteraction.cancelDrag?.();
+	if (dirty()) setConfirmChange({ run });
+	else run();
+}
+export const [selection, select] = createSignal<TreeItem<Node>>();
+export const [sceneError, setSceneError] = createSignal("");
+const [hierarchyRevision, setHierarchyRevision] = createSignal(0);
+const [transformRevision, setTransformRevision] = createSignal(0);
+
+export function refreshTransform() {
+	setTransformRevision(value => value + 1);
+	setBrushPreview(undefined);
+}
+
+export function handleEditorEscape() {
+	if (!viewportInteraction.cancelDrag) return dismissActiveOverlay();
+	viewportInteraction.cancelDrag();
+	return true;
+}
+const [brushPreview, setBrushPreview] = createSignal<{ terrain: Terrain; point: Vector3 }>();
+const selectedTerrain = createMemo(() => {
+	const node = selection()?.value;
+	if (!node) return;
+	for (let i = 0; i < node.componentCount(); i++) {
+		if (node.componentType(i) === "Terrain") return node.component(i) as Terrain | undefined;
+	}
+});
+
+function refreshHierarchy() {
+	markDirty();
+	setHierarchyRevision(value => value + 1);
+}
+
+function findCamera(node: Node): { node: Node; camera: Camera } | undefined {
+	for (let i = 0; i < node.componentCount(); i++) {
+		if (node.componentType(i) !== "Camera") continue;
+		const camera = node.component(i) as Camera | undefined;
+		if (camera) return { node, camera };
+	}
+	for (let i = 0; i < node.childCount(); i++) {
+		const child = node.child(i);
+		const found = child && findCamera(child);
+		if (found) return found;
+	}
+}
+
+class EditorScene {
+	private cameraNode?: Node;
+	private lens?: Camera;
+	private gizmos?: Gizmos;
+	private grid?: DebugRenderer;
+	private center = new Vector3();
+	private yaw = 0;
+	private pitch = 0;
+	private distance = 0;
+
+	start() {
+		const scene = app.sceneRoot();
+		if (!scene) return;
+		scene.setName("场景");
+		const debugRenderer = (name: string) => {
+			const node = new Node();
+			node.setName(name);
+			node.setEditorVisible(false);
+			scene.addChild(node);
+			return node.createComponent(DebugRenderer);
+		};
+		this.grid = debugRenderer("网格");
+		const handles = debugRenderer("Gizmos");
+		this.gizmos = handles && Gizmos.create(handles);
+		const camera = this.cameraNode = new Node();
+		camera.setName("编辑器相机");
+		const lens = this.lens = new Camera();
+		lens.farClip = 1000;
+		camera.addComponent(lens);
+		scene.addChild(camera);
+		app.setSceneCamera(lens);
+		app.setSceneViewport(viewportId);
+		this.showDocument(document());
+	}
+
+	prepare(width: number, height: number) {
+		this.grid?.addGrid(60, 1, new Color(62 / 255, 62 / 255, 72 / 255));
+		this.gizmos?.clear();
+		const node = selection()?.value;
+		const preview = brushPreview();
+		const brushPoint = terrainBrush.mode() !== "view" && preview?.terrain === selectedTerrain() ? preview?.point : undefined;
+		if (!(width > 0 && height > 0) || !node || !this.cameraNode || !this.lens) return;
+		const gizmos = this.gizmos;
+		if (!gizmos) return;
+
+		const world = node.worldMatrix(), eye = this.cameraNode.worldMatrix();
+		const depth = (world._41 - eye._41) * eye._31 + (world._42 - eye._42) * eye._32 +
+			(world._43 - eye._43) * eye._33;
+		const size = Math.max(depth, this.lens.nearClip) * Math.tan(this.lens.fov / 2) * 0.16;
+		drawSelectedGizmos(gizmos, { node, aspect: width / height, handleSize: Number.isFinite(size) && size > 0 ? size : 1 });
+		if (!brushPoint && !this.brushing()) {
+			const rect = globalThis.__vibeUI.document.getElementById(viewportId)?.getBoundingClientRect();
+			if (rect) this.transformGizmo(rect.width, rect.height)?.draw(gizmos, viewportInteraction.highlightedHandle);
+		}
+		if (brushPoint) {
+			gizmos.matrix = Matrix.identity();
+			gizmos.depthTest = false;
+			gizmos.color = new Color(0.35, 0.85, 1);
+			gizmos.drawWireCircle(brushPoint, terrainBrush.radius());
+		}
+	}
+
+	newDocument(kind: DocumentKind) {
+		if (!hasProject()) return;
+		beforeLeaving(() => {
+			this.showDocument(createDocument(kind));
+			markDirty();
+		});
+	}
+
+	openDocument(path: string, kind?: DocumentKind) {
+		if (!isDocumentPath(path)) return;
+		if (document().path === path) return;
+		beforeLeaving(() => {
+			try {
+				this.showDocument(projects.readDocument(path, kind));
+			} catch (error) {
+				setDocumentError(errorMessage(error));
+			}
+		});
+	}
+
+	save(afterSave?: () => void) {
+		if (!hasProject()) return;
+		const current = document();
+		if (current.path) {
+			if (this.saveTo(current.path)) afterSave?.();
+		} else {
+			setDocumentError("");
+			setSaveRequest({ kind: current.kind, afterSave });
+		}
+	}
+
+	saveTo(path: string) {
+		const current = document();
+		try {
+			const saved = projects.saveDocument(path, current.kind, current.root, current.hash, current.resources);
+			// The root stays mounted so saving retains selection and inspector focus.
+			current.path = saved.path;
+			current.hash = saved.hash;
+			setDocumentError("");
+			setDirty(false);
+			updateProject();
+			return true;
+		} catch (error) {
+			setDocumentError(errorMessage(error));
+			return false;
+		}
+	}
+
+	instantiatePrefab(path: string) {
+		const current = document();
+		if (current.kind !== "scene") return;
+		const parent = selection()?.value ?? current.root;
+		if (!this.canEdit(parent)) return;
+		try {
+			const saved = projects.readDocument(path, "prefab");
+			const index = parent.childCount();
+			parent.addChild(saved.root);
+			current.resources.absorb(saved.resources);
+			this.refreshReferences();
+			batch(() => { select(sceneItem(saved.root, parent, index)); refreshHierarchy(); });
+			setDocumentError("");
+		} catch (error) {
+			setDocumentError(errorMessage(error));
+		}
+	}
+
+	refreshReferences() {
+		if (!hasProject()) return;
+		const current = document();
+		setResourceIssues(projects.applySceneReferences(current.root, current.resources));
+		setResourceRevision(value => value + 1);
+	}
+
+	resourceEdited() {
+		markDirty();
+		this.refreshReferences();
+	}
+
+	returnToProjects() {
+		beforeLeaving(() => {
+			const error = projects.closeProject();
+			if (error) setDocumentError(error);
+			else {
+				this.showDocument(createDocument("prefab"));
+				updateProject();
+				leaveEditor();
+			}
+		});
+	}
+
+	private showDocument(next: Document) {
+		if (document() !== next) document().root.removeFromParent();
+		const scene = app.sceneRoot();
+		if (scene && !scene.contains(next.root)) scene.addChild(next.root);
+		this.gizmos?.clear();
+		batch(() => {
+			resetTerrainTools();
+			setBrushPreview(undefined);
+			setSceneError("");
+			setDocumentError("");
+			setDirty(false);
+			setDocument(next);
+			setResourceIssues(next.issues ?? []);
+			this.resetView();
+			select(sceneItem(next.root));
+		});
+	}
+
+	private canEdit(node: Node) {
+		return document().root.contains(node);
+	}
+
+	canMoveOrDelete(item: SceneTreeItem) {
+		return Boolean(item.parent && this.canEdit(item.value));
+	}
+
+	addNode(parent: Node) {
+		if (!this.canEdit(parent)) return;
+		const index = parent.childCount();
+		const node = new Node();
+		node.setName("新节点");
+		parent.addChild(node);
+		batch(() => { select(sceneItem(node, parent, index)); refreshHierarchy(); });
+	}
+
+	addComponent(item: SceneTreeItem, constructor: new () => Component) {
+		if (!this.canEdit(item.value)) return;
+		if (typeof Terrain === "function" && constructor === Terrain) {
+			for (let i = 0; i < item.value.componentCount(); i++)
+				if (item.value.componentType(i) === "Terrain") return;
+		}
+		const component = item.value.createComponent(constructor);
+		if (!component) return;
+		if (typeof Terrain === "function" && constructor === Terrain)
+			this.initializeTerrain(item.value, component as Terrain);
+		batch(() => { select({ ...item }); refreshHierarchy(); });
+	}
+
+	initializeTerrain(node: Node, terrain: Terrain) {
+		if (!this.canEdit(node)) return false;
+		const loaded = loadDefaultTerrain(terrain);
+		if (loaded) { markDirty(); this.focusTerrain(node, terrain); }
+		return loaded;
+	}
+
+	focusTerrain(node: Node, terrain: Terrain) {
+		const x = Math.floor(terrain.cellsX() * 0.5), z = Math.floor(terrain.cellsZ() * 0.5);
+		const spacing = terrain.spacing();
+		this.center = node.worldMatrix().transformPoint(new Vector3(x * spacing, terrain.height(x, z), z * spacing));
+		this.yaw = Math.PI / 4;
+		this.pitch = 0.65;
+		this.distance = Math.max(8, Math.hypot(x, z) * spacing * 1.65);
+		this.aim();
+	}
+
+	brushing() {
+		transformRevision();
+		const terrain = selectedTerrain();
+		return terrainBrush.mode() !== "view" && terrain?.brushEditable() ? terrain : undefined;
+	}
+
+	transformGizmo(width: number, height: number) {
+		const node = selection()?.value;
+		if (!node || !this.cameraNode || !this.lens || width <= 0 || height <= 0 || transformTool() === "view") return;
+		const camera = new ViewportCamera(this.cameraNode.worldMatrix(), this.lens.fov, this.lens.nearClip,
+			this.lens.farClip, width, height);
+		return new TransformGizmo(node, camera, transformTool());
+	}
+
+	terrainHit(terrain: Terrain, nx: number, ny: number, aspect: number) {
+		if (!this.cameraNode || !this.lens) return;
+		const world = this.cameraNode.worldMatrix();
+		const eye = new Vector3(world._41, world._42, world._43);
+		const vertical = Math.tan(this.lens.fov * 0.5);
+		const point = world.transformPoint(new Vector3(nx * aspect * vertical, ny * vertical, 1));
+		const hit = terrain.raycast(eye, new Vector3(point.x - eye.x, point.y - eye.y, point.z - eye.z));
+		return hit.length === 3 ? new Vector3(hit[0], hit[1], hit[2]) : undefined;
+	}
+
+	deleteNode(item: SceneTreeItem) {
+		const parent = item.parent;
+		if (!parent || !this.canMoveOrDelete(item)) return;
+		const node = item.value;
+		node.removeFromParent();
+		this.refreshReferences();
+		batch(() => {
+			select({ key: nodeKey(parent), value: parent, label: parent.name() });
+			refreshHierarchy();
+		});
+	}
+
+	moveNode(source: SceneTreeItem, parent: Node, index: number) {
+		const node = source.value;
+		if (!this.canMoveOrDelete(source) || !this.canEdit(parent) || !node.moveTo(parent, index)) return false;
+		batch(() => { select({ ...source, parent }); refreshHierarchy(); });
+		return true;
+	}
+
+	addModel(parent: Node, path: string, name: string) {
+		if (!this.canEdit(parent)) return false;
+		const mesh = projects.importedMesh(path);
+		if (!mesh) return false;
+		const box = mesh.bounds();
+		let cx = 0, cy = 0, cz = 0, scale = 1;
+		if (box.valid()) {
+			const min = box.min(), max = box.max();
+			cx = (min.x + max.x) * 0.5;
+			cy = (min.y + max.y) * 0.5;
+			cz = (min.z + max.z) * 0.5;
+			const extent = Math.max(max.x - min.x, max.y - min.y, max.z - min.z);
+			if (extent > 0) scale = 1 / extent;
+		}
+		const node = new Node();
+		node.setName(name);
+		const placed = Matrix.translate(this.center)
+			.mul(Matrix.scale(new Vector3(scale, scale, scale)))
+			.mul(Matrix.translate(new Vector3(-cx, -cy, -cz)));
+		node.setLocal(parent.worldMatrix().inverse().mul(placed));
+		const drawable = new InstancedMeshDrawable();
+		drawable.setMesh(mesh);
+		node.addComponent(drawable);
+		const index = parent.childCount();
+		parent.addChild(node);
+		batch(() => { select(sceneItem(node, parent, index)); refreshHierarchy(); });
+		return true;
+	}
+
+	resetView() {
+		const current = document();
+		const authored = current.kind === "scene" ? findCamera(current.root) : undefined;
+		if (this.lens) {
+			this.lens.fov = authored?.camera.fov ?? Math.PI / 4;
+			this.lens.nearClip = authored?.camera.nearClip ?? 0.1;
+			this.lens.farClip = authored?.camera.farClip ?? 1000;
+		}
+		if (authored) {
+			const world = authored.node.worldMatrix();
+			const len = Math.hypot(world._31, world._32, world._33) || 1;
+			const x = world._31 / len, y = world._32 / len, z = world._33 / len;
+			this.distance = 10;
+			this.yaw = Math.atan2(-x, -z);
+			this.pitch = Math.asin(-y);
+			this.center = new Vector3(world._41 + x * 10, world._42 + y * 10, world._43 + z * 10);
+			this.cameraNode?.setLocal(world);
+			return;
+		}
+		this.yaw = Math.PI / 4;
+		this.pitch = 0.65;
+		this.center = new Vector3();
+		this.distance = 10;
+		this.aim();
+	}
+
+	orbit(dx: number, dy: number) {
+		this.yaw -= dx * 0.008;
+		this.pitch = Math.max(0.08, Math.min(1.5, this.pitch + dy * 0.008));
+		this.aim();
+	}
+
+	pan(dx: number, dy: number, height: number) {
+		if (!this.cameraNode || !this.lens || height <= 0) return;
+		const camera = this.cameraNode.worldMatrix();
+		const scale = this.distance * 2 * Math.tan(this.lens.fov / 2) / height;
+		const c = this.center;
+		this.center = new Vector3(c.x + (-dx * camera._11 + dy * camera._21) * scale,
+			c.y + (-dx * camera._12 + dy * camera._22) * scale, c.z + (-dx * camera._13 + dy * camera._23) * scale);
+		this.aim();
+	}
+
+	zoom(delta: number) {
+		this.distance = Math.max(3, Math.min(500, this.distance * Math.exp(delta * 0.004)));
+		this.aim();
+	}
+
+	private aim() {
+		const r = this.distance * Math.cos(this.pitch);
+		const c = this.center;
+		this.cameraNode?.lookAt(new Vector3(
+			c.x + r * Math.sin(this.yaw), c.y + this.distance * Math.sin(this.pitch), c.z + r * Math.cos(this.yaw),
+		), c);
+	}
+}
+
+export const editor = new EditorScene();
+
+export function bindEditorLeave(leave: () => void) { leaveEditor = leave; }
+export const prefabFiles = () => assets().filter(entry => !entry.directory && isDocumentPath(entry.path) &&
+	projects.documentKind(entry.path) === "prefab");
+export function hasPrefabs() { return prefabFiles().length > 0; }
+export function canInstantiatePrefab() { return document().kind === "scene" && hasPrefabs(); }
+export function canCloseEditor(assetDialogOpen: boolean) {
+	viewportInteraction.cancelDrag?.();
+	if (exitRequested()) return true;
+	if (confirmChange() || saveRequest() || assetDialogOpen) return false;
+	globalThis.__vibeUI.document.getElementById("editor-menu-file")?.focus();
+	if (!dirty()) return true;
+	dismissActiveOverlay();
+	beforeLeaving(() => setExitRequested(true));
+	return false;
+}
+
+export { document, exitRequested, hierarchyRevision, resourceIssues, resourceRevision, setBrushPreview, transformRevision };

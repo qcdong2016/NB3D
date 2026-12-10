@@ -1,6 +1,6 @@
-import { isRecord } from "./assets/files";
+import { isRecord } from "../assets/files";
 import { SceneReferences, currentMesh, meshDrawable, twoSidedMaterial, type SceneAssets } from "./scene-references";
-import { isGuid } from "./assets/meta";
+import { isGuid } from "../assets/meta";
 
 export type DocumentKind = "scene" | "prefab";
 export const documentSuffix = ".prefab";

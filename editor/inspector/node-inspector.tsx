@@ -1,10 +1,10 @@
 import { createComponent, createSignal, For, Show } from "solid-js";
-import { BooleanField, DetailSection, NumberInput, PropertyRow, VectorProperty, axes } from "./ui/property-fields";
-import { ColorField } from "./ui/color-field";
-import { Dropdown } from "./ui/dropdown";
+import { BooleanField, DetailSection, NumberInput, PropertyRow, VectorProperty, axes } from "../ui/property-fields";
+import { ColorField } from "../ui/color-field";
+import { Dropdown } from "../ui/dropdown";
 import { labels, matches, propertyLabel, reflectedFields, type ReflectedField } from "./reflected-fields";
-import { inspectorSections, validateInspectorProperty } from "./inspector-sections";
-import type { SceneReferences } from "./scene-references";
+import { inspectorSections, validateInspectorProperty } from "./sections";
+import type { SceneReferences } from "../scene/scene-references";
 
 const degrees = 180 / Math.PI;
 

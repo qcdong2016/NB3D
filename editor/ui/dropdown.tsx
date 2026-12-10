@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import type { Element, KeyEvent } from "../vibe-ui";
+import type { Element, KeyEvent } from "../runtime/vibe-ui";
 import { Popover } from "./popover";
 
 interface Option<T extends string> {

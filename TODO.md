@@ -6,8 +6,8 @@
 
 ## 当前基础
 
-- [x] `B1` 项目创建、打开和切换，以及基于 `.meta` / GUID 的资源索引、手动刷新与导入缓存。支持 PNG、BMP、OBJ 和只读内置模型。见 [项目管理](editor/project-store.ts)、[资源数据库](editor/assets/database.ts)和[导入器](editor/assets/importers.ts)。
-- [x] `B2` 场景与 Prefab 节点编辑、组件属性检查、模型拖入和地形笔刷，以及旧场景 JSON 的只读预览。见 [编辑器](editor/index.tsx)、[菜单](editor/menu/commands.ts)和 [JSON 加载器](engine/core/JsonReflect.h)。
+- [x] `B1` 项目创建、打开和切换，以及基于 `.meta` / GUID 的资源索引、手动刷新与导入缓存。支持 PNG、BMP、OBJ 和只读内置模型。见 [项目管理](editor/project/store.ts)、[资源数据库](editor/assets/database.ts)和[导入器](editor/assets/importers.ts)。
+- [x] `B2` 场景与 Prefab 节点编辑、组件属性检查、模型拖入和地形笔刷。见 [场景编辑](editor/scene/editor-scene.ts)、[检查器](editor/inspector/node-inspector.tsx)和[菜单](editor/menu/commands.ts)。
 - [x] `B3` Node-API 窗口和帧循环，以及相机、网格、灯光、材质、地形、骨骼网格与动画播放基础。见 [原生模块](engine/script/napi/Addon.cpp)、[场景渲染](engine/scene/Scene.cpp)和[动画播放](engine/scene/Animation.cpp)。
 
 ## P0 — 在编辑器里做出可玩的关卡

@@ -9,7 +9,7 @@ export default defineConfig({
 		solid: { generate: "universal", moduleName: "vibe-renderer" },
 	})],
 	resolve: {
-		alias: { "vibe-renderer": fileURLToPath(new URL("./editor/renderer.js", import.meta.url)) },
+		alias: { "vibe-renderer": fileURLToPath(new URL("./editor/runtime/renderer.js", import.meta.url)) },
 	},
 	ssr: {
 		noExternal: ["solid-js"],

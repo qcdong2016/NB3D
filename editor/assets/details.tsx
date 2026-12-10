@@ -1,7 +1,7 @@
 import { Show } from "solid-js";
-import { importerFor } from "./assets/importers";
-import { defaultPreview } from "./assets/previews";
-import { selectedAssetEntry } from "./project";
+import { importerFor } from "./importers";
+import { defaultPreview } from "./previews";
+import { selectedAssetEntry } from "../project/state";
 
 export function AssetDetails() {
 	return (

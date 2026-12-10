@@ -48,7 +48,14 @@ Slang 编译器封装放在 `engine/editor_support`。`editor_support` 静态库
 
 `engine.node` 提供 `start(title, width, height, frameLimit?)`、`step(prepareScene?, handleEscape?, canClose?)` 和 `stop()`。`start` 返回原生 UI 接口。窗口请求关闭时，`canClose` 可返回 `false` 以保持窗口打开。用 `app.setSceneCamera(camera)` 设置相机，再通过 `app.setSceneFullscreen(true)` 将场景绘制到整个窗口，或通过 `app.setSceneViewport(elementId)` 将场景绘制到 UI 元素。
 
-通用编辑器控件和样式位于 `editor/ui/`。项目、资源及场景编辑逻辑位于 `editor/`。
+编辑器按功能分目录：
+
+- `editor/assets/` 管理资源索引、导入、预览和文件浏览。
+- `editor/inspector/` 管理节点及资源的属性检查与编辑。
+- `editor/scene/` 管理场景和 Prefab 文档、层级树、视口、Gizmos 和地形工具。
+- `editor/project/` 管理项目状态、项目存储和项目选择界面。
+- `editor/workspace/` 组装工作区面板、停靠布局和对话框。
+- `editor/runtime/` 管理原生模块启动、渲染桥接和内置着色器。通用控件与菜单分别位于 `editor/ui/` 和 `editor/menu/`。
 
 `Popover` 接收触发控件作为锚点，在浮层中渲染内容，并可指定初始焦点。它处理窗口边缘定位、外部点击、Escape 和关闭后的焦点返回。`Dropdown` 在此基础上提供单选列表，从 `value` 读取值并通过 `onChange` 通知修改。
 

@@ -1,7 +1,7 @@
 import { createSignal, onCleanup, Show } from "solid-js";
 import { registerAssetDrop, type AssetDropFeedback } from "../assets/drag";
 import type { AssetEntry } from "../assets/database";
-import type { Element } from "../vibe-ui";
+import type { Element } from "../runtime/vibe-ui";
 
 export function AssetDropField(props: {
 	typeLabel: string;

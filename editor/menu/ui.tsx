@@ -1,5 +1,5 @@
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
-import type { Element } from "../vibe-ui";
+import type { Element } from "../runtime/vibe-ui";
 import type { MenuGroup } from "./registry";
 
 const overlays: (() => void)[] = [];

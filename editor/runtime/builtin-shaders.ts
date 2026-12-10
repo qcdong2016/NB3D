@@ -1,4 +1,4 @@
-import { type SlangCompiler, type SlangTarget } from "./assets/slang-compiler";
+import { type SlangCompiler, type SlangTarget } from "../assets/slang-compiler";
 
 type EngineIO = { Buffer: typeof Buffer; Filesystem: typeof Filesystem };
 

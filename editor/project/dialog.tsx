@@ -1,40 +1,10 @@
-import { batch, createSignal, Show } from "solid-js";
-import { MenuOverlay } from "./menu";
-
-import { projects } from "./project-store";
-import { assetDirectories, type AssetEntry } from "./assets/database";
+import { createSignal, Show } from "solid-js";
+import { assetDirectories } from "../assets/database";
+import { MenuOverlay } from "../menu";
+import { project, selectAsset, updateProject } from "./state";
+import { projects } from "./store";
 
 export type ProjectDialogKind = "create" | "open" | "settings" | "import" | "folder";
-
-export const [project, setProject] = createSignal(projects.info());
-export const [assets, setAssets] = createSignal<readonly AssetEntry[]>(projects.assetEntries());
-export const [selectedAsset, selectAsset] = createSignal("");
-export const [assetError, setAssetError] = createSignal("");
-export const [flashingAssets, setFlashingAssets] = createSignal<ReadonlySet<string>>(new Set());
-
-export function selectedAssetEntry() {
-	return project() ? assets().find(entry => entry.path === selectedAsset()) : undefined;
-}
-
-export function updateProject() {
-	const active = projects.info();
-	const entries = projects.assetEntries();
-	const selection = selectedAsset();
-	batch(() => {
-		if (active?.root !== project()?.root || (selection && !assetDirectories.some(root => root === selection) &&
-			!entries.some(entry => entry.path === selection))) selectAsset("");
-		setProject(active);
-		setAssets(entries);
-		setAssetError("");
-	});
-}
-
-export function refreshAssets(paths?: readonly string[]) {
-	const error = projects.refreshAssets(paths);
-	if (error) setAssetError(error);
-	else updateProject();
-	return !error;
-}
 
 const labels = {
 	create: "新建项目",

@@ -1,5 +1,5 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
-import type { Element, PointerEvent } from "../vibe-ui";
+import type { Element, PointerEvent } from "../runtime/vibe-ui";
 import {
 	activateDockTab, dockGuides, dockLayout, finishDock, previewRect, registerDockWindow, resizeDock,
 	setDockArea, updateDockDrag, type Divider, type Guide, type Point, type Rect,
