@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Show, type JSX } from "solid-js";
 import type { AssetEntry } from "./database";
 import { basename } from "./files";
@@ -38,20 +39,20 @@ export function meshPreview(entry: AssetEntry) {
 	const info = entry.imported;
 	if (info?.kind !== "mesh") return defaultPreview(entry);
 	return <PreviewLayout entry={entry}>
-		<span>{info.triangles} 个三角形 · {info.vertices} 个顶点 · {info.subMeshes} 个子网格</span>
+		<span>{t("meshStats", { triangles: info.triangles, vertices: info.vertices, submeshes: info.subMeshes })}</span>
 	</PreviewLayout>;
 }
 
 export function shaderPreview(entry: AssetEntry) {
 	const info = entry.imported;
 	if (info?.kind !== "shader") return defaultPreview(entry);
-	return <PreviewLayout entry={entry}><span>{info.entries} 个 shader 入口</span></PreviewLayout>;
+	return <PreviewLayout entry={entry}><span>{t("shaderEntryPoints", { count: info.entries })}</span></PreviewLayout>;
 }
 
 export function scriptPreview(entry: AssetEntry) {
 	const info = entry.imported;
 	if (info?.kind !== "script") return defaultPreview(entry);
-	return <PreviewLayout entry={entry}><span>{info.components.length} 个脚本组件</span></PreviewLayout>;
+	return <PreviewLayout entry={entry}><span>{t("scriptComponentCount", { count: info.components.length })}</span></PreviewLayout>;
 }
 
 export function audioPreview(entry: AssetEntry) {
@@ -59,6 +60,6 @@ export function audioPreview(entry: AssetEntry) {
 	if (info?.kind !== "audio") return defaultPreview(entry);
 	return <PreviewLayout entry={entry}>
 		{entry.artifact ? <AudioPreviewPlayer path={entry.artifact} duration={info.duration} />
-			: <span>{info.duration.toFixed(2)} 秒</span>}
+			: <span>{info.duration.toFixed(2)} {t("secondsUnit")}</span>}
 	</PreviewLayout>;
 }

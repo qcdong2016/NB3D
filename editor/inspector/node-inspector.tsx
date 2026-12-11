@@ -1,8 +1,9 @@
+import { t } from "../i18n";
 import { createComponent, createSignal, For, Show } from "solid-js";
 import { BooleanField, DetailSection, NumberInput, PropertyRow, VectorProperty, axes } from "../ui/property-fields";
 import { ColorField } from "../ui/color-field";
 import { Dropdown } from "../ui/dropdown";
-import { labels, matches, propertyLabel, reflectedFields, type ReflectedField } from "./reflected-fields";
+import { reflectedLabel, matches, propertyLabel, reflectedFields, type ReflectedField } from "./reflected-fields";
 import { inspectorSections, validateInspectorProperty } from "./sections";
 import { ScriptComponents } from "./script-components";
 import type { SceneReferences } from "../scene/scene-references";
@@ -47,36 +48,36 @@ function ReflectedFieldEditor(props: {
 	read: () => unknown;
 	write: (value: unknown) => boolean;
 }) {
-	const { field, label, read, write } = props;
+	const { field, read, write } = props;
 	const initial = read();
 	if (field.options && typeof initial === "number") {
 		const options = field.options.map(option => ({
-			value: String(option.value), label: labels[field.type + "." + option.name] ?? option.name,
+			value: String(option.value), get label() { return reflectedLabel(field.type + "." + option.name, option.name); },
 		}));
-		return <PropertyRow label={label}><Dropdown label={label} value={String(read())}
+		return <PropertyRow label={props.label}><Dropdown label={props.label} value={String(read())}
 			options={options} onChange={value => write(Number(value))} /></PropertyRow>;
 	}
-	if (initial instanceof Color) return <ColorField label={label} alpha read={() => {
+	if (initial instanceof Color) return <ColorField label={props.label} alpha read={() => {
 		const { r, g, b, a } = read() as Color;
 		return [r, g, b, a];
 	}} write={value => write(new Color(...value))} />;
 	if (field.type === "Vector3" && initial instanceof Vector3)
-		return <VectorProperty label={label} range={field.range} step={field.step} read={() => read() as Vector3} write={write} />;
+		return <VectorProperty label={props.label} range={field.range} step={field.step} read={() => read() as Vector3} write={write} />;
 	if (field.type === "bool" && typeof initial === "boolean")
-		return <BooleanField label={label} checked={Boolean(read())} onChange={write} />;
+		return <BooleanField label={props.label} checked={Boolean(read())} onChange={write} />;
 	if (typeof initial === "string") {
 		const commit = (value: string) => { if (value !== read()) write(value); };
-		return <PropertyRow label={label}><input class="editor-detail-input" aria-label={label} value={String(read())}
+		return <PropertyRow label={props.label}><input class="editor-detail-input" aria-label={props.label} value={String(read())}
 			onChange={event => commit(event.currentTarget.value)} onBlur={event => commit(event.currentTarget.value)} /></PropertyRow>;
 	}
 	if (typeof initial === "number")
-		return <PropertyRow label={label}><NumberInput label={label} range={field.range} step={field.step} read={() => Number(read())} write={value => {
+		return <PropertyRow label={props.label}><NumberInput label={props.label} range={field.range} step={field.step} read={() => Number(read())} write={value => {
 			if (/^(?:u?int|unsigned|size_t|long)/.test(field.type) && !Number.isInteger(value)) return false;
 			return write(value);
 		}} /></PropertyRow>;
 	if (Array.isArray(initial) && initial.every(value => typeof value === "number")) {
-		return <PropertyRow label={label}><For each={initial}>{(_, index) =>
-			<NumberInput label={label + " " + (index() + 1)} range={field.range} step={field.step} read={() => (read() as number[])[index()]}
+		return <PropertyRow label={props.label}><For each={initial}>{(_, index) =>
+			<NumberInput label={props.label + " " + (index() + 1)} range={field.range} step={field.step} read={() => (read() as number[])[index()]}
 				write={value => {
 					const next = [...read() as number[]];
 					next[index()] = value;
@@ -97,9 +98,8 @@ function ReflectedProperties(props: {
 	const read = (name: string) => { revision(); return props.read(name); };
 	return <For each={props.fields}>{field => {
 		const condition = field.meta("EditCondition");
-		const label = propertyLabel(props.type, field);
 		return <Show when={!condition || matches(condition, props.fields, read)}>
-			<ReflectedFieldEditor field={field} label={label} read={() => read(field.name)} write={value => {
+			<ReflectedFieldEditor field={field} label={propertyLabel(props.type, field)} read={() => read(field.name)} write={value => {
 				if (typeof value === "number" && !validateInspectorProperty(props.type, field.name, value, read)) return false;
 				if (!props.write(field.name, value)) return false;
 				refresh(value => value + 1);
@@ -143,7 +143,7 @@ function TransformFields(props: { node: Node; revision: number; onTransform: () 
 		props.onTransform();
 		return true;
 	}
-	return <DetailSection title="变换">
+	return <DetailSection title={t("transform")}>
 		<ReflectedProperties type="Node" fields={reflectedFields("Node", editableProperty)}
 			read={name => {
 				props.revision;
@@ -175,7 +175,7 @@ export function Inspector(props: {
 	return (
 		<div class="editor-details">
 			<div class="editor-details-header">
-				<input class="editor-detail-input" aria-label="节点名称" value={props.node.name()}
+				<input class="editor-detail-input" aria-label={t("nodeName")} value={props.node.name()}
 					onChange={event => rename(event.currentTarget.value)} onBlur={event => rename(event.currentTarget.value)} />
 			</div>
 			<TransformFields node={props.node} revision={props.transformRevision} onTransform={props.onTransform} onEdit={props.onEdit} />
@@ -191,8 +191,8 @@ export function Inspector(props: {
 						catch { return undefined; }
 					},
 					(name, value) => props.node.setComponentProperties(index(), JSON.stringify({ [name]: value })));
-				return <DetailSection title={labels[item.type] ?? item.type}>
-					<Show when={fields.length || extra.length} fallback={<span class="editor-hint">无可编辑属性</span>}>
+				return <DetailSection title={reflectedLabel(item.type, item.type)}>
+					<Show when={fields.length || extra.length} fallback={<span class="editor-hint">{t("noEditableProperties")}</span>}>
 						<ReflectedProperties type={item.type} fields={fields} {...values} onEdit={props.onEdit} />
 						<For each={extra}>{section => createComponent(section, {
 							node: props.node, component, type: item.type,

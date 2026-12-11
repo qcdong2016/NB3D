@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { assetDirectories, AssetDatabase, errorMessage } from "../assets/database";
 import { basename, isRecord, parentPath, readJson, writeJson } from "../assets/files";
 import { deserializeDocument, documentSuffix, documentVersion, isDocumentPath, serializeDocument, type DocumentKind } from "../scene/scene-document";
@@ -30,9 +31,9 @@ function readRoots() {
 function writeRoots(roots: string[]) {
 	const directory = parentPath(registryFile);
 	if (Filesystem.pathKind(directory) !== "directory" && !Filesystem.createDirectory(directory, true))
-		throw new Error("无法保存项目列表");
+		throw new Error(t("couldNotSaveRecentProjects"));
 	if (!writeJson(registryFile, { version: 1, projects: roots.map(root => ({ root })) }))
-		throw new Error("无法保存项目列表");
+		throw new Error(t("couldNotSaveRecentProjects"));
 }
 
 function remember(root: string) {
@@ -58,21 +59,21 @@ function result(run: () => void) {
 }
 
 function changeDirectory(root: string) {
-	if (!Filesystem.setCurrentDirectory(root)) throw new Error("无法切换项目目录");
+	if (!Filesystem.setCurrentDirectory(root)) throw new Error(t("couldNotSwitchProjectDirectories"));
 	app.clearResourceCache();
 }
 
 function open(directory: string) {
-	if (!directory) throw new Error("请输入项目目录");
+	if (!directory) throw new Error(t("enterAProjectFolder"));
 	let root = Filesystem.absolutePath(directory);
-	if (!root) throw new Error("无法解析项目目录");
+	if (!root) throw new Error(t("resolveProjectFolderFailed"));
 	if (basename(root) === projectFile && Filesystem.pathKind(root) !== "directory") root = parentPath(root);
 	const file = root + "/" + projectFile;
 	const config = readJson(file);
 	if (!isRecord(config) || config.version !== 1 || typeof config.name !== "string" || !validName(config.name))
-		throw new Error("缺少有效的 " + projectFile);
+		throw new Error(t("missingOrInvalid") + " " + projectFile);
 	if (Filesystem.pathKind(root + "/" + assetDirectories[0]) !== "directory")
-		throw new Error("项目缺少 Assets 目录");
+		throw new Error(t("theProjectIsMissingItsAssetsFolder"));
 	const database = new AssetDatabase(root);
 	database.refresh();
 	changeDirectory(root);
@@ -86,7 +87,7 @@ function open(directory: string) {
 }
 
 function requireProject() {
-	if (!active) throw new Error("请先打开项目");
+	if (!active) throw new Error(t("openAProjectFirst"));
 	return active;
 }
 
@@ -103,7 +104,7 @@ function documentAssets(database: AssetDatabase): SceneAssets {
 		loadMaterial(reference) {
 			const entry = database.entry(reference);
 			const label = entry?.path ?? reference;
-			if (!entry?.material) return { error: "无法加载材质 " + label + (entry?.error ? " · " + entry.error : "") };
+			if (!entry?.material) return { error: t("loadMaterialFailed") + " " + label + (entry?.error ? " · " + entry.error : "") };
 			const material = new StandardMaterial();
 			material.baseColor = new Color(...entry.material.baseColor);
 			material.alphaMode = alphaModes.indexOf(entry.material.alphaMode);
@@ -112,7 +113,7 @@ function documentAssets(database: AssetDatabase): SceneAssets {
 			const texture = entry.material.baseColorTexture;
 			if (texture) {
 				const image = database.texture(texture);
-				if (!image) return { value: material, error: "材质 " + label + " 缺少贴图 " + (database.assetPath(texture) || texture) };
+				if (!image) return { value: material, error: t("materialTextureMissing", { material: label, texture: database.assetPath(texture) || texture }) };
 				material.setBaseColorTexture(image);
 			}
 			return { value: material };
@@ -143,25 +144,25 @@ export const projects = {
 		try {
 			name = name.trim();
 			if (!validName(name) || /[\\/:*?"<>|\x00-\x1f]|\.$/.test(name))
-				throw new Error("项目名称必须是有效的文件夹名称");
+				throw new Error(t("invalidProjectFolderName"));
 			const parent = parentDirectory && Filesystem.absolutePath(parentDirectory);
 			if (!parent || Filesystem.pathKind(parent) !== "directory")
-				throw new Error("请选择已有的父目录");
+				throw new Error(t("selectAnExistingParentFolder"));
 			const root = parent.replace(/\/$/, "") + "/" + name;
-			if (Filesystem.pathKind(root) !== "missing") throw new Error("父目录中已存在同名文件或文件夹");
-			if (!Filesystem.createDirectory(root, false)) throw new Error("无法创建项目目录");
+			if (Filesystem.pathKind(root) !== "missing") throw new Error(t("projectFolderNameConflict"));
+			if (!Filesystem.createDirectory(root, false)) throw new Error(t("couldNotCreateTheProjectFolder"));
 
 			const assets = root + "/Assets";
 			const ignore = root + "/.gitignore";
 			const config = root + "/" + projectFile;
 			try {
-				if (!Filesystem.createDirectory(assets, false)) throw new Error("无法创建 Assets 目录");
+				if (!Filesystem.createDirectory(assets, false)) throw new Error(t("couldNotCreateTheAssetsFolder"));
 				if (!Filesystem.writeText(ignore, "/Library/\n/node_modules/\n/dist/\n"))
-					throw new Error("无法写入项目 .gitignore");
-				if (!writeJson(config, { version: 1, name })) throw new Error("无法写入项目配置");
+					throw new Error(t("couldNotWriteTheProjectGitignore"));
+				if (!writeJson(config, { version: 1, name })) throw new Error(t("couldNotWriteTheProjectConfiguration"));
 				for (const file of scriptProjectFiles) {
 					if (!Filesystem.copyFile(editorAsset("project-template/" + file), root + "/" + file))
-						throw new Error("无法写入 TypeScript 项目模板：" + file);
+						throw new Error(t("writeProjectTemplateFailed", { path: file }));
 				}
 			} catch (error) {
 				Filesystem.remove(config);
@@ -192,10 +193,10 @@ export const projects = {
 	renameProject(name: string) {
 		return result(() => {
 			const project = requireProject();
-			if (!validName(name)) throw new Error("请输入项目名称");
+			if (!validName(name)) throw new Error(t("enterAProjectName"));
 			const config = readJson(project.file);
-			if (!isRecord(config)) throw new Error("项目配置不可读");
-			if (!writeJson(project.file, { ...config, name })) throw new Error("无法写入项目配置");
+			if (!isRecord(config)) throw new Error(t("couldNotReadTheProjectConfiguration"));
+			if (!writeJson(project.file, { ...config, name })) throw new Error(t("couldNotWriteTheProjectConfiguration"));
 			project.name = name;
 		});
 	},
@@ -262,32 +263,32 @@ export const projects = {
 		const { database } = requireProject();
 		const parsed = parseAssetReference(reference);
 		const path = parsed?.kind === "path" ? parsed.path : database.assetPath(reference);
-		if (!path) throw new Error("文档不存在 " + reference);
-		if (!isDocumentPath(path)) throw new Error("文件扩展名应为 " + documentSuffix);
+		if (!path) throw new Error(t("documentNotFound") + " " + reference);
+		if (!isDocumentPath(path)) throw new Error(t("expectedFileExtension") + " " + documentSuffix);
 		const absolute = database.documentPath(path);
-		if (Filesystem.pathKind(absolute) !== "file") throw new Error("文档不存在 " + path);
+		if (Filesystem.pathKind(absolute) !== "file") throw new Error(t("documentNotFound") + " " + path);
 		const hash = Filesystem.contentHash(absolute);
-		if (!hash) throw new Error("无法读取文档 " + path);
+		if (!hash) throw new Error(t("couldNotReadDocument") + " " + path);
 		const value = readJson(absolute);
 		const kind: DocumentKind = isRecord(value) && value.kind === "prefab" ? "prefab" : "scene";
-		if (expectedKind && expectedKind !== kind) throw new Error("文档类型不匹配");
+		if (expectedKind && expectedKind !== kind) throw new Error(t("documentTypeDoesNotMatch"));
 		const resources = new SceneReferences();
 		const root = deserializeDocument(value, kind, resources);
 		const issues = resources.apply(root, documentAssets(database));
-		if (Filesystem.contentHash(absolute) !== hash) throw new Error("读取时文档已被修改 " + path);
+		if (Filesystem.contentHash(absolute) !== hash) throw new Error(t("theDocumentChangedWhileItWasBeingRead") + " " + path);
 		return { root, path, hash, kind, resources, issues };
 	},
 	saveDocument(path: string, kind: DocumentKind, root: Node, hash?: string, resources?: SceneReferences) {
-		if (!isDocumentPath(path)) throw new Error("文件扩展名应为 " + documentSuffix);
+		if (!isDocumentPath(path)) throw new Error(t("expectedFileExtension") + " " + documentSuffix);
 		const { database } = requireProject();
 		const absolute = database.documentPath(path);
 		const kindOnDisk = Filesystem.pathKind(absolute);
 		if (hash ? kindOnDisk !== "file" || Filesystem.contentHash(absolute) !== hash :
 			kindOnDisk !== "missing" || Filesystem.pathKind(absolute + ".meta") !== "missing")
-			throw new Error(hash ? "文档已在磁盘上更改 " + path : "已有同名文件或 .meta " + path);
+			throw new Error(hash ? t("theDocumentHasChangedOnDisk") + " " + path : t("fileOrMetaExists") + " " + path);
 
 		const value = serializeDocument(kind, root, documentAssets(database), resources);
-		if (!writeJson(absolute, value)) throw new Error("无法保存文档 " + path);
+		if (!writeJson(absolute, value)) throw new Error(t("couldNotSaveDocument") + " " + path);
 		if (!hash) {
 			try { database.registerDocument(path); }
 			catch (error) {

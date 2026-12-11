@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createSignal, For, Show, type JSX } from "solid-js";
 import { Popover } from "./popover";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
@@ -136,7 +137,7 @@ function ColorDialog(props: {
 		{close => <>
 			<div class="scene-dialog-title">{props.label}</div>
 			<div class="color-dialog-content">
-				<ColorSurface label="饱和度与明度" kind="plane" pick={(s, y) => update([draft()[0], s, 1 - y, draft()[3]])}>
+				<ColorSurface label={t("saturationAndValue")} kind="plane" pick={(s, y) => update([draft()[0], s, 1 - y, draft()[3]])}>
 					<div class="color-plane-base" style={{ "background-color": hex(toRgb([draft()[0], 1, 1, 1])) }} />
 					<div class="color-strips color-strips-horizontal">
 						<For each={strips}>{i => <div style={{ "background-color": "#FFFFFF" + hexByte(1 - i / (strips.length - 1)) }} />}</For>
@@ -146,14 +147,14 @@ function ColorDialog(props: {
 					</div>
 					<div class="color-plane-marker" style={{ left: percent(draft()[1]), top: percent(1 - draft()[2]) }} />
 				</ColorSurface>
-				<ColorSurface label="色相" kind="hue" pick={h => update([h, draft()[1], draft()[2], draft()[3]])}>
+				<ColorSurface label={t("hue")} kind="hue" pick={h => update([h, draft()[1], draft()[2], draft()[3]])}>
 					<div class="color-strips color-strips-horizontal">
 						<For each={strips}>{i => <div style={{ "background-color": hex(toRgb([i / strips.length, 1, 1, 1])) }} />}</For>
 					</div>
 					<div class="color-track-marker" style={{ left: percent(draft()[0]) }} />
 				</ColorSurface>
 				<Show when={props.alpha}>
-					<ColorSurface label="不透明度" kind="alpha" pick={a => update([draft()[0], draft()[1], draft()[2], a])}>
+					<ColorSurface label={t("opacity")} kind="alpha" pick={a => update([draft()[0], draft()[1], draft()[2], a])}>
 						<Checker />
 						<div class="color-strips color-strips-horizontal">
 							<For each={strips}>{i => <div style={{ "background-color": hex(rgb()) + hexByte(i / (strips.length - 1)) }} />}</For>
@@ -164,7 +165,7 @@ function ColorDialog(props: {
 				<div class="row color-values">
 					<Swatch color={rgb()} alpha={props.alpha} />
 					<input id="editor-color-hex" class={error() === "hex" ? "editor-detail-input editor-invalid" : "editor-detail-input"}
-						aria-label="十六进制颜色" value={text()} ref={(element: Element) => { hexInput = element; }} onInput={event => {
+						aria-label={t("hexColor")} value={text()} ref={(element: Element) => { hexInput = element; }} onInput={event => {
 							setText(event.currentTarget.value);
 							setEdited(true);
 							setError(undefined);
@@ -187,12 +188,12 @@ function ColorDialog(props: {
 					)}</For>
 				</div>
 				<Show when={error()}>
-					<span class="editor-error" role="alert">{error() === "hex" ? "请输入有效的十六进制颜色" : props.error || "无法保存颜色"}</span>
+					<span class="editor-error" role="alert">{error() === "hex" ? t("invalidHexColor") : props.error || t("couldNotSaveColor")}</span>
 				</Show>
 			</div>
 			<div class="row scene-dialog-actions">
-				<button onClick={close}>取消</button>
-				<button id="editor-color-apply" class="primary-action" onClick={() => apply(close)}>应用</button>
+				<button onClick={close}>{t("cancel")}</button>
+				<button id="editor-color-apply" class="primary-action" onClick={() => apply(close)}>{t("apply")}</button>
 			</div>
 		</>}
 	</Popover>;
@@ -208,7 +209,7 @@ export function ColorField(props: {
 	const [original, setOriginal] = createSignal<RGBA>();
 	let trigger!: Element;
 	return <PropertyRow label={props.label}>
-		<button class="color-field-button" aria-label={"编辑" + props.label} aria-haspopup="dialog" aria-expanded={original() ? "true" : "false"}
+		<button class="color-field-button" aria-label={t("editColor", { label: props.label })} aria-haspopup="dialog" aria-expanded={original() ? "true" : "false"}
 			ref={(element: Element) => { trigger = element; }} onClick={() => setOriginal(props.read())}>
 			<Swatch color={props.read()} alpha={props.alpha} />
 			<span>{hex(props.read(), props.alpha)}</span>

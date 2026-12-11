@@ -1,22 +1,23 @@
+import { t } from "../i18n";
 import { For, onCleanup, onMount, Show } from "solid-js";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
 import { documentError, editor, markDirty, refreshTransform, sceneError, selection, setBrushPreview, viewportId } from "./editor-scene";
-import { applyTerrainBrush, terrainBrush, terrainBrushHint } from "./terrain";
+import { applyTerrainBrush, terrainBrush } from "./terrain";
 import type { TransformDrag, TransformTool } from "./transform-gizmo";
 import { setTransformTool, transformTool, viewportInteraction } from "./viewport-state";
 
 const transformTools: readonly { icon: string; label: string; mode?: TransformTool }[] = [
-	{ icon: "\uF256", label: "视图平移", mode: "view" },
-	{ icon: "\uF0B2", label: "移动", mode: "move" },
-	{ icon: "\uF01E", label: "旋转", mode: "rotate" },
-	{ icon: "\uF424", label: "缩放", mode: "scale" },
-	{ icon: "\uF065", label: "矩形变换" },
-	{ icon: "\uF047", label: "组合变换", mode: "transform" },
+	{ icon: "\uF256", get label() { return t("panView"); }, mode: "view" },
+	{ icon: "\uF0B2", get label() { return t("move"); }, mode: "move" },
+	{ icon: "\uF01E", get label() { return t("rotate"); }, mode: "rotate" },
+	{ icon: "\uF424", get label() { return t("scale"); }, mode: "scale" },
+	{ icon: "\uF065", get label() { return t("rectTransform"); } },
+	{ icon: "\uF047", get label() { return t("universalTransform"); }, mode: "transform" },
 ];
 
 function ViewportToolbar() {
 	return (
-		<div class="viewport-toolbar" role="toolbar" aria-label="视口工具栏">
+		<div class="viewport-toolbar" role="toolbar" aria-label={t("viewportTools")}>
 			<For each={transformTools}>{tool => {
 				const active = () => transformTool() === tool.mode;
 				return <button class={active() ? "viewport-tool on" : "viewport-tool"} disabled={!tool.mode} title={tool.label}
@@ -176,7 +177,7 @@ export function SceneViewport() {
 					event.preventDefault();
 				}} />
 			<ViewportToolbar />
-			<Show when={documentError() || sceneError() || (brushTerrain() ? terrainBrushHint : "")}>
+			<Show when={documentError() || sceneError() || (brushTerrain() ? t("terrainBrushHint") : "")}>
 				{status => <div class="viewport-status">
 					<span class={documentError() || sceneError() ? "editor-error" : ""}>{status()}</span>
 				</div>}

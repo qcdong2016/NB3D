@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 export const scriptSuffix = ".ts";
 
 const reservedClassNames = new Set((
@@ -11,7 +12,7 @@ export function scriptTemplate(fileName: string) {
 	const name = fileName.slice(0, -scriptSuffix.length);
 	if (!fileName.toLowerCase().endsWith(scriptSuffix) ||
 		!/^[$_\p{ID_Start}][$_\u200c\u200d\p{ID_Continue}]*$/u.test(name) || reservedClassNames.has(name)) {
-		throw new Error("脚本文件名必须是有效的 TypeScript 类名，例如 PlayerMovement.ts");
+		throw new Error(t("invalidScriptClassName"));
 	}
 	const decorator = name === "VibeComponent" ? "RegisterComponent" : "VibeComponent";
 	const imported = decorator === "VibeComponent" ? decorator : "VibeComponent as " + decorator;

@@ -1,26 +1,26 @@
+import { t, type MessageKey } from "../i18n";
 import { batch, createSignal, For, Show } from "solid-js";
 import { NumberInput, PropertyRow } from "../ui/property-fields";
 
 type Mode = "view" | "raise" | "lower" | "layer" | "grass" | "eraseGrass";
 const modes: { id: Mode; label: string }[] = [
-	{ id: "view", label: "浏览" }, { id: "raise", label: "抬高" }, { id: "lower", label: "降低" },
-	{ id: "layer", label: "涂层" }, { id: "grass", label: "种草" }, { id: "eraseGrass", label: "清草" },
+	{ id: "view", get label() { return t("navigate"); } }, { id: "raise", get label() { return t("raise"); } }, { id: "lower", get label() { return t("lower"); } },
+	{ id: "layer", get label() { return t("paintLayer"); } }, { id: "grass", get label() { return t("paintGrass"); } }, { id: "eraseGrass", get label() { return t("eraseGrass"); } },
 ];
 const [mode, setMode] = createSignal<Mode>("view");
 const [radius, setRadius] = createSignal(6);
 const [strength, setStrength] = createSignal(0.35);
 const [layer, setLayer] = createSignal(1);
 const [linkSource, setLinkSource] = createSignal<{ node: Node; terrain: Terrain }>();
-const [linkMessage, setLinkMessage] = createSignal("");
+const [linkMessage, setLinkMessage] = createSignal<MessageKey>();
 
 export const terrainBrush = { mode, radius };
-export const terrainBrushHint = "左键使用笔刷 · Ctrl + 拖动旋转视角 · 滚轮缩放";
 
 export function resetTerrainTools() {
 	batch(() => {
 		setMode("view");
 		setLinkSource(undefined);
-		setLinkMessage("");
+		setLinkMessage(undefined);
 	});
 }
 
@@ -83,45 +83,45 @@ export function TerrainInspector(props: {
 		<>
 			<Show when={configured()} fallback={<button id="editor-terrain-initialize" onClick={() => {
 				if (props.initialize()) refresh(value => value + 1);
-			}}>加载默认地形</button>}>
-				<PropertyRow label="尺寸">
-					<span>{props.terrain.cellsX()} × {props.terrain.cellsZ()} · {props.terrain.patchCount()} Patch</span>
+			}}>{t("loadDefaultTerrain")}</button>}>
+				<PropertyRow label={t("size")}>
+					<span>{props.terrain.cellsX()} × {props.terrain.cellsZ()} · {t("terrainPatchCount", { count: props.terrain.patchCount() })}</span>
 				</PropertyRow>
-				<button id="editor-terrain-focus" onClick={props.focus}>聚焦地形</button>
-				<Show when={editable()} fallback={<span class="editor-hint">笔刷需要平移对齐的地形。将节点旋转清零、缩放恢复为 1 后可编辑。</span>}>
+				<button id="editor-terrain-focus" onClick={props.focus}>{t("frameTerrain")}</button>
+				<Show when={editable()} fallback={<span class="editor-hint">{t("terrainBrushAlignmentHint")}</span>}>
 					<div class="editor-terrain-modes">
 						<For each={modes}>{item => <button id={"editor-terrain-" + item.id}
 							class={mode() === item.id ? "on" : ""} aria-pressed={mode() === item.id ? "true" : "false"}
 							onClick={() => setMode(item.id)}>{item.label}</button>}</For>
 					</div>
-					<PropertyRow label="半径"><NumberInput label="笔刷半径" read={radius} write={value => {
+					<PropertyRow label={t("radius")}><NumberInput label={t("brushRadius")} read={radius} write={value => {
 						if (!(value >= 0.5 && value <= 128)) return false;
 						setRadius(value);
 						return true;
 					}} /></PropertyRow>
-					<PropertyRow label="强度"><NumberInput label="笔刷强度" read={strength} write={value => {
+					<PropertyRow label={t("intensity")}><NumberInput label={t("brushStrength")} read={strength} write={value => {
 						if (!(value > 0 && value <= 1)) return false;
 						setStrength(value);
 						return true;
 					}} /></PropertyRow>
 					<Show when={mode() === "layer"}>
-						<PropertyRow label="图层"><For each={["草地", "泥土", "岩石", "沙地"]}>{(name, i) =>
+						<PropertyRow label={t("layer")}><For each={[t("grass"), t("dirt"), t("rock"), t("sand")]}>{(name, i) =>
 							<button class={layer() === i() ? "on" : ""} onClick={() => setLayer(i())}>{name}</button>
 						}</For></PropertyRow>
 					</Show>
 					<button onClick={() => {
 						setLinkSource({ node: props.node, terrain: props.terrain });
-						setLinkMessage("请选择要连接的相邻地形");
-					}}>设为连接源</button>
+						setLinkMessage("selectAnAdjacentTerrainToConnect");
+					}}>{t("setAsConnectionSource")}</button>
 					<Show when={other()}>{source => <div class="editor-terrain-modes">
 						<button onClick={() => {
 							const linked = source().terrain.connect(props.terrain);
 							if (linked) props.onEdit();
-							setLinkMessage(linked ? "地形已连接" : "连接失败。请对齐完整边缘并使用相同间距和图层。");
-						}}>连接到 {source().node.name() || "地形"}</button>
-						<button onClick={() => { source().terrain.disconnect(props.terrain); props.onEdit(); setLinkMessage("已解除连接"); }}>解除连接</button>
+							setLinkMessage(linked ? "terrainConnected" : "terrainConnectionFailed");
+						}}>{t("connectTo", { terrain: source().node.name() || t("terrain") })}</button>
+						<button onClick={() => { source().terrain.disconnect(props.terrain); props.onEdit(); setLinkMessage("terrainDisconnected"); }}>{t("disconnect")}</button>
 					</div>}</Show>
-					<Show when={linkMessage()}><span class="editor-hint">{linkMessage()}</span></Show>
+					<Show when={linkMessage()}>{message => <span class="editor-hint">{t(message())}</span>}</Show>
 				</Show>
 			</Show>
 		</>

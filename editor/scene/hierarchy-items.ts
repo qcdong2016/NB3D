@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createSignal } from "solid-js";
 import type { TreeItem } from "../ui/tree-view";
 
@@ -19,7 +20,7 @@ export function sceneItem(node: Node, parent?: Node, index = 0): SceneTreeItem {
 		index,
 		get label() {
 			nameRevision();
-			return node.name() || (parent ? `节点 ${index + 1}` : "场景");
+			return node.name() || (parent ? t("numberedNode", { p1: index + 1 }) : t("scene"));
 		},
 		children: node.childCount() ? () => {
 			const children: TreeItem<Node>[] = [];

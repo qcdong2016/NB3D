@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { isRecord, readJson, writeJson } from "./files";
 
 declare const Bun: { SHA256: { hash(input: string, encoding: "hex"): string } };
@@ -22,10 +23,10 @@ export function ensureMeta(source: string, importer: string, taken: ReadonlyMap<
 	const kind = Filesystem.pathKind(sidecar);
 	let previous: Record<string, unknown> = {};
 	if (kind !== "missing") {
-		if (kind !== "file") throw new Error(".meta 不是普通文件");
+		if (kind !== "file") throw new Error(t("metaIsNotARegularFile"));
 		const value = readJson(sidecar);
 		if (!isRecord(value) || value.version !== 1 || !isGuid(value.guid))
-			throw new Error(".meta 的版本或 GUID 无效");
+			throw new Error(t("invalidMetaVersionOrGuid"));
 		previous = value;
 	}
 
@@ -35,7 +36,7 @@ export function ensureMeta(source: string, importer: string, taken: ReadonlyMap<
 	}
 	if (previous.guid !== id || previous.importer !== importer) {
 		if (!writeJson(sidecar, { ...previous, version: 1, guid: id, importer }))
-			throw new Error("无法写入 .meta");
+			throw new Error(t("couldNotWriteMeta"));
 	}
 	return id;
 }

@@ -21,6 +21,8 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets" "${CMAKE_CURRENT_SOURCE_D
   DESTINATION . COMPONENT Editor)
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/solid-js/LICENSE"
   DESTINATION licenses/solid-js COMPONENT Editor)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/@solid-primitives/i18n/LICENSE"
+  DESTINATION licenses/solid-primitives-i18n COMPONENT Editor)
 if(WIN32)
   install(FILES ${VIBE_DXC_LIBRARIES} DESTINATION . COMPONENT Editor)
 endif()

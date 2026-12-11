@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { onCleanup, onMount, Show } from "solid-js";
 import { AssetBrowser } from "../assets/browser";
 import { AssetDetails } from "../assets/details";
@@ -25,12 +26,12 @@ export function EditorView(props: { leave: () => void; refreshAssets: () => void
 	return (
 		<div class="editor-workspace">
 			<div id="dock-area" class="stage editor-stage">
-				<FloatingWindow id="editor-hierarchy" title="节点树" dockOnly>
+				<FloatingWindow id="editor-hierarchy" title={t("hierarchy")} dockOnly>
 					<Show when={document()} keyed>
 						{current => <SceneTree node={current.root} />}
 					</Show>
 				</FloatingWindow>
-				<FloatingWindow id="editor-inspector" title="检查器" dockOnly>
+				<FloatingWindow id="editor-inspector" title={t("inspector")} dockOnly>
 					<Show when={selection()} keyed fallback={
 						<Show when={inspectedAsset()?.path} keyed>
 							<AssetInspector entry={inspectedAsset()!} onSaved={() => editor.refreshReferences()} />
@@ -46,10 +47,10 @@ export function EditorView(props: { leave: () => void; refreshAssets: () => void
 						}}
 					</Show>
 				</FloatingWindow>
-				<FloatingWindow id="editor-asset-details" title="资源详情" dockOnly>
+				<FloatingWindow id="editor-asset-details" title={t("assetDetails")} dockOnly>
 					<AssetDetails />
 				</FloatingWindow>
-				<FloatingWindow id="editor-files" title="文件浏览器" dockOnly>
+				<FloatingWindow id="editor-files" title={t("assetBrowser")} dockOnly>
 					<AssetBrowser openDocument={path => editor.openDocument(path)} inspectAsset={() => select(undefined)}
 						onAssetChange={(operation, source, target) => {
 							const current = document();
@@ -66,7 +67,7 @@ export function EditorView(props: { leave: () => void; refreshAssets: () => void
 						createFolder={openFolderDialog} importResource={openImportDialog} refresh={props.refreshAssets}
 						createAsset={openCreateAssetDialog} />
 				</FloatingWindow>
-				<FloatingWindow id="editor-scene" title="视口" dockOnly>
+				<FloatingWindow id="editor-scene" title={t("viewport")} dockOnly>
 					<Show when={document()} keyed>
 						<SceneViewport />
 					</Show>

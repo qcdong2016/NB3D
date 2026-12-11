@@ -15,46 +15,50 @@ interface EditorMenuActions {
 	refreshAssets: () => void;
 	returnToProjects: () => void;
 	openConsole: () => void;
+	openSettings: () => void;
 }
 
 export function createEditorMenus(actions: EditorMenuActions) {
 	const { VibeMenu, menuGroups } = createMenuRegistry();
 
 	class FileMenus {
-		@VibeMenu("File/新建场景", { icon: "\uF0FE", disabled: () => !actions.hasProject() })
+		@VibeMenu("file", "newScene", { icon: "\uF0FE", disabled: () => !actions.hasProject() })
 		static newScene() { actions.newScene(); }
 
-		@VibeMenu("File/新建 Prefab", { icon: "\uF0FE", disabled: () => !actions.hasProject() })
+		@VibeMenu("file", "newPrefab", { icon: "\uF0FE", disabled: () => !actions.hasProject() })
 		static newPrefab() { actions.newPrefab(); }
 
-		@VibeMenu("File/打开 Prefab…", { icon: "\uF1B3", disabled: () => !actions.hasPrefabs() })
+		@VibeMenu("file", "openPrefabDialog", { icon: "\uF1B3", disabled: () => !actions.hasPrefabs() })
 		static openPrefab() { actions.openPrefabDialog(); }
 
-		@VibeMenu("File/打开场景…", { icon: "\uF07C", disabled: () => !actions.hasProject() })
+		@VibeMenu("file", "openSceneDialog", { icon: "\uF07C", disabled: () => !actions.hasProject() })
 		static openScene() { actions.openSceneDialog(); }
 
-		@VibeMenu("File/保存", { icon: "\uF0C7", disabled: () => !actions.hasProject() })
+		@VibeMenu("file", "save", { icon: "\uF0C7", disabled: () => !actions.hasProject() })
 		static save() { actions.saveDocument(); }
 
-		@VibeMenu("File/实例化 Prefab…", { icon: "\uF0C5", disabled: () => !actions.canInstantiatePrefab() })
+		@VibeMenu("file", "instantiatePrefabDialog", { icon: "\uF0C5", disabled: () => !actions.canInstantiatePrefab() })
 		static instantiatePrefab() { actions.instantiatePrefab(); }
 
-		@VibeMenu("File/导入资源…", { icon: "\uF03E", disabled: () => !actions.hasProject() })
+		@VibeMenu("file", "importAssetsDialog", { icon: "\uF03E", disabled: () => !actions.hasProject() })
 		static importResource() { actions.openImportDialog(); }
 
-		@VibeMenu("File/新建资源文件夹…", { icon: "\uF07B", disabled: () => !actions.hasProject() })
+		@VibeMenu("file", "newAssetFolderDialog", { icon: "\uF07B", disabled: () => !actions.hasProject() })
 		static newFolder() { actions.openFolderDialog(); }
 
-		@VibeMenu("File/刷新资源库", { icon: "\uF021", disabled: () => !actions.hasProject() })
+		@VibeMenu("file", "refreshAssetDatabase", { icon: "\uF021", disabled: () => !actions.hasProject() })
 		static refresh() { actions.refreshAssets(); }
 
-		@VibeMenu("File/项目列表", { icon: "\uF060" })
+		@VibeMenu("file", "projectList", { icon: "\uF060" })
 		static projects() { actions.returnToProjects(); }
 	}
 
 	class WindowMenus {
-		@VibeMenu("Window/控制台", { icon: "\uF120" })
+		@VibeMenu("window", "console", { icon: "\uF120" })
 		static console() { actions.openConsole(); }
+
+		@VibeMenu("window", "editorSettings", { icon: "\uF013" })
+		static settings() { actions.openSettings(); }
 	}
 
 	return menuGroups();

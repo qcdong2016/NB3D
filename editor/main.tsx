@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js";
 import { clearInterval, clearTimeout, setInterval, setTimeout } from "node:timers";
 import { render } from "./runtime/renderer";
@@ -5,6 +6,7 @@ import { canInstantiatePrefab, editor, hasPrefabs } from "./scene/editor-scene";
 import { instantiatePrefabDialog, openFolderDialog, openImportDialog, openPrefabDialog, openSceneDialog } from "./workspace/dialogs";
 import { EditorView } from "./workspace/view";
 import { TitleBar } from "./workspace/title-bar";
+import { EditorSettings } from "./workspace/settings";
 import { ConsoleWindow } from "./workspace/console";
 import { consoleOpen, drainEngineLog, setConsoleOpen } from "./workspace/console-log";
 import { Dashboard } from "./project/dashboard";
@@ -78,6 +80,9 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 			runRefresh();
 		}
 	}
+	const [editing, setEditing] = createSignal(Boolean(projectPath));
+	const [settingsOpen, setSettingsOpen] = createSignal(false);
+	const openSettings = () => setSettingsOpen(true);
 	const menus = createMenus({
 		newPrefab: () => editor.newDocument("prefab"),
 		newScene: () => editor.newDocument("scene"),
@@ -85,9 +90,8 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 		canInstantiatePrefab, instantiatePrefab: instantiatePrefabDialog,
 		hasPrefabs, hasProject, openFolderDialog, openImportDialog, openPrefabDialog,
 		openSceneDialog, refreshAssets: requestRefresh, returnToProjects: () => editor.returnToProjects(),
-		openConsole: () => setConsoleOpen(true),
+		openConsole: () => setConsoleOpen(true), openSettings,
 	});
-	const [editing, setEditing] = createSignal(Boolean(projectPath));
 	const dispose = render(() => {
 		drainEngineLog();
 		const flushLogs = setInterval(drainEngineLog, 100);
@@ -103,7 +107,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 		const projectRoot = createMemo(() => project()?.root);
 		createEffect(on(projectRoot, root => {
 			if (!root) return;
-			watcher = watchAssets(root, requestRefresh, error => setAssetError("无法监控资源目录 · " + errorMessage(error)),
+			watcher = watchAssets(root, requestRefresh, error => setAssetError(t("watchAssetsFailed") + " " + errorMessage(error)),
 				projects.metadataChanged);
 			onCleanup(() => {
 				watcher?.close();
@@ -115,14 +119,16 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 		return <div class="screen">
 			<TitleBar menus={editing() ? menus : undefined} projectName={editing() ? project()?.name : undefined} />
 			<div class="editor-window-content">
-				<Show when={editing()} fallback={<Dashboard enter={() => setEditing(true)} />}>
+				<Show when={editing()} fallback={<Dashboard enter={() => setEditing(true)} openSettings={openSettings} />}>
 					<EditorView leave={() => setEditing(false)} refreshAssets={requestRefresh} />
 				</Show>
 				<WindowLayer />
 				<Show when={editing() && consoleOpen()}><ConsoleWindow /></Show>
 				<OverlayHost />
+				<EditorSettings open={settingsOpen()} close={() => setSettingsOpen(false)}
+					restoreFocus={() => document.getElementById(editing() ? "editor-menu-window" : "dashboard-settings")?.focus()} />
 				<Show when={inputBlocked()}>
-					<div class="asset-refresh-overlay" role="status"><span>正在刷新资源库…</span></div>
+					<div class="asset-refresh-overlay" role="status"><span>{t("refreshingAssetDatabase")}</span></div>
 				</Show>
 			</div>
 		</div>;

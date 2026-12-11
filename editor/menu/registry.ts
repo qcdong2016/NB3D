@@ -1,6 +1,7 @@
+import { t, type MessageKey } from "../i18n";
 export interface MenuItem {
 	id: string;
-	label: string;
+	label: MessageKey;
 	icon?: string;
 	run: () => void;
 	disabled?: () => boolean;
@@ -8,7 +9,7 @@ export interface MenuItem {
 
 export interface MenuGroup {
 	id: string;
-	label: string;
+	label: MessageKey;
 	items: readonly MenuItem[];
 }
 
@@ -21,18 +22,15 @@ export function createMenuRegistry() {
 	const groups = new Map<string, MenuGroup & { items: MenuItem[] }>();
 	let itemCount = 0;
 
-	function VibeMenu(path: string, options?: MenuOptions) {
-		const [groupLabel, label, ...rest] = path.split("/");
-		if (!groupLabel || !label || rest.length)
-			throw new Error("@VibeMenu 路径应为 Group/Item");
+	function VibeMenu(groupName: "file" | "window", label: MessageKey, options?: MenuOptions) {
 
 		return function<This>(method: (this: This) => void, context: ClassMethodDecoratorContext<This>) {
-			if (!context.static) throw new Error("@VibeMenu 只能注册静态方法");
+			if (!context.static) throw new Error(t("staticMenuMethodsOnly"));
 			context.addInitializer(function () {
-				let group = groups.get(groupLabel);
+				let group = groups.get(groupName);
 				if (!group) {
-					group = { id: "editor-menu-" + groupLabel.toLowerCase().replace(/\s+/g, "-"), label: groupLabel, items: [] };
-					groups.set(groupLabel, group);
+					group = { id: "editor-menu-" + groupName, label: groupName === "file" ? "fileMenu" : "windowMenu", items: [] };
+					groups.set(groupName, group);
 				}
 				group.items.push({
 					id: group.id + "-" + itemCount++,

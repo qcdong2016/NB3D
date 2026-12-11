@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { MenuOverlay } from "../menu";
 import { assetError, project, refreshAssets, selectAsset, selectedAsset, setAssetError } from "../project/state";
@@ -65,44 +66,44 @@ export function AssetBrowser(props: {
 		if (active && managedAsset) {
 			const folder = entry.directory ? entry.path : parentPath(entry.path);
 			if (!entry.directory && isDocumentPath(entry.path))
-				actions.push({ id: "open", label: "打开", run: () => open(entry) });
+				actions.push({ id: "open", label: t("open"), run: () => open(entry) });
 			creation.push(
-				{ id: "create-prefab", label: "新建 Prefab…", run: () => props.createAsset("prefab", folder) },
-				{ id: "create-material", label: "新建材质…", run: () => props.createAsset("material", folder) },
-				{ id: "create-script", label: "新建脚本…", run: () => props.createAsset("script", folder) },
-				{ id: "create-folder", label: "新建文件夹…", run: () => props.createFolder(folder) },
+				{ id: "create-prefab", label: t("newPrefabDialog"), run: () => props.createAsset("prefab", folder) },
+				{ id: "create-material", label: t("newMaterialDialog"), run: () => props.createAsset("material", folder) },
+				{ id: "create-script", label: t("newScriptDialog"), run: () => props.createAsset("script", folder) },
+				{ id: "create-folder", label: t("newFolderDialog"), run: () => props.createFolder(folder) },
 			);
 			actions.push(
-				{ id: "new", label: "新建", group: "create", run: () => setCreating(true) },
-				{ id: "import", label: "导入资源…", group: "create", run: () => props.importResource(folder) },
+				{ id: "new", label: t("new"), group: "create", run: () => setCreating(true) },
+				{ id: "import", label: t("importAssetsDialog"), group: "create", run: () => props.importResource(folder) },
 			);
 			if (entry.path !== assetRoot) actions.push(
-				{ id: "cut", label: "剪切", group: "edit", run: () => setClipboard({ root: active.root, path: entry.path, operation: "move" }) },
-				{ id: "copy", label: "复制", group: "edit", run: () => setClipboard({ root: active.root, path: entry.path, operation: "copy" }) },
+				{ id: "cut", label: t("cut"), group: "edit", run: () => setClipboard({ root: active.root, path: entry.path, operation: "move" }) },
+				{ id: "copy", label: t("copy"), group: "edit", run: () => setClipboard({ root: active.root, path: entry.path, operation: "copy" }) },
 			);
 			const copied = clipboard();
 			const canPaste = copied?.root === active.root && (copied.operation === "move"
 				? canMove(copied.path, folder)
 				: folder !== copied.path && !folder.startsWith(copied.path + "/"));
-			actions.push({ id: "paste", label: "粘贴", group: "edit", disabled: !canPaste, run: () => {
+			actions.push({ id: "paste", label: t("paste"), group: "edit", disabled: !canPaste, run: () => {
 				if (copied) change(copied.operation, copied.path, folder);
 			} });
 			if (entry.path !== assetRoot)
-				actions.push({ id: "delete", label: "删除…", group: "edit", run: () => setDeletion(entry.path) });
+				actions.push({ id: "delete", label: t("deleteDialog"), group: "edit", run: () => setDeletion(entry.path) });
 		}
 		if (path) {
 			actions.push(
-				{ id: "reveal", label: "在系统文件管理器中显示", group: "system", run: () => {
+				{ id: "reveal", label: t("showInFileManager"), group: "system", run: () => {
 					void revealFile(path, entry.directory).catch(error => {
 						if (project()?.root === active?.root) setAssetError(errorMessage(error));
 					});
 				} },
-				{ id: "copy-path", label: "复制绝对路径", group: "system", run: () => {
-					if (!app.setClipboardText(systemFilePath(path))) setAssetError("无法复制路径");
+				{ id: "copy-path", label: t("copyAbsolutePath"), group: "system", run: () => {
+					if (!app.setClipboardText(systemFilePath(path))) setAssetError(t("couldNotCopyPath"));
 				} },
 			);
 		}
-		if (active) actions.push({ id: "refresh", label: "刷新资源库", group: "refresh", run: props.refresh });
+		if (active) actions.push({ id: "refresh", label: t("refreshAssetDatabase"), group: "refresh", run: props.refresh });
 		if (actions.length) setContext({ actions, creation, x: event.clientX, y: event.clientY });
 	}
 
@@ -125,7 +126,7 @@ export function AssetBrowser(props: {
 				const top = Math.max(0, Math.min(menu.y, bounds.height - height));
 				const newIndex = menu.actions.findIndex(action => action.id === "new");
 				return <MenuOverlay dismiss={closeContext} initialFocus={"editor-asset-" + menu.actions[0].id}>
-					<div class="menu-popup editor-resource-menu" role="menu" aria-label="资源操作"
+					<div class="menu-popup editor-resource-menu" role="menu" aria-label={t("assetActions")}
 						style={{ left: Math.max(0, Math.min(menu.x, bounds.width - 208)) + "px",
 							top: Math.max(0, Math.min(menu.y, bounds.height - height)) + "px",
 							"max-height": height + "px" }}>
@@ -143,7 +144,7 @@ export function AssetBrowser(props: {
 							</>)}</For>
 					</div>
 						<Show when={creating()}>
-							<div class="menu-popup editor-resource-menu" role="menu" aria-label="新建" style={{
+							<div class="menu-popup editor-resource-menu" role="menu" aria-label={t("new")} style={{
 								left: (left + 416 <= bounds.width ? left + 208 : Math.max(0, left - 208)) + "px",
 								top: Math.min(top + newIndex * 28, Math.max(0, bounds.height - (menu.creation.length * 28 + 10))) + "px",
 							}}>
@@ -157,15 +158,15 @@ export function AssetBrowser(props: {
 			}}</Show>
 				<Show when={deletion()} keyed>{path => (
 					<MenuOverlay modal dismiss={() => setDeletion(undefined)} initialFocus="editor-asset-cancel-delete">
-						<div class="scene-dialog-frame"><div class="scene-dialog" role="dialog" aria-label="删除资源">
-								<div class="scene-dialog-title">永久删除资源？</div>
+						<div class="scene-dialog-frame"><div class="scene-dialog" role="dialog" aria-label={t("deleteAssets")}>
+								<div class="scene-dialog-title">{t("permanentlyDeleteTheAsset")}</div>
 							<span>{path}</span>
 							<div class="row scene-dialog-actions">
-								<button id="editor-asset-cancel-delete" onClick={() => setDeletion(undefined)}>取消</button>
+								<button id="editor-asset-cancel-delete" onClick={() => setDeletion(undefined)}>{t("cancel")}</button>
 								<button id="editor-asset-confirm-delete" onClick={() => {
 									setDeletion(undefined);
 									change("delete", path);
-								}}>删除</button>
+								}}>{t("delete")}</button>
 							</div>
 						</div></div>
 					</MenuOverlay>

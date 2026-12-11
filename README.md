@@ -26,6 +26,8 @@ bun run editor
 
 运行 `bun run typecheck` 会生成编辑器的 Node-API 绑定声明并按 `tsconfig.json` 检查类型。该命令可在 CMake 配置前运行，也可用于补齐 IDE 中的引擎 API 类型。
 
+点击项目列表中的齿轮，或在工作区选择 **窗口 → 编辑器设置**，即可在抽屉内切换简体中文和 English。界面即时切换，语言偏好记录在用户目录的 `.vibe/language` 中。编辑器文案集中在 `editor/i18n/messages.json`，每条包含 `key`、`zh-CN` 和 `en`。
+
 ## 打包分发
 
 发布时使用 Bun 1.4.3 或更新版本。运行 `bun install --frozen-lockfile` 后，从项目根目录执行对应命令。

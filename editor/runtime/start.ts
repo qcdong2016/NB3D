@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { installUi } from "../../engine/ui/vibe-dom.js";
 import { compileBuiltins } from "./builtin-shaders";
 import { loadSlang } from "../assets/slang-compiler";
@@ -22,7 +23,7 @@ function options(args: string[]) {
 		} else if (option === "--project" && value) {
 			project = value;
 		} else {
-			throw new Error("Usage: [--frames count] [--project directory]");
+			throw new Error(t("editorUsage"));
 		}
 	}
 	return { frames, project };
@@ -40,13 +41,13 @@ export async function startEditor(
 	const previousDirectory = engine.Filesystem.currentDirectory();
 	const assets = engine.Filesystem.absolutePath(assetsPath);
 	const projectPath = project ? engine.Filesystem.absolutePath(project) : "";
-	if (project && !projectPath) throw new Error("无法解析项目路径 " + project);
+	if (project && !projectPath) throw new Error(t("resolveProjectPathFailed") + " " + project);
 	const slang = loadSlang(engine);
 	const shaderRoot = engine.Filesystem.absolutePath(shaderPath);
 	if (process.platform === "win32")
 		engine.EditorSlang.setDxcDirectory(engine.Filesystem.absolutePath(enginePath).replace(/[/\\][^/\\]+$/, ""));
 	const shaders = compileBuiltins(engine, slang, shaderRoot, process.platform);
-	if (!engine.Shader.setCompiledShaders(shaders)) throw new Error("无法提交编译后的内置 shader");
+	if (!engine.Shader.setCompiledShaders(shaders)) throw new Error(t("registerBuiltinShadersFailed"));
 	const nativeUi = engine.start("Vibe Editor", 1280, 720, frames, true);
 	try {
 		// Preserve the editor's binding names while leaving Bun's own Buffer available.
@@ -54,7 +55,7 @@ export async function startEditor(
 		Object.assign(globalThis, bindings, { vibe: engine });
 		installUi(nativeUi);
 		if (!engine.Filesystem.setCurrentDirectory(assets))
-			throw new Error("无法打开编辑器资源目录 " + assets);
+			throw new Error(t("openEditorAssetsFailed") + " " + assets);
 		const { mountEditor, prepareScene, dismissActiveOverlay, canCloseEditor, exitRequested } = await loadEditor();
 		const { dispose, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, slang);
 		try {

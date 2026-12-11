@@ -1,9 +1,10 @@
+import { t } from "../i18n";
 import { assetReference, type AssetReference } from "../assets/reference";
 import { projects } from "../project/store";
 import { createSignal, For, onCleanup, Show, type JSX } from "solid-js";
 import { basename } from "../assets/files";
 import { assets } from "../project/state";
-import { labels } from "./reflected-fields";
+import { reflectedLabel } from "./reflected-fields";
 import { currentMesh, meshDrawable, type SceneReferences } from "../scene/scene-references";
 import { AssetDropField } from "../ui/asset-drop-field";
 import { NumberInput, PropertyRow } from "../ui/property-fields";
@@ -45,13 +46,13 @@ export function inspectorSections(type: string): readonly InspectorSection[] {
 export function referenceLabel(reference: AssetReference) {
 	assets();
 	const entry = projects.assetEntry(reference);
-	return entry ? basename(entry.path) : "缺失 · " + reference;
+	return entry ? basename(entry.path) : t("missing") + " " + reference;
 }
 
 function MeshProperty(props: { reference: () => AssetReference | null | undefined; skinned: boolean; set: (reference: AssetReference | null) => void }) {
 	const value = () => props.reference();
-	return <PropertyRow label={labels["MeshRenderer.mesh"]}>
-		<AssetDropField typeLabel="Mesh" value={value() ? referenceLabel(value()!) : undefined}
+	return <PropertyRow label={reflectedLabel("MeshRenderer.mesh")}>
+		<AssetDropField typeLabel={reflectedLabel("Mesh")} value={value() ? referenceLabel(value()!) : undefined}
 			title={value() ?? undefined} accepts={entry => !props.skinned && entry.imported?.kind === "mesh"}
 			onDrop={entry => { props.set(assetReference(entry)); }}
 			onClear={() => props.set(null)} />
@@ -75,15 +76,15 @@ function AudioSection(props: InspectorSectionProps) {
 		props.onResourceEdit();
 	};
 	return <>
-		<PropertyRow label={labels["AudioSource.clip"]}>
-			<AssetDropField typeLabel="AudioClip"
+		<PropertyRow label={reflectedLabel("AudioSource.clip")}>
+			<AssetDropField typeLabel={reflectedLabel("AudioClip")}
 				value={reference() ? referenceLabel(reference()!) : undefined}
 				title={reference() ?? undefined} accepts={entry => entry.imported?.kind === "audio"}
 				onDrop={entry => { setReference(assetReference(entry)); }}
 				onClear={() => setReference(null)} />
 		</PropertyRow>
-		<PropertyRow label={labels["AudioMixer.masterVolume"]}>
-			<NumberInput label={labels["AudioMixer.masterVolume"]} read={() => AudioMixer.masterVolume()} write={value => {
+		<PropertyRow label={reflectedLabel("AudioMixer.masterVolume")}>
+			<NumberInput label={reflectedLabel("AudioMixer.masterVolume")} read={() => AudioMixer.masterVolume()} write={value => {
 				if (value < 0 || value > 1) return false;
 				AudioMixer.setMasterVolume(value);
 				return true;
@@ -93,9 +94,9 @@ function AudioSection(props: InspectorSectionProps) {
 			<button disabled={!reference()} onClick={() => {
 				const played = source.play();
 				setPreviewing(played);
-				setError(played ? "" : "无法播放音频，请检查音频资源和输出设备");
-			}}>试听</button>
-			<button disabled={!previewing()} onClick={stop}>停止</button>
+				setError(played ? "" : t("couldNotPlayAudioCheckTheAudioAssetAndOutputDevice"));
+			}}>{t("preview")}</button>
+			<button disabled={!previewing()} onClick={stop}>{t("stop")}</button>
 		</div>
 		<Show when={error()}><span class="editor-error" role="alert">{error()}</span></Show>
 	</>;
@@ -122,8 +123,8 @@ function MeshSection(props: InspectorSectionProps) {
 				props.resources.setMaterial(props.node, props.index, slot, guid);
 				props.onResourceEdit();
 			};
-			return <PropertyRow label={labels["MeshRenderer.materials"] + " " + (slot + 1)}>
-				<AssetDropField typeLabel="Material" value={reference() ? referenceLabel(reference()!) : undefined}
+			return <PropertyRow label={reflectedLabel("MeshRenderer.materials") + " " + (slot + 1)}>
+				<AssetDropField typeLabel={reflectedLabel("Material")} value={reference() ? referenceLabel(reference()!) : undefined}
 					title={reference() ?? undefined} accepts={entry => Boolean(entry.material)}
 					onDrop={entry => { set(assetReference(entry)); }} onClear={() => set(null)} />
 			</PropertyRow>;

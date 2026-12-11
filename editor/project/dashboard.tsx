@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createSignal, For, Show } from "solid-js";
 import { errorMessage } from "../assets/database";
 import { revealFile } from "../assets/reveal-file";
@@ -5,7 +6,7 @@ import { ProjectDialog } from "./dialog";
 import { updateProject } from "./state";
 import { projects } from "./store";
 
-export function Dashboard(props: { enter: () => void }) {
+export function Dashboard(props: { enter: () => void; openSettings: () => void }) {
 	const [entries, setEntries] = createSignal(projects.list());
 	const [pendingPath, setPendingPath] = createSignal("");
 	const [naming, setNaming] = createSignal(false);
@@ -52,21 +53,24 @@ export function Dashboard(props: { enter: () => void }) {
 				<div class="dashboard-header">
 					<div class="dashboard-heading">
 						<span class="dashboard-kicker">VIBE</span>
-						<span class="dashboard-title">项目</span>
-						<span class="dashboard-subtitle">继续已有项目，或在所选文件夹下新建</span>
+						<span class="dashboard-title">{t("projects")}</span>
+						<span class="dashboard-subtitle">{t("projectsSubtitle")}</span>
 					</div>
 					<div class="dashboard-actions">
 						<button id="dashboard-import" onClick={() => {
 							const root = Filesystem.chooseDirectory();
 							if (root) open(root);
-						}}>导入项目</button>
+						}}>{t("importProject")}</button>
 						<button id="dashboard-new" class="primary-action" onClick={() => {
 							const root = Filesystem.chooseDirectory();
 							if (!root) return;
 							setPendingPath(root);
 							setError("");
 							setNaming(true);
-						}}>新建</button>
+						}}>{t("new")}</button>
+						<button id="dashboard-settings" class="dashboard-settings"
+							aria-label={t("editorSettings")} title={t("editorSettings")} aria-haspopup="dialog"
+							onClick={props.openSettings}>{"\uF013"}</button>
 					</div>
 				</div>
 				<Show when={error()}><span class="editor-error" role="alert">{error()}</span></Show>
@@ -74,7 +78,7 @@ export function Dashboard(props: { enter: () => void }) {
 					<Show when={entries().length} fallback={
 						<div class="dashboard-empty">
 							<span class="dashboard-mark">{"\uF07B"}</span>
-							<span>还没有项目</span>
+							<span>{t("noProjectsYet")}</span>
 						</div>
 					}>
 						<For each={entries()}>{(entry, index) => (
@@ -88,11 +92,11 @@ export function Dashboard(props: { enter: () => void }) {
 								</div>
 							<div class="dashboard-row-actions">
 								<button id={"dashboard-row-" + index() + "-directory"}
-									onClick={event => { event.stopPropagation(); openDirectory(entry.root); }}>打开目录</button>
-								<button id={"dashboard-row-" + index() + "-remove"} title="从项目列表移除"
-									onClick={event => { event.stopPropagation(); remove(entry.root); }}>移除</button>
+									onClick={event => { event.stopPropagation(); openDirectory(entry.root); }}>{t("showFolder")}</button>
+								<button id={"dashboard-row-" + index() + "-remove"} title={t("removeFromRecentProjects")}
+									onClick={event => { event.stopPropagation(); remove(entry.root); }}>{t("remove")}</button>
 								<button id={"dashboard-row-" + index() + "-open"} class="dashboard-open-action"
-									onClick={event => { event.stopPropagation(); open(entry.root); }}>打开</button>
+									onClick={event => { event.stopPropagation(); open(entry.root); }}>{t("open")}</button>
 							</div>
 							</div>
 						)}</For>

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 export const editorShaderTargets = ["spirv", "metal"] as const;
 export type SlangTarget = typeof editorShaderTargets[number] | "dxil";
 
@@ -48,7 +49,7 @@ export function loadSlang(addon: EditorSupport) {
 				request.writeString(value);
 			}
 			const output = addon.EditorSlang.compile(request);
-			if (!output) throw new Error("Slang did not return shader data");
+			if (!output) throw new Error(t("missingShaderData"));
 			return Array.from({ length: output.readVarint() }, () => ({
 				name: output.readString(),
 				outputs: Array.from({ length: output.readVarint() }, () => ({

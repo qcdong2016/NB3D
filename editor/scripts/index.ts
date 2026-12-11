@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
@@ -35,13 +36,18 @@ function collectComponents(directory: string, entries: readonly string[]): Regis
 			const registrations = new Map();
 			let activeModule;
 			const sdk = scriptDecorators((type, component) => {
-				if (registrations.has(type)) throw new Error("同一个类不能重复登记组件 " + component.className);
+				if (registrations.has(type)) throw new Error(${JSON.stringify(t("componentRegisteredTwice") + " ")} + component.className);
 				registrations.set(type, { ...component, module: activeModule });
-			});
+			}, ${JSON.stringify({
+				componentLabelRequired: t("componentLabelRequired"),
+				invalidPropertyDefault: t("invalidPropertyDefault"),
+				propertyMustBePublic: t("propertyMustBePublic"),
+				propertyLabelRequired: t("propertyLabelRequired"),
+			})});
 			function load(name) {
 				if (loaded.has(name)) return loaded.get(name).exports;
 				const execute = definitions.get(name);
-				if (!execute) throw new Error("脚本注册无法加载模块 " + name);
+				if (!execute) throw new Error(${JSON.stringify(t("registrationModuleMissing") + " ")} + name);
 				const module = { exports: {} };
 				loaded.set(name, module);
 				const previous = activeModule;
@@ -50,7 +56,7 @@ function collectComponents(directory: string, entries: readonly string[]): Regis
 					execute(module, module.exports, specifier => {
 						if (specifier === "vibe:script") return sdk;
 						if (!specifier.startsWith("./") && !specifier.startsWith("../"))
-							throw new Error("脚本注册无法加载外部模块 " + specifier);
+							throw new Error(${JSON.stringify(t("registrationExternalModule") + " ")} + specifier);
 						const path = name.split("/");
 						path.pop();
 						for (const part of specifier.split("/")) {
@@ -68,7 +74,7 @@ function collectComponents(directory: string, entries: readonly string[]): Regis
 			return stringify([...registrations].map(([type, component]) => {
 				const exports = loaded.get(component.module)?.exports ?? {};
 				const exportName = Object.keys(exports).find(name => exports[name] === type);
-				if (exportName === undefined) throw new Error("组件类必须由定义它的脚本导出 " + component.className);
+				if (exportName === undefined) throw new Error(${JSON.stringify(t("registrationExportRequired") + " ")} + component.className);
 				return { ...component, exportName };
 			}));
 		})()
@@ -88,31 +94,31 @@ export function buildScriptIndex(root: string, scripts: readonly { path: string;
 	const cache = parentPath(index);
 	const kind = Filesystem.pathKind(cache);
 	if (kind !== "directory" && (kind !== "missing" || !Filesystem.createDirectory(cache, true)))
-		throw new Error("脚本构建目录不可用");
+		throw new Error(t("scriptBuildDirectoryUnavailable"));
 	const directory = mkdtempSync(cache + "/build-").replaceAll("\\", "/");
 	try {
 		buildProjectScripts(root, directory);
 		const manifest = readJson(directory + "/.vite/manifest.json");
-		if (!isRecord(manifest)) throw new Error("缺少 Vite 构建清单");
+		if (!isRecord(manifest)) throw new Error(t("viteBuildManifestMissing"));
 		const entries = new Map<string, string>();
 		for (const { path, guid } of scripts) {
 			const entry = manifest[path];
 			if (!guid || !isRecord(entry) || entry.isEntry !== true || typeof entry.file !== "string" || entries.has(entry.file))
-				throw new Error("无法关联脚本构建入口 " + path);
+				throw new Error(t("couldNotAssociateTheScriptBuildEntry") + " " + path);
 			entries.set(entry.file, guid);
 		}
 		const components = Object.create(null);
 		for (const { module, id, ...data } of collectComponents(directory, [...entries.keys()])) {
 			const guid = entries.get(module);
-			if (!guid) throw new Error("组件类必须由定义它的 Assets 脚本导出 " + data.className);
+			if (!guid) throw new Error(t("scriptExportRequired") + " " + data.className);
 			const uuid = componentUuid(guid, id);
-			if (Object.hasOwn(components, uuid)) throw new Error("同一个脚本的组件 ID 必须唯一 " + id);
+			if (Object.hasOwn(components, uuid)) throw new Error(t("duplicateScriptComponentId") + " " + id);
 			components[uuid] = {
 				script: "uid://" + guid, entry: "./" + directory.slice(cache.length + 1) + "/" + module, componentId: id, ...data,
 			};
 		}
 		if (!writeText(index, scriptIndexPrefix + JSON.stringify(components, null, 2) + ";\n"))
-			throw new Error("无法写入脚本组件索引");
+			throw new Error(t("couldNotWriteTheScriptComponentIndex"));
 	} catch (error) {
 		rmSync(directory, { recursive: true, force: true });
 		throw error;

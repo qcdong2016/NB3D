@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { assetReference, parseAssetReference, type AssetReference } from "./reference";
 import { writeFileSync } from "node:fs";
 import { basename, isRecord, parentPath, readJson, writeJson } from "./files";
@@ -80,7 +81,7 @@ export class AssetDatabase {
 	documentPath(relative: string) {
 		const name = basename(relative);
 		if (!name || isHidden(name) || /[\\:\x00-\x1f]/.test(name))
-			throw new Error("无效的文档名称");
+			throw new Error(t("invalidDocumentName"));
 		return this.resolveFolder(parentPath(relative)) + "/" + name;
 	}
 
@@ -121,12 +122,12 @@ export class AssetDatabase {
 	}
 
 	createMaterial(relative: string) {
-		if (!isMaterialPath(relative)) throw new Error("文件扩展名应为 .material");
+		if (!isMaterialPath(relative)) throw new Error(t("expectedAMaterialFile"));
 		const path = this.documentPath(relative);
 		if (Filesystem.pathKind(path) !== "missing" || Filesystem.pathKind(path + ".meta") !== "missing")
-			throw new Error("已有同名文件或 .meta " + relative);
+			throw new Error(t("fileOrMetaExists") + " " + relative);
 		const material = defaultMaterial();
-		if (!writeJson(path, material)) throw new Error("无法创建材质 " + relative);
+		if (!writeJson(path, material)) throw new Error(t("couldNotCreateMaterial") + " " + relative);
 		try {
 			const guid = ensureMeta(path, "MaterialImporter", this.pathsByGuid);
 			const entry = { path: relative, directory: false, importer: "MaterialImporter", guid,
@@ -142,12 +143,12 @@ export class AssetDatabase {
 
 	saveMaterial(reference: AssetReference, data: MaterialData) {
 		const entry = this.entry(reference);
-		if (!entry?.material) throw new Error("材质不可编辑 " + reference);
+		if (!entry?.material) throw new Error(t("materialCannotBeEdited") + " " + reference);
 		const path = this.documentPath(entry.path);
 		if (Filesystem.pathKind(path) !== "file" || Filesystem.contentHash(path) !== entry.materialHash)
-			throw new Error("材质已在磁盘上更改，请刷新资源库");
+			throw new Error(t("materialChangedOnDisk"));
 		const material = readMaterial(data);
-		if (!writeJson(path, material)) throw new Error("无法保存材质 " + entry.path);
+		if (!writeJson(path, material)) throw new Error(t("couldNotSaveMaterial") + " " + entry.path);
 		this.entries.set(entry.path, { ...entry, material, materialHash: Filesystem.contentHash(path) });
 	}
 
@@ -181,7 +182,7 @@ export class AssetDatabase {
 		for (const directory of ["Library", "Library/Imported"]) {
 			const kind = Filesystem.pathKind(this.root + "/" + directory);
 			if (kind !== "directory" && kind !== "missing")
-				throw new Error("导入缓存目录不可用: " + directory);
+				throw new Error(t("importCacheDirectoryUnavailable") + " " + directory);
 		}
 	}
 
@@ -192,7 +193,7 @@ export class AssetDatabase {
 		const entry: AssetEntry = { path: file.path, directory: file.directory, importer: name };
 		try {
 			const guid = file.internal ? internalAssetGuid(file.path) : ensureMeta(file.source, name, paths);
-			if (paths.has(guid)) throw new Error("内置资源 GUID 冲突");
+			if (paths.has(guid)) throw new Error(t("builtInAssetGuidConflict"));
 			entry.guid = guid;
 			paths.set(guid, file.path);
 		} catch (error) {
@@ -236,7 +237,7 @@ export class AssetDatabase {
 		} catch (error) {
 			this.scriptBuildKey = undefined;
 			this.scriptBuildFailed = true;
-			logEditor("error", "脚本构建", errorMessage(error));
+			logEditor("error", t("scriptBuild"), errorMessage(error));
 			setConsoleOpen(true);
 		}
 	}
@@ -303,12 +304,12 @@ export class AssetDatabase {
 	private resolveFolder(relative: string) {
 		const parts = relative.split("/");
 		if (parts[0] !== assetsDirectory || parts.some(part => !part || isHidden(part) || part.includes("\\") || part.includes(":")))
-			throw new Error("请选择 Assets 下已有的文件夹");
+			throw new Error(t("selectAnExistingFolderInAssets"));
 		let folder = this.root;
 		for (const part of parts) {
 			folder += "/" + part;
 			if (Filesystem.pathKind(folder) !== "directory")
-				throw new Error("请选择 Assets 下已有的文件夹");
+				throw new Error(t("selectAnExistingFolderInAssets"));
 		}
 		return folder;
 	}
@@ -317,14 +318,14 @@ export class AssetDatabase {
 		const source = Filesystem.absolutePath(path);
 		const name = basename(source);
 		if (Filesystem.pathKind(source) !== "file" || !importerFor(name) || isHidden(name))
-			throw new Error("请选择 PNG、BMP、OBJ、Slang、WAV、OGG 或 TS 文件");
+			throw new Error(t("selectAPngBmpObjSlangWavOggOrTsFile"));
 		const target = this.resolveFolder(destination) + "/" + name;
 		const relative = destination + "/" + name;
 		const copied = source !== target;
 		if (copied) {
 			if (Filesystem.pathKind(target) !== "missing" || Filesystem.pathKind(target + ".meta") !== "missing")
-				throw new Error("目标已有同名资源或 .meta 文件");
-			if (!Filesystem.copyFile(source, target)) throw new Error("无法复制资源");
+				throw new Error(t("destinationAssetOrMetaFileExists"));
+			if (!Filesystem.copyFile(source, target)) throw new Error(t("couldNotCopyAsset"));
 		}
 		return this.importNewResource(relative, target, copied);
 	}
@@ -333,7 +334,7 @@ export class AssetDatabase {
 		const target = this.documentPath(relative);
 		const code = scriptTemplate(basename(relative));
 		if (Filesystem.pathKind(target) !== "missing" || Filesystem.pathKind(target + ".meta") !== "missing")
-			throw new Error("目标已有同名资源或 .meta 文件");
+			throw new Error(t("destinationAssetOrMetaFileExists"));
 		writeFileSync(target, code, { flag: "wx" });
 		return this.importNewResource(relative, target, true);
 	}
@@ -343,7 +344,7 @@ export class AssetDatabase {
 			this.refresh();
 			const entry = this.entries.get(relative);
 			if (!entry?.imported && !(entry?.importer === "ScriptImporter" && entry.guid))
-				throw new Error(entry?.error ?? "资源导入失败");
+				throw new Error(entry?.error ?? t("assetImportFailed"));
 			return relative;
 		} catch (error) {
 			if (removeOnFailure) {
@@ -360,9 +361,9 @@ export class AssetDatabase {
 	createFolder(relative: string) {
 		const name = basename(relative);
 		if (!name || isHidden(name) || name.includes("\\") || name.includes(":"))
-			throw new Error("无效的文件夹名称");
+			throw new Error(t("invalidFolderName"));
 		const path = this.resolveFolder(parentPath(relative)) + "/" + name;
-		if (!Filesystem.createDirectory(path)) throw new Error("无法创建文件夹或已有同名文件夹");
+		if (!Filesystem.createDirectory(path)) throw new Error(t("createFolderFailed"));
 		this.refresh();
 	}
 }

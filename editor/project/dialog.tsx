@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createSignal, Show } from "solid-js";
 import { assetDirectories } from "../assets/database";
 import { MenuOverlay } from "../menu";
@@ -7,12 +8,12 @@ import { projects } from "./store";
 export type ProjectDialogKind = "create" | "open" | "settings" | "import" | "folder";
 
 const labels = {
-	create: "新建项目",
-	open: "打开项目",
-	settings: "项目设置",
-	import: "导入资源",
-	folder: "新建资源文件夹",
-};
+	create: "newProject",
+	open: "openProject",
+	settings: "projectSettings",
+	import: "importAssets",
+	folder: "newAssetFolder",
+} as const;
 
 export function ProjectDialog(props: {
 	kind: ProjectDialogKind;
@@ -28,11 +29,11 @@ export function ProjectDialog(props: {
 	const [error, setError] = createSignal("");
 	const [installing, setInstalling] = createSignal(false);
 	const needName = props.kind === "create" || props.kind === "settings";
-	const pathLabel = props.kind === "import" ? "资源文件路径" : props.kind === "folder" ? "文件夹路径" :
-		props.kind === "create" ? "父目录" : "项目路径";
-	const placeholder = props.kind === "import" ? "PNG、BMP、OBJ、Slang、WAV、OGG 或 TS 文件路径"
+	const pathLabel = () => props.kind === "import" ? t("assetFilePath") : props.kind === "folder" ? t("folderPath") :
+		props.kind === "create" ? t("parentFolder") : t("projectPath");
+	const placeholder = () => props.kind === "import" ? t("assetFilePathHint")
 		: props.kind === "folder" ? "Assets/Textures"
-		: props.kind === "open" ? "项目目录或 vibe.project.json" : "选择新项目的父目录";
+		: props.kind === "open" ? t("projectFolderOrVibeProjectJson") : t("parentFolderHint");
 
 	async function submit() {
 		if (installing()) return;
@@ -77,37 +78,37 @@ export function ProjectDialog(props: {
 	return (
 		<MenuOverlay dismiss={() => { if (!installing()) props.close(); }} modal initialFocus={needName ? "project-name" : "project-path"}>
 			<div class="scene-dialog-frame">
-				<div class="scene-dialog project-dialog" role="dialog" aria-modal="true" aria-label={labels[props.kind]}>
-					<div class="scene-dialog-title">{labels[props.kind]}</div>
+				<div class="scene-dialog project-dialog" role="dialog" aria-modal="true" aria-label={t(labels[props.kind])}>
+					<div class="scene-dialog-title">{t(labels[props.kind])}</div>
 					<Show when={needName}>
-						<span>项目名称</span>
-						<input id="project-name" aria-label="项目名称" value={name()} onInput={e => setName(e.target.value)} />
+						<span>{t("projectName")}</span>
+						<input id="project-name" aria-label={t("projectName")} value={name()} onInput={e => setName(e.target.value)} />
 					</Show>
 					<Show when={props.kind !== "settings"} fallback={<span class="project-path">{project()?.root}</span>}>
-						<span>{pathLabel}</span>
+						<span>{pathLabel()}</span>
 						<Show when={props.initialPath} fallback={
-							<input id="project-path" aria-label={pathLabel} placeholder={placeholder} value={path()}
+							<input id="project-path" aria-label={pathLabel()} placeholder={placeholder()} value={path()}
 								onInput={e => setPath(e.target.value)} />
 						}>
 							<span class="project-path">{path()}</span>
 						</Show>
 					</Show>
 					<Show when={props.kind === "create" && path().trim() && name().trim()}>
-						<span>项目目录</span>
+						<span>{t("projectFolder")}</span>
 						<span id="project-folder-preview" class="project-path">{path().trim().replace(/[\\/]+$/, "") + "/" + name().trim()}</span>
 					</Show>
 					<Show when={props.kind === "import"}>
-						<span>目标文件夹</span>
-						<input id="project-destination" aria-label="目标文件夹" value={destination()}
+						<span>{t("destinationFolder")}</span>
+						<input id="project-destination" aria-label={t("destinationFolder")} value={destination()}
 							onInput={e => setDestination(e.target.value)} />
 					</Show>
-					<Show when={installing()}><span role="status">正在安装项目依赖…</span></Show>
+					<Show when={installing()}><span role="status">{t("installingProjectDependencies")}</span></Show>
 					<Show when={error()}><span class="editor-error" role="alert">{error()}</span></Show>
 					<div class="row scene-dialog-actions">
 						<button id="project-confirm" class="primary-action"
 							disabled={installing() || (needName && !name().trim()) || (props.kind !== "settings" && !path().trim())}
-							onClick={submit}>{props.kind === "settings" ? "保存" : labels[props.kind]}</button>
-						<button onClick={props.close} disabled={installing()}>取消</button>
+							onClick={submit}>{props.kind === "settings" ? t("save") : t(labels[props.kind])}</button>
+						<button onClick={props.close} disabled={installing()}>{t("cancel")}</button>
 					</div>
 				</div>
 			</div>

@@ -1,3 +1,4 @@
+import { t, type MessageKey } from "../i18n";
 export interface ReflectedField {
 	name: string;
 	type: string;
@@ -51,43 +52,63 @@ export function reflectedFields(type: string, include: (meta: ReflectedField["me
 	return fields;
 }
 
-export const labels: Readonly<Record<string, string>> = {
-	"Terrain": "Terrain · 地形",
-	"Node.position": "位置",
-	"Node.euler": "旋转",
-	"Node.scale": "缩放",
-	"Camera.fov": "视野角",
-	"Camera.nearClip": "近裁剪面",
-	"Camera.farClip": "远裁剪面",
-	"AudioSource.volume": "音源音量",
-	"AudioSource.loop": "循环",
-	"AudioSource.clip": "音频片段",
-	"AudioMixer.masterVolume": "主音量",
-	"MeshRenderer.mesh": "网格",
-	"MeshRenderer.materials": "材质槽",
-	"DirectionalLight.color": "颜色",
-	"DirectionalLight.illuminance": "照度",
-	"AmbientLight.color": "颜色",
-	"AmbientLight.brightness": "亮度",
-	"PointLight.color": "颜色",
-	"PointLight.intensity": "强度",
-	"PointLight.range": "范围",
-	"PointLight.radius": "半径",
-	"SpotLight.color": "颜色",
-	"SpotLight.intensity": "强度",
-	"SpotLight.range": "范围",
-	"SpotLight.radius": "半径",
-	"SpotLight.innerAngle": "内锥角",
-	"SpotLight.outerAngle": "外锥角",
-	"StandardMaterial.baseColor": "基础颜色",
-	"StandardMaterial.baseColorTexture": "基础贴图",
-	"StandardMaterial.alphaMode": "表面",
-	"StandardMaterial.alphaCutoff": "裁剪阈值",
-	"Material.doubleSided": "双面渲染",
-	"AlphaMode.Opaque": "不透明",
-	"AlphaMode.Mask": "裁剪",
-	"AlphaMode.Blend": "混合",
+const labels: Readonly<Partial<Record<string, MessageKey>>> = {
+	"Terrain": "terrain",
+	"DebugRenderer": "debugRenderer",
+	"Camera": "camera",
+	"AudioSource": "audioSource",
+	"InstancedMeshDrawable": "instancedMesh",
+	"SkinMeshDrawable": "skinnedMesh",
+	"AnimationPlayer": "animationPlayer",
+	"AmbientLight": "ambientLight",
+	"DirectionalLight": "directionalLight",
+	"PointLight": "pointLight",
+	"SpotLight": "spotLight",
+	"Texture2D": "texture",
+	"AudioClip": "audioClip",
+	"Mesh": "mesh",
+	"Material": "material",
+	"StandardMaterial": "standardMaterial",
+	"Node.position": "position",
+	"Node.euler": "rotation",
+	"Node.scale": "scale",
+	"Camera.fov": "fieldOfView",
+	"Camera.nearClip": "nearClipPlane",
+	"Camera.farClip": "farClipPlane",
+	"AudioSource.volume": "sourceVolume",
+	"AudioSource.loop": "loop",
+	"AudioSource.clip": "audioClip",
+	"AudioMixer.masterVolume": "masterVolume",
+	"MeshRenderer.mesh": "mesh",
+	"MeshRenderer.materials": "materialSlots",
+	"DirectionalLight.color": "color",
+	"DirectionalLight.illuminance": "illuminance",
+	"AmbientLight.color": "color",
+	"AmbientLight.brightness": "brightness",
+	"PointLight.color": "color",
+	"PointLight.intensity": "intensity",
+	"PointLight.range": "range",
+	"PointLight.radius": "radius",
+	"SpotLight.color": "color",
+	"SpotLight.intensity": "intensity",
+	"SpotLight.range": "range",
+	"SpotLight.radius": "radius",
+	"SpotLight.innerAngle": "innerConeAngle",
+	"SpotLight.outerAngle": "outerConeAngle",
+	"StandardMaterial.baseColor": "baseColor",
+	"StandardMaterial.baseColorTexture": "baseColorTexture",
+	"StandardMaterial.alphaMode": "surface",
+	"StandardMaterial.alphaCutoff": "alphaCutoff",
+	"Material.doubleSided": "doubleSided",
+	"AlphaMode.Opaque": "opaque",
+	"AlphaMode.Mask": "alphaMask",
+	"AlphaMode.Blend": "alphaBlend",
 };
+
+export function reflectedLabel(name: string, fallback = name) {
+	const key = labels[name];
+	return key ? t(key) : fallback;
+}
 
 export function matches(condition: string, fields: readonly ReflectedField[], read: (name: string) => unknown) {
 	const [name, expected] = condition.split("=");
@@ -96,5 +117,6 @@ export function matches(condition: string, fields: readonly ReflectedField[], re
 }
 
 export function propertyLabel(type: string, field: ReflectedField) {
-	return labels[type + "." + field.name] ?? labels[field.owner + "." + field.name] ?? field.name;
+	const key = labels[type + "." + field.name] ?? labels[field.owner + "." + field.name];
+	return key ? t(key) : field.name;
 }

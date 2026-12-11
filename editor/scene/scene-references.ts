@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { isAssetReference, type AssetReference } from "../assets/reference";
 import type { ScriptAttachment } from "../scripts/schema";
 
@@ -148,7 +149,7 @@ export class SceneReferences {
 					const path = assets.sourcePath(reference);
 					if (!path || (path !== player.clipPath() && !player.load(path))) {
 						player.clearClip();
-						issues.push({ node, message: "无法加载动画 " + reference });
+						issues.push({ node, message: t("couldNotLoadAnimation") + " " + reference });
 					}
 					continue;
 				}
@@ -160,7 +161,7 @@ export class SceneReferences {
 						if (artifact && !clips.has(artifact)) clips.set(artifact, AudioClip.load(artifact, false));
 						source.setClip(artifact ? clips.get(artifact) : undefined);
 					}
-					if (reference && !source.clipPath()) issues.push({ node, message: "无法加载音频 " + reference });
+					if (reference && !source.clipPath()) issues.push({ node, message: t("couldNotLoadAudio") + " " + reference });
 					continue;
 				}
 				if (node.componentType(index) === "Terrain") {
@@ -176,7 +177,7 @@ export class SceneReferences {
 						const applied = path === (artifact ?? "") || layer.configure(layer.tint(), artifact ?? "", layer.repeat());
 						if (!artifact || !applied) {
 							if (!applied) layer.configure(layer.tint(), "", layer.repeat());
-							issues.push({ node, message: "无法加载地形贴图 " + texture });
+							issues.push({ node, message: t("couldNotLoadTerrainTexture") + " " + texture });
 						}
 					}
 					continue;
@@ -191,7 +192,7 @@ export class SceneReferences {
 					if (!meshes.has(reference)) meshes.set(reference, assets.loadMesh(reference));
 					loaded = meshes.get(reference);
 					if (loaded?.skinned() !== (node.componentType(index) === "SkinMeshDrawable")) loaded = undefined;
-					if (!loaded) issues.push({ node, message: "无法加载网格 " + reference });
+					if (!loaded) issues.push({ node, message: t("couldNotLoadMesh") + " " + reference });
 				}
 				drawable.setMesh(loaded);
 
@@ -203,7 +204,7 @@ export class SceneReferences {
 					if (!materials.has(material)) materials.set(material, assets.loadMaterial(material));
 					const result = materials.get(material)!;
 					if (slot < count && result.value) drawable.setMaterial(slot, result.value);
-					if (result.error) issues.push({ node, message: "材质槽 " + (slot + 1) + " · " + result.error });
+					if (result.error) issues.push({ node, message: t("materialSlots") + " " + (slot + 1) + " · " + result.error });
 				}
 
 			}

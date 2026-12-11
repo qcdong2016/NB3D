@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { isRecord } from "../assets/files";
 import { SceneReferences, type SceneAssets } from "./scene-references";
 import { isAssetReference } from "../assets/reference";
@@ -62,7 +63,7 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 			const targets = Array.from({ length: player.targetCount() }, (_, i) =>
 				({ node: reference(player.targetNode(i)), bone: player.targetBone(i) })).filter(target => target.node !== null);
 			const clip = resources.animationClip(node, index) ?? assets.sourceReference(player.clipPath());
-			expect(clip || !player.clipPath(), "动画未加入资源库 " + player.clipPath());
+			expect(clip || !player.clipPath(), t("unindexedAnimation") + " " + player.clipPath());
 			state = { clip: clip ?? "", step: player.frameStep(), hold: player.frameHold(), targets };
 			break;
 		}
@@ -79,7 +80,7 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 					if (!layer) return null;
 					const path = layer.texture();
 					const reference = resources.terrainTexture(node, i) ?? (path ? assets.textureReference(path) : undefined);
-					expect(reference || !path, "地形贴图未加入资源库 " + path);
+					expect(reference || !path, t("unindexedTerrainTexture") + " " + path);
 					return { tint: colorValues(layer.tint()), texture: reference ?? "", repeat: layer.repeat() };
 				}),
 				grass: grass ? { tint: colorValues(grass.tint()), parameters: grass.parameters() } : null,
@@ -119,28 +120,28 @@ function expect(condition: unknown, message: string): asserts condition {
 }
 
 function record(value: unknown, label: string) {
-	expect(isRecord(value), "无效的" + label);
+	expect(isRecord(value), t("invalidRecord", { label }));
 	return value;
 }
 
 function list(value: unknown, length?: number): unknown[] {
-	expect(Array.isArray(value) && (length === undefined || value.length === length), "数组格式或长度无效");
+	expect(Array.isArray(value) && (length === undefined || value.length === length), t("invalidArrayOrArrayLength"));
 	return value;
 }
 
 function number(value: unknown) {
-	expect(typeof value === "number" && Number.isFinite(value), "数值无效");
+	expect(typeof value === "number" && Number.isFinite(value), t("invalidNumber"));
 	return value;
 }
 
 function integer(value: unknown, min = 0, max = Number.MAX_SAFE_INTEGER) {
 	const n = number(value);
-	expect(Number.isSafeInteger(n) && n >= min && n <= max, "整数超出范围");
+	expect(Number.isSafeInteger(n) && n >= min && n <= max, t("integerOutOfRange"));
 	return n;
 }
 
 function string(value: unknown) {
-	expect(typeof value === "string", "文本值无效");
+	expect(typeof value === "string", t("invalidTextValue"));
 	return value;
 }
 
@@ -150,9 +151,9 @@ function color(value: unknown) {
 }
 
 export function deserializeDocument(value: unknown, kind: DocumentKind, resources = new SceneReferences()) {
-	const data = record(value, "文档");
-	expect(data.version === documentVersion, "不支持的文档版本");
-	expect(data.kind === kind, "文档类型不匹配");
+	const data = record(value, t("document"));
+	expect(data.version === documentVersion, t("unsupportedDocumentVersion"));
+	expect(data.kind === kind, t("documentTypeDoesNotMatch"));
 	const types = componentTypes();
 	const nodes = new Map<number, Node>();
 	const terrains = new Map<number, Terrain>();
@@ -162,114 +163,114 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 
 	function findNode(value: unknown) {
 		const node = nodes.get(integer(value));
-		expect(node, "节点引用不存在");
+		expect(node, t("nodeReferenceNotFound"));
 		return node;
 	}
 
 	function restoreTerrain(id: number, node: Node, tile: Terrain, value: unknown) {
-		const state = record(value, "地形数据");
+		const state = record(value, t("terrainData"));
 		const [x, z] = list(state.cells, 2).map(n => integer(n, 1, 1024));
 		const [levels, distance] = list(state.lod, 2);
 		expect(tile.configure(x, z, number(state.spacing), integer(state.patch, 4, 64)) &&
-			tile.setLod(integer(levels, 1, 7), number(distance)), "地形配置无效");
+			tile.setLod(integer(levels, 1, 7), number(distance)), t("invalidTerrainConfiguration"));
 		const samples = (x + 1) * (z + 1);
 		expect(tile.setHeights(list(state.heights, samples).map(number)) &&
-			tile.setWeights(list(state.weights, 4 * samples).map(number)), "地形采样无效");
+			tile.setWeights(list(state.weights, 4 * samples).map(number)), t("invalidTerrainSamples"));
 		list(state.layers, 4).forEach((value, index) => {
 			if (value === null) return;
-			const data = record(value, "地形层");
+			const data = record(value, t("terrainLayer"));
 			const textureRef = data.texture;
-			expect(textureRef === "" || isAssetReference(textureRef), "地形贴图引用无效");
+			expect(textureRef === "" || isAssetReference(textureRef), t("invalidTerrainTextureReference"));
 			if (textureRef) resources.setTerrainTexture(node, index, textureRef);
 			const key = JSON.stringify(data);
 			let layer = layers.get(key);
 			if (!layer) {
 				layer = new TerrainLayer();
-				expect(layer.configure(color(data.tint), "", number(data.repeat)), "地形层配置无效");
+				expect(layer.configure(color(data.tint), "", number(data.repeat)), t("invalidTerrainLayerConfiguration"));
 				layers.set(key, layer);
 			}
-			expect(tile.setLayer(index, layer), "无法设置地形层");
+			expect(tile.setLayer(index, layer), t("couldNotSetTerrainLayer"));
 		});
 		if (state.grass !== null) {
-			const data = record(state.grass, "草地配置");
+			const data = record(state.grass, t("grassConfiguration"));
 			const key = JSON.stringify(data);
 			let grass = grasses.get(key);
 			if (!grass) {
 				grass = new TerrainGrass();
 				const [density, min, max, distance, seed, layer] = list(data.parameters, 6);
 				expect(grass.configure(color(data.tint), number(density), number(min), number(max), number(distance),
-					integer(seed, -2147483648, 2147483647), integer(layer, -1, 3)), "草地配置无效");
+					integer(seed, -2147483648, 2147483647), integer(layer, -1, 3)), t("invalidGrassConfiguration"));
 				grasses.set(key, grass);
 			}
-			expect(tile.setGrass(grass), "无法设置草地");
+			expect(tile.setGrass(grass), t("couldNotSetGrass"));
 		}
 		const densities = list(state.densities);
 		expect((densities.length === samples || densities.length === 0) &&
-			tile.setGrassDensities(densities.map(number)), "草地采样无效");
+			tile.setGrassDensities(densities.map(number)), t("invalidGrassSamples"));
 		resolveReferences.push(() => {
 			for (const ref of list(state.neighbors).map(n => integer(n))) {
 				const neighbor = terrains.get(ref);
-				expect(ref !== id && neighbor && tile.connect(neighbor), "地形连接无效");
+				expect(ref !== id && neighbor && tile.connect(neighbor), t("invalidTerrainConnection"));
 			}
 		});
 	}
 
 	function materialReference(value: unknown) {
-		expect(isAssetReference(value), "材质引用无效");
+		expect(isAssetReference(value), t("invalidMaterialReference"));
 		return value;
 	}
 
 	function restoreRenderer(node: Node, index: number, state: Record<string, unknown>) {
 		const mesh = state.mesh;
-		expect(mesh === null || isAssetReference(mesh), "网格引用无效");
+		expect(mesh === null || isAssetReference(mesh), t("invalidMeshReference"));
 		resources.setMesh(node, index, mesh);
 		const slots = list(state.materials).map(value => value === null ? null : materialReference(value));
 		resources.setMaterialSlots(node, index, slots);
 	}
 
 	function restoreComponent(id: number, node: Node, value: unknown) {
-		const data = record(value, "组件");
+		const data = record(value, t("component"));
 		const type = string(data.type);
-		expect(Object.hasOwn(types, type), "未知组件 " + type);
+		expect(Object.hasOwn(types, type), t("unknownComponent") + " " + type);
 		const index = node.componentCount();
 		const component = node.createComponent<Component>(types[type as keyof typeof types]);
-		expect(component && node.setComponentProperties(index, JSON.stringify(record(data.properties, "组件属性"))), "组件属性无效");
+		expect(component && node.setComponentProperties(index, JSON.stringify(record(data.properties, t("componentProperties")))), t("invalidComponentProperties"));
 		switch (type) {
 		case "AudioSource": {
-			const clip = record(data.state, "音频源数据").clip;
-			expect(clip === null || isAssetReference(clip), "音频引用无效");
+			const clip = record(data.state, t("audioSourceData")).clip;
+			expect(clip === null || isAssetReference(clip), t("invalidAudioReference"));
 			resources.setAudioClip(node, index, clip);
 			break;
 		}
 		case "InstancedMeshDrawable": {
-			restoreRenderer(node, index, record(data.state, "网格数据"));
+			restoreRenderer(node, index, record(data.state, t("meshData")));
 			break;
 		}
 		case "SkinMeshDrawable": {
 			const skin = component as SkinMeshDrawable;
-			const state = record(data.state, "骨骼网格数据");
+			const state = record(data.state, t("skinnedMeshData"));
 			restoreRenderer(node, index, state);
 			resolveReferences.push(() => list(state.joints).forEach((ref, i) => skin.setJoint(i, ref === null ? undefined : findNode(ref))));
 			break;
 		}
 		case "AnimationPlayer": {
 			const player = component as AnimationPlayer;
-			const state = record(data.state, "动画数据");
+			const state = record(data.state, t("animationData"));
 			const clip = state.clip;
 			if (isAssetReference(clip)) resources.setAnimationClip(node, index, clip);
-			else expect(clip === "", "动画引用无效");
+			else expect(clip === "", t("invalidAnimationReference"));
 			player.setFrameStep(integer(state.step, 1, 0xffffffff));
 			player.setHold(integer(state.hold, 1, 0x7fffffff));
 			resolveReferences.push(() => {
 				for (const value of list(state.targets)) {
-					const target = record(value, "动画目标");
+					const target = record(value, t("animationTarget"));
 					player.addTarget(findNode(target.node), integer(target.bone, 0, 0xffffffff));
 				}
 			});
 			break;
 		}
 		case "Terrain": {
-			expect(!terrains.has(id), "一个节点只能有一个地形组件");
+			expect(!terrains.has(id), t("oneTerrainPerNode"));
 			const tile = component as Terrain;
 			terrains.set(id, tile);
 			if (data.state !== undefined) restoreTerrain(id, node, tile, data.state);
@@ -279,9 +280,9 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 	}
 
 	function restoreNode(value: unknown): Node {
-		const data = record(value, "节点");
+		const data = record(value, t("node"));
 		const id = integer(data.id);
-		expect(!nodes.has(id), "节点 ID 重复");
+		expect(!nodes.has(id), t("duplicateNodeId"));
 		const node = new Node();
 		nodes.set(id, node);
 		node.setName(string(data.name));
@@ -290,11 +291,11 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 		node.setLocal(matrix);
 		for (const component of list(data.components)) restoreComponent(id, node, component);
 		for (const value of list(data.scripts ?? [])) {
-			const script = record(value, "脚本组件");
-			expect(isAssetReference(script.script), "脚本引用无效");
-			expect(typeof script.component === "string" && Boolean(script.component.trim()), "脚本组件 ID 无效");
-			const values = Object.entries(record(script.values, "脚本组件属性")).map(([name, field]) => {
-				expect(isScriptValue(field), "脚本组件属性值无效");
+			const script = record(value, t("scriptComponent"));
+			expect(isAssetReference(script.script), t("invalidScriptReference"));
+			expect(typeof script.component === "string" && Boolean(script.component.trim()), t("invalidScriptComponentId"));
+			const values = Object.entries(record(script.values, t("scriptComponentProperties"))).map(([name, field]) => {
+				expect(isScriptValue(field), t("invalidScriptComponentPropertyValue"));
 				return [name, field] as const;
 			});
 			resources.addScript(node, { script: script.script, component: script.component, values: Object.fromEntries(values) });

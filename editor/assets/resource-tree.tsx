@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createMemo } from "solid-js";
 import { assets, flashingAssets, project } from "../project/state";
 import { projects } from "../project/store";
@@ -86,7 +87,7 @@ export function ResourceTree(props: {
 	};
 	const items = createMemo(() => {
 		const managed = project();
-		if (!managed) return [fileItem({ path: ".", name: "资源", directory: true }, listEntries, filter)];
+		if (!managed) return [fileItem({ path: ".", name: t("assets"), directory: true }, listEntries, filter)];
 		const byParent = new Map<string, ResourceTreeEntry[]>();
 		for (const asset of assets()) {
 			const slash = asset.path.lastIndexOf("/");
@@ -102,10 +103,10 @@ export function ResourceTree(props: {
 			path => byParent.get(path) ?? [], filter));
 	});
 	return <TreeView items={items()}
-		label={saving ? "保存目录与文件" : props.scenesOnly ? "场景文件" : "文件浏览器"}
+		label={saving ? t("saveDestination") : props.scenesOnly ? t("sceneFiles") : t("assetBrowser")}
 		expandInitially={props.scenesOnly ? ["./scene", "scene", "Assets/Scenes"] : undefined}
 		expandRequest={props.saveLocation ?? props.reveal}
-		emptyBranch={props.scenesOnly ? "无场景文件" : "空文件夹"}
+		emptyBranch={props.scenesOnly ? t("noSceneFiles") : t("emptyFolder")}
 		highlightRow={props.flashRefresh ? (item, expanded) => {
 			const paths = flashingAssets();
 			if (paths.has(item.key)) return true;

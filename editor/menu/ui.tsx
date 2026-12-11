@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
 import type { Element } from "../runtime/vibe-ui";
 import type { MenuGroup } from "./registry";
@@ -17,6 +18,7 @@ export function dismissActiveOverlay() {
 export function MenuOverlay(props: {
 	dismiss: () => void;
 	modal?: boolean;
+	backdropStyle?: JSX.CSSProperties;
 	initialFocus?: string;
 	onOpen?: () => void;
 	children: JSX.Element;
@@ -25,7 +27,7 @@ export function MenuOverlay(props: {
 	const overlay = (
 		<div class="menu-overlay">
 			<div class={props.modal ? "menu-backdrop menu-backdrop-modal" : "menu-backdrop"}
-				onPointerDown={dismiss} />
+				style={props.backdropStyle} onPointerDown={dismiss} />
 			{props.children}
 		</div>
 	) as unknown as Element;
@@ -61,7 +63,7 @@ export function MenuBar(props: { menus: readonly MenuGroup[] }) {
 						const anchor = trigger.getBoundingClientRect();
 						const host = globalThis.__vibeUI.document.getElementById("editor-overlays")?.getBoundingClientRect();
 						setOpen({ menu, trigger, left: anchor.x - (host?.x ?? 0), top: Math.max(4, anchor.bottom - (host?.y ?? 0)) });
-					}}>{menu.label}</button>
+					}}>{t(menu.label)}</button>
 			)}</For>
 			<Show when={open()} keyed>{popup => (
 				<MenuOverlay dismiss={close} initialFocus={popup.menu.items[0]?.id}>
@@ -73,7 +75,7 @@ export function MenuBar(props: { menus: readonly MenuGroup[] }) {
 								item.run();
 							}}>
 								<span class="menu-item-icon" aria-hidden="true">{item.icon ?? ""}</span>
-								<span class="menu-item-label">{item.label}</span>
+								<span class="menu-item-label">{t(item.label)}</span>
 							</button>
 						)}</For>
 					</div>

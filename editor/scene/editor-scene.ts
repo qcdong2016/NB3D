@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { type AssetReference } from "../assets/reference";
 import { batch, createMemo, createSignal } from "solid-js";
 import { errorMessage } from "../assets/database";
@@ -25,7 +26,7 @@ type Document = {
 
 export function createDocument(kind: DocumentKind): Document {
 	const root = new Node();
-	root.setName(kind === "scene" ? "新场景" : "新 Prefab");
+	root.setName(kind === "scene" ? t("defaultSceneName") : t("defaultPrefabName"));
 	return { kind, root, resources: new SceneReferences() };
 }
 
@@ -100,7 +101,7 @@ class EditorScene {
 	start() {
 		const scene = app.sceneRoot();
 		if (!scene) return;
-		scene.setName("场景");
+		scene.setName(t("scene"));
 		const debugRenderer = (name: string) => {
 			const node = new Node();
 			node.setName(name);
@@ -108,11 +109,11 @@ class EditorScene {
 			scene.addChild(node);
 			return node.createComponent(DebugRenderer);
 		};
-		this.grid = debugRenderer("网格");
+		this.grid = debugRenderer(t("mesh"));
 		const handles = debugRenderer("Gizmos");
 		this.gizmos = handles && Gizmos.create(handles);
 		const camera = this.cameraNode = new Node();
-		camera.setName("编辑器相机");
+		camera.setName(t("editorCamera"));
 		const lens = this.lens = new Camera();
 		lens.farClip = 1000;
 		camera.addComponent(lens);
@@ -269,7 +270,7 @@ class EditorScene {
 		if (!this.canEdit(parent)) return;
 		const index = parent.childCount();
 		const node = new Node();
-		node.setName("新节点");
+		node.setName(t("defaultNodeName"));
 		parent.addChild(node);
 		batch(() => { select(sceneItem(node, parent, index)); refreshHierarchy(); });
 	}

@@ -1,10 +1,11 @@
+import { t } from "../i18n";
 import { assetReference, isAssetReference, type AssetReference } from "../assets/reference";
 import { createSignal, For, Show } from "solid-js";
 import { type AssetEntry, errorMessage } from "../assets/database";
 import { basename } from "../assets/files";
 import { alphaModes, readMaterial } from "../assets/materials";
 import { referenceLabel } from "./sections";
-import { assignable, labels, matches, propertyLabel, reflectedFields, type ReflectedField } from "./reflected-fields";
+import { assignable, reflectedLabel, matches, propertyLabel, reflectedFields, type ReflectedField } from "./reflected-fields";
 import { updateProject } from "../project/state";
 import { projects } from "../project/store";
 import { AssetDropField } from "../ui/asset-drop-field";
@@ -39,18 +40,18 @@ function Field(props: {
 	read: () => unknown;
 	write: (value: unknown) => boolean;
 }) {
-	const { field, label, read, write } = props;
+	const { field, read, write } = props;
 	if (field.options) {
 		const options = field.options.map(option => ({
-			value: String(option.value), label: labels[field.type + "." + option.name] ?? option.name,
+			value: String(option.value), get label() { return reflectedLabel(field.type + "." + option.name, option.name); },
 		}));
-		return <PropertyRow label={label}><Dropdown label={label} value={String(read())}
+		return <PropertyRow label={props.label}><Dropdown label={props.label} value={String(read())}
 			options={options} onChange={value => write(Number(value))} /></PropertyRow>;
 	}
 	if (field.resource) {
 		const reference = () => { const value = read(); return isAssetReference(value) ? value : undefined; };
-		return <PropertyRow label={label}>
-			<AssetDropField typeLabel={field.resource} value={reference() ? referenceLabel(reference()!) : undefined}
+		return <PropertyRow label={props.label}>
+			<AssetDropField typeLabel={reflectedLabel(field.resource)} value={reference() ? referenceLabel(reference()!) : undefined}
 				title={reference()} accepts={entry => {
 					const type = editors.get(entry.importer)?.type ?? (entry.imported && resourceTypes[entry.imported.kind]);
 					return Boolean(type && assignable(VibeRegistry.find(type), field.resource!));
@@ -58,16 +59,16 @@ function Field(props: {
 				onDrop={entry => { write(assetReference(entry)); }} onClear={() => write(null)} />
 		</PropertyRow>;
 	}
-	if (field.type === "Color") return <ColorField label={label} alpha={props.alpha}
+	if (field.type === "Color") return <ColorField label={props.label} alpha={props.alpha}
 		read={() => read() as ColorValue} write={write} />;
-	if (field.type === "bool") return <BooleanField label={label} checked={Boolean(read())} onChange={write} />;
+	if (field.type === "bool") return <BooleanField label={props.label} checked={Boolean(read())} onChange={write} />;
 	if (field.type === "float" && typeof read() === "number") {
-		return <PropertyRow label={label}><NumberInput label={label} read={() => Number(read())}
+		return <PropertyRow label={props.label}><NumberInput label={props.label} read={() => Number(read())}
 			range={field.range} step={field.step} write={write} /></PropertyRow>;
 	}
 	if (typeof read() === "string") {
 		const commit = (value: string) => { if (value !== read()) write(value); };
-		return <PropertyRow label={label}><input class="editor-detail-input" aria-label={label} value={String(read())}
+		return <PropertyRow label={props.label}><input class="editor-detail-input" aria-label={props.label} value={String(read())}
 			onChange={event => commit(event.currentTarget.value)} onBlur={event => commit(event.currentTarget.value)} /></PropertyRow>;
 	}
 }
@@ -96,7 +97,7 @@ export function AssetInspector(props: { entry: AssetEntry; onSaved: () => void }
 	return <DetailSection title={basename(props.entry.path)}>
 		<Show when={props.entry.error}><span class="editor-error" role="alert">{props.entry.error}</span></Show>
 		<Show when={values()} fallback={<Show when={!props.entry.error}>
-			<span class="editor-hint">此资源没有可编辑属性</span>
+			<span class="editor-hint">{t("thisAssetHasNoEditableProperties")}</span>
 		</Show>}>{data => (
 			<For each={fields}>{field => (
 				<Show when={Object.hasOwn(data(), field.name) &&

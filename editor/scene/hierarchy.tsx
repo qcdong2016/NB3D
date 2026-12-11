@@ -1,3 +1,5 @@
+import { t, type MessageKey } from "../i18n";
+import { reflectedLabel } from "../inspector/reflected-fields";
 import { assetReference } from "../assets/reference";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { MenuOverlay } from "../menu";
@@ -23,8 +25,8 @@ function dropSlot(target: SceneTreeItem, placement: TreeDropPlacement) {
 	return target.parent && { parent: target.parent, index: target.index + (placement === "after" ? 1 : 0) };
 }
 
-const modelLabels: Record<string, string> = {
-	teapot: "茶壶", cube: "立方体", sphere: "球体", cylinder: "圆柱", torus: "环面", cone: "圆锥", plane: "平面",
+const modelLabels: Partial<Record<string, MessageKey>> = {
+	teapot: "teapot", cube: "cube", sphere: "sphere", cylinder: "cylinder", torus: "torus", cone: "cone", plane: "plane",
 };
 const modelRank = Object.keys(modelLabels);
 
@@ -34,7 +36,8 @@ function modelLibrary() {
 		const path = entry.path;
 		const file = path.slice(path.lastIndexOf("/") + 1);
 		const key = file.slice(0, -4).toLowerCase();
-		return [{ path, key, label: modelLabels[key] ?? file.slice(0, -4) }];
+		const label = modelLabels[key];
+		return [{ path, key, label: label ? t(label) : file.slice(0, -4) }];
 	}).sort((a, b) => {
 		const ar = modelRank.indexOf(a.key), br = modelRank.indexOf(b.key);
 		return (ar < 0 ? modelRank.length : ar) - (br < 0 ? modelRank.length : br) || a.label.localeCompare(b.label);
@@ -61,7 +64,7 @@ export function SceneTree(props: { node: Node }) {
 
 	return (
 		<>
-		<TreeView items={items()} label="节点树" selectedKey={selection()?.key} onSelect={select}
+		<TreeView items={items()} label={t("hierarchy")} selectedKey={selection()?.key} onSelect={select}
 			expandRequest={expandRequest()}
 			onContextMenu={(item, event) => {
 				select(item);
@@ -85,8 +88,8 @@ export function SceneTree(props: { node: Node }) {
 			}} />
 		<Show when={context()} keyed fallback={<div />}>{menu => {
 			const frame = globalThis.__vibeUI.document.body.getBoundingClientRect();
-			const models = modelLibrary();
-			const rows = () => submenu() === "component" ? components.length + scripts().length + 1 : submenu() === "model" ? models.length + 1 : 4;
+			const models = createMemo(modelLibrary);
+			const rows = () => submenu() === "component" ? components.length + scripts().length + 1 : submenu() === "model" ? models().length + 1 : 4;
 			const height = () => Math.min(frame.height, rows() * 28 + 10);
 			return (
 				<MenuOverlay dismiss={close} initialFocus="editor-node-add">
@@ -100,35 +103,34 @@ export function SceneTree(props: { node: Node }) {
 										editor.addNode(menu.item.value);
 										setExpandRequest({ key: menu.item.key });
 										close();
-									}}>添加子节点</button>
+									}}>{t("addChildNode")}</button>
 								<button id="editor-node-add-model" class="menu-item" role="menuitem"
-									disabled={!models.length} onClick={() => setSubmenu("model")}>添加模型…</button>
+									disabled={!models().length} onClick={() => setSubmenu("model")}>{t("addMesh")}</button>
 								<button id="editor-node-add-component" class="menu-item" role="menuitem"
-									disabled={!components.length && !scripts().length} onClick={() => setSubmenu("component")}>添加组件…</button>
+									disabled={!components.length && !scripts().length} onClick={() => setSubmenu("component")}>{t("addComponent")}</button>
 								<button id="editor-node-delete" class="menu-item" role="menuitem"
-									disabled={!editor.canMoveOrDelete(menu.item)} onClick={() => { editor.deleteNode(menu.item); close(); }}>删除节点</button>
+									disabled={!editor.canMoveOrDelete(menu.item)} onClick={() => { editor.deleteNode(menu.item); close(); }}>{t("deleteNode")}</button>
 							</>}>
-								<button class="menu-item" onClick={() => setSubmenu(undefined)}>‹ 添加模型</button>
-								<For each={models}>{model => (
+								<button class="menu-item" onClick={() => setSubmenu(undefined)}>{t("backToAddMesh")}</button>
+								<For each={models()}>{model => (
 									<button class="menu-item" role="menuitem" id={"editor-add-model-" + model.path}
 										onClick={() => {
-											setSceneError(editor.addModel(menu.item.value, model.path, model.label) ? "" : "无法添加" + model.label);
+											setSceneError(editor.addModel(menu.item.value, model.path, model.label) ? "" : t("couldNotAdd", { name: model.label }));
 											setExpandRequest({ key: menu.item.key });
 											close();
 										}}>{model.label}</button>
 								)}</For>
 							</Show>
 						}>
-							<button class="menu-item" onClick={() => setSubmenu(undefined)}>‹ 添加组件</button>
+							<button class="menu-item" onClick={() => setSubmenu(undefined)}>{t("backToAddComponent")}</button>
 							<For each={components}>{component => (
 								<button class="menu-item" role="menuitem" id={"editor-add-component-" + component.name}
-									onClick={() => { editor.addComponent(menu.item, component.ctor); close(); }}>{component.name}</button>
+									onClick={() => { editor.addComponent(menu.item, component.ctor); close(); }}>{reflectedLabel(component.name)}</button>
 							)}</For>
 						<For each={scripts()}>{component => (
 							<button class="menu-item" role="menuitem" title={component.path}
 								onClick={() => { editor.addScriptComponent(menu.item, component.reference, component.id); close(); }}>
-								{component.label} · 脚本
-							</button>
+								{t("scriptComponentLabel", { name: component.label })}</button>
 						)}</For>
 						</Show>
 					</div>

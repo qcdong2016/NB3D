@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createSignal, For, Show } from "solid-js";
 import type { Element, KeyEvent } from "../runtime/vibe-ui";
 import { Popover } from "./popover";
@@ -73,7 +74,7 @@ export function Dropdown<T extends string>(props: {
 				event.preventDefault();
 				show(event.key === "ArrowUp");
 			}}>
-			<span class="editor-dropdown-value">{props.options.find(option => option.value === props.value)?.label ?? "请选择"}</span>
+			<span class="editor-dropdown-value">{props.options.find(option => option.value === props.value)?.label ?? t("selectAnOption")}</span>
 			<span class="editor-dropdown-arrow" aria-hidden="true">{"\uF0D7"}</span>
 		</button>
 		<Show when={open()}>

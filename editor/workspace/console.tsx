@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { clearTimeout, setTimeout } from "node:timers";
 import type { Element } from "../runtime/vibe-ui";
@@ -40,20 +41,20 @@ export function ConsoleWindow() {
 		const offset = Math.min(bounds.bottom - viewport.bottom, bounds.top - viewport.top);
 		if (offset > 0) list.scrollTo({ top: list.scrollTop + offset });
 	}
-	return <FloatingWindow id="editor-console" title="控制台" x={48} y={280} close={() => setConsoleOpen(false)}>
+	return <FloatingWindow id="editor-console" title={t("console")} x={48} y={280} close={() => setConsoleOpen(false)}>
 		<div class="row console-toolbar">
 			<button disabled={!consoleEntries().length} onClick={() => {
 				app.setClipboardText(consoleEntries().map(entry => `[${entry.level}] ${entry.text}`).join("\n"));
-			}}>复制日志</button>
+			}}>{t("copyLog")}</button>
 			<button disabled={!consoleEntries().length} onClick={() => {
 				followLatest = true;
 				setConsoleEntries([]);
-			}}>清空</button>
+			}}>{t("clearLog")}</button>
 		</div>
-		<div id="editor-console-log" class="console-list" role="log" aria-label="引擎和脚本日志"
+		<div id="editor-console-log" class="console-list" role="log" aria-label={t("engineAndScriptLogs")}
 			ref={(node: Element) => { list = node; }}
 			onScroll={() => { followLatest = list.scrollHeight - list.clientHeight - list.scrollTop <= 2; }}>
-			<Show when={consoleEntries().length} fallback={<span class="editor-hint">暂无日志</span>}>
+			<Show when={consoleEntries().length} fallback={<span class="editor-hint">{t("noLogsYet")}</span>}>
 				<For each={consoleEntries()}>{entry => <ConsoleEntry entry={entry} reveal={reveal} />}</For>
 			</Show>
 		</div>

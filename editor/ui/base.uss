@@ -426,3 +426,37 @@ button.asset-drop-clear {
 	font-size: 15px;
 }
 button.asset-drop-clear:hover { background-color: #593438; color: #ffd4d1; }
+
+.editor-drawer {
+	position: absolute;
+	top: 0;
+	height: 100%;
+	max-width: 100%;
+	pointer-events: auto;
+	background-color: #222428;
+	box-shadow: 0 0 18px #00000080;
+}
+.editor-drawer-header {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	padding: 12px 16px;
+	border-bottom-width: 1px;
+	border-color: #3a4048;
+}
+.editor-drawer-title { font-size: 18px; color: #f4f6f8; }
+button.editor-drawer-close {
+	width: 30px;
+	height: 30px;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	font-family: icons;
+	background-color: #00000000;
+}
+.editor-drawer-body {
+	flex-grow: 1;
+	min-height: 0;
+	padding: 16px;
+	overflow-y: auto;
+}

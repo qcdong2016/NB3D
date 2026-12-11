@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createSignal, onCleanup, Show } from "solid-js";
 import { registerAssetDrop, type AssetDropFeedback } from "../assets/drag";
 import type { AssetEntry } from "../assets/database";
@@ -26,7 +27,7 @@ export function AssetDropField(props: {
 					<div class="asset-drop-type-padding" aria-hidden="true" />
 				</div>
 			</div>
-			<div class="asset-drop-bar" aria-label={"接收 " + props.typeLabel} ref={(node: Element) => {
+			<div class="asset-drop-bar" aria-label={t("acceptResource", { type: props.typeLabel })} ref={(node: Element) => {
 				onCleanup(registerAssetDrop(node, {
 					accepts: entry => props.accepts(entry),
 					drop: entry => props.onDrop(entry),
@@ -41,7 +42,7 @@ export function AssetDropField(props: {
 					</Show>
 				</div>
 				<Show when={props.value}>
-					<button class="asset-drop-clear" aria-label={"清除 " + props.typeLabel}
+					<button class="asset-drop-clear" aria-label={t("clearResource", { type: props.typeLabel })}
 						onClick={() => props.onClear()}>×</button>
 				</Show>
 			</div>

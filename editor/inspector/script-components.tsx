@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { projects } from "../project/store";
 import { createSignal, For, Show } from "solid-js";
 import { assets } from "../project/state";
@@ -57,13 +58,13 @@ export function ScriptComponents(props: { node: Node; resources: SceneReferences
 		return <DetailSection title={component()?.label ?? attachment.component}>
 			<span class="editor-hint">{entry()?.path ?? attachment.script}</span>
 			<Show when={component()} keyed fallback={<span class="editor-error" role="alert">
-				{entry()?.error ?? (entry() ? "脚本中找不到已注册的组件" : "缺少脚本资源")}
+				{entry()?.error ?? (entry() ? t("registeredComponentMissing") : t("scriptAssetMissing"))}
 			</span>}>
 				{definition => <For each={definition.properties}>{field =>
 					<ScriptField field={field} read={() => read(field)} write={value => write(field, value)} />
 				}</For>}
 			</Show>
-			<button onClick={() => remove(attachment)}>移除脚本组件</button>
+			<button onClick={() => remove(attachment)}>{t("removeScriptComponent")}</button>
 		</DetailSection>;
 	}}</For>;
 }

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { JSX } from "solid-js";
 import { importScript, type scriptBuild } from "../scripts/import";
 import { readScriptInfo, type ScriptInfo } from "../scripts/schema";
@@ -53,7 +54,7 @@ const textureImporter: AssetImporter = {
 	preview: texturePreview,
 	run(source, output) {
 		const [width, height] = app.transcodeImagePng(source, output);
-		if (!width || !height) throw new Error("无法解码贴图或写入导入缓存");
+		if (!width || !height) throw new Error(t("textureImportFailed"));
 		return { kind: "texture", width, height, format: "RGBA8" };
 	},
 	readInfo(value) {
@@ -90,7 +91,7 @@ const slangImporter: AssetImporter = {
 	fingerprint: context => context.shaders.fingerprint(),
 	run(source, output, context) {
 		const shader = context.shaders.compile(source);
-		if (!writeJson(output, shader)) throw new Error("无法写入 shader 导入缓存");
+		if (!writeJson(output, shader)) throw new Error(t("couldNotWriteTheShaderImportCache"));
 		return { kind: "shader", entries: shader.entries.length };
 	},
 	readInfo(value) {
@@ -107,8 +108,8 @@ const audioImporter: AssetImporter = {
 	preview: audioPreview,
 	run(source, output) {
 		const duration = AudioClip.probeDuration(source);
-		if (duration < 0) throw new Error("无法解码音频");
-		if (!Filesystem.copyFile(source, output)) throw new Error("无法写入音频导入缓存");
+		if (duration < 0) throw new Error(t("couldNotDecodeAudio"));
+		if (!Filesystem.copyFile(source, output)) throw new Error(t("couldNotWriteTheAudioImportCache"));
 		return { kind: "audio", duration };
 	},
 	readInfo(value) {
@@ -146,11 +147,11 @@ export function importerFor(path: string) {
 
 export function importAsset(importer: AssetImporter, source: string, cache: string, context: ImportContext, guid: string) {
 	const hash = Filesystem.contentHash(source);
-	if (!hash) throw new Error("无法读取资源");
+	if (!hash) throw new Error(t("couldNotReadAsset"));
 	const fingerprint = importer.fingerprint?.(context, guid);
 	const kind = Filesystem.pathKind(cache);
 	if (kind !== "directory" && (kind !== "missing" || !Filesystem.createDirectory(cache, true)))
-		throw new Error("资源缓存目录不可用");
+		throw new Error(t("assetCacheDirectoryUnavailable"));
 	const key = `${cache}/${importer.version}-${hash}${fingerprint ? "-" + fingerprint : ""}`;
 	const artifact = `${key}.${importer.extension}`;
 	const record = key + ".json";
@@ -160,8 +161,8 @@ export function importAsset(importer: AssetImporter, source: string, cache: stri
 	const temporary = cache + "/.import-" + Filesystem.randomToken();
 	try {
 		const imported = importer.run(source, temporary, context, guid);
-		if (!Filesystem.rename(temporary, artifact)) throw new Error("无法发布资源缓存");
-		if (!writeJson(record, imported)) throw new Error("无法写入资源缓存信息");
+		if (!Filesystem.rename(temporary, artifact)) throw new Error(t("couldNotPublishTheAssetCache"));
+		if (!writeJson(record, imported)) throw new Error(t("couldNotWriteAssetCacheMetadata"));
 		return { artifact, imported };
 	} finally {
 		Filesystem.remove(temporary);

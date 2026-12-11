@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createEffect, createMemo, createSelector, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
 
@@ -267,7 +268,7 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 				</button>
 				<Show when={isBranch} fallback={<div />}>
 					<button class="editor-tree-toggle" style={{ left: (indent(row.depth) + 5) + "px", width: rowHeight + "px" }}
-						aria-label={open() ? "折叠" : "展开"} aria-expanded={expandedState()}
+						aria-label={open() ? t("collapse") : t("expand")} aria-expanded={expandedState()}
 						onClick={() => toggle(item)}>{arrow()}</button>
 				</Show>
 				<Show when={placement() === "before" || placement() === "after"} fallback={<div />}>

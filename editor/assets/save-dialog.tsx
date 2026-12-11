@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { MenuOverlay } from "../menu";
 import { assets, selectedAsset } from "../project/state";
@@ -43,7 +44,7 @@ export function SaveDocumentDialog(props: {
 	function submit() {
 		const entered = name().trim();
 		if (!entered || entered.startsWith(".") || /[\\/:\x00-\x1f]/.test(entered)) {
-			setValidationError("请输入有效的文件名");
+			setValidationError(t("enterAValidFilename"));
 			return;
 		}
 		setValidationError("");
@@ -56,7 +57,7 @@ export function SaveDocumentDialog(props: {
 			<div class="scene-dialog-frame">
 				<div id="editor-save-document-dialog" class="scene-dialog save-document-dialog" role="dialog" aria-modal="true" aria-label={props.title}>
 					<div class="scene-dialog-title">{props.title}</div>
-					<div class="row save-document-location" aria-label="保存位置">
+					<div class="row save-document-location" aria-label={t("saveLocation")}>
 						<For each={breadcrumb()}>{(part, index) => (
 							<>
 								<Show when={index() > 0}><span aria-hidden="true">/</span></Show>
@@ -67,8 +68,8 @@ export function SaveDocumentDialog(props: {
 					<ResourceTree selected={selected()} saveLocation={expandRequest()} saveSuffix={props.suffix} select={select}
 						open={entry => { if (entry.directory) chooseFolder(entry.path); }} />
 					<div class="row save-document-name">
-						<span>文件名</span>
-						<input id="editor-document-name" class="editor-detail-input" aria-label="文件名"
+						<span>{t("filename")}</span>
+						<input id="editor-document-name" class="editor-detail-input" aria-label={t("filename")}
 							value={name()} onInput={event => { setName(event.currentTarget.value); setValidationError(""); }}
 							onChange={submit} />
 					</div>
@@ -76,8 +77,8 @@ export function SaveDocumentDialog(props: {
 						<span class="editor-error save-document-error" role="alert">{validationError() || props.error}</span>
 					</Show>
 					<div class="row scene-dialog-actions">
-						<button onClick={props.close}>取消</button>
-						<button id="editor-document-save" class="primary-action" disabled={!name().trim()} onClick={submit}>保存</button>
+						<button onClick={props.close}>{t("cancel")}</button>
+						<button id="editor-document-save" class="primary-action" disabled={!name().trim()} onClick={submit}>{t("save")}</button>
 					</div>
 				</div>
 			</div>
