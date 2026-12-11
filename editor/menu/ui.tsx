@@ -60,20 +60,20 @@ export function MenuBar(props: { menus: readonly MenuGroup[] }) {
 						const trigger = event.currentTarget as unknown as Element;
 						const anchor = trigger.getBoundingClientRect();
 						const host = globalThis.__vibeUI.document.getElementById("editor-overlays")?.getBoundingClientRect();
-						setOpen({ menu, trigger, left: anchor.x - (host?.x ?? 0), top: anchor.bottom - (host?.y ?? 0) });
+						setOpen({ menu, trigger, left: anchor.x - (host?.x ?? 0), top: Math.max(4, anchor.bottom - (host?.y ?? 0)) });
 					}}>{menu.label}</button>
 			)}</For>
 			<Show when={open()} keyed>{popup => (
 				<MenuOverlay dismiss={close} initialFocus={popup.menu.items[0]?.id}>
-					<div id="editor-menu-popup" class="menu-popup" role="menu"
+					<div id="editor-menu-popup" class="menu-popup editor-menu-popup" role="menu"
 						style={{ left: popup.left + "px", top: popup.top + "px" }}>
 						<For each={popup.menu.items}>{item => (
 							<button id={item.id} class="menu-item" role="menuitem" disabled={item.disabled?.()} onClick={() => {
 								close();
 								item.run();
 							}}>
-								<Show when={item.icon}><span class="menu-item-icon" aria-hidden="true">{item.icon}</span></Show>
-								<span>{item.label}</span>
+								<span class="menu-item-icon" aria-hidden="true">{item.icon ?? ""}</span>
+								<span class="menu-item-label">{item.label}</span>
 							</button>
 						)}</For>
 					</div>

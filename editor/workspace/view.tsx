@@ -4,7 +4,6 @@ import { AssetDetails } from "../assets/details";
 import { AssetInspector } from "../inspector/asset-inspector";
 import { Inspector } from "../inspector/node-inspector";
 import "../inspector/terrain-section";
-import { MenuBar, type MenuGroup } from "../menu";
 import { selectedAssetEntry } from "../project/state";
 import { bindEditorLeave, document, editor, markDirty, refreshTransform, resourceIssues, resourceRevision, select, selection, transformRevision } from "../scene/editor-scene";
 import { SceneTree } from "../scene/hierarchy";
@@ -14,7 +13,7 @@ import { FloatingWindow } from "../ui/floating-window";
 import { EditorDialogs, openCreateAssetDialog, openFolderDialog, openImportDialog } from "./dialogs";
 import { mountEditorDock } from "./layout";
 
-export function EditorView(props: { leave: () => void; menus: readonly MenuGroup[]; refreshAssets: () => void }) {
+export function EditorView(props: { leave: () => void; refreshAssets: () => void }) {
 	bindEditorLeave(props.leave);
 	const inspectedAsset = () => {
 		const entry = selectedAssetEntry();
@@ -25,7 +24,6 @@ export function EditorView(props: { leave: () => void; menus: readonly MenuGroup
 	});
 	return (
 		<div class="editor-workspace">
-			<MenuBar menus={props.menus} />
 			<div id="dock-area" class="stage editor-stage">
 				<FloatingWindow id="editor-hierarchy" title="节点树" dockOnly>
 					<Show when={document()} keyed>

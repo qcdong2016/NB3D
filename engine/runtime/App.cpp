@@ -25,6 +25,7 @@ bool App::boot(SDL_GPUDevice* device, SDL_Window* window)
 		return false;
 	scene_ = makeShared<Scene>();
 	scene_->setPipelineCache(&pipelines);
+	window_ = window;
 
 	return true;
 }
@@ -37,6 +38,8 @@ void App::shutdown()
 	PipelineCache::get().shutdown();
 	ResourceCache::get().setDevice(nullptr);
 	viewport_.clear();
+	dragRegion_.clear();
+	window_ = nullptr;
 	fullscreen_ = false;
 }
 
@@ -68,4 +71,33 @@ std::vector<double> App::transcodeImagePng(std::string source, std::string desti
 bool App::setClipboardText(std::string text)
 {
 	return SDL_SetClipboardText(text.c_str());
+}
+
+void App::setWindowDragRegion(std::string elementId)
+{
+	dragRegion_ = std::move(elementId);
+}
+
+bool App::minimizeWindow()
+{
+	return window_ && SDL_MinimizeWindow(window_);
+}
+
+bool App::toggleWindowMaximized()
+{
+	return window_ && (windowMaximized() ? SDL_RestoreWindow(window_) : SDL_MaximizeWindow(window_));
+}
+
+bool App::windowMaximized() const
+{
+	return window_ && (SDL_GetWindowFlags(window_) & SDL_WINDOW_MAXIMIZED);
+}
+
+bool App::requestWindowClose()
+{
+	if (!window_) return false;
+	SDL_Event event{};
+	event.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+	event.window.windowID = SDL_GetWindowID(window_);
+	return SDL_PushEvent(&event);
 }

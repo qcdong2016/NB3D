@@ -4,6 +4,7 @@ import { render } from "./runtime/renderer";
 import { canInstantiatePrefab, editor, hasPrefabs } from "./scene/editor-scene";
 import { instantiatePrefabDialog, openFolderDialog, openImportDialog, openPrefabDialog, openSceneDialog } from "./workspace/dialogs";
 import { EditorView } from "./workspace/view";
+import { TitleBar } from "./workspace/title-bar";
 import { ConsoleWindow } from "./workspace/console";
 import { consoleOpen, drainEngineLog, setConsoleOpen } from "./workspace/console-log";
 import { Dashboard } from "./project/dashboard";
@@ -112,15 +113,18 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 			});
 		}));
 		return <div class="screen">
-			<Show when={editing()} fallback={<Dashboard enter={() => setEditing(true)} />}>
-				<EditorView leave={() => setEditing(false)} menus={menus} refreshAssets={requestRefresh} />
-			</Show>
-			<WindowLayer />
-			<Show when={editing() && consoleOpen()}><ConsoleWindow /></Show>
-			<OverlayHost />
-			<Show when={inputBlocked()}>
-				<div class="asset-refresh-overlay" role="status"><span>正在刷新资源库…</span></div>
-			</Show>
+			<TitleBar menus={editing() ? menus : undefined} projectName={editing() ? project()?.name : undefined} />
+			<div class="editor-window-content">
+				<Show when={editing()} fallback={<Dashboard enter={() => setEditing(true)} />}>
+					<EditorView leave={() => setEditing(false)} refreshAssets={requestRefresh} />
+				</Show>
+				<WindowLayer />
+				<Show when={editing() && consoleOpen()}><ConsoleWindow /></Show>
+				<OverlayHost />
+				<Show when={inputBlocked()}>
+					<div class="asset-refresh-overlay" role="status"><span>正在刷新资源库…</span></div>
+				</Show>
+			</div>
 		</div>;
 	}, document.body);
 	return { dispose, inputBlocked, afterBlockedFrame };

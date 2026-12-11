@@ -1,3 +1,43 @@
+.editor-title-bar {
+	height: 34px;
+	flex-shrink: 0;
+	flex-direction: row;
+	align-items: center;
+	background-color: #202121;
+}
+
+.editor-window-drag {
+	flex-grow: 1;
+	flex-shrink: 1;
+	min-width: 0;
+	align-self: stretch;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+}
+
+.editor-window-title { color: #b9bfc6; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.editor-window-controls { flex-direction: row; align-self: stretch; flex-shrink: 0; }
+
+button.editor-window-control {
+	width: 42px;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	border-color: #00000000;
+	background-color: #00000000;
+	color: #d5d9dd;
+	font-family: icons;
+	font-size: 12px;
+}
+
+button.editor-window-control:hover { background-color: #383e44; }
+button.editor-window-control:focus { border-color: #5a748e; }
+button.editor-window-exit:hover { background-color: #a23941; color: #ffffff; }
+
+.editor-window-content { position: relative; flex-grow: 1; flex-shrink: 1; min-height: 0; overflow: hidden; }
+
 .editor-stage { padding: 0; background-color: #151515; }
 
 #editor-scene .window-content,
@@ -229,6 +269,34 @@ button.menu-item:hover, button.menu-item:focus {
 }
 
 .menu-item-icon { width: 16px; font-family: icons; color: #a8b8c8; }
+
+.editor-menu-popup {
+	width: 228px;
+	max-height: 96%;
+	padding: 6px;
+	gap: 3px;
+	overflow-y: auto;
+}
+
+.editor-menu-popup button.menu-item {
+	min-height: 32px;
+	flex-shrink: 0;
+	padding: 6px;
+	gap: 10px;
+	border-radius: 4px;
+	border-color: #00000000;
+	background-color: #00000000;
+}
+
+.editor-menu-popup button.menu-item:hover, .editor-menu-popup button.menu-item:focus {
+	background-color: #274b6c;
+	border-color: #3a6d99;
+}
+
+.editor-menu-popup button.menu-item:disabled { background-color: #00000000; border-color: #00000000; color: #858b93; }
+.editor-menu-popup button.menu-item:disabled .menu-item-icon { color: #717983; }
+.editor-menu-popup .menu-item-icon { width: 20px; flex-shrink: 0; }
+.editor-menu-popup .menu-item-label { flex-shrink: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 .scene-dialog-frame {
 	position: absolute;

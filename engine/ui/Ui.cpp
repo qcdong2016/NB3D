@@ -794,6 +794,13 @@ bool Ui::pointerOver(float windowX, float windowY)
 	return bool(hit(root, point.x, point.y));
 }
 
+bool Ui::windowDragContains(std::string_view elementId, float windowX, float windowY) const
+{
+	const auto* node = findElement(elementId);
+	const auto point = fromWindow(windowX, windowY);
+	return node && hasLayout(*node) && contains(absoluteBounds(*node), point.x, point.y);
+}
+
 int Ui::elementFromPoint(float x, float y)
 {
 	updateGeometry();
@@ -1436,6 +1443,8 @@ bool Ui::handle(const SDL_Event& windowEvent)
 	}
 	else if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED)
 		emit(root, "windowfocus");
+	else if (event.type == SDL_EVENT_WINDOW_MAXIMIZED || event.type == SDL_EVENT_WINDOW_RESTORED)
+		emit(root, "windowstatechange");
 	if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE) hover({});
 	if (event.type == SDL_EVENT_MOUSE_MOTION)
 	{

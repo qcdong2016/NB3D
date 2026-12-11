@@ -283,26 +283,26 @@ button.editor-tree-toggle:hover { color: #ffffff; background-color: #ffffff17; }
 button.editor-tree-toggle:focus { border-color: #5a9cce; }
 
 .menu-bar {
-	height: 28px;
+	height: 34px;
 	flex-shrink: 0;
 	flex-direction: row;
 	align-items: center;
-	padding: 0 6px;
+	gap: 6px;
+	padding: 3px;
 	background-color: #202121;
 }
 
 button.menu-trigger {
-	height: 24px;
-	padding: 0 11px;
+	height: 28px;
+	padding: 5px;
 	justify-content: center;
-	border-width: 1px;
-	border-color: #202121;
-	border-radius: 3px;
-	background-color: #202121;
+	border-width: 0;
+	border-radius: 4px;
+	background-color: #00000000;
 }
 
-button.menu-trigger:hover,
-button.menu-trigger-open { background-color: #323436; border-color: #404347; }
+button.menu-trigger:hover, button.menu-trigger:focus,
+button.menu-trigger-open { background-color: #323436; }
 
 .editor-overlays, .menu-overlay, .menu-backdrop, .scene-dialog-frame {
 	position: absolute;

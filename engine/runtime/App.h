@@ -39,6 +39,17 @@ public:
 	std::vector<double> transcodeImagePng(std::string source, std::string destination);
 	VibeFunction()
 	bool setClipboardText(std::string text);
+	VibeFunction()
+	void setWindowDragRegion(std::string elementId);
+	const std::string& windowDragRegion() const { return dragRegion_; }
+	VibeFunction()
+	bool minimizeWindow();
+	VibeFunction()
+	bool toggleWindowMaximized();
+	VibeFunction()
+	bool windowMaximized() const;
+	VibeFunction()
+	bool requestWindowClose();
 
 private:
 	App();
@@ -47,5 +58,7 @@ private:
 	SharedPtr<Scene> scene_;
 	SharedPtr<Camera> camera_;
 	std::string viewport_;
+	std::string dragRegion_;
+	SDL_Window* window_{};
 	bool fullscreen_{};
 };

@@ -171,7 +171,7 @@ export function emitDts(classes: ClassDef[], modules: ModuleDef[], out: string) 
 	chunks.push(`declare module "*.node" {
 	const engine: {
 ${exports.join("\n")}
-		start(title: string, width: number, height: number, frameLimit?: number): unknown;
+		start(title: string, width: number, height: number, frameLimit?: number, borderless?: boolean): unknown;
 		step(prepareScene?: (width: number, height: number) => void, handleEscape?: () => boolean, canClose?: () => boolean, inputBlocked?: boolean): boolean;
 		stop(): void;
 	};

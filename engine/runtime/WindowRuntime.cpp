@@ -20,6 +20,19 @@ namespace {
 using Window = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>;
 using Device = std::unique_ptr<SDL_GPUDevice, decltype(&SDL_DestroyGPUDevice)>;
 
+SDL_HitTestResult resizeHit(SDL_Window* window, const SDL_Point& point)
+{
+	if (SDL_GetWindowFlags(window) & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN)) return SDL_HITTEST_NORMAL;
+	int width, height;
+	if (!SDL_GetWindowSize(window, &width, &height)) return SDL_HITTEST_NORMAL;
+	constexpr int border = 5;
+	const bool left = point.x < border, right = point.x >= width - border;
+	if (point.y < border) return left ? SDL_HITTEST_RESIZE_TOPLEFT : right ? SDL_HITTEST_RESIZE_TOPRIGHT : SDL_HITTEST_RESIZE_TOP;
+	if (point.y >= height - border)
+		return left ? SDL_HITTEST_RESIZE_BOTTOMLEFT : right ? SDL_HITTEST_RESIZE_BOTTOMRIGHT : SDL_HITTEST_RESIZE_BOTTOM;
+	return left ? SDL_HITTEST_RESIZE_LEFT : right ? SDL_HITTEST_RESIZE_RIGHT : SDL_HITTEST_NORMAL;
+}
+
 bool handleEvents(VibeUI::Ui& ui, const WindowRuntime::HandleEscape& handleEscape,
 	const WindowRuntime::CanClose& canClose, bool inputBlocked)
 {
@@ -127,9 +140,11 @@ struct WindowRuntime::State
 	bool claimed{};
 	bool booted{};
 	bool inputBlocked{};
+	bool hitTest{};
 
 	~State()
 	{
+		if (hitTest) SDL_SetWindowHitTest(window.get(), nullptr, nullptr);
 		if (device) SDL_WaitForGPUIdle(device.get());
 		ui.reset();
 		viewport = nullptr;
@@ -145,7 +160,7 @@ struct WindowRuntime::State
 WindowRuntime::WindowRuntime() = default;
 WindowRuntime::~WindowRuntime() = default;
 
-void WindowRuntime::start(const char* title, int width, int height, unsigned frames)
+void WindowRuntime::start(const char* title, int width, int height, unsigned frames, bool borderless)
 {
 	initializeLogging();
 	auto state = std::make_unique<State>();
@@ -161,7 +176,7 @@ void WindowRuntime::start(const char* title, int width, int height, unsigned fra
 	SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
 	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
 	state->window.reset(SDL_CreateWindow(title, width, height,
-		SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY));
+		SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (borderless ? SDL_WINDOW_BORDERLESS : 0)));
 	if (!state->window) fail("Could not create application window");
 	state->device.reset(SDL_CreateGPUDevice(formats, false, nullptr));
 	auto* device = state->device.get();
@@ -173,6 +188,15 @@ void WindowRuntime::start(const char* title, int width, int height, unsigned fra
 	state->ui = std::make_unique<VibeUI::Ui>(window, device);
 	if (!VibeUI::initPipeline(*state->ui, device, SDL_GetGPUSwapchainTextureFormat(device, window)))
 		fail("Could not initialize UI");
+	if (borderless) state->hitTest = SDL_SetWindowHitTest(window, [](SDL_Window* window, const SDL_Point* point, void* userdata) {
+		const auto& state = *static_cast<const State*>(userdata);
+		if (state.inputBlocked || state.ui->pointerCaptured()) return SDL_HITTEST_NORMAL;
+		const auto edge = resizeHit(window, *point);
+		if (edge != SDL_HITTEST_NORMAL) return edge;
+		return state.ui->windowDragContains(App::get()->windowDragRegion(), float(point->x), float(point->y))
+			? SDL_HITTEST_DRAGGABLE : SDL_HITTEST_NORMAL;
+	}, state.get());
+	if (borderless && !state->hitTest) LOG_WARN("Window hit testing is unavailable: {}", SDL_GetError());
 	state_ = std::move(state);
 }
 

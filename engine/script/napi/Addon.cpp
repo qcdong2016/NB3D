@@ -359,8 +359,8 @@ napi_value start(napi_env env, napi_callback_info info)
 {
 	return Napi::callback(env, [&] {
 		const Napi::Args args(env, info);
-		if (args.values.size() < 3 || args.values.size() > 4 || Napi::type(env, args.values[0]) != napi_string)
-			return Napi::typeError(env, "start requires a title, width, height and optional frame limit");
+		if (args.values.size() < 3 || args.values.size() > 5 || Napi::type(env, args.values[0]) != napi_string)
+			return Napi::typeError(env, "start requires a title, width, height and optional frame limit and borderless flag");
 		const auto title = Napi::text(env, args.values[0]);
 		auto wholeNumber = [&](size_t index, double minimum, double maximum) {
 			const auto value = args.values[index];
@@ -372,14 +372,15 @@ napi_value start(napi_env env, napi_callback_info info)
 		};
 		const auto width = static_cast<int>(wholeNumber(1, 1, std::numeric_limits<int>::max()));
 		const auto height = static_cast<int>(wholeNumber(2, 1, std::numeric_limits<int>::max()));
-		const auto limit = args.values.size() == 4 && Napi::type(env, args.values[3]) != napi_undefined ?
+		const auto limit = args.values.size() >= 4 && Napi::type(env, args.values[3]) != napi_undefined ?
 			static_cast<unsigned>(wholeNumber(3, 0, std::numeric_limits<unsigned>::max())) : 0;
+		const bool borderless = args.values.size() == 5 && Napi::truthy(env, args.values[4]);
 		auto& state = addon(env);
 		if (windowOpen.test_and_set()) throw std::runtime_error("An application window is already open");
 		try
 		{
 			state.window = std::make_unique<WindowRuntime>();
-			state.window->start(title.c_str(), width, height, limit);
+			state.window->start(title.c_str(), width, height, limit, borderless);
 			state.ui = std::make_unique<VibeUI::UiJs>(env, state.window->ui());
 			return state.ui->bind();
 		}

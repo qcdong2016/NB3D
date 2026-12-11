@@ -102,6 +102,7 @@ public:
 	void layout(float displayScale = 0.f);
 	bool render(SDL_GPUCommandBuffer* command, SDL_GPUTexture* target, Uint32 width, Uint32 height, bool clear = false);
 	bool pointerOver(float windowX, float windowY);
+	bool windowDragContains(std::string_view elementId, float windowX, float windowY) const;
 	int elementFromPoint(float x, float y);
 	bool pointerCaptured() const;
 	void setPointerCapture(const std::shared_ptr<Node>& node);

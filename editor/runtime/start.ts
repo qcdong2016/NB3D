@@ -47,7 +47,7 @@ export async function startEditor(
 		engine.EditorSlang.setDxcDirectory(engine.Filesystem.absolutePath(enginePath).replace(/[/\\][^/\\]+$/, ""));
 	const shaders = compileBuiltins(engine, slang, shaderRoot, process.platform);
 	if (!engine.Shader.setCompiledShaders(shaders)) throw new Error("无法提交编译后的内置 shader");
-	const nativeUi = engine.start("Vibe Editor", 1280, 720, frames);
+	const nativeUi = engine.start("Vibe Editor", 1280, 720, frames, true);
 	try {
 		// Preserve the editor's binding names while leaving Bun's own Buffer available.
 		const { Buffer: _buffer, ...bindings } = engine;
