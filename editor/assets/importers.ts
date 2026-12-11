@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import type { JSX } from "solid-js";
-import { importScript, type scriptBuild } from "../scripts/import";
+import { importScript, type scriptArtifacts } from "../scripts/import";
 import { readScriptInfo, type ScriptInfo } from "../scripts/schema";
 import type { AssetEntry } from "./database";
 import { isRecord, readJson, writeJson } from "./files";
@@ -34,7 +34,7 @@ interface AudioInfo {
 export type ImportInfo = TextureInfo | MeshInfo | ShaderInfo | AudioInfo | ScriptInfo;
 export interface ImportContext {
 	shaders: ReturnType<typeof shaderSources>;
-	scriptArtifact: ReturnType<typeof scriptBuild>;
+	scriptArtifact: ReturnType<typeof scriptArtifacts>;
 }
 
 export interface AssetImporter {
@@ -42,7 +42,7 @@ export interface AssetImporter {
 	version: number;
 	extension: string;
 	preview?(entry: AssetEntry): JSX.Element;
-	fingerprint?(context: ImportContext, guid: string): string;
+	cacheKey?(context: ImportContext, guid: string, sourceHash: () => string): string;
 	run(source: string, output: string, context: ImportContext, guid: string): ImportInfo;
 	readInfo(value: unknown): ImportInfo | undefined;
 }
@@ -88,7 +88,7 @@ const slangImporter: AssetImporter = {
 	version: 2,
 	extension: "vshader",
 	preview: shaderPreview,
-	fingerprint: context => context.shaders.fingerprint(),
+	cacheKey: (context, _guid, sourceHash) => sourceHash() + "-" + context.shaders.fingerprint(),
 	run(source, output, context) {
 		const shader = context.shaders.compile(source);
 		if (!writeJson(output, shader)) throw new Error(t("couldNotWriteTheShaderImportCache"));
@@ -121,10 +121,10 @@ const audioImporter: AssetImporter = {
 
 const scriptImporter: AssetImporter = {
 	name: "ScriptImporter",
-	version: 5,
+	version: 6,
 	extension: "vscript",
 	preview: scriptPreview,
-	fingerprint: (context, guid) => context.scriptArtifact(guid).hash,
+	cacheKey: (context, guid) => context.scriptArtifact(guid).hash,
 	run: (_source, output, context, guid) => importScript(context.scriptArtifact(guid), output),
 	readInfo: readScriptInfo,
 };
@@ -146,13 +146,16 @@ export function importerFor(path: string) {
 }
 
 export function importAsset(importer: AssetImporter, source: string, cache: string, context: ImportContext, guid: string) {
-	const hash = Filesystem.contentHash(source);
-	if (!hash) throw new Error(t("couldNotReadAsset"));
-	const fingerprint = importer.fingerprint?.(context, guid);
+	const sourceHash = () => {
+		const hash = Filesystem.contentHash(source);
+		if (!hash) throw new Error(t("couldNotReadAsset"));
+		return hash;
+	};
+	const fingerprint = importer.cacheKey?.(context, guid, sourceHash) ?? sourceHash();
 	const kind = Filesystem.pathKind(cache);
 	if (kind !== "directory" && (kind !== "missing" || !Filesystem.createDirectory(cache, true)))
 		throw new Error(t("assetCacheDirectoryUnavailable"));
-	const key = `${cache}/${importer.version}-${hash}${fingerprint ? "-" + fingerprint : ""}`;
+	const key = `${cache}/${importer.version}-${fingerprint}`;
 	const artifact = `${key}.${importer.extension}`;
 	const record = key + ".json";
 	const cached = Filesystem.pathKind(artifact) === "file" && importer.readInfo(readJson(record));

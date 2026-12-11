@@ -1570,6 +1570,26 @@
     "en": "Components must be exported by the Assets script that defines them:"
   },
   {
+    "key": "scriptReflection",
+    "zh-CN": "脚本反射",
+    "en": "Script reflection"
+  },
+  {
+    "key": "scriptReflectionCircularBase",
+    "zh-CN": "脚本类的继承存在循环",
+    "en": "Script class inheritance contains a cycle"
+  },
+  {
+    "key": "scriptReflectionDuplicateProperty",
+    "zh-CN": "同一个属性只能声明一次 VibeProperty。",
+    "en": "A field can only declare VibeProperty once."
+  },
+  {
+    "key": "scriptReflectionLiteralOptions",
+    "zh-CN": "装饰器配置需要使用可静态读取的对象和常量",
+    "en": "Decorator options require a statically readable object and constants"
+  },
+  {
     "key": "secondsUnit",
     "zh-CN": "秒",
     "en": "s"

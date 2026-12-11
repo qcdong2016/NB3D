@@ -7,8 +7,9 @@ import { isShaderSource, shaderSources } from "./slang";
 import { editorAsset } from "../runtime/paths";
 import { ensureMeta, internalAssetGuid } from "./meta";
 import { defaultMaterial, isMaterialPath, readMaterial, type MaterialData } from "./materials";
-import { scriptBuild } from "../scripts/import";
-import { buildScriptIndex, scriptIndexPath } from "../scripts/index";
+import { scriptArtifacts } from "../scripts/import";
+import { readScriptIndex, scriptIndexKey, updateScriptIndex } from "../scripts/index";
+import { ScriptReflection } from "../scripts/reflection";
 import { isScriptInput, scriptConfigFiles } from "../scripts/project";
 import { logEditor, setConsoleOpen } from "../workspace/console-log";
 import { scriptTemplate } from "../scripts/template";
@@ -39,8 +40,8 @@ export function errorMessage(error: unknown) {
 export class AssetDatabase {
 	private entries = new Map<string, AssetEntry>();
 	private pathsByGuid = new Map<string, string>();
-	private scriptBuildKey?: string;
-	private scriptBuildFailed = false;
+	private scriptReflection?: ScriptReflection;
+	private scriptReflectionFailed = false;
 
 	constructor(private readonly root: string) {}
 
@@ -213,32 +214,31 @@ export class AssetDatabase {
 				entry.material = readMaterial(readJson(file.source));
 			}
 		} catch (error) {
-			if (entry.importer !== "ScriptImporter" || !this.scriptBuildFailed) entry.error = errorMessage(error);
+			if (entry.importer !== "ScriptImporter" || !this.scriptReflectionFailed) entry.error = errorMessage(error);
 		}
 	}
 
-	private buildScripts(sources: Source[], entries: Map<string, AssetEntry>) {
-		const hasIndex = Filesystem.pathKind(this.root + "/" + scriptIndexPath) === "file";
-		const scripts = sources.map(file => entries.get(file.path)!).filter(entry => entry.importer === "ScriptImporter");
-		this.scriptBuildFailed = false;
-		if (!scripts.length && !hasIndex) return;
-		const inputs = sources.filter(file => isScriptInput(file.path)).map(file => [
-			file.path, Filesystem.contentHash(file.source),
-			entries.get(file.path)?.importer === "ScriptImporter" ? entries.get(file.path)?.guid : undefined,
-		]);
-		const buildKey = () => {
-			const config = scriptConfigFiles.map(file => Filesystem.contentHash(this.root + "/" + file));
-			return Bun.SHA256.hash(JSON.stringify([config, inputs]), "hex");
-		};
-		if (hasIndex && buildKey() === this.scriptBuildKey) return;
+	private reflectScripts(sources: Source[], entries: Map<string, AssetEntry>) {
+		const previous = readScriptIndex(this.root);
+		this.scriptReflectionFailed = false;
+		const inputs = sources.filter(file => isScriptInput(file.path)).map(file => {
+			const entry = entries.get(file.path);
+			return { path: file.path, hash: Filesystem.contentHash(file.source),
+				guid: entry?.importer === "ScriptImporter" ? entry.guid : undefined };
+		});
+		const typescript = inputs.filter(file => /\.[cm]?tsx?$/i.test(file.path));
+		if (!typescript.length && !previous) return;
+		const config = JSON.stringify(scriptConfigFiles.map(file => Filesystem.contentHash(this.root + "/" + file)));
+		const key = scriptIndexKey(config, inputs);
+		if (previous?.key === key) return previous;
 		try {
-			buildScriptIndex(this.root, scripts);
-			this.scriptBuildKey = buildKey();
+			this.scriptReflection ??= new ScriptReflection(this.root);
+			return updateScriptIndex(this.root, typescript, key, this.scriptReflection);
 		} catch (error) {
-			this.scriptBuildKey = undefined;
-			this.scriptBuildFailed = true;
-			logEditor("error", t("scriptBuild"), errorMessage(error));
+			this.scriptReflectionFailed = true;
+			logEditor("error", t("scriptReflection"), errorMessage(error));
 			setConsoleOpen(true);
+			return previous;
 		}
 	}
 
@@ -252,10 +252,10 @@ export class AssetDatabase {
 		const sources = files.filter(file => !file.internal && !file.directory).sort((a, b) => a.path.localeCompare(b.path));
 		// Assign script UIDs before generating the component index.
 		for (const file of files) entries.set(file.path, this.indexSource(file, paths));
-		this.buildScripts(sources, entries);
+		const scriptIndex = this.reflectScripts(sources, entries);
 		const context = {
 			shaders: shaderSources(sources.filter(file => isShaderSource(file.path))),
-			scriptArtifact: scriptBuild(this.root),
+			scriptArtifact: scriptArtifacts(this.root, scriptIndex),
 		};
 		for (const file of files) this.importSource(file, entries.get(file.path)!, context);
 		this.entries = entries;
@@ -288,7 +288,7 @@ export class AssetDatabase {
 			const guid = this.entries.get(path)?.guid;
 			if (guid) this.pathsByGuid.delete(guid);
 		}
-		const context = { shaders: shaderSources([]), scriptArtifact: scriptBuild(this.root) };
+		const context = { shaders: shaderSources([]), scriptArtifact: scriptArtifacts(this.root) };
 		for (const path of ordered) {
 			const source = this.root + "/" + path;
 			if (Filesystem.pathKind(source) !== "file") this.entries.delete(path);
