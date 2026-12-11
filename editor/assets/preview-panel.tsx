@@ -3,12 +3,14 @@ import { importerFor } from "./importers";
 import { defaultPreview } from "./previews";
 import { selectedAssetEntry } from "../project/state";
 
-export function AssetDetails() {
+export function AssetPreviewPanel() {
 	return (
 		<Show when={selectedAssetEntry()} keyed>{entry => {
 			const importer = entry.directory ? undefined : importerFor(entry.path);
 			const preview = importer?.preview ?? defaultPreview;
-			return <div class="asset-details" id="asset-details">{preview(entry)}</div>;
+			return <div class={entry.imported?.kind === "mesh" ? "asset-preview-content asset-preview-with-mesh" : "asset-preview-content"}>
+				{preview(entry)}
+			</div>;
 		}}</Show>
 	);
 }

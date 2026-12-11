@@ -4,7 +4,6 @@
 #include "Log.h"
 #include "RenderStats.h"
 #include "Scene.h"
-#include "Texture2D.h"
 #include "Ui.h"
 #include "UiPipeline.h"
 #include <SDL3/SDL.h>
@@ -55,7 +54,31 @@ bool handleEvents(VibeUI::Ui& ui, const WindowRuntime::HandleEscape& handleEscap
 	return true;
 }
 
-bool renderFrame(SDL_Window* window, SDL_GPUDevice* device, VibeUI::Ui& ui, SharedPtr<Texture2D>& viewport,
+void renderSceneFramebuffers(SDL_GPUDevice* device, SDL_GPUCommandBuffer* command, SDL_GPUTextureFormat format,
+	VibeUI::Ui& ui, uint32_t width, uint32_t height)
+{
+	const auto scale = ui.displayScale();
+	for (auto& [id, preview] : App::get()->sceneFramebuffers())
+	{
+		const auto* node = ui.findElement(id);
+		if (!node) continue;
+		const auto rect = ui.boundingRect(*node);
+		if (rect.w <= 0 || rect.h <= 0) continue;
+		const auto w = uint32_t(std::clamp(std::round(rect.w * scale), 1.f, float(width)));
+		const auto h = uint32_t(std::clamp(std::round(rect.h * scale), 1.f, float(height)));
+		auto& target = preview.target;
+		if (!target.matches(w, h, format))
+		{
+			preview.dirty = true;
+			if (!target.resize(device, w, h, format)) continue;
+		}
+		if (preview.dirty)
+			preview.dirty = !preview.scene->render(device, command, target.color(), target.depth(), w, h, preview.camera.get());
+		if (!preview.dirty) ui.setViewportTexture(node->id, target.color());
+	}
+}
+
+bool renderFrame(SDL_Window* window, SDL_GPUDevice* device, VibeUI::Ui& ui, Framebuffer& framebuffer,
 	const WindowRuntime::PrepareScene& prepareScene)
 {
 	auto* command = SDL_AcquireGPUCommandBuffer(device);
@@ -76,9 +99,10 @@ bool renderFrame(SDL_Window* window, SDL_GPUDevice* device, VibeUI::Ui& ui, Shar
 
 	std::unique_ptr<SDL_GPUCommandBuffer, decltype(&SDL_SubmitGPUCommandBuffer)> frame(command, SDL_SubmitGPUCommandBuffer);
 	auto* app = App::get();
-	ui.setViewportTexture(0, nullptr);
+	ui.clearViewportTextures();
 	ui.layout();
 	const bool fullscreen = app->sceneFullscreen();
+	const auto format = SDL_GetGPUSwapchainTextureFormat(device, window);
 	if (const auto* node = fullscreen ? nullptr : ui.findElement(app->sceneViewport()))
 	{
 		const auto rect = ui.boundingRect(*node);
@@ -87,30 +111,21 @@ bool renderFrame(SDL_Window* window, SDL_GPUDevice* device, VibeUI::Ui& ui, Shar
 			const auto scale = ui.displayScale();
 			const auto w = uint32_t(std::clamp(std::round(rect.w * scale), 1.f, float(width)));
 			const auto h = uint32_t(std::clamp(std::round(rect.h * scale), 1.f, float(height)));
-			if (!viewport || viewport->width() != w || viewport->height() != h)
-			{
-				SDL_GPUTextureCreateInfo info{};
-				info.type = SDL_GPU_TEXTURETYPE_2D;
-				info.format = SDL_GetGPUSwapchainTextureFormat(device, window);
-				info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
-				info.width = w;
-				info.height = h;
-				info.layer_count_or_depth = 1;
-				info.num_levels = 1;
-				viewport = Texture2D::create(device, info);
-			}
 			const int element = node->id;
 			if (prepareScene) prepareScene(w, h);
-			if (viewport && app->scene()->render(device, command, viewport->handle(), w, h, app->camera()))
-				ui.setViewportTexture(element, viewport->handle());
+			if (framebuffer.resize(device, w, h, format) &&
+				app->scene()->render(device, command, framebuffer.color(), framebuffer.depth(), w, h, app->camera()))
+				ui.setViewportTexture(element, framebuffer.color());
 		}
 	}
 
+	renderSceneFramebuffers(device, command, format, ui, width, height);
 	bool sceneRendered = false;
 	if (fullscreen)
 	{
 		if (prepareScene) prepareScene(width, height);
-		sceneRendered = app->scene()->render(device, command, swapchain, width, height, app->camera());
+		sceneRendered = framebuffer.resize(device, width, height, SDL_GPU_TEXTUREFORMAT_INVALID) &&
+			app->scene()->render(device, command, swapchain, framebuffer.depth(), width, height, app->camera());
 	}
 	if (!sceneRendered)
 	{
@@ -133,7 +148,7 @@ struct WindowRuntime::State
 	Window window{nullptr, SDL_DestroyWindow};
 	Device device{nullptr, SDL_DestroyGPUDevice};
 	std::unique_ptr<VibeUI::Ui> ui;
-	SharedPtr<Texture2D> viewport;
+	Framebuffer framebuffer;
 	unsigned frameLimit{};
 	unsigned frameCount{};
 	bool initialized{};
@@ -147,7 +162,7 @@ struct WindowRuntime::State
 		if (hitTest) SDL_SetWindowHitTest(window.get(), nullptr, nullptr);
 		if (device) SDL_WaitForGPUIdle(device.get());
 		ui.reset();
-		viewport = nullptr;
+		framebuffer = {};
 		if (booted) App::get()->shutdown();
 		if (claimed) SDL_ReleaseWindowFromGPUDevice(device.get(), window.get());
 		device.reset();
@@ -214,7 +229,7 @@ bool WindowRuntime::step(const PrepareScene& prepareScene, const HandleEscape& h
 	if (!handleEvents(*state.ui, handleEscape, canClose, inputBlocked)) return false;
 	state.ui->dispatchScrollEvents();
 	RenderStats::recording = {};
-	if (!renderFrame(state.window.get(), state.device.get(), *state.ui, state.viewport, prepareScene))
+	if (!renderFrame(state.window.get(), state.device.get(), *state.ui, state.framebuffer, prepareScene))
 		throw std::runtime_error(std::string("Could not render frame: ") + SDL_GetError());
 	FrameMark;
 	if (!state.frameLimit || ++state.frameCount != state.frameLimit) return true;

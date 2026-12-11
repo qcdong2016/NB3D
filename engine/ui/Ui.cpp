@@ -1166,10 +1166,10 @@ void Ui::drawNode(Node& node, float parentX, float parentY, const SDL_FRect& cli
 			painter_.clip(&clip);
 			emitRects(cache.background, rect.x, rect.y);
 		}
-		if (viewportTexture_ && node.id == viewportElement_)
+		if (const auto viewport = viewportTextures_.find(node.id); viewport != viewportTextures_.end())
 		{
 			painter_.clip(&clip);
-			painter_.draw(viewportTexture_, {0, 0, 1, 1}, rect, {255, 255, 255, 255});
+			painter_.draw(viewport->second, {0, 0, 1, 1}, rect, {255, 255, 255, 255});
 		}
 		if (node.tag == "img" && painter_.hasDevice())
 		{

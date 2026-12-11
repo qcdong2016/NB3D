@@ -93,10 +93,10 @@ public:
 	std::vector<int> query(std::string_view selector, bool all, std::string& error) const;
 	int elementId(std::string_view id) const;
 	const Node* findElement(std::string_view id) const;
+	void clearViewportTextures() { viewportTextures_.clear(); }
 	void setViewportTexture(int element, SDL_GPUTexture* texture)
 	{
-		viewportElement_ = element;
-		viewportTexture_ = texture;
+		viewportTextures_[element] = texture;
 	}
 	float displayScale() const { return displayScale_; }
 	void layout(float displayScale = 0.f);
@@ -150,8 +150,7 @@ private:
 	GpuPainter painter_;
 	float displayScale_{1.f}, unitsX_{1.f}, unitsY_{1.f};
 	float logicalWidth_{}, logicalHeight_{};
-	int viewportElement_{};
-	SDL_GPUTexture* viewportTexture_{};
+	std::map<int, SDL_GPUTexture*> viewportTextures_;
 	std::map<std::string, SDL_GPUTexture*> imageTextures_;
 	FontAtlas font_;
 	StyleSheet styles_;

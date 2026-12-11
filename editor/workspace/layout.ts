@@ -17,9 +17,9 @@ export function mountEditorDock() {
 				second: group("editor-console"),
 			},
 			second: {
-				kind: "split", key: "editor-inspector-column", axis: "y", ratio: 0.72,
+				kind: "split", key: "editor-inspector-column", axis: "y", ratio: 0.62,
 				first: group("editor-inspector"),
-				second: group("editor-asset-details"),
+				second: group("editor-preview"),
 			},
 		},
 	});

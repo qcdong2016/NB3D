@@ -4,7 +4,6 @@
 #include "Light.h"
 #include "MeshRenderer.h"
 #include "Terrain.h"
-#include "Texture2D.h"
 #include <algorithm>
 #include <vector>
 #include <cglm/frustum.h>
@@ -125,39 +124,20 @@ void Scene::sort()
 	m_visible.swap(next);
 }
 
-static void ensureDepth(SDL_GPUDevice* device, SharedPtr<Texture2D>& depth, uint32_t w, uint32_t h)
+bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* color,
+	SDL_GPUTexture* depth, uint32_t w, uint32_t h, Camera* cam)
 {
-	if (!device || !w || !h)
-		return;
-	if (depth && depth->width() == w && depth->height() == h)
-		return;
-	SDL_GPUTextureCreateInfo ti{};
-	ti.type = SDL_GPU_TEXTURETYPE_2D;
-	ti.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
-	ti.width = w;
-	ti.height = h;
-	ti.layer_count_or_depth = 1;
-	ti.num_levels = 1;
-	ti.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
-	depth = Texture2D::create(device, ti);
-}
-
-bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, uint32_t w, uint32_t h, Camera* cam)
-{
-	if (!device || !cmd || !target || !cam || !w || !h)
-		return false;
-	ensureDepth(device, m_depth, w, h);
-	if (!m_depth)
+	if (!device || !cmd || !color || !depth || !cam || !w || !h)
 		return false;
 	Matrix vp = cam->viewProj(w, h);
 	setFrustum(vp);
 	SDL_GPUColorTargetInfo ct{};
-	ct.texture = target;
+	ct.texture = color;
 	ct.clear_color = { 0.12f, 0.12f, 0.14f, 1.f };
 	ct.load_op = SDL_GPU_LOADOP_CLEAR;
 	ct.store_op = SDL_GPU_STOREOP_STORE;
 	SDL_GPUDepthStencilTargetInfo dt{};
-	dt.texture = m_depth->handle();
+	dt.texture = depth;
 	dt.clear_depth = 1.f;
 	dt.load_op = SDL_GPU_LOADOP_CLEAR;
 	dt.store_op = SDL_GPU_STOREOP_DONT_CARE;

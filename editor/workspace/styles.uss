@@ -402,16 +402,12 @@ button.color-field-button {
 .project-dialog { height: auto; min-height: 144px; }
 .project-dialog input { min-height: 27px; }
 .project-path { flex-grow: 1; flex-shrink: 1; min-width: 0; color: #b4beca; }
-.asset-details {
-	flex-direction: row;
-	align-items: center;
-	gap: 8px;
-	padding: 6px 8px;
-	flex-shrink: 0;
-	background-color: #23262a;
-}
-.asset-preview { flex-shrink: 0; background-color: #181a1e; }
+#editor-preview .window-content { flex-grow: 1; min-height: 0; }
+.asset-preview-content { flex-direction: row; align-items: center; gap: 8px; flex-shrink: 0; }
+.asset-preview-content.asset-preview-with-mesh { flex-direction: column; align-items: stretch; flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.asset-preview-image { flex-shrink: 0; background-color: #181a1e; }
 .asset-fields { min-width: 0; flex-shrink: 1; gap: 2px; overflow: hidden; font-size: 11px; }
+.asset-preview-caption { gap: 2px; }
 .asset-audio-player { min-width: 0; }
 .asset-audio-toggle { width: 26px; min-height: 24px; flex-shrink: 0; align-self: flex-end; font-family: icons; }
 .asset-audio-timeline { flex-grow: 1; flex-shrink: 1; min-width: 0; padding-right: 6px; gap: 2px; }
@@ -423,3 +419,19 @@ button.color-field-button {
 .asset-audio-thumb { width: 8px; height: 8px; flex-shrink: 0; border-radius: 4px; background-color: #c2e3ff; }
 
 .editor-mesh-reference { flex-grow: 1; flex-shrink: 1; min-width: 0; }
+
+.mesh-asset-preview { flex-grow: 1; flex-shrink: 1; min-height: 0; gap: 4px; }
+.mesh-asset-preview .asset-fields { flex-shrink: 0; }
+.mesh-asset-preview .asset-preview-caption { flex-direction: row; gap: 6px; }
+.mesh-preview { flex-grow: 1; flex-shrink: 1; min-height: 0; gap: 4px; }
+.mesh-preview-toolbar { flex-direction: row; align-items: center; flex-shrink: 0; gap: 5px; }
+.mesh-preview-toolbar .editor-dropdown-trigger { flex-grow: 1; min-width: 0; }
+#mesh-preview-frame { flex-shrink: 0; }
+.mesh-preview-surface {
+	flex-grow: 1;
+	flex-shrink: 1;
+	min-height: 24px;
+	background-color: #1f1f24;
+	pointer-events: auto;
+}
+.mesh-preview-hint { font-size: 11px; flex-shrink: 0; }

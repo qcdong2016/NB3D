@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { onCleanup, onMount, Show } from "solid-js";
 import { AssetBrowser } from "../assets/browser";
-import { AssetDetails } from "../assets/details";
+import { AssetPreviewPanel } from "../assets/preview-panel";
 import { AssetInspector } from "../inspector/asset-inspector";
 import { Inspector } from "../inspector/node-inspector";
 import "../inspector/terrain-section";
@@ -47,8 +47,8 @@ export function EditorView(props: { leave: () => void; refreshAssets: () => void
 						}}
 					</Show>
 				</FloatingWindow>
-				<FloatingWindow id="editor-asset-details" title={t("assetDetails")} dockOnly>
-					<AssetDetails />
+				<FloatingWindow id="editor-preview" title={t("preview")} dockOnly>
+					<AssetPreviewPanel />
 				</FloatingWindow>
 				<FloatingWindow id="editor-files" title={t("assetBrowser")} dockOnly>
 					<AssetBrowser openDocument={path => editor.openDocument(path)} inspectAsset={() => select(undefined)}

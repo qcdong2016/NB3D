@@ -102,6 +102,7 @@ add_library(engine MODULE
   engine/scene/Scene.cpp
   engine/scene/Terrain.cpp
   engine/scene/TerrainGrass.cpp
+  engine/backend/Framebuffer.cpp
   engine/backend/UiPipeline.cpp
   engine/ui/FontAtlas.cpp
   engine/ui/GpuPainter.cpp

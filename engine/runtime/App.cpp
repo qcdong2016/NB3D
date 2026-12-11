@@ -32,6 +32,7 @@ bool App::boot(SDL_GPUDevice* device, SDL_Window* window)
 
 void App::shutdown()
 {
+	sceneFramebuffers_.clear();
 	camera_ = nullptr;
 	scene_ = nullptr;
 	AudioMixer::shutdown();
@@ -46,6 +47,35 @@ void App::shutdown()
 Node* App::sceneRoot()
 {
 	return scene_.get();
+}
+
+SharedPtr<Node> App::createScene()
+{
+	auto scene = makeShared<Scene>();
+	scene->setPipelineCache(&PipelineCache::get());
+	return scene;
+}
+
+bool App::setSceneFramebuffer(std::string elementId, Node* root, Camera* camera)
+{
+	if (!root && !camera)
+	{
+		sceneFramebuffers_.erase(elementId);
+		return true;
+	}
+	auto* scene = dynamic_cast<Scene*>(root);
+	if (elementId.empty() || !scene || scene == scene_.get() || !camera) return false;
+	auto& viewport = sceneFramebuffers_[std::move(elementId)];
+	viewport.scene = SharedPtr<Scene>(scene);
+	viewport.camera = SharedPtr<Camera>(camera);
+	viewport.dirty = true;
+	return true;
+}
+
+void App::invalidateSceneFramebuffer(std::string elementId)
+{
+	if (const auto viewport = sceneFramebuffers_.find(elementId); viewport != sceneFramebuffers_.end())
+		viewport->second.dirty = true;
 }
 
 void App::setSceneViewport(std::string elementId)

@@ -95,7 +95,7 @@ function AudioSection(props: InspectorSectionProps) {
 				const played = source.play();
 				setPreviewing(played);
 				setError(played ? "" : t("couldNotPlayAudioCheckTheAudioAssetAndOutputDevice"));
-			}}>{t("preview")}</button>
+			}}>{t("previewAudio")}</button>
 			<button disabled={!previewing()} onClick={stop}>{t("stop")}</button>
 		</div>
 		<Show when={error()}><span class="editor-error" role="alert">{error()}</span></Show>

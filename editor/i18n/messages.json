@@ -75,11 +75,6 @@
     "en": "Asset cache directory unavailable"
   },
   {
-    "key": "assetDetails",
-    "zh-CN": "资源详情",
-    "en": "Asset Details"
-  },
-  {
     "key": "assetFilePath",
     "zh-CN": "资源文件路径",
     "en": "Asset file path"
@@ -1010,6 +1005,71 @@
     "en": "mesh data"
   },
   {
+    "key": "meshPreview",
+    "zh-CN": "模型预览",
+    "en": "Mesh preview"
+  },
+  {
+    "key": "meshPreviewControls",
+    "zh-CN": "拖动旋转 · Ctrl 拖动平移 · 滚轮缩放",
+    "en": "Drag to orbit · Ctrl-drag to pan · Scroll to zoom"
+  },
+  {
+    "key": "meshPreviewUnavailable",
+    "zh-CN": "无法加载模型预览。",
+    "en": "Could not load the mesh preview."
+  },
+  {
+    "key": "meshFrame",
+    "zh-CN": "重新取景",
+    "en": "Frame mesh"
+  },
+  {
+    "key": "meshView",
+    "zh-CN": "观察角度",
+    "en": "View angle"
+  },
+  {
+    "key": "meshViewPerspective",
+    "zh-CN": "斜视",
+    "en": "Three-quarter"
+  },
+  {
+    "key": "meshViewFront",
+    "zh-CN": "前视",
+    "en": "Front"
+  },
+  {
+    "key": "meshViewBack",
+    "zh-CN": "后视",
+    "en": "Back"
+  },
+  {
+    "key": "meshViewLeft",
+    "zh-CN": "左视",
+    "en": "Left"
+  },
+  {
+    "key": "meshViewRight",
+    "zh-CN": "右视",
+    "en": "Right"
+  },
+  {
+    "key": "meshViewTop",
+    "zh-CN": "顶视",
+    "en": "Top"
+  },
+  {
+    "key": "meshViewBottom",
+    "zh-CN": "底视",
+    "en": "Bottom"
+  },
+  {
+    "key": "meshViewFree",
+    "zh-CN": "自由视角",
+    "en": "Free orbit"
+  },
+  {
     "key": "meshStats",
     "zh-CN": "{{triangles}} 个三角形 · {{vertices}} 个顶点 · {{submeshes}} 个子网格",
     "en": "Triangles: {{triangles}} · Vertices: {{vertices}} · Submeshes: {{submeshes}}"
@@ -1281,6 +1341,11 @@
   },
   {
     "key": "preview",
+    "zh-CN": "预览",
+    "en": "Preview"
+  },
+  {
+    "key": "previewAudio",
     "zh-CN": "试听",
     "en": "Preview"
   },

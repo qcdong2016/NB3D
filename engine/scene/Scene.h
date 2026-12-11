@@ -7,7 +7,6 @@
 #include <vector>
 
 class Camera;
-class Texture2D;
 class DirectionalLight;
 class PointLight;
 class SpotLight;
@@ -42,7 +41,8 @@ public:
 	void prepare(const Vector3& eye);
 	const MeshInstanceStats& meshInstanceStats() const { return m_instances.stats(); }
 	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& vp, RenderPassKind bucket);
-	bool render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* target, uint32_t w, uint32_t h, Camera* cam);
+	bool render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* color,
+		SDL_GPUTexture* depth, uint32_t w, uint32_t h, Camera* cam);
 	const std::vector<DirectionalLight*>& Directionals() const { return m_dir; }
 	const std::vector<PointLight*>& Points() const { return m_point; }
 	const std::vector<SpotLight*>& Spots() const { return m_spot; }
@@ -88,5 +88,4 @@ private:
 	float m_gpuLight[12]{};
 	vec4 m_frustum[6]{};
 	bool m_sorted = false;
-	SharedPtr<Texture2D> m_depth;
 };

@@ -3,14 +3,17 @@ import { Show, type JSX } from "solid-js";
 import type { AssetEntry } from "./database";
 import { basename } from "./files";
 import { AudioPreviewPlayer } from "./audio-preview";
+import { MeshAssetPreview } from "./mesh-preview";
 
 function PreviewLayout(props: { entry: AssetEntry; visual?: JSX.Element; children?: JSX.Element }) {
 	return (
 		<>
 			{props.visual}
 			<div class="asset-fields">
-				<span>{basename(props.entry.path)}</span>
-				<span>{props.entry.importer}</span>
+				<div class="asset-preview-caption">
+					<span>{basename(props.entry.path)}</span>
+					<span>{props.entry.importer}</span>
+				</div>
 				{props.children}
 				<Show when={props.entry.guid}><span id="asset-guid">{props.entry.guid}</span></Show>
 				<Show when={props.entry.error}><span class="editor-error">{props.entry.error}</span></Show>
@@ -28,7 +31,7 @@ export function texturePreview(entry: AssetEntry) {
 	if (info?.kind !== "texture") return defaultPreview(entry);
 	const scale = Math.min(84 / info.width, 60 / info.height);
 	return <PreviewLayout entry={entry} visual={entry.artifact
-		? <img class="asset-preview" src={entry.artifact} alt=""
+		? <img class="asset-preview-image" src={entry.artifact} alt=""
 			style={{ width: (info.width * scale) + "px", height: (info.height * scale) + "px" }} />
 		: undefined}>
 		<span>{info.width} × {info.height} · {info.format}</span>
@@ -38,9 +41,12 @@ export function texturePreview(entry: AssetEntry) {
 export function meshPreview(entry: AssetEntry) {
 	const info = entry.imported;
 	if (info?.kind !== "mesh") return defaultPreview(entry);
-	return <PreviewLayout entry={entry}>
-		<span>{t("meshStats", { triangles: info.triangles, vertices: info.vertices, submeshes: info.subMeshes })}</span>
-	</PreviewLayout>;
+	return <div class="mesh-asset-preview">
+		<MeshAssetPreview entry={entry} />
+		<PreviewLayout entry={entry}>
+			<span>{t("meshStats", { triangles: info.triangles, vertices: info.vertices, submeshes: info.subMeshes })}</span>
+		</PreviewLayout>
+	</div>;
 }
 
 export function shaderPreview(entry: AssetEntry) {
