@@ -1,5 +1,6 @@
 import { t } from "../i18n";
-import { createSignal, For, Show, type JSX } from "solid-js";
+import { createSignal, For, onCleanup, Show, type JSX } from "solid-js";
+import { cancelPointerDrag, startPointerDrag } from "./drag";
 import { Popover } from "./popover";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
 import { NumberInput, PropertyRow } from "./property-fields";
@@ -62,7 +63,7 @@ function ColorSurface(props: {
 	children: JSX.Element;
 }) {
 	let node!: Element;
-	let pointer: number | undefined;
+	onCleanup(() => cancelPointerDrag(node));
 	function sample(event: PointerEvent) {
 		const box = node.getBoundingClientRect();
 		if (!box.width || !box.height) return;
@@ -71,21 +72,12 @@ function ColorSurface(props: {
 	return <div class={props.kind === "plane" ? "color-surface color-plane" : "color-surface color-track"}
 		aria-label={props.label} ref={(element: Element) => { node = element; }}
 		onPointerDown={(event: PointerEvent) => {
-			if (event.button !== 0) return;
-			event.preventDefault();
-			node.focus();
-			pointer = event.pointerId;
-			node.setPointerCapture(pointer);
-			sample(event);
-		}}
-		onPointerMove={(event: PointerEvent) => { if (pointer === event.pointerId) sample(event); }}
-		onPointerUp={(event: PointerEvent) => {
-			if (pointer !== event.pointerId) return;
-			sample(event);
-			node.releasePointerCapture(pointer);
-			pointer = undefined;
-		}}
-		onPointerCancel={() => { pointer = undefined; }}>
+			startPointerDrag(event, node, {
+				threshold: 0,
+				start: pointer => { node.focus(); sample(pointer); },
+				move: sample,
+			});
+		}}>
 		{props.children}
 	</div>;
 }

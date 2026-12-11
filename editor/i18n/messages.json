@@ -150,6 +150,16 @@
     "en": "Base color texture"
   },
   {
+    "key": "booleanFalse",
+    "zh-CN": "否",
+    "en": "False"
+  },
+  {
+    "key": "booleanTrue",
+    "zh-CN": "是",
+    "en": "True"
+  },
+  {
     "key": "brightness",
     "zh-CN": "亮度",
     "en": "Brightness"
@@ -565,6 +575,11 @@
     "en": "Double-sided"
   },
   {
+    "key": "dragComponentReference",
+    "zh-CN": "拖动以引用此组件",
+    "en": "Drag to reference this component"
+  },
+  {
     "key": "duplicateNodeId",
     "zh-CN": "节点 ID 重复",
     "en": "Duplicate node ID"
@@ -830,6 +845,16 @@
     "en": "Invalid .meta version or GUID"
   },
   {
+    "key": "invalidNodeHierarchy",
+    "zh-CN": "节点必须组成一棵以 root 为根的树，不能循环引用或脱离根节点",
+    "en": "Nodes must form one tree under root, without cycles or disconnected nodes"
+  },
+  {
+    "key": "invalidNodeUid",
+    "zh-CN": "节点 UID 无效：{{id}}，应为 nid:// 后接 12 位小写十六进制字符",
+    "en": "Invalid node UID {{id}}. Expected nid:// followed by 12 lowercase hex digits"
+  },
+  {
     "key": "invalidNumber",
     "zh-CN": "数值无效",
     "en": "Invalid number"
@@ -850,9 +875,14 @@
     "en": "Invalid project package.json: {{path}}"
   },
   {
-    "key": "invalidPropertyDefault",
-    "zh-CN": "@VibeProperty 默认值应为有限数字、字符串或布尔值",
-    "en": "@VibeProperty requires a finite number, string, or boolean default"
+    "key": "invalidPropertyOptions",
+    "zh-CN": "VibeProperty 的检查器配置无效",
+    "en": "Invalid VibeProperty inspector options"
+  },
+  {
+    "key": "invalidPropertyType",
+    "zh-CN": "VibeProperty 需要基础类型、引擎类型或已登记的脚本类构造器",
+    "en": "VibeProperty requires a primitive, engine, or registered script constructor"
   },
   {
     "key": "invalidRecord",
@@ -1395,6 +1425,11 @@
     "en": "Remove script component"
   },
   {
+    "key": "resetScriptProperty",
+    "zh-CN": "清除脚本字段覆盖值",
+    "en": "Clear script property override"
+  },
+  {
     "key": "resolveProjectFolderFailed",
     "zh-CN": "无法解析项目目录",
     "en": "Could not resolve the project folder"
@@ -1523,6 +1558,11 @@
     "key": "scriptComponentProperties",
     "zh-CN": "脚本组件属性",
     "en": "script component properties"
+  },
+  {
+    "key": "scriptComponentPropertyReference",
+    "zh-CN": "脚本字段的节点或组件引用无效",
+    "en": "Invalid node or component reference in the script field"
   },
   {
     "key": "scriptExportRequired",

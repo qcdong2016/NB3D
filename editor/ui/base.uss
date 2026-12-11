@@ -237,7 +237,7 @@ button.editor-tree-row:focus { border-color: #5a9cce; }
 	pointer-events: none;
 }
 
-.editor-tree-drag-layer {
+.editor-drag-layer {
 	position: absolute;
 	left: 0;
 	top: 0;
@@ -246,8 +246,10 @@ button.editor-tree-row:focus { border-color: #5a9cce; }
 	pointer-events: none;
 }
 
-.editor-tree-drag-preview {
+.editor-drag-preview {
 	position: absolute;
+	width: 192px;
+	height: 26px;
 	flex-direction: row;
 	align-items: center;
 	padding: 3px 8px;
@@ -262,8 +264,8 @@ button.editor-tree-row:focus { border-color: #5a9cce; }
 	pointer-events: none;
 }
 
-.editor-tree-drag-invalid { border-color: #666c75; background-color: #272a2ff5; }
-.editor-tree-drag-label { min-width: 0; flex-shrink: 1; }
+.editor-drag-invalid { border-color: #666c75; background-color: #272a2ff5; }
+.editor-drag-label { min-width: 0; flex-shrink: 1; }
 
 button.editor-tree-toggle {
 	position: absolute;
@@ -333,9 +335,15 @@ button.editor-dropdown-option.on { background-color: #214b74; }
 button.editor-dropdown-option:hover, button.editor-dropdown-option:focus { border-color: #4da6ff; }
 
 .editor-detail-section { gap: 1px; background-color: #191b1e; }
+.editor-detail-header { flex-direction: row; background-color: #2b2d30; }
 button.editor-detail-heading {
+	flex-grow: 1; min-width: 0;
 	flex-direction: row; align-items: center; gap: 7px; min-height: 25px;
 	padding: 3px 5px; border-color: #323538; background-color: #2b2d30; font-size: 12px;
+}
+button.component-reference-drag {
+	width: 27px; flex-shrink: 0; padding: 0; align-items: center; justify-content: center;
+	font-family: icons; font-size: 11px; color: #a4aeb8;
 }
 button.editor-detail-heading:hover { background-color: #383b40; }
 .editor-detail-arrow { width: 10px; font-family: icons; color: #a4aeb8; }

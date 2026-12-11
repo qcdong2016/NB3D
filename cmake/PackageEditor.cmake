@@ -19,6 +19,7 @@ install(RUNTIME_DEPENDENCY_SET editor_dependencies
 install(FILES "${editor_package_stage}/vibe-editor.js" DESTINATION . COMPONENT Editor)
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets" "${CMAKE_CURRENT_SOURCE_DIR}/engine/shaders"
   DESTINATION . COMPONENT Editor)
+install(FILES "${VIBE_PROJECT_TEMPLATE}/bind.d.ts" DESTINATION assets/project-template COMPONENT Editor)
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/solid-js/LICENSE"
   DESTINATION licenses/solid-js COMPONENT Editor)
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/@solid-primitives/i18n/LICENSE"

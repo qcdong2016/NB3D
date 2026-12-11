@@ -1,13 +1,16 @@
 import { createSignal, For, Show, type JSX } from "solid-js";
 
-export function DetailSection(props: { title: string; children: JSX.Element }) {
+export function DetailSection(props: { title: string; action?: JSX.Element; children: JSX.Element }) {
 	const [open, setOpen] = createSignal(true);
 	return (
 		<div class="property-section editor-detail-section">
-			<button class="editor-detail-heading" aria-expanded={open() ? "true" : "false"} onClick={() => setOpen(!open())}>
-				<span class="editor-detail-arrow" aria-hidden="true">{open() ? "\uF0D7" : "\uF0DA"}</span>
-				<span>{props.title}</span>
-			</button>
+			<div class="editor-detail-header">
+				<button class="editor-detail-heading" aria-expanded={open() ? "true" : "false"} onClick={() => setOpen(!open())}>
+					<span class="editor-detail-arrow" aria-hidden="true">{open() ? "\uF0D7" : "\uF0DA"}</span>
+					<span>{props.title}</span>
+				</button>
+				{props.action}
+			</div>
 			<Show when={open()} fallback={<div />}><div class="editor-detail-fields">{props.children}</div></Show>
 		</div>
 	);
@@ -33,8 +36,11 @@ interface NumericMetadata {
 	step?: number;
 }
 
-export function NumberInput(props: NumericMetadata & { label: string; read: () => number; write: (value: number) => boolean }) {
-	const display = () => String(Number(props.read().toPrecision(7)));
+export function NumberInput(props: NumericMetadata & { label: string; read: () => number | undefined; write: (value: number) => boolean }) {
+	const display = () => {
+		const value = props.read();
+		return value === undefined ? "" : String(Number(value.toPrecision(7)));
+	};
 	const [invalid, setInvalid] = createSignal(false);
 	const inRange = (value: number) => !props.range || (value >= props.range[0] && value <= props.range[1]);
 	const commit = (input: { value: string }) => {

@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
+import { cancelPointerDrag, startPointerDrag } from "../ui/drag";
 import type { Element, KeyEvent, PointerEvent } from "../runtime/vibe-ui";
 
 function formatTime(seconds: number, precise: boolean) {
@@ -21,9 +22,10 @@ export function AudioPreviewPlayer(props: { path: string; duration: number }) {
 	const progress = () => duration() > 0 ? Math.min(1, current() / duration()) : 0;
 	let slider!: Element;
 	let rail!: Element;
-	let pointer: number | undefined;
-
-	onCleanup(() => source.stop());
+	onCleanup(() => {
+		cancelPointerDrag(slider);
+		source.stop();
+	});
 	createEffect(() => {
 		if (!playing()) return;
 		const timer = setInterval(() => {
@@ -106,24 +108,17 @@ export function AudioPreviewPlayer(props: { path: string; duration: number }) {
 					disabled={duration() <= 0} ref={(element: Element) => { slider = element; }}
 					onKeyDown={seekWithKeyboard}
 					onPointerDown={(event: PointerEvent) => {
-						if (event.button !== 0) return;
-						event.preventDefault();
-						slider.focus();
-						pointer = event.pointerId;
-						slider.setPointerCapture(pointer);
-						sample(event);
-					}}
-					onPointerMove={(event: PointerEvent) => { if (pointer === event.pointerId) sample(event); }}
-					onPointerUp={(event: PointerEvent) => {
-						if (pointer !== event.pointerId) return;
-						sample(event);
-						slider.releasePointerCapture(pointer);
-						pointer = undefined;
-						const next = scrub();
-						setScrub(undefined);
-						if (next !== undefined) seek(next);
-					}}
-					onPointerCancel={() => { pointer = undefined; setScrub(undefined); }}>
+						startPointerDrag(event, slider, {
+							threshold: 0,
+							start: pointer => { slider.focus(); sample(pointer); },
+							move: sample,
+							finish: committed => {
+								const next = scrub();
+								setScrub(undefined);
+								if (committed && next !== undefined) seek(next);
+							},
+						});
+					}}>
 					<div class="asset-audio-rail" ref={(element: Element) => { rail = element; }}>
 						<div class="asset-audio-fill" style={{ width: progress() * 100 + "%" }} />
 						<div class="asset-audio-thumb-track">

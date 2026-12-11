@@ -1,18 +1,33 @@
 import { t } from "../i18n";
 import { createSignal, onCleanup, Show } from "solid-js";
-import { registerAssetDrop, type AssetDropFeedback } from "../assets/drag";
+import { assetDragFormat } from "../assets/drag";
 import type { AssetEntry } from "../assets/database";
+import { registerDropTarget, type DropFeedback } from "./drag";
 import type { Element } from "../runtime/vibe-ui";
 
-export function AssetDropField(props: {
+type DropFieldProps = {
 	typeLabel: string;
 	value?: string;
 	title?: string;
+	onClear: () => void;
+};
+
+export function AssetDropField(props: DropFieldProps & {
 	accepts: (entry: AssetEntry) => boolean;
 	onDrop: (entry: AssetEntry) => void;
-	onClear: () => void;
 }) {
-	const [feedback, setFeedback] = createSignal<AssetDropFeedback>();
+	return <DropField typeLabel={props.typeLabel} value={props.value} title={props.title}
+		onClear={props.onClear} register={(node, feedback) => registerDropTarget(node, assetDragFormat, {
+			resolve: entry => (entry.imported || entry.material) && props.accepts(entry)
+				? { action: "link", run: () => props.onDrop(entry) } : undefined,
+			feedback,
+		})} />;
+}
+
+export function DropField(props: DropFieldProps & {
+	register: (node: Element, feedback: (state: DropFeedback) => void) => () => void;
+}) {
+	const [feedback, setFeedback] = createSignal<DropFeedback>();
 	const fieldClass = () => {
 		const state = feedback();
 		return state ? "asset-drop-field asset-drop-" + state : "asset-drop-field";
@@ -28,11 +43,7 @@ export function AssetDropField(props: {
 				</div>
 			</div>
 			<div class="asset-drop-bar" aria-label={t("acceptResource", { type: props.typeLabel })} ref={(node: Element) => {
-				onCleanup(registerAssetDrop(node, {
-					accepts: entry => props.accepts(entry),
-					drop: entry => props.onDrop(entry),
-					feedback: setFeedback,
-				}));
+				onCleanup(props.register(node, setFeedback));
 			}}>
 				<div class={props.value ? "asset-drop-value asset-drop-value-filled" : "asset-drop-value"}
 					title={props.title ?? props.value}>

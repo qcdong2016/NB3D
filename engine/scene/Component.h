@@ -17,6 +17,7 @@ class Component : public RefCounted
 	GENERATED_BODY()
 public:
 	~Component() override;
+	VibeFunction()
 	Node* getNode() const { return m_node; }
 	Scene* getScene() const;
 	void remove();

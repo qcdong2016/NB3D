@@ -5,6 +5,7 @@ import { ColorField } from "../ui/color-field";
 import { Dropdown } from "../ui/dropdown";
 import { reflectedLabel, matches, propertyLabel, reflectedFields, type ReflectedField } from "./reflected-fields";
 import { inspectorSections, validateInspectorProperty } from "./sections";
+import { ComponentReferenceDrag, nativeComponentReference } from "./component-reference-drag";
 import { ScriptComponents } from "./script-components";
 import type { SceneReferences } from "../scene/scene-references";
 
@@ -191,7 +192,8 @@ export function Inspector(props: {
 						catch { return undefined; }
 					},
 					(name, value) => props.node.setComponentProperties(index(), JSON.stringify({ [name]: value })));
-				return <DetailSection title={reflectedLabel(item.type, item.type)}>
+				return <DetailSection title={reflectedLabel(item.type, item.type)}
+					action={<ComponentReferenceDrag label={reflectedLabel(item.type, item.type)} reference={() => nativeComponentReference(props.node, index())} />}>
 					<Show when={fields.length || extra.length} fallback={<span class="editor-hint">{t("noEditableProperties")}</span>}>
 						<ReflectedProperties type={item.type} fields={fields} {...values} onEdit={props.onEdit} />
 						<For each={extra}>{section => createComponent(section, {

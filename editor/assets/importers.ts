@@ -121,7 +121,7 @@ const audioImporter: AssetImporter = {
 
 const scriptImporter: AssetImporter = {
 	name: "ScriptImporter",
-	version: 4,
+	version: 5,
 	extension: "vscript",
 	preview: scriptPreview,
 	fingerprint: (context, guid) => context.scriptArtifact(guid).hash,

@@ -1,6 +1,8 @@
+import type { NodeUid } from "./scene-document";
 import { t } from "../i18n";
 import { isAssetReference, type AssetReference } from "../assets/reference";
-import type { ScriptAttachment } from "../scripts/schema";
+import { resolveScriptFields } from "../scripts/references";
+import type { ScriptAttachment, ScriptComponent } from "../scripts/schema";
 
 export interface ResourceIssue {
 	node: Node;
@@ -8,6 +10,7 @@ export interface ResourceIssue {
 }
 
 export interface SceneAssets {
+	scriptDefinition?(reference: AssetReference, component: string): ScriptComponent | undefined;
 	sourcePath(reference: AssetReference): string;
 	sourceReference(path: string): AssetReference | undefined;
 	loadMesh(reference: AssetReference): Mesh | undefined;
@@ -43,6 +46,7 @@ export function currentMesh(drawable: InstancedMeshDrawable | SkinMeshDrawable |
 }
 
 export class SceneReferences {
+	readonly documentIds = new Map<number, NodeUid>();
 	private readonly entries = new Map<number, NodeReferences>();
 
 	private entry(node: Node) {
@@ -129,7 +133,13 @@ export class SceneReferences {
 		return true;
 	}
 
+	scriptFields(root: Node, attachment: ScriptAttachment, definition: ScriptComponent,
+		scriptInstance?: (attachment: ScriptAttachment) => object | undefined) {
+		return resolveScriptFields(root, definition, attachment.values, scriptInstance);
+	}
+
 	absorb(other: SceneReferences) {
+		// The instance retains object references and receives new document UIDs on save.
 		for (const [id, entry] of other.entries) this.entries.set(id, entry);
 	}
 
@@ -215,6 +225,7 @@ export class SceneReferences {
 		};
 		visit(root);
 		for (const id of this.entries.keys()) if (!liveNodes.has(id)) this.entries.delete(id);
+		for (const id of this.documentIds.keys()) if (!liveNodes.has(id)) this.documentIds.delete(id);
 		return issues;
 	}
 }

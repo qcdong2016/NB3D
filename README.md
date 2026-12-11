@@ -61,6 +61,8 @@ Slang 编译器封装放在 `engine/editor_support`。`editor_support` 静态库
 
 `Popover` 接收触发控件作为锚点，在浮层中渲染内容，并可指定初始焦点。它处理窗口边缘定位、外部点击、Escape 和关闭后的焦点返回。`Dropdown` 在此基础上提供单选列表，从 `value` 读取值并通过 `onChange` 通知修改。
 
+编辑器内的拖放使用 `editor/ui/drag.ts`。来源通过 `DragData.set(format, value)` 提供类型化数据，并用 `startDrag` 声明允许的动作、预览内容和指针热点。目标用 `registerDropTarget` 注册支持的数据格式，决定接收条件和投放动作。拖动阈值、指针捕获、预览和取消由公共层处理。窗口停靠、分隔条、视口、色板和音频进度条使用同一套指针手势接口。
+
 ## 使用
 
 打开项目后，通过 **File → 新建场景** 或 **新建 Prefab** 开始编辑。首次使用 **File → 保存** 时，在目录树里选择 `Assets/` 下的保存位置，填写文件名，如 `新组件.prefab`，然后点击保存或按回车。在文件浏览器里双击 `.prefab` 即可打开。关闭或切换文档、返回项目列表或退出前，编辑器会提示处理未保存的更改。
@@ -85,24 +87,38 @@ Slang 编译器封装放在 `engine/editor_support`。`editor_support` 静态库
 
 ## TypeScript 脚本组件
 
-新建项目会生成 `package.json`、`tsconfig.json`、`vite.config.mjs` 和脚本 SDK 文件，并自动运行 `bun install`。在文件浏览器中右键单击 `Assets/` 或其子目录，选择 **新建 → 新建脚本**，输入有效的 TypeScript 类名。编辑器会生成同名的 `.ts` 文件、组件类和带 UID 的 `.meta`，然后构建项目脚本。外部修改脚本或添加文件后，切回编辑器或手动刷新资源库即可触发构建。
+新建项目会复制 `package.json`、`tsconfig.json`、`vite.config.mjs`、`vibe-script.d.ts` 和引擎本次构建生成的 `bind.d.ts`，然后运行 `bun install`。脚本可以直接使用声明中的引擎全局类型。
 
 ```ts
 import { VibeComponent, VibeProperty } from "vibe:script";
 
+@VibeComponent({ id: "health" })
+export class Health {
+	@VibeProperty(Number, { label: "生命值", min: 0, max: 100 })
+	value = 100;
+}
+
 @VibeComponent({ id: "player-movement", label: "角色移动" })
 export class PlayerMovement {
-	@VibeProperty(5, { label: "速度" })
+	@VibeProperty(Number, { label: "速度", description: "每秒移动距离", min: 0, step: 0.1 })
 	speed = 5;
 
-	@VibeProperty(true, { label: "允许移动" })
-	enabled = true;
+	@VibeProperty(Node, { label: "跟随目标" })
+	target: Node | null = null;
 
-	distanceTravelled = 0;
+	@VibeProperty(Camera, { label: "观察相机" })
+	camera: Camera | null = null;
+
+	@VibeProperty(Health, { label: "生命值组件" })
+	health: Health | null = null;
 }
 ```
 
-构建完成后切回编辑器，在节点树右键选择 **添加组件 → 角色移动 · 脚本**。检查器显示使用 `@VibeProperty` 登记的公开实例字段，支持有限数字、布尔值和字符串，默认值来自装饰器参数。场景和 Prefab 保存 `uid://…` 脚本引用、组件 ID 及编辑过的属性值。组件 ID 默认使用类名，指定显式 ID 后可独立修改类名和显示名称。
+`VibeProperty` 的第一个参数是构造器。检查器支持 `Number`、`Boolean`、`String`、引擎向量和颜色、`Node`、原生组件，以及由 `@VibeComponent` 登记的脚本类。第二个参数可配置 `label`、`description`、`readOnly`、`min`、`max` 和 `step`。数值范围和步长用于数值及向量编辑控件。
+
+构建可提取数字、字符串和布尔字面量作为检查器默认值。计算表达式和对象初始化仍由脚本执行时处理，导入元数据不会调用脚本构造器。
+
+把层级树里的节点拖到引用字段，检查器会匹配所声明的类型。也可以从检查器拖动具体组件的手柄。有多个匹配项时可在字段中选择。引用限于当前文档，实例化 Prefab 时会映射到该实例的节点和组件。
 
 资源刷新会先为整批资源更新 `.meta`，脚本及其构建配置有变化时只运行一次项目的 `bun run build`。项目 Vite 配置只做脚本发布，输出 JavaScript 和 Vite 的入口清单。编辑器构建时把产物写入 `Library/Scripts/` 下的构建目录，手动执行 `bun run build` 时默认发布到 `dist/`。
 
@@ -115,8 +131,54 @@ export class PlayerMovement {
 SDL3_mixer 负责 2D 播放。脚本用 `AudioSource.play()` 播放绑定的片段，循环音源可作为背景音乐。用 `AudioSource.playOneShot(clip)` 播放可叠加的短音效，用 `AudioSource.stop()` 停止该音源。用 `AudioClip.load(path, true)` 预解码短音效，或用 `AudioClip.load(path, false)` 在播放时解码。音量范围为 0–1，可用 `AudioMixer.setMasterVolume(volume)` 调整整体输出。
 - `Library/Imported/` 保存可重建的导入结果。新项目的 `.gitignore` 已排除整个 `Library/`。
 
+## 场景与 Prefab 格式
+
+场景和 Prefab 使用 `version: 5` 的 JSON。顶层包含 `kind`（`"scene"` 或 `"prefab"`）、根节点 UID `root` 和平铺的 `objects`。节点用 `parent` 指向父节点，根节点省略该字段。原生组件和脚本组件用 `node` 指向所属节点。保存时按节点 UID 排序，每个节点的组件紧跟在所属节点后。记录可以前向引用。兄弟节点由 `order` 决定顺序，默认值为 0，相同顺序值按 UID 排序。同一节点上的组件依照它们在数组中出现的顺序加载。
+
+```json
+{
+  "version": 5,
+  "kind": "prefab",
+  "root": "nid://000000000001",
+  "objects": [
+    {
+      "type": "Node",
+      "id": "nid://000000000001",
+      "name": "Player",
+      "position": [0, 1, 0]
+    },
+    {
+      "type": "Node",
+      "id": "nid://000000000002",
+      "parent": "nid://000000000001",
+      "name": "View",
+      "rotation": [15, 0, 0]
+    },
+    {
+      "type": "Camera",
+      "node": "nid://000000000002"
+    },
+    {
+      "type": "Script",
+      "node": "nid://000000000001",
+      "script": "res://Assets/PlayerMovement.ts",
+      "component": "player-movement",
+      "values": {
+        "target": { "node": "nid://000000000002" },
+        "camera": { "node": "nid://000000000002", "component": "Camera" }
+      }
+    }
+  ]
+}
+```
+
+节点 UID 使用 `nid://` 和 12 位小写十六进制字符，在文档内唯一。编辑器生成随机 UID，改名和调整层级时保留。实例化 Prefab 会给实例中的节点分配新的 UID，并保留实例内部的引用关系。
+
+- 节点的 `position`、`rotation`、`scale` 均按 XYZ 排列。旋转使用角度，矩阵按 Y、X、Z 旋转顺序组合。默认平移和旋转为零，默认缩放为 `[1, 1, 1]`。只有变换确实带剪切时才写入 `shear`，按 XY、XZ、YZ 排列。
+- 原生组件的 `properties` 仅记录偏离构造默认值的属性。资源绑定等额外配置放在可选的 `state`，网格渲染器的 `mesh` 和 `materials` 分别引用网格与材质，材质数组下标对应子网格。
+- 脚本字段的 `{ "node": "nid://000000000002" }` 指向节点，增加 `"component": "Camera"` 后指向该节点的原生组件。脚本组件引用使用 `{ "node": "nid://000000000002", "script": "uid://…", "scriptComponent": "health" }`。重复的同类型组件可用从零开始的 `occurrence` 指定，省略时为第一个。编辑器保存的脚本资源引用一般使用稳定的 `uid://…`。
+
 ## 网格与材质格式
 
 - 网格包含顶点、索引、包围盒和子网格索引范围。OBJ 缓存格式 `VIBMESH2` 依次记录顶点数、子网格数、各子网格的起始索引和索引数量，以及顶点数据。导入器会自动重建旧缓存。
-- `version: 3` 的 `.prefab` 在每个静态或骨骼网格渲染组件中分别保存 `mesh` 和 `materials`。两者分别引用网格和材质，`materials[n]` 对应第 `n` 个子网格，空槽使用默认材质。同一个网格可以被多个渲染器以不同的材质槽配置复用。
 - `version: 3` 的 `.material` 使用 `shader: "standard-lit"`，通过 `baseColor` 和 `baseColorTexture` 保存颜色和贴图引用，并保存 `alphaMode`、`alphaCutoff` 和 `doubleSided`。

@@ -1,9 +1,11 @@
 import { t } from "../i18n";
 import { isRecord, readJson, writeJson } from "../assets/files";
-import { editorAsset } from "../runtime/paths";
+import { editorAsset, editorBindings } from "../runtime/paths";
 import { logEditor } from "../workspace/console-log";
 
-export const scriptProjectFiles = ["package.json", "tsconfig.json", "vibe-script.d.ts", "vite.config.mjs"];
+export const scriptProjectFiles = ["package.json", "tsconfig.json", "vibe-script.d.ts", "vite.config.mjs", "bind.d.ts"];
+export const scriptTemplateFile = (name: string) =>
+	name === "bind.d.ts" ? editorBindings() : editorAsset("project-template/" + name);
 export const scriptConfigFiles = [...scriptProjectFiles, "bun.lock"];
 
 export function isScriptInput(path: string) {
@@ -56,7 +58,7 @@ function prepareScriptBuild(root: string) {
 		for (const name of scriptProjectFiles) {
 			const path = root + "/" + name;
 			if (name !== "package.json" && Filesystem.pathKind(path) === "missing" &&
-				!Filesystem.copyFile(editorAsset("project-template/" + name), path))
+				!Filesystem.copyFile(scriptTemplateFile(name), path))
 				throw new Error(t("writeScriptConfigFailed", { path }));
 		}
 		if (!writeJson(manifest, {

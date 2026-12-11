@@ -7,7 +7,8 @@ import type { PointerEvent } from "../runtime/vibe-ui";
 import { documentSuffix, isDocumentPath } from "../scene/scene-document";
 import { TreeView, type TreeItem } from "../ui/tree-view";
 import { assetDirectories, type AssetEntry } from "./database";
-import { clearAssetDrop, findAssetDrop } from "./drag";
+import { DragData } from "../ui/drag";
+import { assetDragFormat } from "./drag";
 import { parentPath } from "./files";
 
 export type ResourceTreeEntry = { path: string; name: string; directory: boolean; asset?: AssetEntry };
@@ -124,16 +125,19 @@ export function ResourceTree(props: {
 		onContextMenu={props.contextMenu ? (item, event) => props.contextMenu?.(item.value, event) : undefined}
 		onBackgroundContextMenu={props.backgroundMenu}
 		drag={!props.scenesOnly && !saving && project() ? {
-			canDrag: item => Boolean((props.move && item.key.startsWith(assetDirectories[0] + "/")) ||
-				item.value.asset?.imported || item.value.asset?.material),
+			actions: ["move", "link"],
+			data: item => {
+				const asset = item.value.asset;
+				if (!(props.move && item.key.startsWith(assetDirectories[0] + "/")) && !asset?.imported && !asset?.material)
+					return;
+				const data = new DragData();
+				return asset ? data.set(assetDragFormat, asset) : data;
+			},
 			reorder: props.move ? {
 				insideOnly: true,
 				canDrop: (source, target) => target.value.directory && canMove(source.key, target.key),
 				drop: (source, target) => props.move!(source.key, target.key),
 			} : undefined,
-			findDrop: (item, event) => item.value.asset && findAssetDrop(item.value.asset, event.clientX, event.clientY),
-			onEnd: clearAssetDrop,
-			allowPreviewOverflow: true,
 		} : undefined}
 		renderIcon={(item, expanded) => <img class="editor-tree-icon" src={iconPath(item.value, expanded)} alt="" />} />;
 }

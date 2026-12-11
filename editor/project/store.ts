@@ -6,8 +6,7 @@ import { SceneReferences, type SceneAssets } from "../scene/scene-references";
 import { alphaModes, type MaterialData } from "../assets/materials";
 import { parseAssetReference, type AssetReference } from "../assets/reference";
 import { changeAsset, type AssetOperation } from "../assets/operations";
-import { editorAsset } from "../runtime/paths";
-import { installScriptDependencies, scriptProjectFiles } from "../scripts/project";
+import { installScriptDependencies, scriptProjectFiles, scriptTemplateFile } from "../scripts/project";
 
 const projectFile = "vibe.project.json";
 const unmanagedRoot = Filesystem.currentDirectory();
@@ -94,6 +93,10 @@ function requireProject() {
 function documentAssets(database: AssetDatabase): SceneAssets {
 	return {
 		sourcePath: reference => database.sourcePath(reference),
+		scriptDefinition(reference, component) {
+			const info = database.entry(reference)?.imported;
+			return info?.kind === "script" ? info.components.find(item => item.id === component) : undefined;
+		},
 		sourceReference: path => database.sourceReference(path),
 		loadMesh(reference) {
 			return database.mesh(database.assetPath(reference));
@@ -161,7 +164,7 @@ export const projects = {
 					throw new Error(t("couldNotWriteTheProjectGitignore"));
 				if (!writeJson(config, { version: 1, name })) throw new Error(t("couldNotWriteTheProjectConfiguration"));
 				for (const file of scriptProjectFiles) {
-					if (!Filesystem.copyFile(editorAsset("project-template/" + file), root + "/" + file))
+					if (!Filesystem.copyFile(scriptTemplateFile(file), root + "/" + file))
 						throw new Error(t("writeProjectTemplateFailed", { path: file }));
 				}
 			} catch (error) {

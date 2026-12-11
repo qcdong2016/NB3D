@@ -1,11 +1,12 @@
 {
   "compilerOptions": {
     "target": "ESNext",
+    "lib": ["ESNext"],
     "module": "Preserve",
     "moduleResolution": "Bundler",
     "strict": true,
     "noEmit": true,
     "types": []
   },
-  "include": ["Assets/**/*.ts", "vibe-script.d.ts"]
+  "include": ["Assets/**/*.ts", "vibe-script.d.ts", "bind.d.ts"]
 }

@@ -39,13 +39,14 @@ export async function startEditor(
 	const engine = require(enginePath) as typeof import("../../build-xcode/bin/engine.node").default;
 	engine.EditorLog.start();
 	const previousDirectory = engine.Filesystem.currentDirectory();
+	const nativePath = engine.Filesystem.absolutePath(enginePath);
 	const assets = engine.Filesystem.absolutePath(assetsPath);
 	const projectPath = project ? engine.Filesystem.absolutePath(project) : "";
 	if (project && !projectPath) throw new Error(t("resolveProjectPathFailed") + " " + project);
 	const slang = loadSlang(engine);
 	const shaderRoot = engine.Filesystem.absolutePath(shaderPath);
 	if (process.platform === "win32")
-		engine.EditorSlang.setDxcDirectory(engine.Filesystem.absolutePath(enginePath).replace(/[/\\][^/\\]+$/, ""));
+		engine.EditorSlang.setDxcDirectory(nativePath.replace(/[/\\][^/\\]+$/, ""));
 	const shaders = compileBuiltins(engine, slang, shaderRoot, process.platform);
 	if (!engine.Shader.setCompiledShaders(shaders)) throw new Error(t("registerBuiltinShadersFailed"));
 	const nativeUi = engine.start("Vibe Editor", 1280, 720, frames, true);
@@ -57,7 +58,7 @@ export async function startEditor(
 		if (!engine.Filesystem.setCurrentDirectory(assets))
 			throw new Error(t("openEditorAssetsFailed") + " " + assets);
 		const { mountEditor, prepareScene, dismissActiveOverlay, canCloseEditor, exitRequested } = await loadEditor();
-		const { dispose, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, slang);
+		const { dispose, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, slang, nativePath);
 		try {
 			while (!exitRequested()) {
 				const blocked = inputBlocked();

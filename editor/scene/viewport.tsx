@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { For, onCleanup, onMount, Show } from "solid-js";
+import { cancelPointerDrag, pointerDragActive, startPointerDrag } from "../ui/drag";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
 import { documentError, editor, markDirty, refreshTransform, sceneError, selection, setBrushPreview, viewportId } from "./editor-scene";
 import { applyTerrainBrush, terrainBrush } from "./terrain";
@@ -24,7 +25,7 @@ function ViewportToolbar() {
 					aria-label={tool.label} aria-pressed={tool.mode ? active() : undefined}
 					onClick={() => {
 						if (!tool.mode) return;
-						viewportInteraction.cancelDrag?.();
+						cancelPointerDrag();
 						viewportInteraction.highlightedHandle = undefined;
 						setTransformTool(tool.mode);
 					}}>{tool.icon}</button>;
@@ -36,18 +37,16 @@ function ViewportToolbar() {
 export function SceneViewport() {
 	let viewport!: Element;
 	type Transform = { node: Node; drag: TransformDrag; changed: boolean };
-	let drag: { id: number; x: number; y: number; pan: boolean; terrain?: Terrain; last?: Vector3; transform?: Transform } | undefined;
+	let drag: { x: number; y: number; pan: boolean; terrain?: Terrain; last?: Vector3; transform?: Transform } | undefined;
 	const brushTerrain = () => editor.brushing();
-	const endDrag = (cancel = false) => {
+	const endDrag = (committed: boolean) => {
 		const completed = drag;
 		drag = undefined;
-		if (completed) viewport.releasePointerCapture(completed.id);
 		const transform = completed?.transform;
 		if (!transform) return;
-		viewportInteraction.cancelDrag = undefined;
 		viewportInteraction.highlightedHandle = undefined;
 		if (!transform.changed) return;
-		if (cancel) {
+		if (!committed) {
 			transform.node.setLocal(transform.drag.original);
 			refreshTransform();
 		} else {
@@ -71,7 +70,7 @@ export function SceneViewport() {
 	function brushAt(event: PointerEvent, terrain: Terrain) {
 		const point = hit(event, terrain);
 		setBrushPreview(point ? { terrain, point } : undefined);
-		if (!drag || drag.terrain !== terrain || drag.id !== event.pointerId) return;
+		if (!drag || drag.terrain !== terrain) return;
 		if (!point) {
 			drag.last = undefined;
 			return;
@@ -102,22 +101,49 @@ export function SceneViewport() {
 		body.addEventListener("pointermove", outside);
 		onCleanup(() => {
 			body.removeEventListener("pointermove", outside);
-			endDrag(true);
+			cancelPointerDrag(viewport);
 			viewportInteraction.highlightedHandle = undefined;
 			setBrushPreview(undefined);
 		});
 	});
+
+	function moveDrag(event: PointerEvent, final: boolean) {
+		if (!drag || final) return;
+		const { rect, pointer } = gizmoPointer(event);
+		if (drag.transform) {
+			const transform = drag.transform;
+			if (selection()?.value.id() !== transform.node.id()) {
+				cancelPointerDrag(viewport);
+				return;
+			}
+			const local = transform.drag.update(pointer);
+			if (local && (local !== transform.drag.original || transform.changed)) {
+				transform.node.setLocal(local);
+				transform.changed = local !== transform.drag.original;
+				refreshTransform();
+			}
+		} else if (drag.terrain) {
+			if (drag.terrain === brushTerrain()) brushAt(event, drag.terrain);
+		} else {
+			setBrushPreview(undefined);
+			const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+			if (drag.pan) editor.pan(dx, dy, rect.height);
+			else editor.orbit(dx, dy);
+			drag.x = event.clientX;
+			drag.y = event.clientY;
+		}
+	}
 
 	return (
 		<div class="viewport-frame">
 			<div id={viewportId} ref={(node: Element) => { viewport = node; }}
 				onPointerDown={(event: PointerEvent) => {
 					if (event.button === 2 && drag?.transform) {
-						endDrag(true);
+						cancelPointerDrag(viewport);
 						event.preventDefault();
 						return;
 					}
-					if (event.button !== 0 || drag) return;
+					if (event.button !== 0 || pointerDragActive()) return;
 					const terrain = event.ctrlKey ? undefined : brushTerrain();
 					const pan = !event.ctrlKey && transformTool() === "view";
 					const { rect, pointer } = gizmoPointer(event);
@@ -126,49 +152,33 @@ export function SceneViewport() {
 					const active = hit && gizmo?.begin(pointer, hit);
 					const node = selection()?.value;
 					const transform = active && node ? { node, drag: active, changed: false } : undefined;
-					drag = { id: event.pointerId, x: event.clientX, y: event.clientY, terrain, pan, transform };
-					viewport.setPointerCapture(event.pointerId);
-					event.preventDefault();
-					if (transform) {
-						viewportInteraction.cancelDrag = () => endDrag(true);
-						viewportInteraction.highlightedHandle = hit?.handle.id;
-						setBrushPreview(undefined);
-					} else if (terrain) brushAt(event, terrain);
+					startPointerDrag(event, viewport, {
+						threshold: 0,
+						start: pointer => {
+							drag = { x: pointer.clientX, y: pointer.clientY, terrain, pan, transform };
+							if (transform) {
+								viewportInteraction.highlightedHandle = hit?.handle.id;
+								setBrushPreview(undefined);
+							} else if (terrain) brushAt(pointer, terrain);
+						},
+						move: moveDrag,
+						finish: committed => {
+							endDrag(committed);
+							if (!committed) {
+								setBrushPreview(undefined);
+								viewportInteraction.highlightedHandle = undefined;
+							}
+						},
+					});
 				}}
 				onPointerMove={(event: PointerEvent) => {
+					if (drag) return;
 					const { rect, pointer } = gizmoPointer(event);
-					if (drag?.id === event.pointerId) {
-						if (drag.transform) {
-							const transform = drag.transform;
-							if (selection()?.value.id() !== transform.node.id()) {
-								endDrag(true);
-								return;
-							}
-							const local = transform.drag.update(pointer);
-							if (local && (local !== transform.drag.original || transform.changed)) {
-								transform.node.setLocal(local);
-								transform.changed = local !== transform.drag.original;
-								refreshTransform();
-							}
-						} else if (drag.terrain) {
-							if (drag.terrain === brushTerrain()) brushAt(event, drag.terrain);
-						} else {
-							setBrushPreview(undefined);
-							const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-							if (drag.pan) editor.pan(dx, dy, rect.height);
-							else editor.orbit(dx, dy);
-							drag.x = event.clientX;
-							drag.y = event.clientY;
-						}
-					} else {
-						const terrain = brushTerrain();
-						if (terrain) brushAt(event, terrain);
-						viewportInteraction.highlightedHandle = terrain || event.ctrlKey ? undefined :
-							editor.transformGizmo(rect.width, rect.height)?.pick(pointer)?.handle.id;
-					}
+					const terrain = brushTerrain();
+					if (terrain) brushAt(event, terrain);
+					viewportInteraction.highlightedHandle = terrain || event.ctrlKey ? undefined :
+						editor.transformGizmo(rect.width, rect.height)?.pick(pointer)?.handle.id;
 				}}
-				onPointerUp={(event: PointerEvent) => { if (event.button === 0) endDrag(); }}
-				onPointerCancel={() => { endDrag(true); setBrushPreview(undefined); viewportInteraction.highlightedHandle = undefined; }}
 				onWheel={event => {
 					if (!drag?.transform) {
 						setBrushPreview(undefined);

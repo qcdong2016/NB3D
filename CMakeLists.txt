@@ -55,7 +55,16 @@ add_custom_command(
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
   VERBATIM
 )
-add_custom_target(vibe-codegen DEPENDS "${VIBE_GENERATED}/reflect.cpp" "${VIBE_GENERATED}/binding.cpp")
+set(VIBE_PROJECT_TEMPLATE "${VIBE_BIN}/assets/project-template")
+add_custom_command(
+  OUTPUT "${VIBE_PROJECT_TEMPLATE}/bind.d.ts"
+  COMMAND "${CMAKE_COMMAND}" -E make_directory "${VIBE_PROJECT_TEMPLATE}"
+  COMMAND "${CMAKE_COMMAND}" -E copy "${VIBE_GENERATED}/bind.d.ts" "${VIBE_PROJECT_TEMPLATE}/bind.d.ts"
+  DEPENDS "${VIBE_GENERATED}/bind.d.ts"
+  VERBATIM
+)
+add_custom_target(vibe-codegen DEPENDS "${VIBE_GENERATED}/reflect.cpp" "${VIBE_GENERATED}/binding.cpp"
+  "${VIBE_PROJECT_TEMPLATE}/bind.d.ts")
 add_library(editor_support STATIC engine/editor_support/EditorSlang.cpp engine/editor_support/EditorLog.cpp)
 add_dependencies(editor_support vibe-codegen)
 set_target_properties(editor_support PROPERTIES POSITION_INDEPENDENT_CODE ON)

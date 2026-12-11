@@ -105,9 +105,9 @@ export function emitDts(classes: ClassDef[], modules: ModuleDef[], out: string) 
 		ordered.push(c);
 	};
 	for (const c of roots) visit(c);
-	const chunks: string[] = [
+	const chunks: string[] = classes.some(type => type.funcs?.some(fn => fn.params?.some(param => param.type === "void*"))) ? [
 		`interface RmlEvent {\n\ttype: string;\n\tcurrent_element: Element;\n\ttarget_element: Element;\n\tparameters: { [name: string]: string | number | boolean };\n}`,
-	];
+	] : [];
 	const exports: string[] = [];
 	for (const c of ordered) {
 		const group = classes.filter((x) => !x.free && rootOf(x, byCpp) === c);

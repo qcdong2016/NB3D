@@ -1,4 +1,6 @@
 import { t, type MessageKey } from "../i18n";
+import { DragData } from "../ui/drag";
+import { scriptReferenceFormat } from "../scripts/reference-drag";
 import { reflectedLabel } from "../inspector/reflected-fields";
 import { assetReference } from "../assets/reference";
 import { createMemo, createSignal, For, Show } from "solid-js";
@@ -58,7 +60,7 @@ export function SceneTree(props: { node: Node }) {
 	});
 	const canDrop = (source: TreeItem<Node>, target: TreeItem<Node>, placement: TreeDropPlacement) => {
 		const slot = dropSlot(target as SceneTreeItem, placement);
-		return !!slot && source.key !== target.key &&
+		return editor.canMoveOrDelete(source as SceneTreeItem) && !!slot && source.key !== target.key &&
 			!source.value.contains(slot.parent);
 	};
 
@@ -71,7 +73,8 @@ export function SceneTree(props: { node: Node }) {
 				setContext({ item: item as SceneTreeItem, x: event.clientX, y: event.clientY });
 			}}
 			drag={{
-				canDrag: item => editor.canMoveOrDelete(item as SceneTreeItem),
+				actions: ["move", "link"],
+				data: item => new DragData().set(scriptReferenceFormat, { node: item.value }),
 				reorder: {
 					canDrop,
 					drop: (source, target, placement) => {

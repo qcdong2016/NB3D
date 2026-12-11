@@ -1,3 +1,4 @@
+import { cancelPointerDrag } from "../ui/drag";
 import { t } from "../i18n";
 import { type AssetReference } from "../assets/reference";
 import { batch, createMemo, createSignal } from "solid-js";
@@ -42,7 +43,7 @@ let leaveEditor = () => {};
 export const markDirty = () => setDirty(true);
 
 function beforeLeaving(run: () => void) {
-	viewportInteraction.cancelDrag?.();
+	cancelPointerDrag();
 	if (dirty()) setConfirmChange({ run });
 	else run();
 }
@@ -57,9 +58,7 @@ export function refreshTransform() {
 }
 
 export function handleEditorEscape() {
-	if (!viewportInteraction.cancelDrag) return dismissActiveOverlay();
-	viewportInteraction.cancelDrag();
-	return true;
+	return cancelPointerDrag() || dismissActiveOverlay();
 }
 const [brushPreview, setBrushPreview] = createSignal<{ terrain: Terrain; point: Vector3 }>();
 const selectedTerrain = createMemo(() => {
@@ -450,7 +449,7 @@ export const prefabFiles = () => assets().filter(entry => !entry.directory && is
 export function hasPrefabs() { return prefabFiles().length > 0; }
 export function canInstantiatePrefab() { return document().kind === "scene" && hasPrefabs(); }
 export function canCloseEditor(assetDialogOpen: boolean) {
-	viewportInteraction.cancelDrag?.();
+	cancelPointerDrag();
 	if (exitRequested()) return true;
 	if (confirmChange() || saveRequest() || assetDialogOpen) return false;
 	globalThis.__vibeUI.document.getElementById("editor-menu-file")?.focus();

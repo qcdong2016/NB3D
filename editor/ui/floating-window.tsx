@@ -5,6 +5,7 @@ import {
 	activateDockTab, dockGuides, dockLayout, finishDock, previewRect, registerDockWindow, resizeDock,
 	setDockArea, updateDockDrag, type Divider, type Guide, type Point, type Rect,
 } from "./docking";
+import { cancelPointerDrag, pointerDragActive, startPointerDrag } from "./drag";
 import { activateWindow } from "./window";
 
 const positions = new Map<string, Point>();
@@ -12,11 +13,7 @@ const windows = new Map<string, { panel: Element; title: () => string; setPositi
 const arrows = { left: "\uF060", right: "\uF061", top: "\uF062", bottom: "\uF063", center: "\uF0C8" } as const;
 
 let layer: Element;
-let drag: {
-	id: string; pointer: number; start: Point; offset: Point; fraction: number;
-	docked: boolean; moving: boolean; original?: Point;
-} | undefined;
-let resize: { pointer: number; divider: Divider } | undefined;
+let draggingWindow: string | undefined;
 const [activeDivider, setActiveDivider] = createSignal<string>();
 const [activeWindow, setActiveWindow] = createSignal<string>();
 
@@ -50,59 +47,44 @@ function selectTab(id: string) {
 	raise(id);
 }
 
+function layerPoint(event: PointerEvent) {
+	const viewport = layer.getBoundingClientRect();
+	return { x: event.clientX - viewport.x, y: event.clientY - viewport.y };
+}
+
 function startDrag(event: PointerEvent, id: string, anchor: Element) {
-	if (event.button !== 0 || drag || resize) return;
+	const window = windows.get(id);
+	if (event.button !== 0 || !window || pointerDragActive()) return;
 	measureLayer();
 	const bounds = anchor.getBoundingClientRect();
 	const offset = { x: event.clientX - bounds.x, y: event.clientY - bounds.y };
-	drag = {
-		id, pointer: event.pointerId, start: { x: event.clientX, y: event.clientY },
-		offset, fraction: bounds.width ? offset.x / bounds.width : 0, original: positions.get(id),
-		docked: dockLayout().panes.some(pane => pane.tabs.includes(id)), moving: false,
-	};
+	const fraction = bounds.width ? offset.x / bounds.width : 0;
+	const original = positions.get(id);
+	const docked = dockLayout().panes.some(pane => pane.tabs.includes(id));
+	if (!startPointerDrag(event, layer, {
+		start(pointer) {
+			updateDockDrag(id, layerPoint(pointer), true);
+			if (docked) offset.x = window.panel.getBoundingClientRect().width * fraction;
+		},
+		move(pointer) {
+			const point = layerPoint(pointer);
+			const position = { x: point.x - offset.x, y: point.y - offset.y };
+			positions.set(id, position);
+			window.setPosition(position);
+			updateDockDrag(id, point, pointer.ctrlKey);
+		},
+		finish(committed, moved) {
+			if (!committed && moved && original) {
+				positions.set(id, original);
+				window.setPosition(original);
+			}
+			finishDock(committed && moved, window.dockOnly);
+			draggingWindow = undefined;
+		},
+	})) return;
+	draggingWindow = id;
 	selectTab(id);
-	layer.setPointerCapture(event.pointerId);
 	event.preventDefault();
-}
-
-function move(event: PointerEvent) {
-	if (resize?.pointer === event.pointerId) {
-		const viewport = layer.getBoundingClientRect();
-		resizeDock(resize.divider, { x: event.clientX - viewport.x, y: event.clientY - viewport.y });
-		return;
-	}
-	if (drag?.pointer !== event.pointerId) return;
-	const window = windows.get(drag.id);
-	if (!window) return;
-	if (!drag.moving) {
-		if (Math.hypot(event.clientX - drag.start.x, event.clientY - drag.start.y) < 5) return;
-		drag.moving = true;
-		const viewport = layer.getBoundingClientRect();
-		updateDockDrag(drag.id, { x: event.clientX - viewport.x, y: event.clientY - viewport.y }, true);
-		if (drag.docked) drag.offset.x = window.panel.getBoundingClientRect().width * drag.fraction;
-	}
-	const viewport = layer.getBoundingClientRect();
-	const point = { x: event.clientX - viewport.x, y: event.clientY - viewport.y };
-	const position = { x: point.x - drag.offset.x, y: point.y - drag.offset.y };
-	positions.set(drag.id, position);
-	window.setPosition(position);
-	updateDockDrag(drag.id, point, event.ctrlKey);
-}
-
-function finish(pointer: number, commit: boolean) {
-	if (resize?.pointer === pointer) {
-		resize = undefined;
-		setActiveDivider(undefined);
-		layer.releasePointerCapture(pointer);
-	} else if (drag?.pointer === pointer) {
-		if (!commit && drag.original) {
-			positions.set(drag.id, drag.original);
-			windows.get(drag.id)?.setPosition(drag.original);
-		}
-		finishDock(commit && drag.moving, windows.get(drag.id)?.dockOnly);
-		drag = undefined;
-		layer.releasePointerCapture(pointer);
-	}
 }
 
 function guideLabel(guide: Guide) {
@@ -115,17 +97,14 @@ export function WindowLayer() {
 	const overlay = createMemo(() => dockGuides(layout().panes));
 	const preview = createMemo(() => previewRect(overlay().target));
 	onMount(() => {
-		layer.addEventListener("pointermove", move);
-		layer.addEventListener("pointerup", event => {
-			if (event.button !== 0) return;
-			move(event);
-			finish(event.pointerId, true);
-		});
-		layer.addEventListener("pointercancel", event => finish(event.pointerId, false));
+
 		const { document } = globalThis.__vibeUI;
 		const fit = () => { measureLayer(); };
 		document.body.addEventListener("resize", fit);
-		onCleanup(() => document.body.removeEventListener("resize", fit));
+		onCleanup(() => {
+			cancelPointerDrag(layer);
+			document.body.removeEventListener("resize", fit);
+		});
 	});
 	return (
 		<>
@@ -138,11 +117,13 @@ export function WindowLayer() {
 								class={`dock-divider dock-divider-${item().axis}${activeDivider() === key ? " dock-divider-active" : ""}`}
 								style={rectangleStyle(item().rect)}
 								onPointerDown={(event: PointerEvent) => {
-									if (event.button !== 0 || drag || resize) return;
-									resize = { pointer: event.pointerId, divider: item() };
-									setActiveDivider(key);
-									layer.setPointerCapture(event.pointerId);
-									event.preventDefault();
+									const divider = item();
+									startPointerDrag(event, layer, {
+										threshold: 0,
+										start: () => setActiveDivider(key),
+										move: pointer => resizeDock(divider, layerPoint(pointer)),
+										finish: () => setActiveDivider(undefined),
+									});
 								}}>
 								<div class="dock-divider-line" />
 							</div>
@@ -187,7 +168,7 @@ export function FloatingWindow(props: {
 				: pane() ? "panel floating-window dock-hidden"
 				: activeWindow() === id ? "panel floating-window floating-window-active" : "panel floating-window"}
 			style={rectangleStyle(pane()?.rect ?? position())}
-			onPointerDown={(event: PointerEvent) => { if (event.button === 0 && !drag) raise(id); }}>
+			onPointerDown={(event: PointerEvent) => { if (event.button === 0 && !pointerDragActive()) raise(id); }}>
 			<div class="window-titlebar"
 				onPointerDown={(event: PointerEvent) => {
 					if (event.target.tagName !== "button" && event.target.tagName !== "input") startDrag(event, id, panel);
@@ -226,7 +207,7 @@ export function FloatingWindow(props: {
 			bounds.top + 28 <= viewport.y || bounds.top >= viewport.bottom)) setPosition(initial);
 		positions.set(id, position());
 		onCleanup(() => {
-			if (drag?.id === id) finish(drag.pointer, false);
+			if (draggingWindow === id) cancelPointerDrag(layer);
 			registerDockWindow(id, false);
 			windows.delete(id);
 			if (activeWindow() === id) setActiveWindow(undefined);

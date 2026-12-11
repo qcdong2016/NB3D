@@ -310,6 +310,20 @@ void bind(napi_env env, napi_value exports)
 			singleton = singleton || kBindSingletons[j].cls == i;
 		if (!singleton) Napi::set(env, exports, cls.name, ctor);
 	}
+	const auto object = Napi::get(env, Napi::global(env), "Object");
+	const auto setPrototype = Napi::get(env, object, "setPrototypeOf");
+	for (int i = 0; i < kBindClassCount; ++i)
+	{
+		const auto* base = kBindClasses[i].superType;
+		if (!base) continue;
+		for (int j = 0; j < kBindClassCount; ++j)
+		{
+			if (kBindClasses[j].type != *base) continue;
+			const napi_value args[] = {Napi::value(env, state.prototypes[i]), Napi::value(env, state.prototypes[j])};
+			Napi::call(env, object, setPrototype, 2, args);
+			break;
+		}
+	}
 	for (int i = 0; i < kBindNsCount; ++i)
 	{
 		const auto& ns = kBindNs[i];

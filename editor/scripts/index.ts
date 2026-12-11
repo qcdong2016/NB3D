@@ -5,7 +5,8 @@ import { createContext, runInContext } from "node:vm";
 import { parentPath, isRecord, readJson, writeText } from "../assets/files";
 import { buildProjectScripts } from "./project";
 import decorators from "./decorators.js?raw";
-import type { ScriptProperty } from "./schema";
+import { isValueType, matchesScriptValue, type ScriptProperty, vectorLengths } from "./schema";
+import { assignable } from "../inspector/reflected-fields";
 
 export const scriptIndexPath = "Library/Scripts/components.mjs";
 export const scriptIndexPrefix = "export const componentsByUuid = ";
@@ -16,7 +17,9 @@ interface Registration {
 	id: string;
 	className: string;
 	label: string;
-	properties: ScriptProperty[];
+	properties: (Omit<ScriptProperty, "kind" | "scriptType"> & {
+		target?: { module: string; id: string };
+	})[];
 }
 
 function collectComponents(directory: string, entries: readonly string[]): Registration[] {
@@ -26,11 +29,22 @@ function collectComponents(directory: string, entries: readonly string[]): Regis
 	const context = createContext(Object.create(null), {
 		codeGeneration: { strings: false, wasm: false }, microtaskMode: "afterEvaluate",
 	});
+	const nativeTypes = ["Node", ...Object.keys(vectorLengths)];
+	for (let i = 0; i < VibeRegistry.count(); i++) {
+		const info = VibeRegistry.at(i);
+		if (info && assignable(info, "Component")) nativeTypes.push(info.name);
+	}
 	const json = runInContext(`
 		(() => {
 			"use strict";
 			${decorators}
 			const stringify = JSON.stringify;
+			const nativeTypes = new Map([[Number, "number"], [String, "string"], [Boolean, "boolean"]]);
+			for (const name of ${JSON.stringify(nativeTypes)}) {
+				const type = { [name]: class {} }[name];
+				Object.defineProperty(globalThis, name, { value: type });
+				nativeTypes.set(type, name);
+			}
 			const definitions = new Map([${definitions.join(",")}]);
 			const loaded = new Map();
 			const registrations = new Map();
@@ -40,7 +54,8 @@ function collectComponents(directory: string, entries: readonly string[]): Regis
 				registrations.set(type, { ...component, module: activeModule });
 			}, ${JSON.stringify({
 				componentLabelRequired: t("componentLabelRequired"),
-				invalidPropertyDefault: t("invalidPropertyDefault"),
+				invalidPropertyType: t("invalidPropertyType"),
+				invalidPropertyOptions: t("invalidPropertyOptions"),
 				propertyMustBePublic: t("propertyMustBePublic"),
 				propertyLabelRequired: t("propertyLabelRequired"),
 			})});
@@ -75,7 +90,15 @@ function collectComponents(directory: string, entries: readonly string[]): Regis
 				const exports = loaded.get(component.module)?.exports ?? {};
 				const exportName = Object.keys(exports).find(name => exports[name] === type);
 				if (exportName === undefined) throw new Error(${JSON.stringify(t("registrationExportRequired") + " ")} + component.className);
-				return { ...component, exportName };
+				const properties = component.properties.map(({ type, ...field }) => {
+					const native = nativeTypes.get(type);
+					if (native) return { ...field, type: native };
+					const target = registrations.get(type);
+					if (!target)
+						throw new Error(${JSON.stringify(t("invalidPropertyType"))} + " " + component.className + "." + field.name);
+					return { ...field, type: target.className, target: { module: target.module, id: target.id } };
+				});
+				return { ...component, exportName, properties };
 			}));
 		})()
 	`, context, { filename: "vibe-script-index", timeout: 1000 });
@@ -107,14 +130,26 @@ export function buildScriptIndex(root: string, scripts: readonly { path: string;
 				throw new Error(t("couldNotAssociateTheScriptBuildEntry") + " " + path);
 			entries.set(entry.file, guid);
 		}
+		const registrations = collectComponents(directory, [...entries.keys()]);
+		function property({ target, ...field }: Registration["properties"][number]): ScriptProperty {
+			if (target) {
+				const guid = entries.get(target.module);
+				if (!guid) throw new Error(t("scriptExportRequired") + " " + field.type);
+				return { ...field, kind: "script", scriptType: { script: `uid://${guid}`, component: target.id } };
+			}
+			if (isValueType(field.type)) return { ...field, kind: "value",
+				default: matchesScriptValue(field.type, field.default) ? field.default : undefined };
+			return { ...field, kind: "native", default: undefined };
+		}
+
 		const components = Object.create(null);
-		for (const { module, id, ...data } of collectComponents(directory, [...entries.keys()])) {
+		for (const { module, id, properties, ...data } of registrations) {
 			const guid = entries.get(module);
 			if (!guid) throw new Error(t("scriptExportRequired") + " " + data.className);
 			const uuid = componentUuid(guid, id);
 			if (Object.hasOwn(components, uuid)) throw new Error(t("duplicateScriptComponentId") + " " + id);
 			components[uuid] = {
-				script: "uid://" + guid, entry: "./" + directory.slice(cache.length + 1) + "/" + module, componentId: id, ...data,
+				script: "uid://" + guid, entry: "./" + directory.slice(cache.length + 1) + "/" + module, componentId: id, ...data, properties: properties.map(property),
 			};
 		}
 		if (!writeText(index, scriptIndexPrefix + JSON.stringify(components, null, 2) + ";\n"))

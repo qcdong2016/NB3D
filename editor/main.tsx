@@ -12,6 +12,7 @@ import { consoleOpen, drainEngineLog, setConsoleOpen } from "./workspace/console
 import { Dashboard } from "./project/dashboard";
 import { OverlayHost } from "./menu";
 import type { createEditorMenus } from "./menu/commands";
+import { DragLayer } from "./ui/drag-layer";
 import { WindowLayer } from "./ui/floating-window";
 import { loadUiFonts } from "./ui/fonts";
 import { configureSlang } from "./assets/slang";
@@ -30,10 +31,10 @@ export { canCloseEditor } from "./workspace/dialogs";
 export const prepareScene = (width: number, height: number) => editor.prepare(width, height);
 
 export function mountEditor(projectPath: string, assetsDirectory: string, createMenus: typeof createEditorMenus,
-	slang: SlangCompiler | undefined) {
+	slang: SlangCompiler | undefined, enginePath: string) {
 	configureSlang(slang);
 	const { document, setStyleSheet } = globalThis.__vibeUI;
-	setEditorAssets(assetsDirectory);
+	setEditorAssets(assetsDirectory, enginePath);
 	projects.initialize(projectPath);
 	updateProject();
 	loadUiFonts(editorAsset("fonts/fa-solid-900.ttf"));
@@ -125,6 +126,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 				<WindowLayer />
 				<Show when={editing() && consoleOpen()}><ConsoleWindow /></Show>
 				<OverlayHost />
+				<DragLayer />
 				<EditorSettings open={settingsOpen()} close={() => setSettingsOpen(false)}
 					restoreFocus={() => document.getElementById(editing() ? "editor-menu-window" : "dashboard-settings")?.focus()} />
 				<Show when={inputBlocked()}>

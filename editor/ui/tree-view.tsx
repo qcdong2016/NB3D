@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import { createEffect, createMemo, createSelector, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
+import { cancelPointerDrag, dragFormat, pointerDragActive, registerDropTarget, startDrag, type DragAction, type DragData } from "./drag";
 
 export interface TreeItem<T> {
 	key: string;
@@ -23,57 +24,19 @@ interface TreeViewProps<T> {
 	onContextMenu?: (item: TreeItem<T>, event: PointerEvent) => void;
 	onBackgroundContextMenu?: (event: PointerEvent) => void;
 	drag?: {
-		canDrag: (item: TreeItem<T>) => boolean;
+		data: (item: TreeItem<T>) => DragData | undefined;
+		actions: readonly DragAction[];
 		reorder?: {
 			insideOnly?: boolean;
 			canDrop: (source: TreeItem<T>, target: TreeItem<T>, placement: TreeDropPlacement) => boolean;
 			drop: (source: TreeItem<T>, target: TreeItem<T>, placement: TreeDropPlacement) => boolean;
 		};
-		findDrop?: (item: TreeItem<T>, event: PointerEvent) => (() => void) | undefined;
-		onEnd?: () => void;
-		allowPreviewOverflow?: boolean;
 	};
 }
 
 export type TreeDropPlacement = "before" | "inside" | "after";
 
 type TreeRow<T> = { item: TreeItem<T>; depth: number; empty?: true };
-
-interface DragPreview<T> {
-	item: TreeItem<T>;
-	left: number;
-	top: number;
-	valid: boolean;
-}
-
-const previewWidth = 192;
-const previewHeight = 26;
-const previewOffset = 12;
-
-function DragPreviewLayer<T>(props: {
-	preview: DragPreview<T> | undefined;
-	icon: TreeViewProps<T>["renderIcon"];
-}) {
-	const layer = (
-		<div class="editor-tree-drag-layer">
-			<Show when={props.preview}>{preview => (
-				<div id="editor-tree-drag-preview" class={preview().valid ? "editor-tree-drag-preview" : "editor-tree-drag-preview editor-tree-drag-invalid"}
-					style={{ left: preview().left + "px", top: preview().top + "px",
-						width: previewWidth + "px", height: previewHeight + "px" }} aria-hidden="true">
-					{props.icon(preview().item, false)}
-					<span class="editor-tree-drag-label">{preview().item.label}</span>
-				</div>
-			)}</Show>
-		</div>
-	) as unknown as Element;
-	onMount(() => {
-		const host = globalThis.__vibeUI.document.getElementById("editor-overlays");
-		if (!host) return;
-		host.appendChild(layer);
-		onCleanup(() => host.removeChild(layer));
-	});
-	return null;
-}
 
 const rowHeight = 19;
 const overscan = 6;
@@ -90,11 +53,10 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 	const [scrollTop, setScrollTop] = createSignal(0);
 	const [viewportRows, setViewportRows] = createSignal(48);
 	const [dropTarget, setDropTarget] = createSignal<{ key: string; placement: TreeDropPlacement }>();
-	const [preview, setPreview] = createSignal<DragPreview<T>>();
+	const rowFormat = dragFormat<{ tree: Element; item: TreeItem<T> }>("application/x-vibe-tree-row");
 	const childCache = new WeakMap<TreeItem<T>, TreeItem<T>[]>();
 	const rowCache = new WeakMap<TreeItem<T>, TreeRow<T>>();
 	let viewport!: Element;
-	let drag: { item: TreeItem<T>; id: number; x: number; y: number; moving: boolean; onEnd?: () => void } | undefined;
 
 	function expand(key: string) {
 		setExpanded(previous => previous.has(key) ? previous : new Set([...previous, key]));
@@ -120,7 +82,15 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 		measure();
 		body.addEventListener("resize", measure);
 		onCleanup(() => body.removeEventListener("resize", measure));
-		onCleanup(cancelDrag);
+		const unregister = registerDropTarget(viewport, rowFormat, {
+			resolve: ({ tree, item }, context) =>
+				tree === viewport ? reorderTarget(item, context.pointer, !context.final) : undefined,
+			feedback: state => { if (state !== "accepted") setDropTarget(undefined); },
+		});
+		onCleanup(() => {
+			cancelPointerDrag(viewport);
+			unregister();
+		});
 	});
 
 	const rows = createMemo(() => {
@@ -162,73 +132,30 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 		});
 	}
 
-	function dragOver(event: PointerEvent, scroll: boolean) {
-		if (!drag || drag.id !== event.pointerId || !props.drag) return;
-		if (!drag.moving && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
-		drag.moving = true;
-		const source = drag.item;
-		const reorder = props.drag.reorder;
-		let target: { item: TreeItem<T>; placement: TreeDropPlacement } | undefined;
+	function reorderTarget(source: TreeItem<T>, event: PointerEvent, scroll: boolean) {
+		const reorder = props.drag?.reorder;
+		if (!reorder) return;
 		const rect = viewport.getBoundingClientRect();
 		const x = event.clientX, y = event.clientY;
-		if (reorder && x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) {
-			if (scroll && (y < rect.top + rowHeight || y > rect.bottom - rowHeight)) {
-				const step = y < rect.top + rowHeight ? -rowHeight : rowHeight;
-				viewport.scrollTo({ top: viewport.scrollTop + step });
-				setScrollTop(viewport.scrollTop);
-			}
-			const position = y - rect.top + viewport.scrollTop;
-			const row = rows()[Math.floor(position / rowHeight)];
-			if (row && !row.empty) {
-				const fraction = position % rowHeight / rowHeight;
-				const placement = reorder.insideOnly ? "inside" : fraction < 0.25 ? "before" : fraction > 0.75 ? "after" : "inside";
-				if (reorder.canDrop(source, row.item, placement)) target = { item: row.item, placement };
-			}
+		if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) return;
+		if (scroll && (y < rect.top + rowHeight || y > rect.bottom - rowHeight)) {
+			const step = y < rect.top + rowHeight ? -rowHeight : rowHeight;
+			viewport.scrollTo({ top: viewport.scrollTop + step });
+			setScrollTop(viewport.scrollTop);
 		}
-		setDropTarget(target ? { key: target.item.key, placement: target.placement } : undefined);
-		const destination = target;
-		const drop = destination && reorder ? () => {
-			if (reorder.drop(source, destination.item, destination.placement) && destination.placement === "inside")
-				expand(destination.item.key);
-		} : props.drag.findDrop?.(source, event);
-		if (!scroll) return drop;
-		const frame = globalThis.__vibeUI.document.body.getBoundingClientRect();
-		const relativeX = x - frame.left, relativeY = y - frame.top;
-		const allowOverflow = props.drag.allowPreviewOverflow;
-		const left = allowOverflow || relativeX + previewWidth + previewOffset <= frame.width
-			? relativeX + previewOffset : relativeX - previewWidth - previewOffset;
-		const top = allowOverflow || relativeY + previewHeight + previewOffset <= frame.height
-			? relativeY + previewOffset : relativeY - previewHeight - previewOffset;
-		setPreview({
-			item: source,
-			left: allowOverflow ? left : Math.max(0, left),
-			top: allowOverflow ? top : Math.max(0, top),
-			valid: Boolean(drop),
-		});
-	}
-
-	function cancelDrag() {
-		if (drag) {
-			viewport.releasePointerCapture(drag.id);
-			drag.onEnd?.();
-		}
-		drag = undefined;
-		setDropTarget(undefined);
-		setPreview(undefined);
-	}
-
-	function finishDrag(event: PointerEvent) {
-		if (!drag || event.button !== 0 || event.pointerId !== drag.id) return;
-		const drop = dragOver(event, false);
-		const { item, moving } = drag;
-		event.preventDefault();
-		cancelDrag();
-		if (!moving) props.onSelect(item);
-		else drop?.();
+		const position = y - rect.top + viewport.scrollTop;
+		const row = rows()[Math.floor(position / rowHeight)];
+		if (!row || row.empty) return;
+		const fraction = position % rowHeight / rowHeight;
+		const placement = reorder.insideOnly ? "inside" : fraction < 0.25 ? "before" : fraction > 0.75 ? "after" : "inside";
+		if (!reorder.canDrop(source, row.item, placement)) return;
+		setDropTarget({ key: row.item.key, placement });
+		return { action: "move" as const, run: () => {
+			if (reorder.drop(source, row.item, placement) && placement === "inside") expand(row.item.key);
+		} };
 	}
 
 	function Row(row: TreeRow<T>) {
-		let button!: Element;
 		const item = row.item;
 		const isBranch = Boolean(item.children);
 		const open = () => isBranch && isExpanded(item.key);
@@ -239,25 +166,23 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 		const highlighted = () => props.highlightRow?.(item, open());
 		return (
 			<div class="editor-tree-item" style={{ height: rowHeight + "px" }} onPointerDown={(event: PointerEvent) => {
-				if (event.button !== 2 || !props.onContextMenu || drag) return;
+				if (event.button !== 2 || !props.onContextMenu || pointerDragActive()) return;
 				event.preventDefault();
 				event.stopPropagation();
 				props.onContextMenu(item, event);
 			}}>
 				<button class={`editor-tree-row${selected() ? " editor-tree-selected" : ""}${highlighted() ? " editor-tree-refreshed" : ""}${placement() === "inside" ? " editor-tree-drop-inside" : ""}`}
-					ref={(node: Element) => { button = node; }}
 					data-tree-key={item.key} title={item.label}
 					aria-pressed={selected() ? "true" : "false"}
 					onPointerDown={(event: PointerEvent) => {
-						if (event.button === 0 && !drag && props.drag?.canDrag(item)) {
-							drag = {
-								item, id: event.pointerId, x: event.clientX, y: event.clientY,
-								moving: false, onEnd: props.drag.onEnd,
-							};
-							button.focus();
-							viewport.setPointerCapture(event.pointerId);
-							event.preventDefault();
-						}
+						if (event.button !== 0 || pointerDragActive()) return;
+						const config = props.drag;
+						const data = config?.data(item);
+						if (!config || !data) return;
+						startDrag(event, event.target, viewport, {
+							data: data.set(rowFormat, { tree: viewport, item }), actions: config.actions, label: item.label,
+							icon: () => props.renderIcon(item, false),
+						});
 					}}
 					onClick={() => props.onSelect(item)}
 					onDblClick={() => props.onDoubleClick?.(item)}>
@@ -283,12 +208,10 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 		<>
 			<div class="editor-tree-list" aria-label={props.label}
 				onPointerDown={(event: PointerEvent) => {
-					if (event.button !== 2 || drag || !props.onBackgroundContextMenu) return;
+					if (event.button !== 2 || pointerDragActive() || !props.onBackgroundContextMenu) return;
 					event.preventDefault();
 					props.onBackgroundContextMenu(event);
 				}}
-				onPointerMove={(event: PointerEvent) => dragOver(event, true)} onPointerUp={finishDrag}
-				onPointerCancel={cancelDrag}
 				ref={(node: Element) => { viewport = node; }} onScroll={() => setScrollTop(viewport.scrollTop)}>
 				<div class="editor-tree-spacer" style={{ height: (first() * rowHeight) + "px" }} />
 				<For each={mountedRows()} fallback={<div />}>
@@ -301,7 +224,6 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 				</For>
 				<div class="editor-tree-spacer" style={{ height: ((rows().length - last()) * rowHeight) + "px" }} />
 			</div>
-			<Show when={props.drag}><DragPreviewLayer preview={preview()} icon={props.renderIcon} /></Show>
 		</>
 	);
 }
