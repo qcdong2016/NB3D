@@ -1,9 +1,11 @@
 import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js";
-import { clearTimeout, setTimeout } from "node:timers";
+import { clearInterval, clearTimeout, setInterval, setTimeout } from "node:timers";
 import { render } from "./runtime/renderer";
 import { canInstantiatePrefab, editor, hasPrefabs } from "./scene/editor-scene";
 import { instantiatePrefabDialog, openFolderDialog, openImportDialog, openPrefabDialog, openSceneDialog } from "./workspace/dialogs";
 import { EditorView } from "./workspace/view";
+import { ConsoleWindow } from "./workspace/console";
+import { consoleOpen, drainEngineLog, setConsoleOpen } from "./workspace/console-log";
 import { Dashboard } from "./project/dashboard";
 import { OverlayHost } from "./menu";
 import type { createEditorMenus } from "./menu/commands";
@@ -82,14 +84,18 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 		canInstantiatePrefab, instantiatePrefab: instantiatePrefabDialog,
 		hasPrefabs, hasProject, openFolderDialog, openImportDialog, openPrefabDialog,
 		openSceneDialog, refreshAssets: requestRefresh, returnToProjects: () => editor.returnToProjects(),
+		openConsole: () => setConsoleOpen(true),
 	});
 	const [editing, setEditing] = createSignal(Boolean(projectPath));
 	const dispose = render(() => {
+		drainEngineLog();
+		const flushLogs = setInterval(drainEngineLog, 100);
 		const enter = () => watcher?.enter();
 		const leave = () => watcher?.leave();
 		document.body.addEventListener("windowfocus", enter);
 		document.body.addEventListener("windowblur", leave);
 		onCleanup(() => {
+			clearInterval(flushLogs);
 			document.body.removeEventListener("windowfocus", enter);
 			document.body.removeEventListener("windowblur", leave);
 		});
@@ -109,7 +115,9 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 			<Show when={editing()} fallback={<Dashboard enter={() => setEditing(true)} />}>
 				<EditorView leave={() => setEditing(false)} menus={menus} refreshAssets={requestRefresh} />
 			</Show>
-			<WindowLayer /><OverlayHost />
+			<WindowLayer />
+			<Show when={editing() && consoleOpen()}><ConsoleWindow /></Show>
+			<OverlayHost />
 			<Show when={inputBlocked()}>
 				<div class="asset-refresh-overlay" role="status"><span>正在刷新资源库…</span></div>
 			</Show>

@@ -1,3 +1,4 @@
+import type { AssetReference } from "../assets/reference";
 import { isRecord } from "../assets/files";
 
 export type ScriptValue = string | number | boolean;
@@ -9,6 +10,7 @@ export interface ScriptProperty {
 }
 
 export interface ScriptComponent {
+	uuid: string;
 	id: string;
 	label: string;
 	properties: ScriptProperty[];
@@ -20,7 +22,7 @@ export interface ScriptInfo {
 }
 
 export interface ScriptAttachment {
-	script: string;
+	script: AssetReference;
 	component: string;
 	values: Record<string, ScriptValue>;
 }
@@ -35,7 +37,9 @@ export function readScriptInfo(value: unknown): ScriptInfo | undefined {
 	const components: ScriptComponent[] = [];
 	const ids = new Set<string>();
 	for (const component of value.components) {
-		if (!isRecord(component) || typeof component.id !== "string" || !component.id.trim() ||
+		if (!isRecord(component) || typeof component.uuid !== "string" ||
+			!/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(component.uuid) ||
+			typeof component.id !== "string" || !component.id.trim() ||
 			ids.has(component.id) || typeof component.label !== "string" || !component.label.trim() ||
 			!Array.isArray(component.properties)) return;
 		const properties: ScriptProperty[] = [];
@@ -47,7 +51,7 @@ export function readScriptInfo(value: unknown): ScriptInfo | undefined {
 			properties.push({ name: field.name, label: field.label, default: field.default });
 		}
 		ids.add(component.id);
-		components.push({ id: component.id, label: component.label, properties });
+		components.push({ uuid: component.uuid, id: component.id, label: component.label, properties });
 	}
 	return { kind: "script", components };
 }

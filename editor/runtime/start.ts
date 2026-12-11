@@ -36,6 +36,7 @@ export async function startEditor(
 ) {
 	const { frames, project } = options(Bun.argv.slice(2));
 	const engine = require(enginePath) as typeof import("../../build-xcode/bin/engine.node").default;
+	engine.EditorLog.start();
 	const previousDirectory = engine.Filesystem.currentDirectory();
 	const assets = engine.Filesystem.absolutePath(assetsPath);
 	const projectPath = project ? engine.Filesystem.absolutePath(project) : "";

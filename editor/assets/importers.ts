@@ -1,5 +1,5 @@
 import type { JSX } from "solid-js";
-import { importScript } from "../scripts/import";
+import { importScript, type scriptBuild } from "../scripts/import";
 import { readScriptInfo, type ScriptInfo } from "../scripts/schema";
 import type { AssetEntry } from "./database";
 import { isRecord, readJson, writeJson } from "./files";
@@ -32,9 +32,8 @@ interface AudioInfo {
 
 export type ImportInfo = TextureInfo | MeshInfo | ShaderInfo | AudioInfo | ScriptInfo;
 export interface ImportContext {
-	projectRoot: string;
 	shaders: ReturnType<typeof shaderSources>;
-	scriptFingerprint: () => string;
+	scriptArtifact: ReturnType<typeof scriptBuild>;
 }
 
 export interface AssetImporter {
@@ -42,8 +41,8 @@ export interface AssetImporter {
 	version: number;
 	extension: string;
 	preview?(entry: AssetEntry): JSX.Element;
-	fingerprint?(context: ImportContext): string;
-	run(source: string, output: string, context: ImportContext): ImportInfo;
+	fingerprint?(context: ImportContext, guid: string): string;
+	run(source: string, output: string, context: ImportContext, guid: string): ImportInfo;
 	readInfo(value: unknown): ImportInfo | undefined;
 }
 
@@ -121,11 +120,11 @@ const audioImporter: AssetImporter = {
 
 const scriptImporter: AssetImporter = {
 	name: "ScriptImporter",
-	version: 2,
+	version: 4,
 	extension: "vscript",
 	preview: scriptPreview,
-	fingerprint: context => context.scriptFingerprint(),
-	run: (source, output, context) => importScript(source, output, context.projectRoot),
+	fingerprint: (context, guid) => context.scriptArtifact(guid).hash,
+	run: (_source, output, context, guid) => importScript(context.scriptArtifact(guid), output),
 	readInfo: readScriptInfo,
 };
 
@@ -145,13 +144,13 @@ export function importerFor(path: string) {
 	return dot > path.lastIndexOf("/") ? importers.get(path.slice(dot + 1).toLowerCase()) : undefined;
 }
 
-export function importAsset(importer: AssetImporter, source: string, cache: string, context: ImportContext) {
+export function importAsset(importer: AssetImporter, source: string, cache: string, context: ImportContext, guid: string) {
 	const hash = Filesystem.contentHash(source);
 	if (!hash) throw new Error("无法读取资源");
+	const fingerprint = importer.fingerprint?.(context, guid);
 	const kind = Filesystem.pathKind(cache);
 	if (kind !== "directory" && (kind !== "missing" || !Filesystem.createDirectory(cache, true)))
 		throw new Error("资源缓存目录不可用");
-	const fingerprint = importer.fingerprint?.(context);
 	const key = `${cache}/${importer.version}-${hash}${fingerprint ? "-" + fingerprint : ""}`;
 	const artifact = `${key}.${importer.extension}`;
 	const record = key + ".json";
@@ -160,7 +159,7 @@ export function importAsset(importer: AssetImporter, source: string, cache: stri
 
 	const temporary = cache + "/.import-" + Filesystem.randomToken();
 	try {
-		const imported = importer.run(source, temporary, context);
+		const imported = importer.run(source, temporary, context, guid);
 		if (!Filesystem.rename(temporary, artifact)) throw new Error("无法发布资源缓存");
 		if (!writeJson(record, imported)) throw new Error("无法写入资源缓存信息");
 		return { artifact, imported };

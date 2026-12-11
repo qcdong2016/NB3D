@@ -1,4 +1,5 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { projects } from "../project/store";
+import { createSignal, For, Show } from "solid-js";
 import { assets } from "../project/state";
 import type { SceneReferences } from "../scene/scene-references";
 import type { ScriptAttachment, ScriptProperty, ScriptValue } from "../scripts/schema";
@@ -24,7 +25,6 @@ export function ScriptComponents(props: { node: Node; resources: SceneReferences
 		revision();
 		return [...props.resources.scripts(props.node)];
 	};
-	const entries = createMemo(() => new Map(assets().filter(entry => entry.importer === "ScriptImporter").map(entry => [entry.guid, entry])));
 
 	function remove(attachment: ScriptAttachment) {
 		if (!props.resources.removeScript(props.node, attachment)) return;
@@ -33,7 +33,7 @@ export function ScriptComponents(props: { node: Node; resources: SceneReferences
 	}
 
 	return <For each={scripts()}>{attachment => {
-		const entry = () => entries().get(attachment.script);
+		const entry = () => { assets(); return projects.scriptAsset(attachment.script); };
 		const component = () => {
 			const info = entry()?.imported;
 			return info?.kind === "script" ? info.components.find(item => item.id === attachment.component) : undefined;

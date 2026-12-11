@@ -85,6 +85,26 @@ button.viewport-tool:disabled {
 .editor-error { color: #ef9a92; padding: 4px 6px; }
 .editor-hint { color: #a8a8a8; padding: 3px 5px; }
 
+#editor-console { width: 780px; height: 360px; max-width: 95%; max-height: 90%; }
+#editor-console .window-content { height: 0; flex-grow: 1; min-height: 0; overflow: hidden; }
+.console-toolbar { gap: 6px; flex-shrink: 0; }
+.console-list { height: 0; flex-grow: 1; min-height: 0; overflow: auto; padding: 2px; background-color: #17191c; }
+.console-entry { flex-shrink: 0; }
+button.console-summary {
+	flex-direction: row; align-items: center; gap: 4px; height: 18px;
+	padding: 0; border-color: #00000000; background-color: #00000000; font-size: 12px;
+}
+button.console-summary:hover { background-color: #2a3139; }
+button.console-summary:focus { border-color: #527190; }
+.console-summary-text { min-width: 0; flex-shrink: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.console-details { padding: 2px; background-color: #202429; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.console-trace { color: #a1a7ae; }
+.console-debug { color: #8bb9ed; }
+.console-info { color: #d8dee6; }
+.console-warning { color: #f2ce80; }
+.console-error { color: #ff9a94; }
+.console-critical { color: #f1a3e6; }
+
 .dashboard, .dashboard-list, .dashboard-panel { pointer-events: auto; }
 .dashboard {
 	flex-grow: 1;

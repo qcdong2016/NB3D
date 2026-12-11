@@ -147,8 +147,7 @@ WindowRuntime::~WindowRuntime() = default;
 
 void WindowRuntime::start(const char* title, int width, int height, unsigned frames)
 {
-	static std::once_flag logging;
-	std::call_once(logging, [] { LOG_INIT(); });
+	initializeLogging();
 	auto state = std::make_unique<State>();
 	state->frameLimit = frames;
 	auto fail = [](const char* message) {

@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 
 namespace VibeUI {
 namespace {
@@ -26,19 +27,32 @@ YGConfigConstRef layoutConfig()
 
 bool isLeaf(Kind kind) { return kind == Kind::Text || kind == Kind::Input; }
 
+TextLayout layoutNodeText(const Node& node, float width, bool ellipsis = false)
+{
+	return layoutText(node.text, width, node.whiteSpace, node.breakWords, ellipsis,
+		[&](char32_t codepoint) { return node.font.width(codepoint, node.fontSize, node.fontFamily); });
+}
+
 YGSize measure(YGNodeConstRef layout, float width, YGMeasureMode widthMode,
 	float height, YGMeasureMode heightMode)
 {
 	auto& node = *static_cast<Node*>(YGNodeGetContext(layout));
 	const auto& text = node.kind == Kind::Text ? node.text
 		: node.input->value().empty() ? node.placeholder : node.input->value();
-	const float natural = node.font.width(text, node.fontSize, node.fontFamily);
-	const float line = node.fontSize * 1.25f;
+	float natural, heightNeeded = node.fontSize * 1.25f;
+	if (node.kind == Kind::Text && node.whiteSpace != WhiteSpace::Legacy)
+	{
+		const auto lines = layoutNodeText(node, widthMode == YGMeasureModeUndefined
+			? std::numeric_limits<float>::infinity() : width);
+		natural = lines.width;
+		heightNeeded *= float(lines.lines.size());
+	}
+	else natural = node.font.width(text, node.fontSize, node.fontFamily);
 	return {
 		widthMode == YGMeasureModeExactly ? width :
 			widthMode == YGMeasureModeAtMost ? std::min(width, natural) : natural,
 		heightMode == YGMeasureModeExactly ? height :
-			heightMode == YGMeasureModeAtMost ? std::min(height, line) : line
+			heightMode == YGMeasureModeAtMost ? std::min(height, heightNeeded) : heightNeeded
 	};
 }
 
@@ -425,6 +439,20 @@ void Node::set(std::string_view name, std::string_view value)
 		if (isLeaf(kind)) YGNodeMarkDirty(layout);
 		if (draw) draw->text = true;
 	}
+	else if (name == "white-space" || name == "overflow-wrap")
+	{
+		if (name == "white-space")
+			whiteSpace = value == "normal" ? WhiteSpace::Normal : value == "nowrap" ? WhiteSpace::NoWrap
+				: value == "pre" ? WhiteSpace::Pre : value == "pre-wrap" ? WhiteSpace::PreWrap
+				: value == "pre-line" ? WhiteSpace::PreLine : WhiteSpace::Legacy;
+		else breakWords = value == "anywhere" || value == "break-word";
+		if (kind == Kind::Text)
+		{
+			YGNodeMarkDirty(layout);
+			if (draw) draw->text = true;
+		}
+	}
+	else if (name == "text-overflow") textEllipsis = value == "ellipsis";
 	else if (name == "pointer-events") pointerSurface = value == "auto";
 		else if (name == "scrollbar-width")
 		{
@@ -931,7 +959,26 @@ void Ui::rebuildText(Node& node)
 	};
 	if (!node.input)
 	{
-		addText(node.text, inset, node.color);
+		if (node.whiteSpace == WhiteSpace::Legacy && !cache.ellipsis) addText(node.text, inset, node.color);
+		else
+		{
+			const auto layout = layoutNodeText(node, cache.w - 2 * inset, cache.ellipsis);
+			const float lineHeight = node.fontSize * 1.25f;
+			float top = std::max(0.f, (cache.h - lineHeight * float(layout.lines.size())) / 2.f);
+			for (const auto& line : layout.lines)
+			{
+				const auto content = std::string_view(layout.text).substr(line.start, line.length);
+				font_.draw(content, node.fontSize, inset, top, node.color, node.fontFamily, cache.content);
+				if (line.ellipsis)
+				{
+					const auto marker = font_.width(U'…', node.fontSize, node.fontFamily) > 0.f ? "…" : "...";
+					const float mark = font_.width(marker, node.fontSize, node.fontFamily);
+					font_.draw(marker, node.fontSize, inset + line.width - mark,
+						top, node.color, node.fontFamily, cache.content);
+				}
+				top += lineHeight;
+			}
+		}
 		cache.caretLocal = inset;
 		return;
 	}
@@ -1041,6 +1088,13 @@ void Ui::syncDraw(Node& node, const SDL_FRect& rect)
 		cache.text = true;
 		if (node.radius > 0.f || hasShadow(node)) cache.shape = true;
 		cache.scale = font_.pixelScale();
+	}
+	const bool ellipsis = node.kind == Kind::Text && node.parent && node.parent->textEllipsis &&
+		node.parent->scroll.clips(ScrollAxis::X);
+	if (cache.ellipsis != ellipsis)
+	{
+		cache.ellipsis = ellipsis;
+		cache.text = true;
 	}
 	if (cache.scrollW != node.scroll.width || cache.scrollH != node.scroll.height ||
 		cache.clientW != node.scroll.clientWidth || cache.clientH != node.scroll.clientHeight)

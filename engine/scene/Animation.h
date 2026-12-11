@@ -31,6 +31,8 @@ public:
 	VibeFunction()
 	bool load(std::string path);
 	VibeFunction()
+	void clearClip() { setClip(nullptr); }
+	VibeFunction()
 	std::string clipPath() const { return m_clip ? m_clip->Path() : ""; }
 	VibeFunction()
 	double frameStep() const { return m_step; }

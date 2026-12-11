@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "tsc --project tsconfig.json --noEmit && bun --bun vite build"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3",
+    "vite": "^8.4.1"
+  }
+}

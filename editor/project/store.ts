@@ -1,14 +1,14 @@
 import { assetDirectories, AssetDatabase, errorMessage } from "../assets/database";
 import { basename, isRecord, parentPath, readJson, writeJson } from "../assets/files";
-import { deserializeDocument, documentSuffix, isDocumentPath, serializeDocument, type DocumentKind } from "../scene/scene-document";
-import { SceneReferences, twoSidedMaterial, type SceneAssets } from "../scene/scene-references";
+import { deserializeDocument, documentSuffix, documentVersion, isDocumentPath, serializeDocument, type DocumentKind } from "../scene/scene-document";
+import { SceneReferences, type SceneAssets } from "../scene/scene-references";
 import { alphaModes, type MaterialData } from "../assets/materials";
-import { isGuid } from "../assets/meta";
+import { parseAssetReference, type AssetReference } from "../assets/reference";
 import { changeAsset, type AssetOperation } from "../assets/operations";
 import { editorAsset } from "../runtime/paths";
+import { installScriptDependencies, scriptProjectFiles } from "../scripts/project";
 
 const projectFile = "vibe.project.json";
-const scriptProjectFiles = ["tsconfig.json", "vibe-script.d.ts"];
 const unmanagedRoot = Filesystem.currentDirectory();
 
 interface OpenProject {
@@ -92,13 +92,8 @@ function requireProject() {
 
 function documentAssets(database: AssetDatabase): SceneAssets {
 	return {
-		meshReference(mesh) {
-			const path = mesh.assetPath();
-			if (isGuid(path)) return path;
-			const guid = database.assetGuid(path);
-			if (!guid) throw new Error("无法索引网格 " + path);
-			return guid;
-		},
+		sourcePath: reference => database.sourcePath(reference),
+		sourceReference: path => database.sourceReference(path),
 		loadMesh(reference) {
 			return database.mesh(database.assetPath(reference));
 		},
@@ -106,11 +101,6 @@ function documentAssets(database: AssetDatabase): SceneAssets {
 		textureArtifact: guid => database.textureArtifact(guid),
 		audioArtifact: guid => database.audioArtifact(guid),
 		loadMaterial(reference) {
-			if (reference === twoSidedMaterial) {
-				const value = new StandardMaterial();
-				value.setDoubleSided(true);
-				return { value };
-			}
 			const entry = database.entry(reference);
 			const label = entry?.path ?? reference;
 			if (!entry?.material) return { error: "无法加载材质 " + label + (entry?.error ? " · " + entry.error : "") };
@@ -149,8 +139,8 @@ export const projects = {
 		if (basename(root) === projectFile || Filesystem.pathKind(root + "/" + projectFile) === "file") open(root);
 		else changeDirectory(root);
 	},
-	createProject(parentDirectory: string, name: string) {
-		return result(() => {
+	async createProject(parentDirectory: string, name: string): Promise<{ error?: string; warning?: string }> {
+		try {
 			name = name.trim();
 			if (!validName(name) || /[\\/:*?"<>|\x00-\x1f]|\.$/.test(name))
 				throw new Error("项目名称必须是有效的文件夹名称");
@@ -166,13 +156,13 @@ export const projects = {
 			const config = root + "/" + projectFile;
 			try {
 				if (!Filesystem.createDirectory(assets, false)) throw new Error("无法创建 Assets 目录");
-				if (!Filesystem.writeText(ignore, "/Library/\n")) throw new Error("无法写入项目 .gitignore");
+				if (!Filesystem.writeText(ignore, "/Library/\n/node_modules/\n/dist/\n"))
+					throw new Error("无法写入项目 .gitignore");
 				if (!writeJson(config, { version: 1, name })) throw new Error("无法写入项目配置");
 				for (const file of scriptProjectFiles) {
 					if (!Filesystem.copyFile(editorAsset("project-template/" + file), root + "/" + file))
 						throw new Error("无法写入 TypeScript 项目模板：" + file);
 				}
-				open(root);
 			} catch (error) {
 				Filesystem.remove(config);
 				Filesystem.remove(ignore);
@@ -181,7 +171,14 @@ export const projects = {
 				Filesystem.remove(root);
 				throw error;
 			}
-		});
+			let warning: string | undefined;
+			try { await installScriptDependencies(root); }
+			catch (error) { warning = errorMessage(error); }
+			open(root);
+			return { warning };
+		} catch (error) {
+			return { error: errorMessage(error) };
+		}
 	},
 	openProject(directory: string) {
 		return result(() => open(directory));
@@ -221,14 +218,17 @@ export const projects = {
 	metadataChanged(path: string) {
 		return active?.database.metadataChanged(path) ?? false;
 	},
-	assetPath(guid: string) {
+	assetPath(guid: AssetReference) {
 		return active?.database.assetPath(guid) ?? "";
 	},
-	scriptAsset(guid: string) {
+	assetEntry(reference: AssetReference) {
+		return active?.database.entry(reference);
+	},
+	scriptAsset(guid: AssetReference) {
 		const entry = active?.database.entry(guid);
 		return entry?.importer === "ScriptImporter" ? entry : undefined;
 	},
-	importedTexture(guid: string) {
+	importedTexture(guid: AssetReference) {
 		return active?.database.texture(guid);
 	},
 	importedMesh(path: string) {
@@ -240,8 +240,8 @@ export const projects = {
 	createScript(path: string) {
 		return requireProject().database.createScript(path);
 	},
-	saveMaterial(guid: string, data: MaterialData) {
-		requireProject().database.saveMaterial(guid, data);
+	saveMaterial(reference: AssetReference, data: MaterialData) {
+		requireProject().database.saveMaterial(reference, data);
 	},
 	applySceneReferences(root: Node, resources: SceneReferences) {
 		return resources.apply(root, documentAssets(requireProject().database));
@@ -252,16 +252,18 @@ export const projects = {
 			const absolute = requireProject().database.documentPath(path);
 			if (Filesystem.pathKind(absolute) !== "file") return;
 			const value = readJson(absolute);
-			if (!isRecord(value)) return;
+			if (!isRecord(value) || value.version !== documentVersion) return;
 			if (value.kind === "scene" || value.kind === "prefab") return value.kind;
-			if (!("version" in value) && ("name" in value || "children" in value || "components" in value)) return "scene";
 		} catch {
 			return undefined;
 		}
 	},
-	readDocument(path: string, expectedKind?: DocumentKind) {
-		if (!isDocumentPath(path)) throw new Error("文件扩展名应为 " + documentSuffix);
+	readDocument(reference: AssetReference, expectedKind?: DocumentKind) {
 		const { database } = requireProject();
+		const parsed = parseAssetReference(reference);
+		const path = parsed?.kind === "path" ? parsed.path : database.assetPath(reference);
+		if (!path) throw new Error("文档不存在 " + reference);
+		if (!isDocumentPath(path)) throw new Error("文件扩展名应为 " + documentSuffix);
 		const absolute = database.documentPath(path);
 		if (Filesystem.pathKind(absolute) !== "file") throw new Error("文档不存在 " + path);
 		const hash = Filesystem.contentHash(absolute);

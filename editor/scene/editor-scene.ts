@@ -1,3 +1,4 @@
+import { type AssetReference } from "../assets/reference";
 import { batch, createMemo, createSignal } from "solid-js";
 import { errorMessage } from "../assets/database";
 import { dismissActiveOverlay } from "../menu";
@@ -161,7 +162,7 @@ class EditorScene {
 		if (document().path === path) return;
 		beforeLeaving(() => {
 			try {
-				this.showDocument(projects.readDocument(path, kind));
+				this.showDocument(projects.readDocument(`res://${path}`, kind));
 			} catch (error) {
 				setDocumentError(errorMessage(error));
 			}
@@ -202,7 +203,7 @@ class EditorScene {
 		const parent = selection()?.value ?? current.root;
 		if (!this.canEdit(parent)) return;
 		try {
-			const saved = projects.readDocument(path, "prefab");
+			const saved = projects.readDocument(`res://${path}`, "prefab");
 			const index = parent.childCount();
 			parent.addChild(saved.root);
 			current.resources.absorb(saved.resources);
@@ -286,10 +287,11 @@ class EditorScene {
 		batch(() => { select({ ...item }); refreshHierarchy(); });
 	}
 
-	addScriptComponent(item: SceneTreeItem, script: string, component: string) {
+	addScriptComponent(item: SceneTreeItem, script: AssetReference, component: string) {
 		if (!this.canEdit(item.value)) return;
-		const info = projects.scriptAsset(script)?.imported;
-		if (info?.kind !== "script" || !info.components.some(entry => entry.id === component)) return;
+		const entry = projects.scriptAsset(script);
+		const info = entry?.imported;
+		if (!entry || info?.kind !== "script" || !info.components.some(entry => entry.id === component)) return;
 		document().resources.addScript(item.value, { script, component, values: {} });
 		batch(() => { select({ ...item }); refreshHierarchy(); });
 	}

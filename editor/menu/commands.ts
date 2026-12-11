@@ -14,6 +14,7 @@ interface EditorMenuActions {
 	openFolderDialog: () => void;
 	refreshAssets: () => void;
 	returnToProjects: () => void;
+	openConsole: () => void;
 }
 
 export function createEditorMenus(actions: EditorMenuActions) {
@@ -49,6 +50,11 @@ export function createEditorMenus(actions: EditorMenuActions) {
 
 		@VibeMenu("File/项目列表", { icon: "\uF060" })
 		static projects() { actions.returnToProjects(); }
+	}
+
+	class WindowMenus {
+		@VibeMenu("Window/控制台", { icon: "\uF120" })
+		static console() { actions.openConsole(); }
 	}
 
 	return menuGroups();

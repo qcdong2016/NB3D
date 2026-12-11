@@ -1,3 +1,4 @@
+import { assetReference, parseAssetReference, type AssetReference } from "./reference";
 import { writeFileSync } from "node:fs";
 import { basename, isRecord, parentPath, readJson, writeJson } from "./files";
 import { importAsset, importerFor, type ImportContext, type ImportInfo } from "./importers";
@@ -5,7 +6,10 @@ import { isShaderSource, shaderSources } from "./slang";
 import { editorAsset } from "../runtime/paths";
 import { ensureMeta, internalAssetGuid } from "./meta";
 import { defaultMaterial, isMaterialPath, readMaterial, type MaterialData } from "./materials";
-import { isScriptDependency } from "../scripts/import";
+import { scriptBuild } from "../scripts/import";
+import { buildScriptIndex, scriptIndexPath } from "../scripts/index";
+import { isScriptInput, scriptConfigFiles } from "../scripts/project";
+import { logEditor, setConsoleOpen } from "../workspace/console-log";
 import { scriptTemplate } from "../scripts/template";
 
 export interface AssetEntry {
@@ -34,6 +38,8 @@ export function errorMessage(error: unknown) {
 export class AssetDatabase {
 	private entries = new Map<string, AssetEntry>();
 	private pathsByGuid = new Map<string, string>();
+	private scriptBuildKey?: string;
+	private scriptBuildFailed = false;
 
 	constructor(private readonly root: string) {}
 
@@ -48,16 +54,27 @@ export class AssetDatabase {
 		return !isRecord(value) || value.version !== 1 || value.guid !== entry.guid || value.importer !== entry.importer;
 	}
 
-	assetPath(guid: string) {
-		return this.pathsByGuid.get(guid) ?? "";
+	assetPath(reference: AssetReference) {
+		const parsed = parseAssetReference(reference);
+		if (!parsed) return "";
+		const path = parsed.kind === "uid" ? this.pathsByGuid.get(parsed.uid) : parsed.path;
+		const entry = path && this.entries.get(path);
+		return entry && !entry.directory ? entry.path : "";
 	}
 
-	assetGuid(path: string) {
-		return this.entries.get(path)?.guid;
+	entry(reference: AssetReference) {
+		return this.entries.get(this.assetPath(reference));
 	}
 
-	entry(guid: string) {
-		return this.entries.get(this.assetPath(guid));
+	sourcePath(reference: AssetReference) {
+		const path = this.assetPath(reference);
+		return path.startsWith(assetsDirectory + "/") ? this.root + "/" + path : "";
+	}
+
+	sourceReference(path: string) {
+		const prefix = this.root + "/";
+		const entry = this.entries.get(path.startsWith(prefix) ? path.slice(prefix.length) : path);
+		return entry && !entry.directory ? assetReference(entry) : undefined;
 	}
 
 	documentPath(relative: string) {
@@ -73,34 +90,34 @@ export class AssetDatabase {
 		this.pathsByGuid.set(guid, relative);
 	}
 
-	texture(guid: string) {
+	texture(guid: AssetReference) {
 		const artifact = this.textureArtifact(guid);
 		return artifact ? ResourceCache.load(Texture2D, artifact) : undefined;
 	}
 
-	textureArtifact(guid: string) {
+	textureArtifact(guid: AssetReference) {
 		const entry = this.entry(guid);
 		return entry?.imported?.kind === "texture" ? entry.artifact : undefined;
 	}
 
-	audioArtifact(guid: string) {
+	audioArtifact(guid: AssetReference) {
 		const entry = this.entry(guid);
 		return entry?.imported?.kind === "audio" ? entry.artifact : undefined;
 	}
 
 	textureReference(path: string) {
 		const direct = this.entries.get(path);
-		if (direct?.imported?.kind === "texture") return direct.guid;
+		if (direct?.imported?.kind === "texture") return assetReference(direct);
 		for (const entry of this.entries.values()) {
 			if (entry.imported?.kind === "texture" && (entry.artifact === path || this.root + "/" + entry.path === path))
-				return entry.guid;
+				return assetReference(entry);
 		}
 	}
 
 	mesh(path: string) {
 		const entry = this.entries.get(path);
 		return entry?.imported?.kind === "mesh" && entry.artifact && entry.guid
-			? Mesh.loadImported(entry.guid, entry.artifact) : undefined;
+			? Mesh.loadImported(assetReference(entry), entry.artifact) : undefined;
 	}
 
 	createMaterial(relative: string) {
@@ -123,9 +140,9 @@ export class AssetDatabase {
 		}
 	}
 
-	saveMaterial(guid: string, data: MaterialData) {
-		const entry = this.entry(guid);
-		if (!entry?.material) throw new Error("材质不可编辑 " + guid);
+	saveMaterial(reference: AssetReference, data: MaterialData) {
+		const entry = this.entry(reference);
+		if (!entry?.material) throw new Error("材质不可编辑 " + reference);
 		const path = this.documentPath(entry.path);
 		if (Filesystem.pathKind(path) !== "file" || Filesystem.contentHash(path) !== entry.materialHash)
 			throw new Error("材质已在磁盘上更改，请刷新资源库");
@@ -168,7 +185,7 @@ export class AssetDatabase {
 		}
 	}
 
-	private indexSource(file: Source, paths: Map<string, string>, context: ImportContext) {
+	private indexSource(file: Source, paths: Map<string, string>) {
 		const importer = file.directory ? undefined : importerFor(file.path);
 		const material = !file.directory && isMaterialPath(file.path);
 		const name = importer?.name ?? (material ? "MaterialImporter" : file.directory ? "FolderImporter" : "DefaultImporter");
@@ -178,15 +195,50 @@ export class AssetDatabase {
 			if (paths.has(guid)) throw new Error("内置资源 GUID 冲突");
 			entry.guid = guid;
 			paths.set(guid, file.path);
-			if (importer) Object.assign(entry, importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, context));
-			if (material) {
-				entry.materialHash = Filesystem.contentHash(file.source);
-				entry.material = readMaterial(readJson(file.source));
-			}
 		} catch (error) {
 			entry.error = errorMessage(error);
 		}
 		return entry;
+	}
+
+	private importSource(file: Source, entry: AssetEntry, context: ImportContext) {
+		const guid = entry.guid;
+		if (file.directory || !guid) return;
+		const importer = importerFor(file.path);
+		try {
+			if (importer) Object.assign(entry, importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, context, guid));
+			if (isMaterialPath(file.path)) {
+				entry.materialHash = Filesystem.contentHash(file.source);
+				entry.material = readMaterial(readJson(file.source));
+			}
+		} catch (error) {
+			if (entry.importer !== "ScriptImporter" || !this.scriptBuildFailed) entry.error = errorMessage(error);
+		}
+	}
+
+	private buildScripts(sources: Source[], entries: Map<string, AssetEntry>) {
+		const hasIndex = Filesystem.pathKind(this.root + "/" + scriptIndexPath) === "file";
+		const scripts = sources.map(file => entries.get(file.path)!).filter(entry => entry.importer === "ScriptImporter");
+		this.scriptBuildFailed = false;
+		if (!scripts.length && !hasIndex) return;
+		const inputs = sources.filter(file => isScriptInput(file.path)).map(file => [
+			file.path, Filesystem.contentHash(file.source),
+			entries.get(file.path)?.importer === "ScriptImporter" ? entries.get(file.path)?.guid : undefined,
+		]);
+		const buildKey = () => {
+			const config = scriptConfigFiles.map(file => Filesystem.contentHash(this.root + "/" + file));
+			return Bun.SHA256.hash(JSON.stringify([config, inputs]), "hex");
+		};
+		if (hasIndex && buildKey() === this.scriptBuildKey) return;
+		try {
+			buildScriptIndex(this.root, scripts);
+			this.scriptBuildKey = buildKey();
+		} catch (error) {
+			this.scriptBuildKey = undefined;
+			this.scriptBuildFailed = true;
+			logEditor("error", "脚本构建", errorMessage(error));
+			setConsoleOpen(true);
+		}
 	}
 
 	refresh() {
@@ -197,15 +249,14 @@ export class AssetDatabase {
 		const entries = new Map<string, AssetEntry>();
 		const paths = new Map<string, string>();
 		const sources = files.filter(file => !file.internal && !file.directory).sort((a, b) => a.path.localeCompare(b.path));
-		let scriptFingerprint: string | undefined;
+		// Assign script UIDs before generating the component index.
+		for (const file of files) entries.set(file.path, this.indexSource(file, paths));
+		this.buildScripts(sources, entries);
 		const context = {
-			projectRoot: this.root,
 			shaders: shaderSources(sources.filter(file => isShaderSource(file.path))),
-			scriptFingerprint: () => scriptFingerprint ??= Bun.SHA256.hash(JSON.stringify([Bun.version, Filesystem.contentHash(this.root + "/tsconfig.json"), sources
-				.filter(file => isScriptDependency(file.path))
-				.map(file => [file.path, Filesystem.contentHash(file.source)])]), "hex"),
+			scriptArtifact: scriptBuild(this.root),
 		};
-		for (const file of files) entries.set(file.path, this.indexSource(file, paths, context));
+		for (const file of files) this.importSource(file, entries.get(file.path)!, context);
 		this.entries = entries;
 		this.pathsByGuid = paths;
 	}
@@ -213,7 +264,7 @@ export class AssetDatabase {
 	canRefreshFiles(paths: readonly string[]) {
 		for (const path of paths) {
 			if (!path.startsWith(assetsDirectory + "/") || this.entries.get(path)?.directory ||
-				isShaderSource(path) || isScriptDependency(path))
+				isShaderSource(path) || isScriptInput(path))
 				return false;
 			const kind = Filesystem.pathKind(this.root + "/" + path);
 			if (kind !== "file" && kind !== "missing") return false;
@@ -227,7 +278,7 @@ export class AssetDatabase {
 	}
 
 	refreshFiles(paths: readonly string[]) {
-		if (paths.some(isScriptDependency)) return this.refresh();
+		if (paths.some(isScriptInput)) return this.refresh();
 		this.validateCache();
 		const ordered = [...paths].sort((a, b) =>
 			Number(this.entries.has(b)) - Number(this.entries.has(a)) || a.localeCompare(b));
@@ -236,11 +287,16 @@ export class AssetDatabase {
 			const guid = this.entries.get(path)?.guid;
 			if (guid) this.pathsByGuid.delete(guid);
 		}
-		const context = { projectRoot: this.root, shaders: shaderSources([]), scriptFingerprint: () => "" };
+		const context = { shaders: shaderSources([]), scriptArtifact: scriptBuild(this.root) };
 		for (const path of ordered) {
 			const source = this.root + "/" + path;
 			if (Filesystem.pathKind(source) !== "file") this.entries.delete(path);
-			else this.entries.set(path, this.indexSource({ path, source, directory: false, internal: false }, this.pathsByGuid, context));
+			else {
+				const file = { path, source, directory: false, internal: false };
+				const entry = this.indexSource(file, this.pathsByGuid);
+				this.importSource(file, entry, context);
+				this.entries.set(path, entry);
+			}
 		}
 	}
 
@@ -286,7 +342,8 @@ export class AssetDatabase {
 		try {
 			this.refresh();
 			const entry = this.entries.get(relative);
-			if (!entry?.imported) throw new Error(entry?.error ?? "资源导入失败");
+			if (!entry?.imported && !(entry?.importer === "ScriptImporter" && entry.guid))
+				throw new Error(entry?.error ?? "资源导入失败");
 			return relative;
 		} catch (error) {
 			if (removeOnFailure) {

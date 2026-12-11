@@ -56,12 +56,12 @@ add_custom_command(
   VERBATIM
 )
 add_custom_target(vibe-codegen DEPENDS "${VIBE_GENERATED}/reflect.cpp" "${VIBE_GENERATED}/binding.cpp")
-add_library(editor_support STATIC engine/editor_support/EditorSlang.cpp)
+add_library(editor_support STATIC engine/editor_support/EditorSlang.cpp engine/editor_support/EditorLog.cpp)
 add_dependencies(editor_support vibe-codegen)
 set_target_properties(editor_support PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_features(editor_support PRIVATE cxx_std_20)
 target_include_directories(editor_support PRIVATE engine/core "${VIBE_GENERATED}")
-target_link_libraries(editor_support PRIVATE slang::slang)
+target_link_libraries(editor_support PRIVATE slang::slang spdlog::spdlog)
 
 add_library(engine MODULE
   engine/core/Buffer.cpp
@@ -100,6 +100,7 @@ add_library(engine MODULE
   engine/ui/ScrollBox.cpp
   engine/ui/StyleSheet.cpp
   engine/ui/TextField.cpp
+  engine/ui/TextLayout.cpp
   engine/ui/Ui.cpp
   engine/runtime/App.cpp
   engine/runtime/WindowRuntime.cpp

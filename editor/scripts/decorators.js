@@ -7,7 +7,10 @@ function scriptDecorators(register) {
 			const id = options.id ?? context.name;
 			const label = options.label ?? id;
 			if (!id?.trim() || !label?.trim()) throw new Error("@VibeComponent 需要有效的组件名或 ID");
-			register({ id, label, properties: [...(context.metadata?.[fields] ?? [])] });
+			const properties = [...(context.metadata?.[fields] ?? [])];
+			context.addInitializer(function () {
+				register(this, { id, className: context.name ?? id, label, properties });
+			});
 		};
 	}
 

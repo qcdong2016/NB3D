@@ -1,3 +1,4 @@
+import { assetReference, isAssetReference, type AssetReference } from "../assets/reference";
 import { createSignal, For, Show } from "solid-js";
 import { type AssetEntry, errorMessage } from "../assets/database";
 import { basename } from "../assets/files";
@@ -17,7 +18,7 @@ type ColorValue = [number, number, number, number];
 interface AssetEditor {
 	type: string;
 	read(entry: AssetEntry): Values | undefined;
-	save(guid: string, values: Values): void;
+	save(reference: AssetReference, values: Values): void;
 }
 
 const editors: ReadonlyMap<string, AssetEditor> = new Map([
@@ -47,14 +48,14 @@ function Field(props: {
 			options={options} onChange={value => write(Number(value))} /></PropertyRow>;
 	}
 	if (field.resource) {
-		const guid = () => typeof read() === "string" ? read() as string : undefined;
+		const reference = () => { const value = read(); return isAssetReference(value) ? value : undefined; };
 		return <PropertyRow label={label}>
-			<AssetDropField typeLabel={field.resource} value={guid() ? referenceLabel(guid()!) : undefined}
-				title={guid()} accepts={entry => {
+			<AssetDropField typeLabel={field.resource} value={reference() ? referenceLabel(reference()!) : undefined}
+				title={reference()} accepts={entry => {
 					const type = editors.get(entry.importer)?.type ?? (entry.imported && resourceTypes[entry.imported.kind]);
 					return Boolean(type && assignable(VibeRegistry.find(type), field.resource!));
 				}}
-				onDrop={entry => { if (entry.guid) write(entry.guid); }} onClear={() => write(null)} />
+				onDrop={entry => { write(assetReference(entry)); }} onClear={() => write(null)} />
 		</PropertyRow>;
 	}
 	if (field.type === "Color") return <ColorField label={label} alpha={props.alpha}
@@ -78,11 +79,11 @@ export function AssetInspector(props: { entry: AssetEntry; onSaved: () => void }
 	const values = () => editor?.read(props.entry);
 
 	function save(field: string, value: unknown) {
-		const guid = props.entry.guid;
+		const reference = assetReference(props.entry);
 		const current = values();
-		if (!editor || !guid || !current) return false;
+		if (!editor || !current) return false;
 		try {
-			editor.save(guid, { ...current, [field]: value });
+			editor.save(reference, { ...current, [field]: value });
 			setError("");
 			updateProject();
 			props.onSaved();

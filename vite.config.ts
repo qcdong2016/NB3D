@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import solid from "vite-plugin-solid";
 
-export default defineConfig(({ command }) => ({
+export default defineConfig({
 	plugins: [solid({
 		dev: false,
 		hot: false,
@@ -12,10 +12,17 @@ export default defineConfig(({ command }) => ({
 		alias: { "vibe-renderer": fileURLToPath(new URL("./editor/runtime/renderer.js", import.meta.url)) },
 	},
 	ssr: {
-		noExternal: command === "build" ? ["solid-js", "typescript"] : ["solid-js"],
+		noExternal: ["solid-js"],
 		resolve: { conditions: ["browser"] },
+	},
+	build: {
+		ssr: "editor/standalone.ts",
+		target: "esnext",
+		emptyOutDir: false,
+		minify: true,
+		rollupOptions: { output: { entryFileNames: "vibe-editor.js", codeSplitting: false } },
 	},
 	server: { middlewareMode: true, ws: false, watch: null },
 	appType: "custom",
 	publicDir: false,
-}));
+});

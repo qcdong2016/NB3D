@@ -1,6 +1,5 @@
+import { isAssetReference, type AssetReference } from "../assets/reference";
 import type { ScriptAttachment } from "../scripts/schema";
-
-export const twoSidedMaterial = "builtin:two-sided";
 
 export interface ResourceIssue {
 	node: Node;
@@ -8,25 +7,26 @@ export interface ResourceIssue {
 }
 
 export interface SceneAssets {
-	meshReference(mesh: Mesh): string;
-	loadMesh(reference: string): Mesh | undefined;
-	loadMaterial(reference: string): { value?: StandardMaterial; error?: string };
-	textureReference(path: string): string | undefined;
-	textureArtifact(reference: string): string | undefined;
-	audioArtifact(reference: string): string | undefined;
+	sourcePath(reference: AssetReference): string;
+	sourceReference(path: string): AssetReference | undefined;
+	loadMesh(reference: AssetReference): Mesh | undefined;
+	loadMaterial(reference: AssetReference): { value?: StandardMaterial; error?: string };
+	textureReference(path: string): AssetReference | undefined;
+	textureArtifact(reference: AssetReference): string | undefined;
+	audioArtifact(reference: AssetReference): string | undefined;
 }
 
 type NodeReferences = {
 	renderers: Map<number, RendererReferences>;
-	terrainTextures: Map<number, string>;
-	audioClips: Map<number, string>;
+	terrainTextures: Map<number, AssetReference>;
+	audioClips: Map<number, AssetReference>;
+	animationClips: Map<number, AssetReference>;
 	scripts: ScriptAttachment[];
 };
 
 type RendererReferences = {
-	mesh?: string | null;
-	materials: (string | null)[];
-	materialFallback?: string;
+	mesh?: AssetReference | null;
+	materials: (AssetReference | null)[];
 };
 
 export function meshDrawable(node: Node, index: number) {
@@ -47,7 +47,8 @@ export class SceneReferences {
 	private entry(node: Node) {
 		const id = node.id();
 		let entry = this.entries.get(id);
-		if (!entry) this.entries.set(id, entry = { renderers: new Map(), terrainTextures: new Map(), audioClips: new Map(), scripts: [] });
+		if (!entry) this.entries.set(id, entry = { renderers: new Map(), terrainTextures: new Map(),
+			audioClips: new Map(), animationClips: new Map(), scripts: [] });
 		return entry;
 	}
 
@@ -58,36 +59,33 @@ export class SceneReferences {
 		return value;
 	}
 
-	setMesh(node: Node, index: number, reference: string | null) {
+	setMesh(node: Node, index: number, reference: AssetReference | null) {
 		this.renderer(node, index).mesh = reference;
 	}
 
 	mesh(node: Node, index: number) {
 		const stored = this.entries.get(node.id())?.renderers.get(index)?.mesh;
-		return stored === undefined ? currentMesh(meshDrawable(node, index))?.assetPath() : stored;
+		if (stored !== undefined) return stored;
+		const path = currentMesh(meshDrawable(node, index))?.assetPath();
+		return isAssetReference(path) ? path : undefined;
 	}
 
-	setMaterialSlots(node: Node, index: number, materials: (string | null)[], materialFallback?: string) {
+	setMaterialSlots(node: Node, index: number, materials: (AssetReference | null)[]) {
 		const renderer = this.renderer(node, index);
 		renderer.materials = materials;
-		renderer.materialFallback = materialFallback;
 	}
 
 	materialSlots(node: Node, index: number) {
 		return this.entries.get(node.id())?.renderers.get(index)?.materials ?? [];
 	}
 
-	materialFallback(node: Node, index: number) {
-		return this.entries.get(node.id())?.renderers.get(index)?.materialFallback;
-	}
-
-	setMaterial(node: Node, index: number, slot: number, reference: string | null) {
+	setMaterial(node: Node, index: number, slot: number, reference: AssetReference | null) {
 		const renderer = this.renderer(node, index);
-		while (renderer.materials.length <= slot) renderer.materials.push(renderer.materialFallback ?? null);
+		while (renderer.materials.length <= slot) renderer.materials.push(null);
 		renderer.materials[slot] = reference;
 	}
 
-	setTerrainTexture(node: Node, layer: number, reference: string) {
+	setTerrainTexture(node: Node, layer: number, reference: AssetReference) {
 		this.entry(node).terrainTextures.set(layer, reference);
 	}
 
@@ -95,7 +93,7 @@ export class SceneReferences {
 		return this.entries.get(node.id())?.terrainTextures.get(layer);
 	}
 
-	setAudioClip(node: Node, index: number, reference: string | null) {
+	setAudioClip(node: Node, index: number, reference: AssetReference | null) {
 		const clips = this.entry(node).audioClips;
 		if (reference) clips.set(index, reference);
 		else clips.delete(index);
@@ -103,6 +101,14 @@ export class SceneReferences {
 
 	audioClip(node: Node, index: number) {
 		return this.entries.get(node.id())?.audioClips.get(index);
+	}
+
+	setAnimationClip(node: Node, index: number, reference: AssetReference) {
+		this.entry(node).animationClips.set(index, reference);
+	}
+
+	animationClip(node: Node, index: number) {
+		return this.entries.get(node.id())?.animationClips.get(index);
 	}
 
 	scripts(node: Node): readonly ScriptAttachment[] {
@@ -128,13 +134,24 @@ export class SceneReferences {
 
 	apply(root: Node, assets: SceneAssets) {
 		const issues: ResourceIssue[] = [];
-		const materials = new Map<string, ReturnType<SceneAssets["loadMaterial"]>>();
-		const meshes = new Map<string, Mesh | undefined>();
+		const materials = new Map<AssetReference, ReturnType<SceneAssets["loadMaterial"]>>();
+		const meshes = new Map<AssetReference, Mesh | undefined>();
 		const clips = new Map<string, AudioClip | undefined>();
 		const liveNodes = new Set<number>();
 		const visit = (node: Node) => {
 			liveNodes.add(node.id());
 			for (let index = 0; index < node.componentCount(); index++) {
+				if (node.componentType(index) === "AnimationPlayer") {
+					const reference = this.animationClip(node, index);
+					if (!reference) continue;
+					const player = node.component(index) as AnimationPlayer;
+					const path = assets.sourcePath(reference);
+					if (!path || (path !== player.clipPath() && !player.load(path))) {
+						player.clearClip();
+						issues.push({ node, message: "无法加载动画 " + reference });
+					}
+					continue;
+				}
 				if (node.componentType(index) === "AudioSource") {
 					const source = node.component(index) as AudioSource;
 					const reference = this.audioClip(node, index);
@@ -167,11 +184,9 @@ export class SceneReferences {
 				const drawable = meshDrawable(node, index);
 				if (!drawable) continue;
 				const renderer = this.renderer(node, index);
-				const current = this.mesh(node, index);
+				const reference = this.mesh(node, index);
 				let loaded: Mesh | undefined;
-				if (current) {
-					const existing = currentMesh(drawable);
-					const reference = renderer.mesh !== undefined || !existing ? current : assets.meshReference(existing);
+				if (reference) {
 					renderer.mesh = reference;
 					if (!meshes.has(reference)) meshes.set(reference, assets.loadMesh(reference));
 					loaded = meshes.get(reference);
@@ -180,14 +195,7 @@ export class SceneReferences {
 				}
 				drawable.setMesh(loaded);
 
-				// A v1 node material covered the whole mesh. Expand it once the
-				// reimported geometry is available, while retaining it if the mesh is missing.
 				const count = loaded?.subMeshCount() ?? 0;
-				if (count && renderer.materialFallback) {
-					while (renderer.materials.length < count) renderer.materials.push(renderer.materialFallback);
-					renderer.materialFallback = undefined;
-				}
-
 				drawable.clearMaterials();
 				for (let slot = 0; slot < renderer.materials.length; ++slot) {
 					const material = renderer.materials[slot];

@@ -1,7 +1,7 @@
 import { createSignal, Show } from "solid-js";
 import { assetDirectories } from "../assets/database";
 import { MenuOverlay } from "../menu";
-import { project, selectAsset, updateProject } from "./state";
+import { project, selectAsset, setAssetError, updateProject } from "./state";
 import { projects } from "./store";
 
 export type ProjectDialogKind = "create" | "open" | "settings" | "import" | "folder";
@@ -26,6 +26,7 @@ export function ProjectDialog(props: {
 		? props.initialFolder + "/" : ""));
 	const [destination, setDestination] = createSignal(props.initialFolder ?? assetDirectories[0]);
 	const [error, setError] = createSignal("");
+	const [installing, setInstalling] = createSignal(false);
 	const needName = props.kind === "create" || props.kind === "settings";
 	const pathLabel = props.kind === "import" ? "资源文件路径" : props.kind === "folder" ? "文件夹路径" :
 		props.kind === "create" ? "父目录" : "项目路径";
@@ -33,12 +34,25 @@ export function ProjectDialog(props: {
 		: props.kind === "folder" ? "Assets/Textures"
 		: props.kind === "open" ? "项目目录或 vibe.project.json" : "选择新项目的父目录";
 
-	function submit() {
+	async function submit() {
+		if (installing()) return;
 		const input = path().trim();
 		let message = "";
 		let imported = "";
+		let warning: string | undefined;
 		switch (props.kind) {
-			case "create": message = projects.createProject(input, name().trim()); break;
+			case "create": {
+				setError("");
+				setInstalling(true);
+				try {
+					const result = await projects.createProject(input, name().trim());
+					message = result.error ?? "";
+					warning = result.warning;
+				} finally {
+					setInstalling(false);
+				}
+				break;
+			}
 			case "open": message = projects.openProject(input); break;
 			case "settings": message = projects.renameProject(name().trim()); break;
 			case "folder": message = projects.createAssetFolder(input); break;
@@ -54,13 +68,14 @@ export function ProjectDialog(props: {
 			return;
 		}
 		updateProject();
+		if (warning) setAssetError(warning);
 		if (imported || props.kind === "folder") selectAsset(imported || input);
 		if (props.kind === "create" || props.kind === "open") props.onSwitch?.();
 		props.close();
 	}
 
 	return (
-		<MenuOverlay dismiss={props.close} modal initialFocus={needName ? "project-name" : "project-path"}>
+		<MenuOverlay dismiss={() => { if (!installing()) props.close(); }} modal initialFocus={needName ? "project-name" : "project-path"}>
 			<div class="scene-dialog-frame">
 				<div class="scene-dialog project-dialog" role="dialog" aria-modal="true" aria-label={labels[props.kind]}>
 					<div class="scene-dialog-title">{labels[props.kind]}</div>
@@ -86,12 +101,13 @@ export function ProjectDialog(props: {
 						<input id="project-destination" aria-label="目标文件夹" value={destination()}
 							onInput={e => setDestination(e.target.value)} />
 					</Show>
+					<Show when={installing()}><span role="status">正在安装项目依赖…</span></Show>
 					<Show when={error()}><span class="editor-error" role="alert">{error()}</span></Show>
 					<div class="row scene-dialog-actions">
 						<button id="project-confirm" class="primary-action"
-							disabled={(needName && !name().trim()) || (props.kind !== "settings" && !path().trim())}
+							disabled={installing() || (needName && !name().trim()) || (props.kind !== "settings" && !path().trim())}
 							onClick={submit}>{props.kind === "settings" ? "保存" : labels[props.kind]}</button>
-						<button onClick={props.close}>取消</button>
+						<button onClick={props.close} disabled={installing()}>取消</button>
 					</div>
 				</div>
 			</div>

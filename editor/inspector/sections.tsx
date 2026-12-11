@@ -1,8 +1,10 @@
+import { assetReference, type AssetReference } from "../assets/reference";
+import { projects } from "../project/store";
 import { createSignal, For, onCleanup, Show, type JSX } from "solid-js";
 import { basename } from "../assets/files";
 import { assets } from "../project/state";
 import { labels } from "./reflected-fields";
-import { currentMesh, meshDrawable, twoSidedMaterial, type SceneReferences } from "../scene/scene-references";
+import { currentMesh, meshDrawable, type SceneReferences } from "../scene/scene-references";
 import { AssetDropField } from "../ui/asset-drop-field";
 import { NumberInput, PropertyRow } from "../ui/property-fields";
 
@@ -40,19 +42,18 @@ export function inspectorSections(type: string): readonly InspectorSection[] {
 	return sections.get(type) ?? [];
 }
 
-export function referenceLabel(reference: string) {
-	if (reference === twoSidedMaterial) return "内置双面材质";
-	if (reference.startsWith("builtin:")) return reference.slice(8);
-	const entry = assets().find(asset => asset.guid === reference);
+export function referenceLabel(reference: AssetReference) {
+	assets();
+	const entry = projects.assetEntry(reference);
 	return entry ? basename(entry.path) : "缺失 · " + reference;
 }
 
-function MeshProperty(props: { reference: () => string | null | undefined; skinned: boolean; set: (reference: string | null) => void }) {
+function MeshProperty(props: { reference: () => AssetReference | null | undefined; skinned: boolean; set: (reference: AssetReference | null) => void }) {
 	const value = () => props.reference();
 	return <PropertyRow label={labels["MeshRenderer.mesh"]}>
 		<AssetDropField typeLabel="Mesh" value={value() ? referenceLabel(value()!) : undefined}
 			title={value() ?? undefined} accepts={entry => !props.skinned && entry.imported?.kind === "mesh"}
-			onDrop={entry => { if (entry.guid) props.set(entry.guid); }}
+			onDrop={entry => { props.set(assetReference(entry)); }}
 			onClear={() => props.set(null)} />
 	</PropertyRow>;
 }
@@ -68,7 +69,7 @@ function AudioSection(props: InspectorSectionProps) {
 		setError("");
 	};
 	onCleanup(stop);
-	const setReference = (reference: string | null) => {
+	const setReference = (reference: AssetReference | null) => {
 		stop();
 		props.resources.setAudioClip(props.node, props.index, reference);
 		props.onResourceEdit();
@@ -77,8 +78,8 @@ function AudioSection(props: InspectorSectionProps) {
 		<PropertyRow label={labels["AudioSource.clip"]}>
 			<AssetDropField typeLabel="AudioClip"
 				value={reference() ? referenceLabel(reference()!) : undefined}
-				title={reference()} accepts={entry => entry.imported?.kind === "audio"}
-				onDrop={entry => { if (entry.guid) setReference(entry.guid); }}
+				title={reference() ?? undefined} accepts={entry => entry.imported?.kind === "audio"}
+				onDrop={entry => { setReference(assetReference(entry)); }}
 				onClear={() => setReference(null)} />
 		</PropertyRow>
 		<PropertyRow label={labels["AudioMixer.masterVolume"]}>
@@ -105,8 +106,7 @@ function MeshSection(props: InspectorSectionProps) {
 		props.resourceRevision;
 		const count = currentMesh(meshDrawable(props.node, props.index))?.subMeshCount() ?? 0;
 		const saved = props.resources.materialSlots(props.node, props.index).length;
-		const fallback = props.resources.materialFallback(props.node, props.index);
-		return Array.from({ length: Math.max(count, saved, fallback ? 1 : 0) }, (_, slot) => slot);
+		return Array.from({ length: Math.max(count, saved) }, (_, slot) => slot);
 	};
 	return <>
 		<MeshProperty skinned={props.type === "SkinMeshDrawable"}
@@ -116,16 +116,16 @@ function MeshSection(props: InspectorSectionProps) {
 			const reference = () => {
 				props.resourceRevision;
 				const saved = props.resources.materialSlots(props.node, props.index);
-				return slot < saved.length ? saved[slot] : props.resources.materialFallback(props.node, props.index);
+				return saved[slot];
 			};
-			const set = (guid: string | null) => {
+			const set = (guid: AssetReference | null) => {
 				props.resources.setMaterial(props.node, props.index, slot, guid);
 				props.onResourceEdit();
 			};
 			return <PropertyRow label={labels["MeshRenderer.materials"] + " " + (slot + 1)}>
 				<AssetDropField typeLabel="Material" value={reference() ? referenceLabel(reference()!) : undefined}
 					title={reference() ?? undefined} accepts={entry => Boolean(entry.material)}
-					onDrop={entry => { if (entry.guid) set(entry.guid); }} onClear={() => set(null)} />
+					onDrop={entry => { set(assetReference(entry)); }} onClear={() => set(null)} />
 			</PropertyRow>;
 		}}</For>
 	</>;

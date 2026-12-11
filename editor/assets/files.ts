@@ -15,12 +15,16 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-export function writeJson(path: string, value: unknown) {
+export function writeText(path: string, value: string) {
 	const temporary = path + ".tmp-" + Filesystem.randomToken();
 	try {
-		return Filesystem.writeText(temporary, JSON.stringify(value, null, 2) + "\n") &&
+		return Filesystem.writeText(temporary, value) &&
 			Filesystem.rename(temporary, path);
 	} finally {
 		Filesystem.remove(temporary);
 	}
+}
+
+export function writeJson(path: string, value: unknown) {
+	return writeText(path, JSON.stringify(value, null, 2) + "\n");
 }

@@ -1,3 +1,4 @@
+import { assetReference } from "../assets/reference";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { MenuOverlay } from "../menu";
 import { assets } from "../project/state";
@@ -48,9 +49,9 @@ export function SceneTree(props: { node: Node }) {
 	const close = () => { setContext(undefined); setSubmenu(undefined); };
 	const components = Object.entries(componentTypes()).map(([name, ctor]) => ({ name, ctor }));
 	const scripts = () => assets().flatMap(entry => {
-		const info = entry.imported, guid = entry.guid;
-		return info?.kind === "script" && guid
-			? info.components.map(component => ({ ...component, guid, path: entry.path })) : [];
+		const info = entry.imported;
+		return info?.kind === "script"
+			? info.components.map(component => ({ ...component, reference: assetReference(entry), path: entry.path })) : [];
 	});
 	const canDrop = (source: TreeItem<Node>, target: TreeItem<Node>, placement: TreeDropPlacement) => {
 		const slot = dropSlot(target as SceneTreeItem, placement);
@@ -125,7 +126,7 @@ export function SceneTree(props: { node: Node }) {
 							)}</For>
 						<For each={scripts()}>{component => (
 							<button class="menu-item" role="menuitem" title={component.path}
-								onClick={() => { editor.addScriptComponent(menu.item, component.guid, component.id); close(); }}>
+								onClick={() => { editor.addScriptComponent(menu.item, component.reference, component.id); close(); }}>
 								{component.label} · 脚本
 							</button>
 						)}</For>

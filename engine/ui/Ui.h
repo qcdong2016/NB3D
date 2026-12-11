@@ -1,4 +1,5 @@
 #pragma once
+#include "TextLayout.h"
 
 #include "FontAtlas.h"
 #include "ScrollBox.h"
@@ -27,6 +28,7 @@ struct DrawCache {
 	int cursor{-2}, sel0{-2}, sel1{-2};
 	ScrollAxis drag{ScrollAxis::None}, scrollHover{ScrollAxis::None};
 	bool focused{false};
+	bool ellipsis{};
 	std::string composition;
 	float caretLocal{};
 	std::vector<PaintRect> background, content, bars;
@@ -67,6 +69,8 @@ struct Node {
 		std::unique_ptr<DrawCache> draw;
 		int fontSize{16};
 	std::string fontFamily;
+	WhiteSpace whiteSpace{WhiteSpace::Legacy};
+	bool breakWords{}, textEllipsis{};
 	bool disabled{};
 	bool pointerSurface{};
 	bool scrollLayoutDirty{};

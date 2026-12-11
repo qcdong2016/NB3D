@@ -1,5 +1,4 @@
 set(editor_package_stage "${CMAKE_CURRENT_BINARY_DIR}/editor-package/$<CONFIG>")
-set(editor_executable "vibe-editor${CMAKE_EXECUTABLE_SUFFIX}")
 
 if(APPLE)
   set_property(TARGET engine PROPERTY INSTALL_RPATH "@loader_path")
@@ -17,7 +16,7 @@ install(RUNTIME_DEPENDENCY_SET editor_dependencies
   LIBRARY DESTINATION . COMPONENT Editor
   RUNTIME DESTINATION . COMPONENT Editor
 )
-install(PROGRAMS "${editor_package_stage}/${editor_executable}" DESTINATION . COMPONENT Editor)
+install(FILES "${editor_package_stage}/vibe-editor.js" DESTINATION . COMPONENT Editor)
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets" "${CMAKE_CURRENT_SOURCE_DIR}/engine/shaders"
   DESTINATION . COMPONENT Editor)
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/solid-js/LICENSE"
@@ -45,24 +44,16 @@ if(APPLE)
 endif()
 
 set(editor_package_arch "${CMAKE_SYSTEM_PROCESSOR}")
-set(editor_bun_target "")
 if(APPLE)
   if(CMAKE_OSX_ARCHITECTURES)
     set(editor_package_arch "${CMAKE_OSX_ARCHITECTURES}")
   endif()
-  if(editor_package_arch STREQUAL "x86_64")
-    set(editor_bun_target "bun-darwin-x64")
-  elseif(editor_package_arch STREQUAL "arm64")
-    set(editor_bun_target "bun-darwin-arm64")
-  else()
+  if(NOT editor_package_arch MATCHES "^(x86_64|arm64)$")
     message(FATAL_ERROR "Package Apple Silicon and Intel separately with CMAKE_OSX_ARCHITECTURES")
   endif()
 elseif(VCPKG_TARGET_TRIPLET MATCHES "^x64-windows")
   set(editor_package_arch x86_64)
-  set(editor_bun_target "bun-windows-x64")
 endif()
-
-set(VIBE_BUN_TARGET_EXECUTABLE "" CACHE FILEPATH "Optional Bun executable for the package target architecture")
 
 set(CPACK_GENERATOR ZIP)
 set(CPACK_COMPONENTS_ALL Editor)
@@ -71,8 +62,7 @@ set(CPACK_PACKAGE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/packages")
 include(CPack)
 
 add_custom_target(package-editor
-  COMMAND "${BUN_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/compile-editor.ts" "${editor_package_stage}"
-    "${editor_bun_target}" "${VIBE_BUN_TARGET_EXECUTABLE}"
+  COMMAND "${BUN_EXECUTABLE}" --bun vite build --outDir "${editor_package_stage}"
   COMMAND "${CMAKE_CPACK_COMMAND}" --config "${CMAKE_CURRENT_BINARY_DIR}/CPackConfig.cmake" -C "$<CONFIG>"
   DEPENDS engine
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"

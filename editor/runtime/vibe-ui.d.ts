@@ -22,6 +22,8 @@ export interface Element {
 	className: string;
 	value: string;
 	scrollTop: number;
+	readonly clientHeight: number;
+	readonly scrollHeight: number;
 	textContent: string;
 	readonly style: {
 		setProperty(name: string, value: string): void;

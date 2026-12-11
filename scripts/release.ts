@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const targets = {
@@ -13,7 +14,15 @@ if (process.platform !== platform) throw new Error(`Release ${name} must be buil
 
 const root = join(import.meta.dir, "..");
 const build = join(root, "build-release-" + name);
-const cmake = process.env.CMAKE ?? "cmake";
+function cachedCMake(directory: string) {
+	const cache = join(directory, "CMakeCache.txt");
+	if (!existsSync(cache)) return;
+	const executable = /^CMAKE_COMMAND:INTERNAL=(.+)$/m.exec(readFileSync(cache, "utf8"))?.[1].trim();
+	return executable && existsSync(executable) ? executable : undefined;
+}
+
+const cmake = process.env.CMAKE || Bun.which("cmake") || cachedCMake(build) || cachedCMake(join(root, "build-xcode"));
+if (!cmake) throw new Error("找不到 CMake。请将 CMake 加入 PATH，或用 CMAKE 指定可执行文件。");
 const macOptions = platform === "darwin" ? [
 	"-DCMAKE_OSX_ARCHITECTURES=" + arch,
 	"-DCMAKE_OSX_DEPLOYMENT_TARGET=26.0",

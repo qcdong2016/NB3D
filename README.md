@@ -36,11 +36,11 @@ bun run editor
 | macOS Intel | `bun run release:mac:x64` | `build-release-mac-x64/packages/` |
 | Windows x64 | `bun run release:windows:x64` | `build-release-windows-x64/packages/` |
 
-macOS 两个目标都可以在 Apple Silicon Mac 上构建，最低系统版本为 macOS 26。Windows 版在 Windows 的 x64 Visual Studio 开发者终端中构建。构建机需设置 `VCPKG_ROOT`，CMake 和 Ninja 应在 PATH 中，也可用 `CMAKE` 指定 CMake 可执行文件。命令末尾可追加 CMake 配置选项。离线交叉打包时，可用 `-DVIBE_BUN_TARGET_EXECUTABLE=/path/to/bun` 指向目标架构的同版本 Bun。
+macOS 两个目标都可以在 Apple Silicon Mac 上构建，最低系统版本为 macOS 26。Windows 版在 Windows 的 x64 Visual Studio 开发者终端中构建。构建机需设置 `VCPKG_ROOT`，Ninja 应在 PATH 中。发布脚本优先使用 `CMAKE` 指定的路径，其次在 PATH 和已有构建缓存中查找 CMake。命令末尾可追加 CMake 配置选项。
 
-将 ZIP 完整解压到目标电脑上有写入权限的目录。macOS 在解压目录中运行 `./vibe-editor`，Windows 运行 `vibe-editor.exe`。目标电脑无需安装 Bun、Node.js 或构建工具。复制或移动程序时请保留整个解压目录。
+ZIP 内含 `vite build` 生成的 `vibe-editor.js`、目标架构的 `engine.node` 及运行所需的资源。将 ZIP 完整解压到有写入权限的目录，使用与包架构匹配的 Bun 1.4.3 或更新版本运行 `bun ./vibe-editor.js`。复制或移动程序时请保留整个解压目录。
 
-执行程序支持 `--project <目录或 vibe.project.json>` 和 `--frames <帧数>`。例如在 macOS 上运行 `./vibe-editor --frames 3` 可以验证编辑器能否启动并渲染后退出。分发给其他 Mac 用户时，可以按发布渠道的要求为产物做 Developer ID 签名和公证。
+编辑器支持 `--project <目录或 vibe.project.json>` 和 `--frames <帧数>`。运行 `bun ./vibe-editor.js --frames 3` 可验证编辑器能否启动、渲染并退出。分发给其他 Mac 用户时，可以按发布渠道要求为原生模块做 Developer ID 签名和公证。
 
 Slang 编译器封装放在 `engine/editor_support`。`editor_support` 静态库目前链接进 `engine.node`，脚本通过自动绑定的 `EditorSlang` 使用引擎的 `Buffer` 传递数据。启动时，编辑器脚本通过同一接口编译内置 shader，再通过 `Shader.setCompiledShaders()` 将目标代码和绑定信息交给渲染层。分发包附带内置 shader 源码和 Slang 动态库，Windows 包也附带生成 DXIL 所需的动态库。
 
@@ -72,22 +72,24 @@ Slang 编译器封装放在 `engine/editor_support`。`editor_support` 静态库
 在 Dashboard 点击 **新建**，选择父目录并输入项目名称。编辑器会在父目录下创建同名项目文件夹。通过 **导入项目** 选择已有项目目录，也可在命令行通过 `--project` 打开。项目列表中的 **打开目录** 会打开系统文件管理器，**移除** 会把项目从最近列表取消登记，磁盘上的工程文件会保留。
 
 - `Assets/` 保存源资源和对应的 `.meta`。两个文件一起移动、重命名或提交到版本库，GUID 会保持稳定。
+- 每个资源引用保存为一个字符串。`"uid://<GUID>"` 按 `.meta` 里的 GUID 查找，`"res://Assets/目录/文件"` 按固定项目路径查找。编辑器新建引用时默认使用 UID。引用必须包含对应的协议前缀。
 - **File → 导入资源** 支持 PNG、BMP、OBJ、Slang、WAV、OGG 和 TypeScript。导入会复制源文件到 `Assets/` 下的目标文件夹。资源详情显示贴图预览、模型统计、音频时长、脚本组件数量或资源 GUID。
 - Slang importer 为使用 `[shader("...")]` 标记的入口生成 Metal 和 SPIR-V，并把目标代码与反射写入 `Library/Imported/` 下的 `.vshader`。同目录和 `Assets/` 根目录下的模块可用于 `import` 和 `#include`。导入器会在项目 shader 源文件、头文件或编译器版本变化时更新缓存。资源详情会显示入口数或编译诊断。
 - 编辑器在资源树中把 `Internal/Models/` 作为与 `Assets/` 平级的只读资源目录。模型直接引用编辑器自带文件，导入结果写入当前项目的 `Library/Imported/`。
 - 在场景或 Prefab 的节点树中右键选择 **添加模型**，可使用已导入的 OBJ。导入器按 OBJ 的 `usemtl` 分组建立子网格，槽位按首次出现的顺序排列。材质属性在编辑器里绑定。
 - 在文件浏览器中右键点击 `Assets/` 下的目录，选择 **新建材质**。单击 `.material` 可在检查器中修改基础颜色、贴图、透明模式和双面设置。把材质拖到渲染组件的对应材质槽即可分配。编辑共享材质会立即更新当前文档中使用它的渲染器。
 - **File → 刷新资源库** 扫描外部改动并重新加载打开的文档所引用的资源。源内容或 importer 版本变化时会重新导入，未变化的资源复用缓存。视口上的缺失资源按钮可以逐个定位受影响的节点，检查器会列出相应的资源引用。
+- **Window → 控制台** 按级别显示引擎日志和脚本构建诊断，支持复制和清空。脚本构建失败时会自动打开控制台。
 
 ## TypeScript 脚本组件
 
-在文件浏览器中右键单击 `Assets/` 或其子目录，选择 **新建 → 新建脚本**，输入有效的 TypeScript 类名。编辑器会生成同名的 `.ts` 文件与组件类，并自动导入。新建项目时，编辑器从 [项目模板](assets/project-template) 复制 `tsconfig.json` 和 `vibe-script.d.ts`。已有项目可以按需把这两份文件加入自己的配置。
+新建项目会生成 `package.json`、`tsconfig.json`、`vite.config.mjs` 和脚本 SDK 文件，并自动运行 `bun install`。在文件浏览器中右键单击 `Assets/` 或其子目录，选择 **新建 → 新建脚本**，输入有效的 TypeScript 类名。编辑器会生成同名的 `.ts` 文件、组件类和带 UID 的 `.meta`，然后构建项目脚本。外部修改脚本或添加文件后，切回编辑器或手动刷新资源库即可触发构建。
 
 ```ts
 import { VibeComponent, VibeProperty } from "vibe:script";
 
 @VibeComponent({ id: "player-movement", label: "角色移动" })
-class PlayerMovement {
+export class PlayerMovement {
 	@VibeProperty(5, { label: "速度" })
 	speed = 5;
 
@@ -98,9 +100,11 @@ class PlayerMovement {
 }
 ```
 
-刷新资源库后，在节点树右键选择 **添加组件 → 角色移动 · 脚本**。检查器只显示使用 `@VibeProperty` 登记的公开实例字段。首版支持有限数字、布尔值和字符串，检查器的默认值取自装饰器参数。场景和 Prefab 保存脚本资源 GUID、组件 ID 及编辑过的属性值。组件 ID 默认使用类名，指定显式 ID 后可独立修改类名和显示名称。
+构建完成后切回编辑器，在节点树右键选择 **添加组件 → 角色移动 · 脚本**。检查器显示使用 `@VibeProperty` 登记的公开实例字段，支持有限数字、布尔值和字符串，默认值来自装饰器参数。场景和 Prefab 保存 `uid://…` 脚本引用、组件 ID 及编辑过的属性值。组件 ID 默认使用类名，指定显式 ID 后可独立修改类名和显示名称。
 
-导入时，编辑器按项目的 `tsconfig.json` 解析模块，在 Bun 的隔离执行上下文中求值脚本顶层代码，并将注册信息写入导入缓存。注册阶段支持 `vibe:script` 和项目 `Assets/` 内的模块，使用独立的全局对象并限制执行时间。检查器读取缓存中的元数据，组件构造和游戏生命周期由游戏运行阶段负责。
+资源刷新会先为整批资源更新 `.meta`，脚本及其构建配置有变化时只运行一次项目的 `bun run build`。项目 Vite 配置只做脚本发布，输出 JavaScript 和 Vite 的入口清单。编辑器构建时把产物写入 `Library/Scripts/` 下的构建目录，手动执行 `bun run build` 时默认发布到 `dist/`。
+
+编辑器执行编译后的模块，按定义组件的模块收集装饰器登记，再用源码 `.meta` 的 UID 和组件 ID 派生 UUID，生成 `Library/Scripts/components.mjs`。组件类必须由定义它的脚本导出，重新导出组件的文件不会重复登记它。移动或重命名脚本时保留 `.meta`，组件改名时保留显式 ID，组件 UUID 就会保持稳定。构建失败时编辑器继续使用上一次成功生成的索引。
 
 ## 音频
 
@@ -112,5 +116,5 @@ SDL3_mixer 负责 2D 播放。脚本用 `AudioSource.play()` 播放绑定的片�
 ## 网格与材质格式
 
 - 网格包含顶点、索引、包围盒和子网格索引范围。OBJ 缓存格式 `VIBMESH2` 依次记录顶点数、子网格数、各子网格的起始索引和索引数量，以及顶点数据。导入器会自动重建旧缓存。
-- `version: 2` 的 `.prefab` 在每个静态或骨骼网格渲染组件中分别保存 `mesh` 和 `materials`。两者分别引用网格和材质 GUID，`materials[n]` 对应第 `n` 个子网格，空槽使用默认材质。同一个网格可以被多个渲染器以不同的材质槽配置复用。旧文档中的节点级材质会迁移到该节点各渲染器的子网格槽。
-- `version: 2` 的 `.material` 使用 `shader: "standard-lit"`，通过 `baseColor` 和 `baseColorTexture` 保存颜色和贴图 GUID，并保存 `alphaMode`、`alphaCutoff` 和 `doubleSided`。旧版材质可以直接打开，编辑后按新格式保存。
+- `version: 3` 的 `.prefab` 在每个静态或骨骼网格渲染组件中分别保存 `mesh` 和 `materials`。两者分别引用网格和材质，`materials[n]` 对应第 `n` 个子网格，空槽使用默认材质。同一个网格可以被多个渲染器以不同的材质槽配置复用。
+- `version: 3` 的 `.material` 使用 `shader: "standard-lit"`，通过 `baseColor` 和 `baseColorTexture` 保存颜色和贴图引用，并保存 `alphaMode`、`alphaCutoff` 和 `doubleSided`。

@@ -1,5 +1,6 @@
 import { lstatSync, watch, type FSWatcher } from "node:fs";
 import { clearTimeout, setTimeout } from "node:timers";
+import { scriptConfigFiles } from "../scripts/project";
 import { assetDirectories } from "./database";
 
 const quietTime = 180;
@@ -10,6 +11,11 @@ export function watchAssets(root: string, refresh: (paths?: readonly string[]) =
 	metadataChanged: (path: string) => boolean) {
 	const [directory] = assetDirectories;
 	const assets = root + "/" + directory;
+	const configStamp = () => scriptConfigFiles.map(file => {
+		const stat = lstatSync(root + "/" + file, { throwIfNoEntry: false });
+		return stat && [stat.ino, stat.mtimeMs, stat.size].join(":");
+	}).join("/");
+	let lastConfig: string | undefined;
 	let folder: FSWatcher | undefined;
 	let parent: FSWatcher | undefined;
 	let identity: string | undefined;
@@ -53,6 +59,18 @@ export function watchAssets(root: string, refresh: (paths?: readonly string[]) =
 		if (settling) settle();
 	}
 
+	function checkScriptConfig() {
+		try {
+			const next = configStamp();
+			if (next !== lastConfig) {
+				lastConfig = next;
+				record();
+			}
+		} catch (error) {
+			report(error);
+		}
+	}
+
 	function watchFolder() {
 		const stat = lstatSync(assets, { throwIfNoEntry: false });
 		const next = stat?.isDirectory() ? stat.dev + ":" + stat.ino : undefined;
@@ -94,8 +112,11 @@ export function watchAssets(root: string, refresh: (paths?: readonly string[]) =
 	}
 
 	try {
+		lastConfig = configStamp();
 		parent = watch(root, { recursive: false, persistent: false }, (event, filename) => {
-			if (!closed && (!filename || (event === "rename" && filename === directory))) updateFolder();
+			if (closed) return;
+			if (!filename || scriptConfigFiles.includes(filename)) checkScriptConfig();
+			if (!filename || (event === "rename" && filename === directory)) updateFolder();
 		});
 		parent.on("error", error => { if (!closed) report(error); });
 		watchFolder();
@@ -105,6 +126,7 @@ export function watchAssets(root: string, refresh: (paths?: readonly string[]) =
 
 	return {
 		enter() {
+			checkScriptConfig();
 			settling = true;
 			deadline = Date.now() + maxDelay;
 			// Include filesystem notifications delivered just after the window gains focus.
