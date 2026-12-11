@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { createSignal, Show } from "solid-js";
 import { assetDirectories } from "../assets/database";
 import { MenuOverlay } from "../menu";
-import { project, selectAsset, setAssetError, updateProject } from "./state";
+import { project, selectAsset, updateProject } from "./state";
 import { projects } from "./store";
 
 export type ProjectDialogKind = "create" | "open" | "settings" | "import" | "folder";
@@ -27,7 +27,6 @@ export function ProjectDialog(props: {
 		? props.initialFolder + "/" : ""));
 	const [destination, setDestination] = createSignal(props.initialFolder ?? assetDirectories[0]);
 	const [error, setError] = createSignal("");
-	const [installing, setInstalling] = createSignal(false);
 	const needName = props.kind === "create" || props.kind === "settings";
 	const pathLabel = () => props.kind === "import" ? t("assetFilePath") : props.kind === "folder" ? t("folderPath") :
 		props.kind === "create" ? t("parentFolder") : t("projectPath");
@@ -35,25 +34,12 @@ export function ProjectDialog(props: {
 		: props.kind === "folder" ? "Assets/Textures"
 		: props.kind === "open" ? t("projectFolderOrVibeProjectJson") : t("parentFolderHint");
 
-	async function submit() {
-		if (installing()) return;
+	function submit() {
 		const input = path().trim();
 		let message = "";
 		let imported = "";
-		let warning: string | undefined;
 		switch (props.kind) {
-			case "create": {
-				setError("");
-				setInstalling(true);
-				try {
-					const result = await projects.createProject(input, name().trim());
-					message = result.error ?? "";
-					warning = result.warning;
-				} finally {
-					setInstalling(false);
-				}
-				break;
-			}
+			case "create": message = projects.createProject(input, name().trim()); break;
 			case "open": message = projects.openProject(input); break;
 			case "settings": message = projects.renameProject(name().trim()); break;
 			case "folder": message = projects.createAssetFolder(input); break;
@@ -69,14 +55,13 @@ export function ProjectDialog(props: {
 			return;
 		}
 		updateProject();
-		if (warning) setAssetError(warning);
 		if (imported || props.kind === "folder") selectAsset(imported || input);
 		if (props.kind === "create" || props.kind === "open") props.onSwitch?.();
 		props.close();
 	}
 
 	return (
-		<MenuOverlay dismiss={() => { if (!installing()) props.close(); }} modal initialFocus={needName ? "project-name" : "project-path"}>
+		<MenuOverlay dismiss={props.close} modal initialFocus={needName ? "project-name" : "project-path"}>
 			<div class="scene-dialog-frame">
 				<div class="scene-dialog project-dialog" role="dialog" aria-modal="true" aria-label={t(labels[props.kind])}>
 					<div class="scene-dialog-title">{t(labels[props.kind])}</div>
@@ -102,13 +87,12 @@ export function ProjectDialog(props: {
 						<input id="project-destination" aria-label={t("destinationFolder")} value={destination()}
 							onInput={e => setDestination(e.target.value)} />
 					</Show>
-					<Show when={installing()}><span role="status">{t("installingProjectDependencies")}</span></Show>
 					<Show when={error()}><span class="editor-error" role="alert">{error()}</span></Show>
 					<div class="row scene-dialog-actions">
 						<button id="project-confirm" class="primary-action"
-							disabled={installing() || (needName && !name().trim()) || (props.kind !== "settings" && !path().trim())}
+							disabled={(needName && !name().trim()) || (props.kind !== "settings" && !path().trim())}
 							onClick={submit}>{props.kind === "settings" ? t("save") : t(labels[props.kind])}</button>
-						<button onClick={props.close} disabled={installing()}>{t("cancel")}</button>
+						<button onClick={props.close}>{t("cancel")}</button>
 					</div>
 				</div>
 			</div>

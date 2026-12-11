@@ -6,7 +6,7 @@ import { SceneReferences, type SceneAssets } from "../scene/scene-references";
 import { alphaModes, type MaterialData } from "../assets/materials";
 import { parseAssetReference, type AssetReference } from "../assets/reference";
 import { changeAsset, type AssetOperation } from "../assets/operations";
-import { installScriptDependencies, scriptProjectFiles, scriptTemplateFile } from "../scripts/project";
+import { scriptProjectFiles, scriptTemplateFile } from "../scripts/project";
 
 const projectFile = "vibe.project.json";
 const unmanagedRoot = Filesystem.currentDirectory();
@@ -143,8 +143,8 @@ export const projects = {
 		if (basename(root) === projectFile || Filesystem.pathKind(root + "/" + projectFile) === "file") open(root);
 		else changeDirectory(root);
 	},
-	async createProject(parentDirectory: string, name: string): Promise<{ error?: string; warning?: string }> {
-		try {
+	createProject(parentDirectory: string, name: string) {
+		return result(() => {
 			name = name.trim();
 			if (!validName(name) || /[\\/:*?"<>|\x00-\x1f]|\.$/.test(name))
 				throw new Error(t("invalidProjectFolderName"));
@@ -175,14 +175,8 @@ export const projects = {
 				Filesystem.remove(root);
 				throw error;
 			}
-			let warning: string | undefined;
-			try { await installScriptDependencies(root); }
-			catch (error) { warning = errorMessage(error); }
 			open(root);
-			return { warning };
-		} catch (error) {
-			return { error: errorMessage(error) };
-		}
+		});
 	},
 	openProject(directory: string) {
 		return result(() => open(directory));

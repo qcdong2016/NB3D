@@ -87,7 +87,7 @@ Slang 编译器封装放在 `engine/editor_support`。`editor_support` 静态库
 
 ## TypeScript 脚本组件
 
-新建项目会复制 `package.json`、`tsconfig.json`、`vite.config.mjs`、`vibe-script.d.ts` 和引擎本次构建生成的 `bind.d.ts`，然后运行 `bun install`。脚本可以直接使用声明中的引擎全局类型。
+新建项目会复制 `package.json`、`tsconfig.json`、`vite.config.mjs`、`vibe-script.d.ts` 和引擎本次构建生成的 `bind.d.ts`。脚本可以直接使用声明中的引擎全局类型。手动构建脚本前，在项目目录运行一次 `bun install`。
 
 ```ts
 import { VibeComponent, VibeProperty } from "vibe:script";

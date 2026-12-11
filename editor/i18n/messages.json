@@ -315,11 +315,6 @@
     "en": "Could not decode audio"
   },
   {
-    "key": "couldNotInstallScriptDependencies",
-    "zh-CN": "安装脚本依赖失败",
-    "en": "Could not install script dependencies"
-  },
-  {
     "key": "couldNotLoadAnimation",
     "zh-CN": "无法加载动画",
     "en": "Could not load animation"
@@ -748,11 +743,6 @@
     "key": "inspector",
     "zh-CN": "检查器",
     "en": "Inspector"
-  },
-  {
-    "key": "installingProjectDependencies",
-    "zh-CN": "正在安装项目依赖…",
-    "en": "Installing project dependencies…"
   },
   {
     "key": "instancedMesh",
