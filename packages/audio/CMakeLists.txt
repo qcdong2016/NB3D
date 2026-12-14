@@ -1,0 +1,11 @@
+find_package(SDL3_mixer 3.0 CONFIG REQUIRED GLOBAL)
+if(TARGET SDL3_mixer::SDL3_mixer)
+  set(VIBE_SDL_MIXER SDL3_mixer::SDL3_mixer)
+else()
+  set(VIBE_SDL_MIXER SDL3_mixer::SDL3_mixer-static)
+endif()
+
+target_sources(engine PRIVATE native/Audio.cpp)
+target_include_directories(engine PRIVATE native)
+target_link_libraries(engine PRIVATE ${VIBE_SDL_MIXER})
+set(VIBE_SDL_MIXER "${VIBE_SDL_MIXER}" PARENT_SCOPE)

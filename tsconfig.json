@@ -12,8 +12,8 @@
     "skipLibCheck": true
   },
   "include": [
-    "editor/**/*.ts",
-    "editor/**/*.tsx",
+    "packages/*/editor/**/*.ts",
+    "packages/*/editor/**/*.tsx",
     "build/types/bind.d.ts"
   ]
 }

@@ -9,14 +9,14 @@ export default defineConfig({
 		solid: { generate: "universal", moduleName: "vibe-renderer" },
 	})],
 	resolve: {
-		alias: { "vibe-renderer": fileURLToPath(new URL("./editor/runtime/renderer.js", import.meta.url)) },
+		alias: { "vibe-renderer": fileURLToPath(new URL("./packages/core/editor/runtime/renderer.js", import.meta.url)) },
 	},
 	ssr: {
 		noExternal: ["solid-js", "@solid-primitives/i18n"],
 		resolve: { conditions: ["browser"] },
 	},
 	build: {
-		ssr: "editor/standalone.ts",
+		ssr: "packages/core/editor/standalone.ts",
 		target: "esnext",
 		emptyOutDir: false,
 		minify: true,

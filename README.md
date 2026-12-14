@@ -1,6 +1,12 @@
 # Vibe
 
-Vibe 是独立的 C++ 场景引擎和原生 SolidJS 编辑器。引擎代码位于 `engine/`，Node-API 绑定位于 `engine/script/`，编辑器逻辑和 USS 样式位于 `editor/`。
+Vibe 是独立的 C++ 场景引擎和原生 SolidJS 编辑器。源码统一放在 `packages/`。每个包用 `native/` 存放 C++，用 `editor/` 存放编辑器脚本，并通过自己的 `CMakeLists.txt` 将原生代码加入 `engine.node`。
+
+- `packages/core/` 提供核心场景、渲染、Node-API 绑定和编辑器框架。绑定生成与发行工具分别位于仓库根目录的 `codegen/` 和 `scripts/`。
+- `packages/terrain/` 提供地形渲染、笔刷和属性面板。
+- `packages/import_slang/` 提供 Slang 编译器绑定、着色器导入和内置着色器。
+- `packages/audio/` 提供音频播放、导入和预览。
+- `packages/import_obj/` 提供 OBJ 解码与导入。
 
 ## 构建
 
@@ -26,7 +32,7 @@ bun run editor
 
 运行 `bun run typecheck` 会生成编辑器的 Node-API 绑定声明并按 `tsconfig.json` 检查类型。该命令可在 CMake 配置前运行，也可用于补齐 IDE 中的引擎 API 类型。
 
-点击项目列表中的齿轮，或在工作区选择 **窗口 → 编辑器设置**，即可在抽屉内切换简体中文和 English。界面即时切换，语言偏好记录在用户目录的 `.vibe/language` 中。编辑器文案集中在 `editor/i18n/messages.json`，每条包含 `key`、`zh-CN` 和 `en`。
+点击项目列表中的齿轮，或在工作区选择 **窗口 → 编辑器设置**，即可在抽屉内切换简体中文和 English。界面即时切换，语言偏好记录在用户目录的 `.vibe/language` 中。编辑器文案集中在 `packages/core/editor/i18n/messages.json`，每条包含 `key`、`zh-CN` 和 `en`。
 
 ## 打包分发
 
@@ -44,7 +50,7 @@ ZIP 内含 `vite build` 生成的 `vibe-editor.js`、目标架构的 `engine.nod
 
 编辑器支持 `--project <目录或 vibe.project.json>` 和 `--frames <帧数>`。运行 `bun ./vibe-editor.js --frames 3` 可验证编辑器能否启动、渲染并退出。分发给其他 Mac 用户时，可以按发布渠道要求为原生模块做 Developer ID 签名和公证。
 
-Slang 编译器封装放在 `engine/editor_support`。`editor_support` 静态库目前链接进 `engine.node`，脚本通过自动绑定的 `EditorSlang` 使用引擎的 `Buffer` 传递数据。启动时，编辑器脚本通过同一接口编译内置 shader，再通过 `Shader.setCompiledShaders()` 将目标代码和绑定信息交给渲染层。分发包附带内置 shader 源码和 Slang 动态库，Windows 包也附带生成 DXIL 所需的动态库。
+Slang 编译器封装位于 `packages/import_slang/native/`，编译进 `engine.node`。脚本通过自动绑定的 `EditorSlang` 使用引擎的 `Buffer` 传递数据。启动时，编辑器脚本通过同一接口编译内置 shader，再通过 `Shader.setCompiledShaders()` 将目标代码和绑定信息交给渲染层。分发包附带内置 shader 源码和 Slang 动态库，Windows 包也附带生成 DXIL 所需的动态库。
 
 ## 原生模块
 
@@ -52,16 +58,16 @@ Slang 编译器封装放在 `engine/editor_support`。`editor_support` 静态库
 
 编辑器按功能分目录：
 
-- `editor/assets/` 管理资源索引、导入、预览和文件浏览。
-- `editor/inspector/` 管理节点及资源的属性检查与编辑。
-- `editor/scene/` 管理场景和 Prefab 文档、层级树、视口、Gizmos 和地形工具。
-- `editor/project/` 管理项目状态、项目存储和项目选择界面。
-- `editor/workspace/` 组装工作区面板、停靠布局和对话框。
-- `editor/runtime/` 管理原生模块启动、渲染桥接和内置着色器。通用控件与菜单分别位于 `editor/ui/` 和 `editor/menu/`。
+- `packages/core/editor/assets/` 管理资源索引、导入、预览和文件浏览。
+- `packages/core/editor/inspector/` 管理节点及资源的属性检查与编辑。
+- `packages/core/editor/scene/` 管理场景和 Prefab 文档、层级树、视口和 Gizmos。
+- `packages/core/editor/project/` 管理项目状态、项目存储和项目选择界面。
+- `packages/core/editor/workspace/` 组装工作区面板、停靠布局和对话框。
+- `packages/core/editor/runtime/` 管理原生模块启动与渲染桥接。通用控件与菜单分别位于 `packages/core/editor/ui/` 和 `packages/core/editor/menu/`。
 
 `Popover` 接收触发控件作为锚点，在浮层中渲染内容，并可指定初始焦点。它处理窗口边缘定位、外部点击、Escape 和关闭后的焦点返回。`Dropdown` 在此基础上提供单选列表，从 `value` 读取值并通过 `onChange` 通知修改。
 
-编辑器内的拖放使用 `editor/ui/drag.ts`。来源通过 `DragData.set(format, value)` 提供类型化数据，并用 `startDrag` 声明允许的动作、预览内容和指针热点。目标用 `registerDropTarget` 注册支持的数据格式，决定接收条件和投放动作。拖动阈值、指针捕获、预览和取消由公共层处理。窗口停靠、分隔条、视口、色板和音频进度条使用同一套指针手势接口。
+编辑器内的拖放使用 `packages/core/editor/ui/drag.ts`。来源通过 `DragData.set(format, value)` 提供类型化数据，并用 `startDrag` 声明允许的动作、预览内容和指针热点。目标用 `registerDropTarget` 注册支持的数据格式，决定接收条件和投放动作。拖动阈值、指针捕获、预览和取消由公共层处理。窗口停靠、分隔条、视口、色板和音频进度条使用同一套指针手势接口。
 
 ## 使用
 

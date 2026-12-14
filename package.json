@@ -3,11 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "editor": "bun ./editor/bootstrap.ts",
+    "editor": "bun ./packages/core/editor/bootstrap.ts",
     "release:mac:arm64": "bun scripts/release.ts mac-arm64",
     "release:mac:x64": "bun scripts/release.ts mac-x64",
     "release:windows:x64": "bun scripts/release.ts windows-x64",
-    "typecheck": "bun run codegen/generate.ts --types-only build/types engine && tsc -p tsconfig.json"
+    "typecheck": "bun run codegen/generate.ts --types-only build/types packages && tsc -p tsconfig.json"
   },
   "dependencies": {
     "@solid-primitives/i18n": "^2.2.1",
