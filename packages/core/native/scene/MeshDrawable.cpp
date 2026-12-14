@@ -240,6 +240,33 @@ AABB SkinMeshDrawable::localBounds() const
 	return m_mesh ? m_mesh->bounds() : AABB();
 }
 
+void SkinMeshDrawable::onSceneSet(Scene* scene)
+{
+	if (auto* previous = getScene()) previous->removeSkinnedDrawable(this);
+	Drawable::onSceneSet(scene);
+	if (scene) scene->addSkinnedDrawable(this);
+}
+
+AABB SkinMeshDrawable::worldBounds() const
+{
+	const auto box = localBounds();
+	if (!box.valid() || !m_inverseBindposes) return Drawable::worldBounds();
+	AABB result;
+	const size_t count = std::min(m_joints.size(), m_inverseBindposes->mats.size());
+	for (size_t i = 0; i < count; ++i)
+	{
+		const auto* joint = m_joints[i].get();
+		if (!joint) continue;
+		const auto bound = box.transform(joint->worldMatrix() * m_inverseBindposes->mats[i]);
+		if (bound.valid())
+		{
+			result.include(bound.min());
+			result.include(bound.max());
+		}
+	}
+	return result.valid() ? result : Drawable::worldBounds();
+}
+
 void SkinMeshDrawable::setMesh(Mesh* mesh)
 {
 	assignMesh(mesh && mesh->skinned() ? mesh : nullptr);
@@ -283,21 +310,22 @@ void SkinMeshDrawable::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, 
 	auto* pipelines = scene ? scene->getPipelineCache() : nullptr;
 	if (!node || !pipelines || !m_mesh || !m_mesh->vb || !m_mesh->ib) return;
 	ZoneScopedN("Skin");
-	const Matrix world = node->worldMatrix();
-	const Matrix meshInv = world.inverse();
 	const auto& fallback = pipelines->defaultMaterial();
 	Matrix palette[128];
-	const size_t joints = m_inverseBindposes ? std::min(m_joints.size(), m_inverseBindposes->mats.size()) : 0;
-	for (size_t i = 0; i < std::min(joints, std::size(palette)); ++i)
+	if (!m_inverseBindposes || m_inverseBindposes->mats.empty() ||
+		m_inverseBindposes->mats.size() > std::size(palette) || m_joints.size() < m_inverseBindposes->mats.size()) return;
+	for (size_t i = 0; i < m_inverseBindposes->mats.size(); ++i)
 	{
 		const auto* joint = m_joints[i].get();
-		palette[i] = meshInv * (joint ? joint->worldMatrix() : world) * m_inverseBindposes->mats[i];
+		if (!joint) return;
+		palette[i] = joint->worldMatrix() * m_inverseBindposes->mats[i];
 	}
 
 	float frame[132]{};
 	memcpy(frame + 36, scene->gpuLight(), 12 * sizeof(float));
+	const Matrix world = Matrix::identity();
 	frameBasis(viewProj, world, frame);
-	frameTail(scene, world, m_mesh->bounds().transform(world), frame);
+	frameTail(scene, world, worldBounds(), frame);
 	bool bound = false;
 	for (int slot = 0; slot < m_mesh->subMeshCount(); ++slot)
 	{

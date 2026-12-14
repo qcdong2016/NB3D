@@ -8,7 +8,7 @@ import { NumberInput, PropertyRow } from "../../core/editor/ui/property-fields";
 
 function AudioSection(props: InspectorSectionProps) {
 	const source = props.component as AudioSource;
-	const reference = () => { props.resourceRevision; return props.resources.audioClip(props.node, props.index); };
+	const reference = () => { props.resourceRevision; return props.resources.componentAsset(props.node, "audioClip", props.index); };
 	const [error, setError] = createSignal("");
 	const [previewing, setPreviewing] = createSignal(false);
 	const stop = () => {
@@ -19,7 +19,7 @@ function AudioSection(props: InspectorSectionProps) {
 	onCleanup(stop);
 	const setReference = (reference: AssetReference | null) => {
 		stop();
-		props.resources.setAudioClip(props.node, props.index, reference);
+		props.resources.setComponentAsset(props.node, "audioClip", props.index, reference);
 		props.onResourceEdit();
 	};
 	return <>

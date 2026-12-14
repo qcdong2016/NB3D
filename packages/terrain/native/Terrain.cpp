@@ -152,9 +152,9 @@ void Terrain::onNodeSet(Node* node)
 void Terrain::onSceneSet(Scene* scene)
 {
 	if (m_registeredScene == scene) return;
-	if (m_registeredScene) m_registeredScene->removeTerrain(this);
+	if (m_registeredScene) m_registeredScene->removeRenderPreparation(this);
 	m_registeredScene = scene;
-	if (scene) scene->addTerrain(this);
+	if (scene) scene->addRenderPreparation(this);
 }
 
 void Terrain::clearPatches()
@@ -654,7 +654,7 @@ SharedPtr<Mesh> Terrain::buildMesh(SDL_GPUDevice* device, const Patch& p, int x,
 	return mesh;
 }
 
-void Terrain::prepare(Scene& scene, SDL_GPUDevice* device)
+void Terrain::prepareRender(Scene& scene, SDL_GPUDevice* device)
 {
 	m_visibleGrass = 0;
 	if (!m_patchSize || !getNode()) return;

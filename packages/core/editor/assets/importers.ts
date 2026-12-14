@@ -1,14 +1,9 @@
+import { dirname, join } from "node:path";
 import { t } from "../i18n";
-import type { JSX } from "solid-js";
 import { importScript, type scriptArtifacts } from "../scripts/import";
 import { readScriptInfo, type ScriptInfo } from "../scripts/schema";
-import type { AssetEntry } from "./database";
 import { isRecord, readJson, writeJson } from "./files";
-import { scriptPreview, texturePreview } from "./previews";
-import { objImporter } from "../../../import_obj/editor/importer";
-import { slangImporter } from "../../../import_slang/editor/importer";
-import { audioImporter } from "../../../audio/editor/importer";
-import type { shaderSources } from "../../../import_slang/editor/slang";
+import type { ModelInfo } from "./model-info";
 
 export interface TextureInfo {
 	kind: "texture";
@@ -34,9 +29,9 @@ interface AudioInfo {
 	duration: number;
 }
 
-export type ImportInfo = TextureInfo | MeshInfo | ShaderInfo | AudioInfo | ScriptInfo;
+export type ImportInfo = TextureInfo | MeshInfo | ShaderInfo | AudioInfo | ScriptInfo | ModelInfo;
 export interface ImportContext {
-	shaders: ReturnType<typeof shaderSources>;
+	sources: readonly { path: string; source: string }[];
 	scriptArtifact: ReturnType<typeof scriptArtifacts>;
 }
 
@@ -44,7 +39,7 @@ export interface AssetImporter {
 	name: string;
 	version: number;
 	extension: string;
-	preview?(entry: AssetEntry): JSX.Element;
+	dependencies?(source: string): readonly string[];
 	cacheKey?(context: ImportContext, guid: string, sourceHash: () => string): string;
 	run(source: string, output: string, context: ImportContext, guid: string): ImportInfo;
 	readInfo(value: unknown): ImportInfo | undefined;
@@ -54,7 +49,6 @@ const textureImporter: AssetImporter = {
 	name: "TextureImporter",
 	version: 1,
 	extension: "png",
-	preview: texturePreview,
 	run(source, output) {
 		const [width, height] = app.transcodeImagePng(source, output);
 		if (!width || !height) throw new Error(t("textureImportFailed"));
@@ -71,21 +65,28 @@ const scriptImporter: AssetImporter = {
 	name: "ScriptImporter",
 	version: 6,
 	extension: "vscript",
-	preview: scriptPreview,
 	cacheKey: (context, guid) => context.scriptArtifact(guid).hash,
 	run: (_source, output, context, guid) => importScript(context.scriptArtifact(guid), output),
 	readInfo: readScriptInfo,
 };
 
-const importers = new Map([
-	["png", textureImporter],
-	["bmp", textureImporter],
-	["obj", objImporter],
-	["slang", slangImporter],
-	["wav", audioImporter],
-	["ogg", audioImporter],
-	["ts", scriptImporter],
-]);
+const importers = new Map<string, AssetImporter>();
+const projectInputs: ((path: string) => boolean)[] = [];
+
+export function registerAssetImporter(extensions: readonly string[], importer: AssetImporter) {
+	for (const extension of extensions) importers.set(extension, importer);
+}
+
+export function registerProjectImportInput(matches: (path: string) => boolean) {
+	projectInputs.push(matches);
+}
+
+export function isProjectImportInput(path: string) {
+	return projectInputs.some(matches => matches(path));
+}
+
+registerAssetImporter(["png", "bmp"], textureImporter);
+registerAssetImporter(["ts"], scriptImporter);
 
 export function importerFor(path: string) {
 	if (path.toLowerCase().endsWith(".d.ts")) return;
@@ -93,13 +94,27 @@ export function importerFor(path: string) {
 	return dot > path.lastIndexOf("/") ? importers.get(path.slice(dot + 1).toLowerCase()) : undefined;
 }
 
-export function importAsset(importer: AssetImporter, source: string, cache: string, context: ImportContext, guid: string) {
+export function importDependencies(importer: AssetImporter, source: string) {
+	const paths = new Set(importer.dependencies?.(source) ?? []);
+	for (const path of paths) {
+		if (path.split("/").some(part => !part || part === "." || part === ".." || /[\\:\x00-\x1f]/.test(part)))
+			throw new Error(t("invalidImportDependency") + " " + path);
+	}
+	return [...paths];
+}
+
+export function importAsset(importer: AssetImporter, source: string, cache: string, context: ImportContext, guid: string, dependencies: readonly string[] = []) {
 	const sourceHash = () => {
 		const hash = Filesystem.contentHash(source);
 		if (!hash) throw new Error(t("couldNotReadAsset"));
 		return hash;
 	};
-	const fingerprint = importer.cacheKey?.(context, guid, sourceHash) ?? sourceHash();
+	const keyInput = importer.cacheKey?.(context, guid, sourceHash) ?? sourceHash();
+	const fingerprint = dependencies.length ? Bun.SHA256.hash(JSON.stringify([keyInput, dependencies.map(path => {
+		const hash = Filesystem.contentHash(join(dirname(source), path));
+		if (!hash) throw new Error(t("missingImportDependency") + " " + path);
+		return [path, hash];
+	})]), "hex") : keyInput;
 	const kind = Filesystem.pathKind(cache);
 	if (kind !== "directory" && (kind !== "missing" || !Filesystem.createDirectory(cache, true)))
 		throw new Error(t("assetCacheDirectoryUnavailable"));

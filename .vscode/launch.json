@@ -5,7 +5,7 @@
       "name": "editor",
       "type": "bun",
       "request": "launch",
-      "program": "${workspaceFolder}/packages/core/editor/bootstrap.ts",
+      "program": "${workspaceFolder}/packages/editor_app/editor/bootstrap.ts",
       "cwd": "${workspaceFolder}",
       "stopOnEntry": false,
       "watchMode": false,

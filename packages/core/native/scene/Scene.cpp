@@ -3,7 +3,7 @@
 #include "Camera.h"
 #include "Light.h"
 #include "MeshRenderer.h"
-#include "Terrain.h"
+#include "SkinMeshDrawable.h"
 #include <algorithm>
 #include <vector>
 #include <cglm/frustum.h>
@@ -79,8 +79,11 @@ void Scene::addSpot(SpotLight* l) { AddLight(m_spot, l); }
 void Scene::removeSpot(SpotLight* l) { RemoveLight(m_spot, l); }
 void Scene::addAmbient(AmbientLight* l) { AddLight(m_ambient, l); }
 void Scene::removeAmbient(AmbientLight* l) { RemoveLight(m_ambient, l); }
-void Scene::addTerrain(Terrain* terrain) { m_terrains.push_back(terrain); }
-void Scene::removeTerrain(Terrain* terrain) { std::erase(m_terrains, terrain); }
+void Scene::addRenderPreparation(Component* component) { m_renderPreparation.push_back(component); }
+void Scene::removeRenderPreparation(Component* component) { std::erase(m_renderPreparation, component); }
+
+void Scene::addSkinnedDrawable(SkinMeshDrawable* drawable) { m_skinned.push_back(drawable); }
+void Scene::removeSkinnedDrawable(SkinMeshDrawable* drawable) { std::erase(m_skinned, drawable); }
 
 void Scene::sort()
 {
@@ -146,7 +149,7 @@ bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUText
 	writeGpuLight(this, m_gpuLight);
 	if (m_volumes) m_volumes->sync();
 	prepare(cam->position());
-	for (auto* terrain : m_terrains) terrain->prepare(*this, device);
+	for (auto* component : m_renderPreparation) component->prepareRender(*this, device);
 	collectVisible();
 	m_instances.prepare(*this, device, cmd, m_visible);
 	SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &ct, 1, &dt);
@@ -169,6 +172,7 @@ void Scene::collectVisible()
 	ZoneScopedN("Cull");
 	if (m_bvh)
 	{
+		for (auto* skin : m_skinned) skin->markMoved();
 		m_bvh->sync();
 		m_bvh->query(m_frustum, m_visible);
 	}

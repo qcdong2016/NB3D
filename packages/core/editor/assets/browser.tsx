@@ -1,12 +1,13 @@
 import { t } from "../i18n";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { MenuOverlay } from "../menu";
-import { assetError, project, refreshAssets, selectAsset, selectedAsset, setAssetError } from "../project/state";
+import { assetError, project, refreshAssets, selectAsset, selectedAsset, selectedModelSubasset, setAssetError } from "../project/state";
 import { projects } from "../project/store";
 import { editorAsset } from "../runtime/paths";
 import type { PointerEvent } from "../runtime/vibe-ui";
 import { isDocumentPath } from "../scene/scene-document";
 import { assetDirectories, errorMessage } from "./database";
+import { modelSubassetKey } from "./model-info";
 import { parentPath } from "./files";
 import type { AssetOperation } from "./operations";
 import { ResourceTree, canMove, type ResourceTreeEntry } from "./resource-tree";
@@ -32,9 +33,13 @@ export function AssetBrowser(props: {
 	const [context, setContext] = createSignal<{ actions: Action[]; creation: Action[]; x: number; y: number }>();
 	const closeContext = () => { setCreating(false); setContext(undefined); };
 	const open = (entry: ResourceTreeEntry) => props.openDocument(entry.path);
+	const selectedKey = () => {
+		const subasset = selectedModelSubasset();
+		return subasset ? modelSubassetKey(selectedAsset(), subasset) : selectedAsset();
+	};
 	const reveal = createMemo(() => {
 		const path = selectedAsset();
-		return path ? { key: parentPath(path) || path } : undefined;
+		return path ? { key: selectedModelSubasset() ? path : parentPath(path) || path } : undefined;
 	});
 
 	function change(operation: AssetOperation, source: string, folder?: string) {
@@ -113,8 +118,8 @@ export function AssetBrowser(props: {
 			<Show when={project()?.root} keyed fallback={
 				<ResourceTree selected={looseFile()?.path} select={setLooseFile} open={open} contextMenu={openContext} />
 			}>
-				<ResourceTree selected={selectedAsset()} reveal={reveal()} flashRefresh select={entry => {
-					selectAsset(entry.path);
+				<ResourceTree selected={selectedKey()} reveal={reveal()} flashRefresh select={entry => {
+					selectAsset(entry.path, entry.subasset);
 					if (entry.asset && !entry.directory) props.inspectAsset();
 				}} open={open} move={(source, folder) => change("move", source, folder)} contextMenu={openContext} backgroundMenu={event =>
 					openContext({ path: assetRoot, name: assetRoot, directory: true }, event)} />

@@ -22,6 +22,7 @@ public:
 
 	bool boot(SDL_GPUDevice* device, SDL_Window* window);
 	void shutdown();
+	void addShutdownHook(void (*hook)());
 	Scene* scene() const { return scene_.get(); }
 	Camera* camera() const { return camera_.get(); }
 	const std::string& sceneViewport() const { return viewport_; }
@@ -72,6 +73,7 @@ private:
 	App();
 	~App();
 
+	std::vector<void (*)()> shutdownHooks_;
 	SharedPtr<Scene> scene_;
 	SharedPtr<Camera> camera_;
 	std::map<std::string, SceneFramebuffer> sceneFramebuffers_;

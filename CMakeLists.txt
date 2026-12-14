@@ -65,6 +65,7 @@ add_subdirectory(packages/terrain)
 add_subdirectory(packages/import_slang)
 add_subdirectory(packages/audio)
 add_subdirectory(packages/import_obj)
+add_subdirectory(packages/import_gltf)
 set_target_properties(engine PROPERTIES PREFIX "" SUFFIX ".node"
   LIBRARY_OUTPUT_DIRECTORY "${VIBE_BIN}/$<0:>"
   RUNTIME_OUTPUT_DIRECTORY "${VIBE_BIN}/$<0:>"

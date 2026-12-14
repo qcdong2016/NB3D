@@ -1,6 +1,6 @@
 import { cancelPointerDrag } from "../ui/drag";
 import { t } from "../i18n";
-import { type AssetReference } from "../assets/reference";
+import { assetReference, type AssetReference } from "../assets/reference";
 import { batch, createMemo, createSignal } from "solid-js";
 import { errorMessage } from "../assets/database";
 import { dismissActiveOverlay } from "../menu";
@@ -11,7 +11,9 @@ import { drawSelectedGizmos } from "./gizmos";
 import { nodeKey, sceneItem, type SceneTreeItem } from "./hierarchy-items";
 import { isDocumentPath, type DocumentKind } from "./scene-document";
 import { SceneReferences, type ResourceIssue } from "./scene-references";
-import { loadDefaultTerrain, resetTerrainTools, terrainBrush } from "../../../terrain/editor/terrain";
+import { sceneComponentExtensions } from "./component-extensions";
+import { terrainTools } from "./terrain-tools";
+import { instantiateModel } from "../assets/model";
 import { TransformGizmo, ViewportCamera } from "./transform-gizmo";
 import { transformTool, viewportInteraction } from "./viewport-state";
 
@@ -60,13 +62,10 @@ export function refreshTransform() {
 export function handleEditorEscape() {
 	return cancelPointerDrag() || dismissActiveOverlay();
 }
-const [brushPreview, setBrushPreview] = createSignal<{ terrain: Terrain; point: Vector3 }>();
+const [brushPreview, setBrushPreview] = createSignal<{ terrain: Component; point: Vector3 }>();
 const selectedTerrain = createMemo(() => {
 	const node = selection()?.value;
-	if (!node) return;
-	for (let i = 0; i < node.componentCount(); i++) {
-		if (node.componentType(i) === "Terrain") return node.component(i) as Terrain | undefined;
-	}
+	return node ? terrainTools.find(node) : undefined;
 });
 
 function refreshHierarchy() {
@@ -127,7 +126,7 @@ class EditorScene {
 		this.gizmos?.clear();
 		const node = selection()?.value;
 		const preview = brushPreview();
-		const brushPoint = terrainBrush.mode() !== "view" && preview?.terrain === selectedTerrain() ? preview?.point : undefined;
+		const brushPoint = terrainTools.brush.mode() !== "view" && preview?.terrain === selectedTerrain() ? preview?.point : undefined;
 		if (!(width > 0 && height > 0) || !node || !this.cameraNode || !this.lens) return;
 		const gizmos = this.gizmos;
 		if (!gizmos) return;
@@ -145,7 +144,7 @@ class EditorScene {
 			gizmos.matrix = Matrix.identity();
 			gizmos.depthTest = false;
 			gizmos.color = new Color(0.35, 0.85, 1);
-			gizmos.drawWireCircle(brushPoint, terrainBrush.radius());
+			gizmos.drawWireCircle(brushPoint, terrainTools.brush.radius());
 		}
 	}
 
@@ -245,7 +244,7 @@ class EditorScene {
 		if (scene && !scene.contains(next.root)) scene.addChild(next.root);
 		this.gizmos?.clear();
 		batch(() => {
-			resetTerrainTools();
+			terrainTools.reset();
 			setBrushPreview(undefined);
 			setSceneError("");
 			setDocumentError("");
@@ -276,14 +275,15 @@ class EditorScene {
 
 	addComponent(item: SceneTreeItem, constructor: new () => Component) {
 		if (!this.canEdit(item.value)) return;
-		if (typeof Terrain === "function" && constructor === Terrain) {
+		const registration = [...sceneComponentExtensions()].find(([, extension]) => extension.constructor === constructor);
+		const [type, extension] = registration ?? [];
+		if (extension?.single) {
 			for (let i = 0; i < item.value.componentCount(); i++)
-				if (item.value.componentType(i) === "Terrain") return;
+				if (item.value.componentType(i) === type) return;
 		}
 		const component = item.value.createComponent(constructor);
 		if (!component) return;
-		if (typeof Terrain === "function" && constructor === Terrain)
-			this.initializeTerrain(item.value, component as Terrain);
+		extension?.added?.(item.value, component);
 		batch(() => { select({ ...item }); refreshHierarchy(); });
 	}
 
@@ -296,27 +296,27 @@ class EditorScene {
 		batch(() => { select({ ...item }); refreshHierarchy(); });
 	}
 
-	initializeTerrain(node: Node, terrain: Terrain) {
+	initializeTerrain(node: Node, terrain: Component) {
 		if (!this.canEdit(node)) return false;
-		const loaded = loadDefaultTerrain(terrain);
+		const loaded = terrainTools.load(terrain);
 		if (loaded) { markDirty(); this.focusTerrain(node, terrain); }
 		return loaded;
 	}
 
-	focusTerrain(node: Node, terrain: Terrain) {
-		const x = Math.floor(terrain.cellsX() * 0.5), z = Math.floor(terrain.cellsZ() * 0.5);
-		const spacing = terrain.spacing();
-		this.center = node.worldMatrix().transformPoint(new Vector3(x * spacing, terrain.height(x, z), z * spacing));
+	focusTerrain(node: Node, terrain: Component) {
+		const focus = terrainTools.focus(node, terrain);
+		if (!focus) return;
+		this.center = focus.center;
 		this.yaw = Math.PI / 4;
 		this.pitch = 0.65;
-		this.distance = Math.max(8, Math.hypot(x, z) * spacing * 1.65);
+		this.distance = focus.distance;
 		this.aim();
 	}
 
 	brushing() {
 		transformRevision();
 		const terrain = selectedTerrain();
-		return terrainBrush.mode() !== "view" && terrain?.brushEditable() ? terrain : undefined;
+		return terrainTools.brush.mode() !== "view" && terrain && terrainTools.editable(terrain) ? terrain : undefined;
 	}
 
 	transformGizmo(width: number, height: number) {
@@ -327,14 +327,13 @@ class EditorScene {
 		return new TransformGizmo(node, camera, transformTool());
 	}
 
-	terrainHit(terrain: Terrain, nx: number, ny: number, aspect: number) {
+	terrainHit(terrain: Component, nx: number, ny: number, aspect: number) {
 		if (!this.cameraNode || !this.lens) return;
 		const world = this.cameraNode.worldMatrix();
 		const eye = new Vector3(world._41, world._42, world._43);
 		const vertical = Math.tan(this.lens.fov * 0.5);
 		const point = world.transformPoint(new Vector3(nx * aspect * vertical, ny * vertical, 1));
-		const hit = terrain.raycast(eye, new Vector3(point.x - eye.x, point.y - eye.y, point.z - eye.z));
-		return hit.length === 3 ? new Vector3(hit[0], hit[1], hit[2]) : undefined;
+		return terrainTools.hit(terrain, eye, new Vector3(point.x - eye.x, point.y - eye.y, point.z - eye.z));
 	}
 
 	deleteNode(item: SceneTreeItem) {
@@ -358,6 +357,25 @@ class EditorScene {
 
 	addModel(parent: Node, path: string, name: string) {
 		if (!this.canEdit(parent)) return false;
+		const entry = projects.assetEntryAtPath(path);
+		if (entry?.imported?.kind === "model" && entry.artifact) {
+			try {
+				const model = instantiateModel(entry.artifact, assetReference(entry), name);
+				const { root, resources, center, extent } = model;
+				const scale = extent > 0 ? 1 / extent : 1;
+				const placed = Matrix.translate(this.center).mul(Matrix.scale(new Vector3(scale, scale, scale)))
+					.mul(Matrix.translate(new Vector3(-center.x, -center.y, -center.z)));
+				root.setLocal(parent.worldMatrix().inverse().mul(placed));
+				const index = parent.childCount();
+				parent.addChild(root);
+				document().resources.absorb(resources);
+				batch(() => { select(sceneItem(root, parent, index)); refreshHierarchy(); });
+				return true;
+			} catch (error) {
+				setDocumentError(errorMessage(error));
+				return false;
+			}
+		}
 		const mesh = projects.importedMesh(path);
 		if (!mesh) return false;
 		const box = mesh.bounds();

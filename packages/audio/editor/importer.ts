@@ -1,13 +1,11 @@
 import { t } from "../../core/editor/i18n";
 import { isRecord } from "../../core/editor/assets/files";
 import type { AssetImporter } from "../../core/editor/assets/importers";
-import { audioPreview } from "../../core/editor/assets/previews";
 
 export const audioImporter: AssetImporter = {
 	name: "AudioImporter",
 	version: 1,
 	extension: "vaudio",
-	preview: audioPreview,
 	run(source, output) {
 		const duration = AudioClip.probeDuration(source);
 		if (duration < 0) throw new Error(t("couldNotDecodeAudio"));

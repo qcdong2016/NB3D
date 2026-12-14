@@ -9,18 +9,19 @@ import { TreeView, type TreeItem } from "../ui/tree-view";
 import { assetDirectories, type AssetEntry } from "./database";
 import { DragData } from "../ui/drag";
 import { assetDragFormat } from "./drag";
+import { modelSubassetKey, modelSubassetName, modelSubassets, type ModelSubasset } from "./model-info";
 import { parentPath } from "./files";
 
-export type ResourceTreeEntry = { path: string; name: string; directory: boolean; asset?: AssetEntry };
+export type ResourceTreeEntry = { path: string; name: string; directory: boolean; asset?: AssetEntry; subasset?: ModelSubasset };
 
 const fileIcons: Record<string, string> = {
 	audio: "mp3 ogg wav flac m4a",
-	binary: "bin dat",
+	binary: "bin dat glb",
 	config: "ini cfg conf toml",
 	csv: "csv tsv",
 	font: "ttf otf ttc woff woff2",
 	image: "png jpg jpeg gif bmp tga webp svg ico dds",
-	json: "json jsonc prefab material",
+	json: "json jsonc prefab material gltf",
 	log: "log",
 	markdown: "md markdown",
 	shaderslang: "slang",
@@ -57,14 +58,23 @@ function listEntries(directory: string): ResourceTreeEntry[] {
 	}).sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name));
 }
 
-function fileItem(entry: ResourceTreeEntry, list: (path: string) => ResourceTreeEntry[], filter: (entry: ResourceTreeEntry) => boolean): TreeItem<ResourceTreeEntry> {
+function fileItem(entry: ResourceTreeEntry, list: (path: string) => ResourceTreeEntry[],
+	filter: (entry: ResourceTreeEntry) => boolean, showSubassets: boolean): TreeItem<ResourceTreeEntry> {
+	const info = entry.asset?.imported;
+	const hasSubassets = showSubassets && info?.kind === "model" &&
+		(info.parts.length || info.materials.length || info.textures.length || info.clips.length);
+	const children = entry.directory ? () => list(entry.path)
+		.filter(child => child.directory || filter(child))
+		.map(child => fileItem(child, list, filter, showSubassets))
+		: hasSubassets ? () => modelSubassets(info).map(subasset => {
+			const name = modelSubassetName(subasset);
+			return { key: modelSubassetKey(entry.path, subasset), label: name, value: { ...entry, name, subasset } };
+		}) : undefined;
 	return {
 		key: entry.path,
 		label: entry.name,
 		value: entry,
-		children: entry.directory ? () => list(entry.path)
-			.filter(child => child.directory || filter(child))
-			.map(child => fileItem(child, list, filter)) : undefined,
+		children,
 	};
 }
 
@@ -88,7 +98,7 @@ export function ResourceTree(props: {
 	};
 	const items = createMemo(() => {
 		const managed = project();
-		if (!managed) return [fileItem({ path: ".", name: t("assets"), directory: true }, listEntries, filter)];
+		if (!managed) return [fileItem({ path: ".", name: t("assets"), directory: true }, listEntries, filter, false)];
 		const byParent = new Map<string, ResourceTreeEntry[]>();
 		for (const asset of assets()) {
 			const slash = asset.path.lastIndexOf("/");
@@ -101,7 +111,7 @@ export function ResourceTree(props: {
 			entries.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name));
 		const roots = saving ? [assetDirectories[0]] : assetDirectories;
 		return roots.map(root => fileItem({ path: root, name: root, directory: true },
-			path => byParent.get(path) ?? [], filter));
+			path => byParent.get(path) ?? [], filter, !saving && !props.scenesOnly));
 	});
 	return <TreeView items={items()}
 		label={saving ? t("saveDestination") : props.scenesOnly ? t("sceneFiles") : t("assetBrowser")}
@@ -122,11 +132,12 @@ export function ResourceTree(props: {
 		onDoubleClick={item => {
 			if (item.value.directory ? saving : isDocumentPath(item.value.path)) props.open?.(item.value);
 		}}
-		onContextMenu={props.contextMenu ? (item, event) => props.contextMenu?.(item.value, event) : undefined}
+		onContextMenu={props.contextMenu ? (item, event) => { if (!item.value.subasset) props.contextMenu?.(item.value, event); } : undefined}
 		onBackgroundContextMenu={props.backgroundMenu}
 		drag={!props.scenesOnly && !saving && project() ? {
 			actions: ["move", "link"],
 			data: item => {
+				if (item.value.subasset) return;
 				const asset = item.value.asset;
 				if (!(props.move && item.key.startsWith(assetDirectories[0] + "/")) && !asset?.imported && !asset?.material)
 					return;
@@ -139,7 +150,12 @@ export function ResourceTree(props: {
 				drop: (source, target) => props.move!(source.key, target.key),
 			} : undefined,
 		} : undefined}
-		renderIcon={(item, expanded) => <img class="editor-tree-icon" src={iconPath(item.value, expanded)} alt="" />} />;
+		renderIcon={(item, expanded) => {
+			const kind = item.value.subasset?.kind;
+			const icons = { mesh: "\uF1B2", material: "\uF53F", texture: "\uF03E", clip: "\uF008" };
+			return kind ? <span class="editor-tree-icon editor-node-icon" aria-hidden="true">{icons[kind]}</span>
+				: <img class="editor-tree-icon" src={iconPath(item.value, expanded)} alt="" />;
+		}} />;
 }
 
 export function canMove(source: string, folder: string) {

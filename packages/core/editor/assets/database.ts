@@ -1,9 +1,10 @@
 import { t } from "../i18n";
+import { join } from "node:path";
+import { copyAssetDependencies } from "./copy-dependencies";
 import { assetReference, parseAssetReference, type AssetReference } from "./reference";
 import { writeFileSync } from "node:fs";
 import { basename, isRecord, parentPath, readJson, writeJson } from "./files";
-import { importAsset, importerFor, type ImportContext, type ImportInfo } from "./importers";
-import { isShaderSource, shaderSources } from "../../../import_slang/editor/slang";
+import { importAsset, importDependencies, importerFor, isProjectImportInput, type ImportContext, type ImportInfo } from "./importers";
 import { editorAsset } from "../runtime/paths";
 import { ensureMeta, internalAssetGuid } from "./meta";
 import { defaultMaterial, isMaterialPath, readMaterial, type MaterialData } from "./materials";
@@ -66,6 +67,15 @@ export class AssetDatabase {
 
 	entry(reference: AssetReference) {
 		return this.entries.get(this.assetPath(reference));
+	}
+
+	entryAtPath(path: string) {
+		return this.entries.get(path);
+	}
+
+	modelArtifact(reference: AssetReference) {
+		const entry = this.entry(reference);
+		return entry?.imported?.kind === "model" ? entry.artifact : undefined;
 	}
 
 	sourcePath(reference: AssetReference) {
@@ -179,6 +189,8 @@ export class AssetDatabase {
 		return entries;
 	}
 
+	private importDependencies = new Set<string>();
+
 	private validateCache() {
 		for (const directory of ["Library", "Library/Imported"]) {
 			const kind = Filesystem.pathKind(this.root + "/" + directory);
@@ -203,12 +215,16 @@ export class AssetDatabase {
 		return entry;
 	}
 
-	private importSource(file: Source, entry: AssetEntry, context: ImportContext) {
+	private importSource(file: Source, entry: AssetEntry, context: ImportContext, dependencies: Set<string> = new Set()) {
 		const guid = entry.guid;
 		if (file.directory || !guid) return;
 		const importer = importerFor(file.path);
 		try {
-			if (importer) Object.assign(entry, importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, context, guid));
+			if (importer) {
+				const inputs = importDependencies(importer, file.source);
+				for (const input of inputs) dependencies.add(join(parentPath(file.path), input).replaceAll("\\", "/"));
+				Object.assign(entry, importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, context, guid, inputs));
+			}
 			if (isMaterialPath(file.path)) {
 				entry.materialHash = Filesystem.contentHash(file.source);
 				entry.material = readMaterial(readJson(file.source));
@@ -254,10 +270,12 @@ export class AssetDatabase {
 		for (const file of files) entries.set(file.path, this.indexSource(file, paths));
 		const scriptIndex = this.reflectScripts(sources, entries);
 		const context = {
-			shaders: shaderSources(sources.filter(file => isShaderSource(file.path))),
+			sources,
 			scriptArtifact: scriptArtifacts(this.root, scriptIndex),
 		};
-		for (const file of files) this.importSource(file, entries.get(file.path)!, context);
+		const dependencies = new Set<string>();
+		for (const file of files) this.importSource(file, entries.get(file.path)!, context, dependencies);
+		this.importDependencies = dependencies;
 		this.entries = entries;
 		this.pathsByGuid = paths;
 	}
@@ -265,7 +283,7 @@ export class AssetDatabase {
 	canRefreshFiles(paths: readonly string[]) {
 		for (const path of paths) {
 			if (!path.startsWith(assetsDirectory + "/") || this.entries.get(path)?.directory ||
-				isShaderSource(path) || isScriptInput(path))
+				isProjectImportInput(path) || isScriptInput(path) || importerFor(path)?.dependencies || this.importDependencies.has(path))
 				return false;
 			const kind = Filesystem.pathKind(this.root + "/" + path);
 			if (kind !== "file" && kind !== "missing") return false;
@@ -279,7 +297,7 @@ export class AssetDatabase {
 	}
 
 	refreshFiles(paths: readonly string[]) {
-		if (paths.some(isScriptInput)) return this.refresh();
+		if (paths.some(path => isScriptInput(path) || isProjectImportInput(path) || importerFor(path)?.dependencies || this.importDependencies.has(path))) return this.refresh();
 		this.validateCache();
 		const ordered = [...paths].sort((a, b) =>
 			Number(this.entries.has(b)) - Number(this.entries.has(a)) || a.localeCompare(b));
@@ -288,7 +306,7 @@ export class AssetDatabase {
 			const guid = this.entries.get(path)?.guid;
 			if (guid) this.pathsByGuid.delete(guid);
 		}
-		const context = { shaders: shaderSources([]), scriptArtifact: scriptArtifacts(this.root) };
+		const context = { sources: [], scriptArtifact: scriptArtifacts(this.root) };
 		for (const path of ordered) {
 			const source = this.root + "/" + path;
 			if (Filesystem.pathKind(source) !== "file") this.entries.delete(path);
@@ -317,17 +335,25 @@ export class AssetDatabase {
 	importResource(path: string, destination: string) {
 		const source = Filesystem.absolutePath(path);
 		const name = basename(source);
-		if (Filesystem.pathKind(source) !== "file" || !importerFor(name) || isHidden(name))
+		const importer = importerFor(name);
+		if (Filesystem.pathKind(source) !== "file" || !importer || isHidden(name))
 			throw new Error(t("selectAPngBmpObjSlangWavOggOrTsFile"));
 		const target = this.resolveFolder(destination) + "/" + name;
 		const relative = destination + "/" + name;
 		const copied = source !== target;
-		if (copied) {
-			if (Filesystem.pathKind(target) !== "missing" || Filesystem.pathKind(target + ".meta") !== "missing")
-				throw new Error(t("destinationAssetOrMetaFileExists"));
+		if (!copied) return this.importNewResource(relative, target, false);
+		if (Filesystem.pathKind(target) !== "missing" || Filesystem.pathKind(target + ".meta") !== "missing")
+			throw new Error(t("destinationAssetOrMetaFileExists"));
+		const dependencies = importDependencies(importer, source);
+		const rollback = dependencies.length ? copyAssetDependencies(source, target, dependencies) : undefined;
+		try {
 			if (!Filesystem.copyFile(source, target)) throw new Error(t("couldNotCopyAsset"));
+			return this.importNewResource(relative, target, true);
+		} catch (error) {
+			rollback?.();
+			if (rollback) this.refresh();
+			throw error;
 		}
-		return this.importNewResource(relative, target, copied);
 	}
 
 	createScript(relative: string) {

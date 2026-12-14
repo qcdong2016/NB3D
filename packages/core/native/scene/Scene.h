@@ -13,7 +13,7 @@ class SpotLight;
 class AmbientLight;
 class Bvh;
 class Drawable;
-class Terrain;
+class SkinMeshDrawable;
 
 class Scene : public Node
 {
@@ -24,6 +24,8 @@ public:
 		Bvh* tree() const { return m_bvh; }
 		Bvh* volumes() const { return m_volumes; }
 	void noteMoved(Node* n);
+	void addRenderPreparation(Component* component);
+	void removeRenderPreparation(Component* component);
 	void setPipelineCache(PipelineCache* p) { m_pipeline = p; }
 	PipelineCache* getPipelineCache() const { return m_pipeline; }
 	void setLitAlphaDepth(bool v) { m_litAlphaDepth = v; }
@@ -57,7 +59,7 @@ private:
 	friend class PointLight;
 	friend class SpotLight;
 	friend class AmbientLight;
-	friend class Terrain;
+	friend class SkinMeshDrawable;
 	void addDirectional(DirectionalLight* l);
 	void removeDirectional(DirectionalLight* l);
 	void addPoint(PointLight* l);
@@ -66,8 +68,8 @@ private:
 	void removeSpot(SpotLight* l);
 	void addAmbient(AmbientLight* l);
 	void removeAmbient(AmbientLight* l);
-	void addTerrain(Terrain* terrain);
-	void removeTerrain(Terrain* terrain);
+	void addSkinnedDrawable(SkinMeshDrawable* drawable);
+	void removeSkinnedDrawable(SkinMeshDrawable* drawable);
 	void sort();
 	void collectVisible();
 
@@ -83,7 +85,8 @@ private:
 	std::vector<PointLight*> m_point;
 	std::vector<SpotLight*> m_spot;
 	std::vector<AmbientLight*> m_ambient;
-	std::vector<Terrain*> m_terrains;
+	std::vector<Component*> m_renderPreparation;
+	std::vector<SkinMeshDrawable*> m_skinned;
 	Vector3 m_eye{ 0.f, 0.f, 0.f };
 	float m_gpuLight[12]{};
 	vec4 m_frustum[6]{};

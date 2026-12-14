@@ -16,7 +16,7 @@ export default defineConfig({
 		resolve: { conditions: ["browser"] },
 	},
 	build: {
-		ssr: "packages/core/editor/standalone.ts",
+		ssr: "packages/editor_app/editor/standalone.ts",
 		target: "esnext",
 		emptyOutDir: false,
 		minify: true,

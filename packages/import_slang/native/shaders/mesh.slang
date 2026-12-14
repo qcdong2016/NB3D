@@ -107,26 +107,30 @@ struct VsOut {
 #endif
 };
 
-#if defined(SKINNED)
-float4 apply(uint id, float4 p) {
-    uint b = id * 4;
-    return p.x * gPal.m[b] + p.y * gPal.m[b + 1] + p.z * gPal.m[b + 2] + p.w * gPal.m[b + 3];
-}
-#endif
-
 [shader("vertex")]
 VsOut vertexMain(VsIn vi) {
     VsOut o;
 #if defined(SKINNED)
-    float3 p = 0;
-    float3 n = 0;
+    float3 x = 0;
+    float3 y = 0;
+    float3 z = 0;
+    float3 translation = 0;
     [unroll]
     for (int k = 0; k < 4; k++) {
-        uint id = vi.bones[k];
-        float wk = vi.w[k];
-        p += wk * apply(id, float4(vi.pos, 1.0)).xyz;
-        n += wk * apply(id, float4(vi.nrm, 0.0)).xyz;
+        uint offset = vi.bones[k] * 4;
+        float weight = vi.w[k];
+        x += weight * gPal.m[offset].xyz;
+        y += weight * gPal.m[offset + 1].xyz;
+        z += weight * gPal.m[offset + 2].xyz;
+        translation += weight * gPal.m[offset + 3].xyz;
     }
+    float3 p = vi.pos.x * x + vi.pos.y * y + vi.pos.z * z + translation;
+    float3 cx = cross(y, z);
+    float det = dot(x, cx);
+    // The cofactor transform gives the inverse-transpose direction without dividing by a small determinant.
+    float3 n = (vi.nrm.x * cx + vi.nrm.y * cross(z, x) + vi.nrm.z * cross(x, y)) * (det < 0.0 ? -1.0 : 1.0);
+    if (dot(n, n) < 1e-20)
+        n = vi.nrm;
     o.clip = mul(gFrame.mvp, float4(p, 1.0));
     o.uv = vi.uv;
     o.nrm = mul(gFrame.nrm, float4(n, 0.0)).xyz;

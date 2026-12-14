@@ -15,8 +15,6 @@ import type { createEditorMenus } from "./menu/commands";
 import { DragLayer } from "./ui/drag-layer";
 import { WindowLayer } from "./ui/floating-window";
 import { loadUiFonts } from "./ui/fonts";
-import { configureSlang } from "../../import_slang/editor/slang";
-import type { SlangCompiler } from "../../import_slang/editor/slang-compiler";
 import { editorAsset, setEditorAssets } from "./runtime/paths";
 import { projects } from "./project/store";
 import { assets, hasProject, project, refreshAssets, setAssetError, setFlashingAssets, updateProject } from "./project/state";
@@ -31,8 +29,7 @@ export { canCloseEditor } from "./workspace/dialogs";
 export const prepareScene = (width: number, height: number) => editor.prepare(width, height);
 
 export function mountEditor(projectPath: string, assetsDirectory: string, createMenus: typeof createEditorMenus,
-	slang: SlangCompiler | undefined, enginePath: string) {
-	configureSlang(slang);
+	enginePath: string) {
 	const { document, setStyleSheet } = globalThis.__vibeUI;
 	setEditorAssets(assetsDirectory, enginePath);
 	projects.initialize(projectPath);

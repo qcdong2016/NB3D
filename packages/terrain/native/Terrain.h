@@ -164,7 +164,7 @@ private:
 		int grassLod = -1, grassTerrainLod = -1, grassCount = 0;
 	};
 
-	void prepare(Scene& scene, SDL_GPUDevice* device);
+	void prepareRender(Scene& scene, SDL_GPUDevice* device) override;
 	void clearPatches();
 	void invalidate(int x, int z, Edit edit);
 	void writeHeight(int x, int z, float value);

@@ -1,5 +1,7 @@
 #include "Animation.h"
 #include "Node.h"
+#include "json.hpp"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <tracy/Tracy.hpp>
@@ -21,9 +23,154 @@ const Matrix* AnimationClip::sample(uint32_t tick, uint32_t boneId) const
 	return &m_keys[i];
 }
 
+bool AnimationClip::loadTracks(std::string_view text)
+{
+	try
+	{
+		const auto clip = nlohmann::json::parse(text);
+		std::unordered_map<uint32_t, Track> tracks;
+		double duration = 0;
+		constexpr const char* properties[] = {"translation", "rotation", "scale"};
+		for (const auto& data : clip.at("tracks"))
+		{
+			Track track{};
+			for (size_t i = 0; i < std::size(properties); ++i)
+			{
+				const auto* path = properties[i];
+				const auto& rest = data.at(path);
+				if (!rest.is_array() || rest.size() != (i == 1 ? 4 : 3)) return false;
+				for (size_t j = 0; j < rest.size(); ++j) track.rest[i][j] = rest[j].get<float>();
+				const auto& channels = data.at("channels");
+				if (!channels.contains(path)) continue;
+				const auto& source = channels.at(path);
+				auto& channel = track.channels[i];
+				const auto mode = source.at("mode").get<std::string>();
+				if (mode == "STEP") channel.mode = Interpolation::Step;
+				else if (mode == "CUBICSPLINE") channel.mode = Interpolation::CubicSpline;
+				else if (mode != "LINEAR") return false;
+				channel.times = source.at("times").get<std::vector<float>>();
+				channel.values = source.at("values").get<std::vector<Value>>();
+				const size_t stride = channel.mode == Interpolation::CubicSpline ? 3 : 1;
+				if (channel.times.empty() || channel.values.size() != channel.times.size() * stride) return false;
+				float previous = -1;
+				for (const float time : channel.times)
+				{
+					if (!std::isfinite(time) || time < 0 || time <= previous) return false;
+					previous = time;
+				}
+				duration = std::max(duration, double(channel.times.back()));
+			}
+			if (!tracks.emplace(data.at("node").get<uint32_t>(), std::move(track)).second) return false;
+		}
+		if (tracks.empty()) return false;
+		m_tracks = std::move(tracks);
+		m_duration = duration;
+		return true;
+	}
+	catch (...)
+	{
+		return false;
+	}
+}
+
+AnimationClip::Value AnimationClip::Channel::sample(double seconds, bool rotation) const
+{
+	const bool cubic = mode == Interpolation::CubicSpline;
+	const auto key = [&](size_t index) -> const Value& { return values[cubic ? index * 3 + 1 : index]; };
+	if (seconds <= times.front()) return key(0);
+	if (seconds >= times.back()) return key(times.size() - 1);
+	const size_t right = size_t(std::upper_bound(times.begin(), times.end(), seconds) - times.begin());
+	const size_t left = right - 1;
+	if (mode == Interpolation::Step) return key(left);
+	const float dt = times[right] - times[left];
+	const float u = float((seconds - times[left]) / dt);
+	Value a = key(left), b = key(right), result{};
+	if (cubic)
+	{
+		const float u2 = u * u, u3 = u2 * u;
+		const Value& outgoing = values[left * 3 + 2];
+		const Value& incoming = values[right * 3];
+		for (size_t i = 0; i < result.size(); ++i)
+			result[i] = (2*u3 - 3*u2 + 1) * a[i] + (u3 - 2*u2 + u) * dt * outgoing[i] +
+				(-2*u3 + 3*u2) * b[i] + (u3 - u2) * dt * incoming[i];
+	}
+	else if (rotation)
+	{
+		glm_quat_normalize(a.data());
+		glm_quat_normalize(b.data());
+		glm_quat_slerp(a.data(), b.data(), u, result.data());
+	}
+	else
+	{
+		for (size_t i = 0; i < result.size(); ++i) result[i] = std::lerp(a[i], b[i], u);
+	}
+	return result;
+}
+
+bool AnimationClip::sampleTrack(uint32_t target, double seconds, Matrix& result) const
+{
+	const auto found = m_tracks.find(target);
+	if (found == m_tracks.end()) return false;
+	const auto& track = found->second;
+	auto values = track.rest;
+	for (size_t i = 0; i < values.size(); ++i)
+		if (!track.channels[i].times.empty()) values[i] = track.channels[i].sample(seconds, i == 1);
+	auto [t, r, s] = values;
+	glm_quat_normalize(r.data());
+	result = Matrix::translate({t[0], t[1], t[2]}) * Matrix::rotate(Quat{r[0], r[1], r[2], r[3]}) *
+		Matrix::scale({s[0], s[1], s[2]});
+	return true;
+}
+
+AnimationPlayer::~AnimationPlayer()
+{
+	stopPose();
+}
+
+void AnimationPlayer::onSceneSet(Scene* scene)
+{
+	if (!scene) stopPose();
+}
+
+void AnimationPlayer::onNodeSet(Node* node)
+{
+	if (!node) stopPose();
+}
+
 void AnimationPlayer::setClip(AnimationClip* clip)
 {
+	if (m_clip.get() == clip) return;
+	stopPose();
 	m_clip = clip;
+	restart();
+}
+
+void AnimationPlayer::stopPose()
+{
+	for (const auto& target : m_targets)
+		if (auto* node = target.node.get()) node->clearAnimationPose(this);
+}
+
+void AnimationPlayer::applyTracks(double seconds)
+{
+	for (const auto& target : m_targets)
+	{
+		if (auto* node = target.node.get())
+		{
+			Matrix pose;
+			if (m_clip->sampleTrack(target.boneId, seconds, pose)) node->setAnimationPose(this, pose);
+		}
+	}
+}
+
+void AnimationPlayer::seek(double seconds)
+{
+	if (!m_clip || !std::isfinite(seconds)) return;
+	seconds = std::max(0., seconds);
+	if (m_clip->hasTracks()) seconds = std::min(seconds, duration());
+	m_clock = seconds * 1000.;
+	if (m_clip->hasTracks()) applyTracks(seconds);
+	else apply();
 }
 
 void AnimationPlayer::setStep(uint32_t step)
@@ -38,7 +185,7 @@ void AnimationPlayer::setHold(uint32_t hold)
 
 void AnimationPlayer::advance(uint64_t ms)
 {
-	m_clock += ms;
+	advance(double(ms));
 }
 
 void AnimationPlayer::restart()
@@ -48,17 +195,19 @@ void AnimationPlayer::restart()
 
 void AnimationPlayer::setHold(int hold)
 {
-	setHold((uint32_t)hold);
+	setHold(uint32_t(std::max(hold, 1)));
 }
 
 void AnimationPlayer::advance(double ms)
 {
-	advance((uint64_t)ms);
+	if (!std::isfinite(ms) || ms <= 0) return;
+	const double period = m_clip && m_clip->hasTracks() ? duration() * 1000. : double(count()) * m_step * m_hold;
+	if (period > 0) m_clock = std::fmod(m_clock + std::fmod(ms, period), period);
 }
 
 void AnimationPlayer::addTarget(Node* node, double boneId)
 {
-	if (!node)
+	if (!node || !std::isfinite(boneId) || boneId < 0 || boneId > UINT32_MAX || boneId != std::floor(boneId))
 		return;
 	m_targets.push_back({ WeakPtr<Node>(node), (uint32_t)boneId });
 }
@@ -80,6 +229,7 @@ double AnimationPlayer::targetBone(int index) const
 
 void AnimationPlayer::clearTargets()
 {
+	stopPose();
 	m_targets.clear();
 }
 
@@ -111,7 +261,7 @@ bool AnimationPlayer::load(std::string path)
 
 void AnimationPlayer::setTargets(Node* const* nodes, const uint32_t* boneIds, int count)
 {
-	m_targets.clear();
+	clearTargets();
 	if (!nodes || !boneIds || count <= 0)
 		return;
 	m_targets.resize((size_t)count);
@@ -132,31 +282,23 @@ uint32_t AnimationPlayer::tick() const
 	uint32_t ticks = count();
 	if (ticks <= 1)
 		return 0;
-	uint32_t dw = (uint32_t)(m_clock / m_step);
-	dw %= m_hold * ticks;
-	uint32_t tick = dw / m_hold;
-	if (tick >= ticks)
-		tick = ticks - 1;
-	return tick;
-}
-
-static bool BadMat(const Matrix& m)
-{
-	return fabsf(m._11) > 100.f || fabsf(m._41) > 100.f;
+	const double frame = std::floor(m_clock / m_step / m_hold);
+	return uint32_t(std::fmod(frame, ticks));
 }
 
 void AnimationPlayer::apply()
 {
 	ZoneScopedN("Anim");
-	uint32_t frame = tick();
-	for (const Target& t : m_targets)
+	if (!m_clip) return;
+	if (m_clip->hasTracks())
 	{
-		if (!t.node)
-			continue;
-		const Matrix* s = m_clip ? m_clip->sample(frame, t.boneId) : nullptr;
-		if (s && !BadMat(*s))
-			t.node->setLocal(*s);
-		else
-			t.node->setLocal(Matrix());
+		const double length = duration();
+		applyTracks(length > 0 ? std::fmod(m_clock / 1000., length) : 0);
+		return;
 	}
+	const auto frame = tick();
+	for (const auto& target : m_targets)
+		if (auto* node = target.node.get())
+			if (const Matrix* matrix = m_clip->sample(frame, target.boneId))
+				node->setLocal(*matrix);
 }

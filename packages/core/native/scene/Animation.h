@@ -11,7 +11,15 @@ class AnimationPlayer : public Component
 {
 	GENERATED_BODY()
 public:
-	void setClip(AnimationClip* clip);
+	~AnimationPlayer() override;
+	VibeFunction()
+	void setClip(AnimationClip* clip = nullptr);
+	VibeFunction()
+	double duration() const { return m_clip ? m_clip->duration() : 0; }
+	VibeFunction()
+	void seek(double seconds);
+	VibeFunction()
+	void stopPose();
 	void setStep(uint32_t step);
 	void setHold(uint32_t hold);
 	void advance(uint64_t ms);
@@ -49,7 +57,12 @@ public:
 	uint32_t tick() const;
 	uint32_t count() const;
 
+protected:
+	void onSceneSet(Scene* scene) override;
+	void onNodeSet(Node* node) override;
+
 private:
+	void applyTracks(double seconds);
 	struct Target
 	{
 		WeakPtr<Node> node;
@@ -58,7 +71,7 @@ private:
 
 	SharedPtr<AnimationClip> m_clip;
 	std::vector<Target> m_targets;
-	uint64_t m_clock = 0;
+	double m_clock = 0;
 	uint32_t m_step = 40;
 	uint32_t m_hold = 1;
 };

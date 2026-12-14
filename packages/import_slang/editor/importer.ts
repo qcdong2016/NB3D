@@ -1,16 +1,26 @@
 import { t } from "../../core/editor/i18n";
 import { isRecord, writeJson } from "../../core/editor/assets/files";
-import type { AssetImporter } from "../../core/editor/assets/importers";
-import { shaderPreview } from "../../core/editor/assets/previews";
+import type { AssetImporter, ImportContext } from "../../core/editor/assets/importers";
+
+import { isShaderSource, shaderSources } from "./slang";
+
+const snapshots = new WeakMap<ImportContext, ReturnType<typeof shaderSources>>();
+function shaders(context: ImportContext) {
+	let snapshot = snapshots.get(context);
+	if (!snapshot) {
+		snapshot = shaderSources(context.sources.filter(file => isShaderSource(file.path)));
+		snapshots.set(context, snapshot);
+	}
+	return snapshot;
+}
 
 export const slangImporter: AssetImporter = {
 	name: "SlangImporter",
 	version: 2,
 	extension: "vshader",
-	preview: shaderPreview,
-	cacheKey: (context, _guid, sourceHash) => sourceHash() + "-" + context.shaders.fingerprint(),
+	cacheKey: (context, _guid, sourceHash) => sourceHash() + "-" + shaders(context).fingerprint(),
 	run(source, output, context) {
-		const shader = context.shaders.compile(source);
+		const shader = shaders(context).compile(source);
 		if (!writeJson(output, shader)) throw new Error(t("couldNotWriteTheShaderImportCache"));
 		return { kind: "shader", entries: shader.entries.length };
 	},

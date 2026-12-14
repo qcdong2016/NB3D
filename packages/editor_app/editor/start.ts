@@ -1,8 +1,9 @@
-import { t } from "../i18n";
-import { installUi } from "./vibe-dom.js";
-import { compileBuiltins } from "../../../import_slang/editor/builtin-shaders";
-import { loadSlang } from "../../../import_slang/editor/slang-compiler";
-import { createEditorMenus } from "../menu/commands";
+import { t } from "../../core/editor/i18n";
+import { installUi } from "../../core/editor/runtime/vibe-dom.js";
+import { compileBuiltins } from "../../import_slang/editor/builtin-shaders";
+import { configureSlang } from "../../import_slang/editor/slang";
+import { loadSlang } from "../../import_slang/editor/slang-compiler";
+import { createEditorMenus } from "../../core/editor/menu/commands";
 
 declare function require(path: string): unknown;
 declare const process: { platform: string };
@@ -33,10 +34,10 @@ export async function startEditor(
 	enginePath: string,
 	assetsPath: string,
 	shaderPath: string,
-	loadEditor: () => Promise<typeof import("../main")>,
+	loadEditor: () => Promise<typeof import("./entry")>,
 ) {
 	const { frames, project } = options(Bun.argv.slice(2));
-	const engine = require(enginePath) as typeof import("../../../../build-xcode/bin/engine.node").default;
+	const engine = require(enginePath) as typeof import("../../../build-xcode/bin/engine.node").default;
 	engine.EditorLog.start();
 	const previousDirectory = engine.Filesystem.currentDirectory();
 	const nativePath = engine.Filesystem.absolutePath(enginePath);
@@ -44,6 +45,7 @@ export async function startEditor(
 	const projectPath = project ? engine.Filesystem.absolutePath(project) : "";
 	if (project && !projectPath) throw new Error(t("resolveProjectPathFailed") + " " + project);
 	const slang = loadSlang(engine);
+	configureSlang(slang);
 	const shaderRoot = engine.Filesystem.absolutePath(shaderPath);
 	if (process.platform === "win32")
 		engine.EditorSlang.setDxcDirectory(nativePath.replace(/[/\\][^/\\]+$/, ""));
@@ -58,7 +60,7 @@ export async function startEditor(
 		if (!engine.Filesystem.setCurrentDirectory(assets))
 			throw new Error(t("openEditorAssetsFailed") + " " + assets);
 		const { mountEditor, prepareScene, dismissActiveOverlay, canCloseEditor, exitRequested } = await loadEditor();
-		const { dispose, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, slang, nativePath);
+		const { dispose, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, nativePath);
 		try {
 			while (!exitRequested()) {
 				const blocked = inputBlocked();

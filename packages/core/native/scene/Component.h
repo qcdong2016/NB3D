@@ -8,6 +8,7 @@ class Node;
 class Scene;
 class Bvh;
 class Bvh;
+struct SDL_GPUDevice;
 struct SDL_GPUCommandBuffer;
 struct SDL_GPURenderPass;
 
@@ -21,6 +22,7 @@ public:
 	Node* getNode() const { return m_node; }
 	Scene* getScene() const;
 	void remove();
+	virtual void prepareRender(Scene&, SDL_GPUDevice*) {}
 
 protected:
 	friend class Node;
@@ -54,7 +56,7 @@ public:
 	void setOrder(int o) { m_order = o; }
 	int Order() const { return m_order; }
 	virtual AABB localBounds() const { return {}; }
-	AABB worldBounds() const;
+	virtual AABB worldBounds() const;
 	virtual void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket);
 	void markMoved();
 

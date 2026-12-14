@@ -2,11 +2,13 @@ import { t } from "../i18n";
 import { onCleanup, onMount, Show } from "solid-js";
 import { AssetBrowser } from "../assets/browser";
 import { AssetPreviewPanel } from "../assets/preview-panel";
+import { ModelSubassetDetails, modelSubassetType } from "../assets/subasset-preview";
+import { modelSubassetName } from "../assets/model-info";
+import { DetailSection } from "../ui/property-fields";
 import { AssetInspector } from "../inspector/asset-inspector";
 import { Inspector } from "../inspector/node-inspector";
-import "../../../audio/editor/audio-section";
-import "../../../terrain/editor/terrain-section";
-import { selectedAssetEntry } from "../project/state";
+import "../inspector/animation-section";
+import { selectedAssetEntry, selectedModelSubasset } from "../project/state";
 import { bindEditorLeave, document, editor, markDirty, refreshTransform, resourceIssues, resourceRevision, select, selection, transformRevision } from "../scene/editor-scene";
 import { SceneTree } from "../scene/hierarchy";
 import { bumpNames } from "../scene/hierarchy-items";
@@ -34,9 +36,14 @@ export function EditorView(props: { leave: () => void; refreshAssets: () => void
 				</FloatingWindow>
 				<FloatingWindow id="editor-inspector" title={t("inspector")} dockOnly>
 					<Show when={selection()} keyed fallback={
-						<Show when={inspectedAsset()?.path} keyed>
-							<AssetInspector entry={inspectedAsset()!} onSaved={() => editor.refreshReferences()} />
-						</Show>
+						<Show when={selectedModelSubasset()} keyed fallback={
+							<Show when={inspectedAsset()?.path} keyed>
+								<AssetInspector entry={inspectedAsset()!} onSaved={() => editor.refreshReferences()} />
+							</Show>
+						}>{item => <DetailSection title={modelSubassetName(item)}>
+							<span>{modelSubassetType(item)}</span>
+							<ModelSubassetDetails item={item} />
+						</DetailSection>}</Show>
 					}>
 						{item => {
 							const current = document();

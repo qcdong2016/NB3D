@@ -92,8 +92,6 @@ public:
 	bool load(const std::string& path) override;
 
 	VibeFunction()
-	static std::vector<double> importObj(std::string source, std::string output);
-	VibeFunction()
 	static SharedPtr<Mesh> loadImported(std::string source, std::string artifact);
 
 	std::vector<SubMesh> subMeshes;

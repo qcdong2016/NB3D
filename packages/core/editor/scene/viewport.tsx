@@ -3,7 +3,7 @@ import { For, onCleanup, onMount, Show } from "solid-js";
 import { cancelPointerDrag, pointerDragActive, startPointerDrag } from "../ui/drag";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
 import { documentError, editor, markDirty, refreshTransform, sceneError, selection, setBrushPreview, viewportId } from "./editor-scene";
-import { applyTerrainBrush, terrainBrush } from "../../../terrain/editor/terrain";
+import { terrainTools } from "./terrain-tools";
 import type { TransformDrag, TransformTool } from "./transform-gizmo";
 import { setTransformTool, transformTool, viewportInteraction } from "./viewport-state";
 
@@ -37,7 +37,7 @@ function ViewportToolbar() {
 export function SceneViewport() {
 	let viewport!: Element;
 	type Transform = { node: Node; drag: TransformDrag; changed: boolean };
-	let drag: { x: number; y: number; pan: boolean; terrain?: Terrain; last?: Vector3; transform?: Transform } | undefined;
+	let drag: { x: number; y: number; pan: boolean; terrain?: Component; last?: Vector3; transform?: Transform } | undefined;
 	const brushTerrain = () => editor.brushing();
 	const endDrag = (committed: boolean) => {
 		const completed = drag;
@@ -59,7 +59,7 @@ export function SceneViewport() {
 		return { rect, pointer: { x: event.clientX - rect.x, y: event.clientY - rect.y } };
 	}
 
-	function hit(event: PointerEvent, terrain: Terrain) {
+	function hit(event: PointerEvent, terrain: Component) {
 		const rect = viewport.getBoundingClientRect();
 		if (rect.width <= 0 || rect.height <= 0 || event.clientX < rect.left || event.clientX >= rect.right ||
 			event.clientY < rect.top || event.clientY >= rect.bottom) return;
@@ -67,7 +67,7 @@ export function SceneViewport() {
 			1 - (event.clientY - rect.y) * 2 / rect.height, rect.width / rect.height);
 	}
 
-	function brushAt(event: PointerEvent, terrain: Terrain) {
+	function brushAt(event: PointerEvent, terrain: Component) {
 		const point = hit(event, terrain);
 		setBrushPreview(point ? { terrain, point } : undefined);
 		if (!drag || drag.terrain !== terrain) return;
@@ -77,16 +77,16 @@ export function SceneViewport() {
 		}
 		const last = drag.last;
 		if (!last) {
-			if (applyTerrainBrush(terrain, point.x, point.z)) markDirty();
+			if (terrainTools.apply(terrain, point.x, point.z)) markDirty();
 			drag.last = point;
 			return;
 		}
 		const dx = point.x - last.x, dz = point.z - last.z;
-		const step = Math.max(0.2, terrainBrush.radius() * 0.25);
+		const step = Math.max(0.2, terrainTools.brush.radius() * 0.25);
 		const count = Math.min(32, Math.floor(Math.hypot(dx, dz) / step));
 		if (count < 1) return;
 		for (let i = 1; i <= count; i++)
-			if (applyTerrainBrush(terrain, last.x + dx * i / count, last.z + dz * i / count)) markDirty();
+			if (terrainTools.apply(terrain, last.x + dx * i / count, last.z + dz * i / count)) markDirty();
 		drag.last = point;
 	}
 

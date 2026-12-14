@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "editor": "bun ./packages/core/editor/bootstrap.ts",
+    "editor": "bun ./packages/editor_app/editor/bootstrap.ts",
     "release:mac:arm64": "bun scripts/release.ts mac-arm64",
     "release:mac:x64": "bun scripts/release.ts mac-x64",
     "release:windows:x64": "bun scripts/release.ts windows-x64",

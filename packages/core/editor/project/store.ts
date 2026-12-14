@@ -98,9 +98,12 @@ function documentAssets(database: AssetDatabase): SceneAssets {
 			return info?.kind === "script" ? info.components.find(item => item.id === component) : undefined;
 		},
 		sourceReference: path => database.sourceReference(path),
-		loadMesh(reference) {
-			return database.mesh(database.assetPath(reference));
+		loadMesh(reference, part) {
+			if (part === undefined) return database.mesh(database.assetPath(reference));
+			const artifact = database.modelArtifact(reference);
+			return artifact ? ModelAsset.loadMesh(artifact, part) : undefined;
 		},
+		modelArtifact: reference => database.modelArtifact(reference),
 		textureReference: path => database.textureReference(path),
 		textureArtifact: guid => database.textureArtifact(guid),
 		audioArtifact: guid => database.audioArtifact(guid),
@@ -228,6 +231,9 @@ export const projects = {
 	},
 	importedTexture(guid: AssetReference) {
 		return active?.database.texture(guid);
+	},
+	assetEntryAtPath(path: string) {
+		return active?.database.entryAtPath(path);
 	},
 	importedMesh(path: string) {
 		return active?.database.mesh(path);

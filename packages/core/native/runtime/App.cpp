@@ -1,11 +1,11 @@
 #include "App.h"
-#include "Audio.h"
 #include "Camera.h"
 #include "PipelineCache.h"
 #include "ResourceCache.h"
 #include "Scene.h"
 #include "Texture2D.h"
 #include <SDL3/SDL.h>
+#include <algorithm>
 
 App::App() = default;
 App::~App() = default;
@@ -30,12 +30,18 @@ bool App::boot(SDL_GPUDevice* device, SDL_Window* window)
 	return true;
 }
 
+void App::addShutdownHook(void (*hook)())
+{
+	if (std::find(shutdownHooks_.begin(), shutdownHooks_.end(), hook) == shutdownHooks_.end())
+		shutdownHooks_.push_back(hook);
+}
+
 void App::shutdown()
 {
 	sceneFramebuffers_.clear();
 	camera_ = nullptr;
 	scene_ = nullptr;
-	AudioMixer::shutdown();
+	for (const auto hook : shutdownHooks_) hook();
 	PipelineCache::get().shutdown();
 	ResourceCache::get().setDevice(nullptr);
 	viewport_.clear();

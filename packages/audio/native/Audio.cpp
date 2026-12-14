@@ -1,4 +1,5 @@
 #include "Audio.h"
+#include "App.h"
 #include <SDL3_mixer/SDL_mixer.h>
 #include <algorithm>
 #include <cmath>
@@ -11,7 +12,11 @@ float masterGain = 1.f;
 
 bool initialize()
 {
-	if (!initialized) initialized = MIX_Init();
+	if (!initialized)
+	{
+		initialized = MIX_Init();
+		if (initialized) App::get()->addShutdownHook(AudioMixer::shutdown);
+	}
 	return initialized;
 }
 
@@ -52,6 +57,7 @@ double AudioClip::probeDuration(std::string path)
 
 void AudioMixer::setMasterVolume(float volume)
 {
+	App::get()->addShutdownHook(AudioMixer::shutdown);
 	masterGain = normalizedVolume(volume);
 	if (mixer) MIX_SetMixerGain(mixer, masterGain);
 }

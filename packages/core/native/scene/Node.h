@@ -8,6 +8,7 @@
 #include "Node.generated.h"
 
 class Scene;
+class AnimationPlayer;
 
 VibeClass()
 class Node : public RefCounted
@@ -85,6 +86,9 @@ public:
 
 private:
 	friend class Scene;
+	friend class AnimationPlayer;
+	void setAnimationPose(const AnimationPlayer* owner, const Matrix& pose);
+	void clearAnimationPose(const AnimationPlayer* owner);
 	void enter(Scene* scene);
 	void leave();
 
@@ -99,6 +103,8 @@ private:
 	std::vector<SharedPtr<Node>> m_children;
 	std::vector<SharedPtr<Component>> m_components;
 	Matrix m_local;
+	Matrix m_animationPose;
+	const AnimationPlayer* m_animationOwner = nullptr;
 	mutable Matrix m_world;
 	mutable bool m_worldOk = false;
 };

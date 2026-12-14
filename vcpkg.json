@@ -14,6 +14,7 @@
     "freetype",
     "stb",
     "tinyobjloader",
+    "tinygltf",
     { "name": "sdl3-image", "default-features": false, "features": ["png"] }
   ]
 }

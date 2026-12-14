@@ -43,6 +43,20 @@ void Node::setLocal(const Matrix& m)
 	dirtyWorld();
 }
 
+void Node::setAnimationPose(const AnimationPlayer* owner, const Matrix& pose)
+{
+	m_animationOwner = owner;
+	m_animationPose = pose;
+	dirtyWorld();
+}
+
+void Node::clearAnimationPose(const AnimationPlayer* owner)
+{
+	if (m_animationOwner != owner) return;
+	m_animationOwner = nullptr;
+	dirtyWorld();
+}
+
 void Node::applyTransform()
 {
 	Matrix rx, ry, rz;
@@ -96,7 +110,8 @@ Matrix Node::worldMatrix() const
 {
 	if (m_worldOk)
 		return m_world;
-	m_world = m_parent ? m_parent->worldMatrix() * m_local : m_local;
+	const Matrix& pose = m_animationOwner ? m_animationPose : m_local;
+	m_world = m_parent ? m_parent->worldMatrix() * pose : pose;
 	m_worldOk = true;
 	return m_world;
 }

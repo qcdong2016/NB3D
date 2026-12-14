@@ -34,12 +34,13 @@ const modelRank = Object.keys(modelLabels);
 
 function modelLibrary() {
 	return assets().flatMap(entry => {
-		if (entry.imported?.kind !== "mesh") return [];
+		if (entry.imported?.kind !== "mesh" && entry.imported?.kind !== "model") return [];
 		const path = entry.path;
 		const file = path.slice(path.lastIndexOf("/") + 1);
-		const key = file.slice(0, -4).toLowerCase();
+		const name = file.slice(0, file.lastIndexOf("."));
+		const key = name.toLowerCase();
 		const label = modelLabels[key];
-		return [{ path, key, label: label ? t(label) : file.slice(0, -4) }];
+		return [{ path, key, label: label ? t(label) : name }];
 	}).sort((a, b) => {
 		const ar = modelRank.indexOf(a.key), br = modelRank.indexOf(b.key);
 		return (ar < 0 ? modelRank.length : ar) - (br < 0 ? modelRank.length : br) || a.label.localeCompare(b.label);

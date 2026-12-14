@@ -1,16 +1,15 @@
 import { Show } from "solid-js";
-import { importerFor } from "./importers";
-import { defaultPreview } from "./previews";
-import { selectedAssetEntry } from "../project/state";
+import { selectedAssetEntry, selectedModelSubasset } from "../project/state";
+import { resourcePreview } from "./previews";
 
 export function AssetPreviewPanel() {
 	return (
-		<Show when={selectedAssetEntry()} keyed>{entry => {
-			const importer = entry.directory ? undefined : importerFor(entry.path);
-			const preview = importer?.preview ?? defaultPreview;
-			return <div class={entry.imported?.kind === "mesh" ? "asset-preview-content asset-preview-with-mesh" : "asset-preview-content"}>
-				{preview(entry)}
-			</div>;
-		}}</Show>
+		<Show when={selectedAssetEntry()} keyed>{entry =>
+			<Show when={selectedModelSubasset()} keyed fallback={
+				<div class={entry.imported?.kind === "mesh" ? "asset-preview-content asset-preview-with-mesh" : "asset-preview-content"}>
+					{resourcePreview(entry)}
+				</div>
+			}>{item => resourcePreview(entry, item)}</Show>
+		}</Show>
 	);
 }

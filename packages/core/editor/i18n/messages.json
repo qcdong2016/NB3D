@@ -81,8 +81,8 @@
   },
   {
     "key": "assetFilePathHint",
-    "zh-CN": "PNG、BMP、OBJ、Slang、WAV、OGG 或 TS 文件路径",
-    "en": "Path to a PNG, BMP, OBJ, Slang, WAV, OGG, or TS file"
+    "zh-CN": "PNG、BMP、OBJ、GLTF、GLB、Slang、WAV、OGG 或 TS 文件路径",
+    "en": "Path to a PNG, BMP, OBJ, GLTF, GLB, Slang, WAV, OGG, or TS file"
   },
   {
     "key": "assetImportFailed",
@@ -1651,8 +1651,8 @@
   },
   {
     "key": "selectAPngBmpObjSlangWavOggOrTsFile",
-    "zh-CN": "请选择 PNG、BMP、OBJ、Slang、WAV、OGG 或 TS 文件",
-    "en": "Select a PNG, BMP, OBJ, Slang, WAV, OGG, or TS file"
+    "zh-CN": "请选择 PNG、BMP、OBJ、GLTF、GLB、Slang、WAV、OGG 或 TS 文件",
+    "en": "Select a PNG, BMP, OBJ, GLTF, GLB, Slang, WAV, OGG, or TS file"
   },
   {
     "key": "selectASceneFile",
@@ -1958,5 +1958,120 @@
     "key": "writeScriptConfigFailed",
     "zh-CN": "无法写入脚本构建配置：{{path}}",
     "en": "Could not write the script build configuration: {{path}}"
+  },
+  {
+    "key": "invalidGltf",
+    "zh-CN": "glTF 文件或导入数据无效",
+    "en": "Invalid glTF file or import data"
+  },
+  {
+    "key": "unsupportedGltfDependencyPath",
+    "zh-CN": "glTF 的缓冲和贴图文件必须位于模型目录内",
+    "en": "glTF buffers and textures must be inside the model directory"
+  },
+  {
+    "key": "invalidImportDependency",
+    "zh-CN": "导入依赖必须位于源文件目录内",
+    "en": "An import dependency must be inside the source directory"
+  },
+  {
+    "key": "missingImportDependency",
+    "zh-CN": "找不到导入依赖文件",
+    "en": "Missing import dependency"
+  },
+  {
+    "key": "invalidModelArtifact",
+    "zh-CN": "模型导入产物损坏",
+    "en": "Invalid model artifact"
+  },
+  {
+    "key": "modelStats",
+    "zh-CN": "{{ meshes }} 个网格 · {{ triangles }} 个三角形 · {{ clips }} 段动画",
+    "en": "{{ meshes }} meshes · {{ triangles }} triangles · {{ clips }} animations"
+  },
+  {
+    "key": "modelNode",
+    "zh-CN": "节点 {{ index }}",
+    "en": "Node {{ index }}"
+  },
+  {
+    "key": "modelAnimationClip",
+    "zh-CN": "动画片段",
+    "en": "Animation clip"
+  },
+  {
+    "key": "unnamedAnimationClip",
+    "zh-CN": "动画 {{ index }}",
+    "en": "Animation {{ index }}"
+  },
+  {
+    "key": "animationPreviewTime",
+    "zh-CN": "预览时间（秒）",
+    "en": "Preview time (s)"
+  },
+  {
+    "key": "playAnimation",
+    "zh-CN": "播放动画",
+    "en": "Play animation"
+  },
+  {
+    "key": "pauseAnimation",
+    "zh-CN": "暂停动画",
+    "en": "Pause animation"
+  },
+  {
+    "key": "modelMeshName",
+    "zh-CN": "网格 {{index}}",
+    "en": "Mesh {{index}}"
+  },
+  {
+    "key": "modelMaterialName",
+    "zh-CN": "材质 {{index}}",
+    "en": "Material {{index}}"
+  },
+  {
+    "key": "modelTextureName",
+    "zh-CN": "贴图 {{index}}",
+    "en": "Texture {{index}}"
+  },
+  {
+    "key": "modelMaterialType",
+    "zh-CN": "材质",
+    "en": "Material"
+  },
+  {
+    "key": "modelTextureType",
+    "zh-CN": "贴图",
+    "en": "Texture"
+  },
+  {
+    "key": "modelClipStats",
+    "zh-CN": "{{duration}} 秒 · {{targets}} 个动画目标",
+    "en": "{{duration}} s · {{targets}} animation targets"
+  },
+  {
+    "key": "modelBaseColor",
+    "zh-CN": "基础颜色 RGBA {{rgba}}",
+    "en": "Base color RGBA {{rgba}}"
+  },
+  {
+    "key": "shaderResource",
+    "zh-CN": "着色器",
+    "en": "Shader"
+  },
+  {
+    "key": "scriptResource",
+    "zh-CN": "脚本",
+    "en": "Script"
+  },
+  {
+    "key": "modelResource",
+    "zh-CN": "模型",
+    "en": "Model"
+  },
+  {
+    "key": "audioResource",
+    "zh-CN": "音频",
+    "en": "Audio"
   }
 ]

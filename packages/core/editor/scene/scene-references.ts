@@ -1,3 +1,5 @@
+import { sceneComponentExtensions } from "./component-extensions";
+import { modelMaterials, readModelArtifact } from "../assets/model-info";
 import type { NodeUid } from "./scene-document";
 import { t } from "../i18n";
 import { isAssetReference, type AssetReference } from "../assets/reference";
@@ -13,7 +15,8 @@ export interface SceneAssets {
 	scriptDefinition?(reference: AssetReference, component: string): ScriptComponent | undefined;
 	sourcePath(reference: AssetReference): string;
 	sourceReference(path: string): AssetReference | undefined;
-	loadMesh(reference: AssetReference): Mesh | undefined;
+	loadMesh(reference: AssetReference, part?: number): Mesh | undefined;
+	modelArtifact(reference: AssetReference): string | undefined;
 	loadMaterial(reference: AssetReference): { value?: StandardMaterial; error?: string };
 	textureReference(path: string): AssetReference | undefined;
 	textureArtifact(reference: AssetReference): string | undefined;
@@ -22,14 +25,14 @@ export interface SceneAssets {
 
 type NodeReferences = {
 	renderers: Map<number, RendererReferences>;
-	terrainTextures: Map<number, AssetReference>;
-	audioClips: Map<number, AssetReference>;
-	animationClips: Map<number, AssetReference>;
+	componentAssets: Map<string, Map<number, AssetReference>>;
+	animationClips: Map<number, { reference: AssetReference; clip?: number }>;
 	scripts: ScriptAttachment[];
 };
 
 type RendererReferences = {
 	mesh?: AssetReference | null;
+	part?: number;
 	materials: (AssetReference | null)[];
 };
 
@@ -52,8 +55,7 @@ export class SceneReferences {
 	private entry(node: Node) {
 		const id = node.id();
 		let entry = this.entries.get(id);
-		if (!entry) this.entries.set(id, entry = { renderers: new Map(), terrainTextures: new Map(),
-			audioClips: new Map(), animationClips: new Map(), scripts: [] });
+		if (!entry) this.entries.set(id, entry = { renderers: new Map(), componentAssets: new Map(), animationClips: new Map(), scripts: [] });
 		return entry;
 	}
 
@@ -64,8 +66,14 @@ export class SceneReferences {
 		return value;
 	}
 
-	setMesh(node: Node, index: number, reference: AssetReference | null) {
-		this.renderer(node, index).mesh = reference;
+	setMesh(node: Node, index: number, reference: AssetReference | null, part?: number) {
+		const renderer = this.renderer(node, index);
+		renderer.mesh = reference;
+		renderer.part = part;
+	}
+
+	meshPart(node: Node, index: number) {
+		return this.entries.get(node.id())?.renderers.get(index)?.part;
 	}
 
 	mesh(node: Node, index: number) {
@@ -90,26 +98,20 @@ export class SceneReferences {
 		renderer.materials[slot] = reference;
 	}
 
-	setTerrainTexture(node: Node, layer: number, reference: AssetReference) {
-		this.entry(node).terrainTextures.set(layer, reference);
+	setComponentAsset(node: Node, key: string, slot: number, reference: AssetReference | null) {
+		const assets = this.entry(node).componentAssets;
+		let slots = assets.get(key);
+		if (!slots) assets.set(key, slots = new Map());
+		if (reference) slots.set(slot, reference);
+		else slots.delete(slot);
 	}
 
-	terrainTexture(node: Node, layer: number) {
-		return this.entries.get(node.id())?.terrainTextures.get(layer);
+	componentAsset(node: Node, key: string, slot: number) {
+		return this.entries.get(node.id())?.componentAssets.get(key)?.get(slot);
 	}
 
-	setAudioClip(node: Node, index: number, reference: AssetReference | null) {
-		const clips = this.entry(node).audioClips;
-		if (reference) clips.set(index, reference);
-		else clips.delete(index);
-	}
-
-	audioClip(node: Node, index: number) {
-		return this.entries.get(node.id())?.audioClips.get(index);
-	}
-
-	setAnimationClip(node: Node, index: number, reference: AssetReference) {
-		this.entry(node).animationClips.set(index, reference);
+	setAnimationClip(node: Node, index: number, reference: AssetReference, clip?: number) {
+		this.entry(node).animationClips.set(index, { reference, clip });
 	}
 
 	animationClip(node: Node, index: number) {
@@ -146,52 +148,39 @@ export class SceneReferences {
 	apply(root: Node, assets: SceneAssets) {
 		const issues: ResourceIssue[] = [];
 		const materials = new Map<AssetReference, ReturnType<SceneAssets["loadMaterial"]>>();
-		const meshes = new Map<AssetReference, Mesh | undefined>();
-		const clips = new Map<string, AudioClip | undefined>();
+		const meshes = new Map<string, Mesh | undefined>();
+		const animations = new Map<string, AnimationClip | undefined>();
+		const models = new Map<string, {
+			info: ReturnType<typeof readModelArtifact>;
+			materials: Map<number, StandardMaterial | undefined>;
+		}>();
+		const extensions = new Map([...sceneComponentExtensions()].map(([type, extension]) =>
+			[type, extension.apply?.({ assets, resources: this, issues })] as const));
 		const liveNodes = new Set<number>();
 		const visit = (node: Node) => {
 			liveNodes.add(node.id());
 			for (let index = 0; index < node.componentCount(); index++) {
 				if (node.componentType(index) === "AnimationPlayer") {
-					const reference = this.animationClip(node, index);
-					if (!reference) continue;
+					const saved = this.animationClip(node, index);
+					if (!saved) continue;
 					const player = node.component(index) as AnimationPlayer;
-					const path = assets.sourcePath(reference);
-					if (!path || (path !== player.clipPath() && !player.load(path))) {
-						player.clearClip();
-						issues.push({ node, message: t("couldNotLoadAnimation") + " " + reference });
-					}
-					continue;
-				}
-				if (node.componentType(index) === "AudioSource") {
-					const source = node.component(index) as AudioSource;
-					const reference = this.audioClip(node, index);
-					const artifact = reference && assets.audioArtifact(reference);
-					if ((artifact || "") !== source.clipPath()) {
-						if (artifact && !clips.has(artifact)) clips.set(artifact, AudioClip.load(artifact, false));
-						source.setClip(artifact ? clips.get(artifact) : undefined);
-					}
-					if (reference && !source.clipPath()) issues.push({ node, message: t("couldNotLoadAudio") + " " + reference });
-					continue;
-				}
-				if (node.componentType(index) === "Terrain") {
-					const terrain = node.component(index) as Terrain;
-					for (let slot = 0; slot < 4; slot++) {
-						const layer = terrain.layer(slot);
-						if (!layer) continue;
-						const path = layer.texture();
-						const texture = this.terrainTexture(node, slot) ?? (path ? assets.textureReference(path) : undefined);
-						if (!texture) continue;
-						this.setTerrainTexture(node, slot, texture);
-						const artifact = assets.textureArtifact(texture);
-						const applied = path === (artifact ?? "") || layer.configure(layer.tint(), artifact ?? "", layer.repeat());
-						if (!artifact || !applied) {
-							if (!applied) layer.configure(layer.tint(), "", layer.repeat());
-							issues.push({ node, message: t("couldNotLoadTerrainTexture") + " " + texture });
+					const { reference, clip } = saved;
+					if (clip !== undefined) {
+						const artifact = assets.modelArtifact(reference);
+						const key = artifact && `${artifact}#${clip}`;
+						if (key && key !== player.clipPath()) {
+							if (!animations.has(key)) animations.set(key, ModelAsset.loadClip(artifact, clip));
+							player.setClip(animations.get(key));
 						}
+						if (!key) player.clearClip();
+					} else {
+						const path = assets.sourcePath(reference);
+						if (!path || (path !== player.clipPath() && !player.load(path))) player.clearClip();
 					}
+					if (!player.clipPath()) issues.push({ node, message: t("couldNotLoadAnimation") + " " + reference });
 					continue;
 				}
+				extensions.get(node.componentType(index))?.(node, index);
 				const drawable = meshDrawable(node, index);
 				if (!drawable) continue;
 				const renderer = this.renderer(node, index);
@@ -199,8 +188,9 @@ export class SceneReferences {
 				let loaded: Mesh | undefined;
 				if (reference) {
 					renderer.mesh = reference;
-					if (!meshes.has(reference)) meshes.set(reference, assets.loadMesh(reference));
-					loaded = meshes.get(reference);
+					const key = JSON.stringify([reference, renderer.part]);
+					if (!meshes.has(key)) meshes.set(key, assets.loadMesh(reference, renderer.part));
+					loaded = meshes.get(key);
 					if (loaded?.skinned() !== (node.componentType(index) === "SkinMeshDrawable")) loaded = undefined;
 					if (!loaded) issues.push({ node, message: t("couldNotLoadMesh") + " " + reference });
 				}
@@ -208,6 +198,15 @@ export class SceneReferences {
 
 				const count = loaded?.subMeshCount() ?? 0;
 				drawable.clearMaterials();
+				if (loaded && reference && renderer.part !== undefined) {
+					const artifact = assets.modelArtifact(reference);
+					if (artifact) {
+						let model = models.get(artifact);
+						if (!model) models.set(artifact, model = { info: readModelArtifact(artifact), materials: new Map() });
+						if (model.info) modelMaterials(artifact, model.info, renderer.part, model.materials)
+							.forEach((material, slot) => drawable.setMaterial(slot, material));
+					}
+				}
 				for (let slot = 0; slot < renderer.materials.length; ++slot) {
 					const material = renderer.materials[slot];
 					if (!material) continue;

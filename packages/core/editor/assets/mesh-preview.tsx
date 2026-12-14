@@ -31,7 +31,7 @@ function previewTransform(mesh: Mesh) {
 		new Vector3(-(min.x + max.x) / 2, -(min.y + max.y) / 2, -(min.z + max.z) / 2)));
 }
 
-function MeshFramebuffer(props: { mesh: Mesh }) {
+export function MeshFramebuffer(props: { mesh: Mesh }) {
 	const scene = app.createScene();
 	if (!scene) return <span class="editor-error" role="alert">{t("meshPreviewUnavailable")}</span>;
 	const cameraNode = new Node();

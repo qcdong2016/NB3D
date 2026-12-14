@@ -11,6 +11,8 @@ target_sources(engine PRIVATE
   native/core/JsonReflect.cpp
   native/core/Shader.cpp
   native/resource/Mesh.cpp
+  native/resource/ModelAsset.cpp
+  native/resource/StaticMeshArtifact.cpp
   native/resource/ResourceCache.cpp
   native/resource/Texture2D.cpp
   native/scene/Animation.cpp

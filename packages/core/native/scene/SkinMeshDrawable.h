@@ -29,7 +29,11 @@ public:
 	void setBlend(bool on) { m_blendSet = true; m_blend = on; }
 	VibeFunction()
 	AABB localBounds() const override;
+	AABB worldBounds() const override;
 	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket) override;
+
+protected:
+	void onSceneSet(Scene* scene) override;
 
 private:
 	SharedPtr<InverseBindposes> m_inverseBindposes;

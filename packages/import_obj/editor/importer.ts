@@ -1,15 +1,13 @@
 import { t } from "../../core/editor/i18n";
 import { isRecord } from "../../core/editor/assets/files";
 import type { AssetImporter } from "../../core/editor/assets/importers";
-import { meshPreview } from "../../core/editor/assets/previews";
 
 export const objImporter: AssetImporter = {
 	name: "MeshImporter",
 	version: 2,
 	extension: "vmesh",
-	preview: meshPreview,
 	run(source, output) {
-		const [vertices, triangles, subMeshes] = Mesh.importObj(source, output);
+		const [vertices, triangles, subMeshes] = ObjImport.cook(source, output);
 		return { kind: "mesh", vertices, triangles, subMeshes };
 	},
 	readInfo(value) {

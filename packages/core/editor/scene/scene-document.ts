@@ -1,5 +1,6 @@
+import { sceneComponentExtensions } from "./component-extensions";
 import { t } from "../i18n";
-import { isRecord } from "../assets/files";
+import { expect, integer, list, number, record, string } from "./document-values";
 import { SceneReferences, type SceneAssets } from "./scene-references";
 import { isAssetReference } from "../assets/reference";
 import { equalScriptValues, isScriptValue, type ScriptAttachment } from "../scripts/schema";
@@ -19,13 +20,11 @@ export function isDocumentPath(path: string) {
 	return path.toLowerCase().endsWith(documentSuffix);
 }
 
-const colorValues = (color: Color) => [color.r, color.g, color.b, color.a];
-const differentColor = (value: Color, baseline: Color) =>
-	colorValues(value).some((channel, index) => channel !== colorValues(baseline)[index]) ? colorValues(value) : undefined;
-
 export function componentTypes() {
-	return { Camera, AudioSource, InstancedMeshDrawable, SkinMeshDrawable, AnimationPlayer, AmbientLight,
-		DirectionalLight, PointLight, SpotLight, Terrain, DebugRenderer } satisfies Record<string, new () => Component>;
+	const types: Record<string, new () => Component> = { Camera, InstancedMeshDrawable, SkinMeshDrawable, AnimationPlayer,
+		AmbientLight, DirectionalLight, PointLight, SpotLight, DebugRenderer };
+	for (const [type, extension] of sceneComponentExtensions()) types[type] = extension.constructor;
+	return types;
 }
 
 function compareNodeUids(left: NodeUid, right: NodeUid) {
@@ -79,6 +78,7 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 		while (materials.at(-1) === null) materials.pop();
 		return {
 			mesh: resources.mesh(node, index) ?? undefined,
+			part: resources.meshPart(node, index),
 			materials: materials.length ? materials : undefined,
 		};
 	}
@@ -100,15 +100,13 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 	function serializeComponent(node: Node, index: number) {
 		const type = node.componentType(index);
 		const component = node.component(index);
+		expect(component, t("invalidComponentProperties"));
 		const properties = JSON.parse(node.componentProperties(index)) as Record<string, unknown>;
 		const standard = componentDefaults(type);
 		for (const key of Object.keys(properties))
 			if (JSON.stringify(properties[key]) === JSON.stringify(standard[key])) delete properties[key];
 		let state: unknown;
 		switch (type) {
-		case "AudioSource":
-			state = { clip: resources.audioClip(node, index) };
-			break;
 		case "InstancedMeshDrawable":
 			state = renderer(node, index);
 			break;
@@ -123,62 +121,21 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 			const player = component as AnimationPlayer;
 			const targets = Array.from({ length: player.targetCount() }, (_, i) =>
 				({ node: reference(player.targetNode(i)), bone: player.targetBone(i) })).filter(target => target.node !== null);
-			const clip = resources.animationClip(node, index) ?? assets.sourceReference(player.clipPath());
+			const saved = resources.animationClip(node, index);
+			const clip = saved?.reference ?? assets.sourceReference(player.clipPath());
 			expect(clip || !player.clipPath(), t("unindexedAnimation") + " " + player.clipPath());
 			const standard = new AnimationPlayer();
 			state = {
 				clip,
+				clipIndex: saved?.clip,
 				step: player.frameStep() !== standard.frameStep() ? player.frameStep() : undefined,
 				hold: player.frameHold() !== standard.frameHold() ? player.frameHold() : undefined,
 				targets: targets.length ? targets : undefined,
 			};
 			break;
 		}
-		case "Terrain": {
-			const tile = component as Terrain;
-			const grass = tile.grass();
-			if (!tile.patchSize()) break;
-			const heights = tile.heights(), weights = tile.weights(), densities = tile.grassDensities();
-			const neighbors = Array.from({ length: tile.neighborCount() }, (_, i) => reference(tile.neighborNode(i)))
-				.filter(id => id !== null);
-			const defaultLayer = new TerrainLayer();
-			const defaultGrass = new TerrainGrass();
-			const grassParameters = grass?.parameters();
-			const layerNames = ["density", "minHeight", "maxHeight", "drawDistance", "seed", "layer"];
-			const layerDefaults = defaultGrass.parameters();
-			const lod = tile.lodLevels() !== Math.log2(tile.patchSize()) + 1 ||
-				tile.lodDistance() !== Math.fround(tile.spacing() * tile.patchSize() * 2);
-			const layers = Array.from({ length: 4 }, (_, i) => {
-				const layer = tile.layer(i);
-				if (!layer) return null;
-				const path = layer.texture();
-				const texture = resources.terrainTexture(node, i) ?? (path ? assets.textureReference(path) : undefined);
-				expect(texture || !path, t("unindexedTerrainTexture") + " " + path);
-				return {
-					tint: differentColor(layer.tint(), defaultLayer.tint()),
-					texture,
-					repeat: layer.repeat() !== defaultLayer.repeat() ? layer.repeat() : undefined,
-				};
-			});
-			while (layers.at(-1) === null) layers.pop();
-			state = {
-				cells: [tile.cellsX(), tile.cellsZ()],
-				spacing: tile.spacing() !== 1 ? tile.spacing() : undefined,
-				patchSize: tile.patchSize() !== 32 ? tile.patchSize() : undefined,
-				lod: lod ? { levels: tile.lodLevels(), distance: tile.lodDistance() } : undefined,
-				heights: heights.some(Boolean) ? heights : undefined,
-				weights: weights.some((weight, index) => weight !== (index % 4 ? 0 : 1)) ? weights : undefined,
-				grassDensities: densities.some(Boolean) ? densities : undefined,
-				layers: layers.length ? layers : undefined,
-				grass: grass && grassParameters ? {
-					tint: differentColor(grass.tint(), defaultGrass.tint()),
-					...Object.fromEntries(layerNames.flatMap((name, i) =>
-						grassParameters[i] === layerDefaults[i] ? [] : [[name, grassParameters[i]]])),
-				} : undefined,
-				neighbors: neighbors.length ? neighbors : undefined,
-			};
-			break;
-		}
+		default:
+			state = sceneComponentExtensions().get(type)?.save?.(node, index, component, { assets, resources, reference });
 		}
 		return {
 			type,
@@ -228,51 +185,13 @@ type SavedObject = SavedNode
 	| { type: string; node: NodeUid; properties?: Record<string, unknown>; state?: unknown }
 	| { type: "Script"; node: NodeUid; script: string; component: string; values?: Record<string, unknown> };
 
-function expect(condition: unknown, message: string): asserts condition {
-	if (!condition) throw new Error(message);
-}
-
-function record(value: unknown, label: string) {
-	expect(isRecord(value), t("invalidRecord", { label }));
-	return value;
-}
-
-function list(value: unknown, length?: number): unknown[] {
-	expect(Array.isArray(value) && (length === undefined || value.length === length), t("invalidArrayOrArrayLength"));
-	return value;
-}
-
-function number(value: unknown) {
-	expect(typeof value === "number" && Number.isFinite(value), t("invalidNumber"));
-	return value;
-}
-
-function integer(value: unknown, min = 0, max = Number.MAX_SAFE_INTEGER) {
-	const n = number(value);
-	expect(Number.isSafeInteger(n) && n >= min && n <= max, t("integerOutOfRange"));
-	return n;
-}
-
-function string(value: unknown) {
-	expect(typeof value === "string", t("invalidTextValue"));
-	return value;
-}
-
-function color(value: unknown) {
-	const [r, g, b, a] = list(value, 4).map(number);
-	return new Color(r, g, b, a);
-}
-
 export function deserializeDocument(value: unknown, kind: DocumentKind, resources = new SceneReferences()) {
 	const data = record(value, t("document"));
 	expect(data.version === documentVersion, t("unsupportedDocumentVersion"));
 	expect(data.kind === kind, t("documentTypeDoesNotMatch"));
 	const types = componentTypes();
 	const nodes = new Map<NodeUid, Node>();
-	const terrains = new Map<number, Terrain>();
 	const resolveReferences: (() => void)[] = [];
-	const layers = new Map<string, TerrainLayer>();
-	const grasses = new Map<string, TerrainGrass>();
 
 	function nodeUid(value: unknown) {
 		expect(isNodeUid(value), t("invalidNodeUid", { id: String(value) }));
@@ -285,64 +204,8 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 		return node;
 	}
 
-	function restoreTerrain(node: Node, tile: Terrain, value: unknown) {
-		const state = record(value, t("terrainData"));
-		const [x, z] = list(state.cells, 2).map(value => integer(value, 1, 1024));
-		expect(tile.configure(x, z, number(state.spacing ?? 1), integer(state.patchSize ?? 32, 4, 64)), t("invalidTerrainConfiguration"));
-		if (state.lod !== undefined) {
-			const lod = record(state.lod, t("terrainData"));
-			expect(tile.setLod(integer(lod.levels ?? tile.lodLevels(), 1, 7), number(lod.distance ?? tile.lodDistance())),
-				t("invalidTerrainConfiguration"));
-		}
-		const samples = (x + 1) * (z + 1);
-		if (state.heights !== undefined)
-			expect(tile.setHeights(list(state.heights, samples).map(number)), t("invalidTerrainSamples"));
-		if (state.weights !== undefined)
-			expect(tile.setWeights(list(state.weights, 4 * samples).map(number)), t("invalidTerrainSamples"));
-		const savedLayers = list(state.layers ?? []);
-		expect(savedLayers.length <= 4, t("invalidTerrainLayerConfiguration"));
-		savedLayers.forEach((value, index) => {
-			if (value === null) return;
-			const data = record(value, t("terrainLayer"));
-			const texture = data.texture;
-			if (texture !== undefined) {
-				expect(isAssetReference(texture), t("invalidTerrainTextureReference"));
-				resources.setTerrainTexture(node, index, texture);
-			}
-			const key = JSON.stringify(data);
-			let layer = layers.get(key);
-			if (!layer) {
-				layer = new TerrainLayer();
-				expect(layer.configure(data.tint === undefined ? layer.tint() : color(data.tint), "",
-					number(data.repeat ?? layer.repeat())), t("invalidTerrainLayerConfiguration"));
-				layers.set(key, layer);
-			}
-			expect(tile.setLayer(index, layer), t("couldNotSetTerrainLayer"));
-		});
-		if (state.grass !== undefined) {
-			const data = record(state.grass, t("grassConfiguration"));
-			const key = JSON.stringify(data);
-			let grass = grasses.get(key);
-			if (!grass) {
-				grass = new TerrainGrass();
-				const [density, min, max, distance, seed, layer] = grass.parameters();
-				expect(grass.configure(data.tint === undefined ? grass.tint() : color(data.tint),
-					number(data.density ?? density), number(data.minHeight ?? min), number(data.maxHeight ?? max),
-					number(data.drawDistance ?? distance), integer(data.seed ?? seed, -2147483648, 2147483647),
-					integer(data.layer ?? layer, -1, 3)), t("invalidGrassConfiguration"));
-				grasses.set(key, grass);
-			}
-			expect(tile.setGrass(grass), t("couldNotSetGrass"));
-		}
-		if (state.grassDensities !== undefined)
-			expect(tile.setGrassDensities(list(state.grassDensities, samples).map(number)), t("invalidGrassSamples"));
-		resolveReferences.push(() => {
-			for (const reference of list(state.neighbors ?? [])) {
-				const neighbor = terrains.get(findNode(reference).id());
-				expect(neighbor && neighbor !== tile && tile.connect(neighbor), t("invalidTerrainConnection"));
-			}
-		});
-	}
+	const restoredExtensions = new Map([...sceneComponentExtensions()].map(([type, extension]) =>
+		[type, extension.restore?.({ resources, findNode, defer: callback => resolveReferences.push(callback) })] as const));
 
 	function materialReference(value: unknown) {
 		expect(isAssetReference(value), t("invalidMaterialReference"));
@@ -352,7 +215,7 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 	function restoreRenderer(node: Node, index: number, state: Record<string, unknown>) {
 		const mesh = state.mesh ?? null;
 		expect(mesh === null || isAssetReference(mesh), t("invalidMeshReference"));
-		resources.setMesh(node, index, mesh);
+		resources.setMesh(node, index, mesh, state.part === undefined ? undefined : integer(state.part, 0, 0x7fffffff));
 		const slots = list(state.materials ?? []).map(value => value === null ? null : materialReference(value));
 		resources.setMaterialSlots(node, index, slots);
 	}
@@ -368,12 +231,6 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 			expect(node.setComponentProperties(index, JSON.stringify(record(data.properties, t("componentProperties")))), t("invalidComponentProperties"));
 		const state = record(data.state ?? {}, t("component"));
 		switch (type) {
-		case "AudioSource": {
-			const clip = state.clip ?? null;
-			expect(clip === null || isAssetReference(clip), t("invalidAudioReference"));
-			resources.setAudioClip(node, index, clip);
-			break;
-		}
 		case "InstancedMeshDrawable": {
 			restoreRenderer(node, index, state);
 			break;
@@ -387,7 +244,8 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 		case "AnimationPlayer": {
 			const player = component as AnimationPlayer;
 			const clip = state.clip;
-			if (isAssetReference(clip)) resources.setAnimationClip(node, index, clip);
+			if (isAssetReference(clip)) resources.setAnimationClip(node, index, clip,
+				state.clipIndex === undefined ? undefined : integer(state.clipIndex, 0, 0x7fffffff));
 			else expect(clip === undefined, t("invalidAnimationReference"));
 			if (state.step !== undefined) player.setFrameStep(integer(state.step, 1, 0xffffffff));
 			if (state.hold !== undefined) player.setHold(integer(state.hold, 1, 0x7fffffff));
@@ -399,13 +257,8 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 			});
 			break;
 		}
-		case "Terrain": {
-			expect(!terrains.has(node.id()), t("oneTerrainPerNode"));
-			const tile = component as Terrain;
-			terrains.set(node.id(), tile);
-			if (data.state !== undefined) restoreTerrain(node, tile, state);
-			break;
-		}
+		default:
+			restoredExtensions.get(type)?.(node, index, component, data.state === undefined ? undefined : state);
 		}
 	}
 

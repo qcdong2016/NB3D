@@ -1,5 +1,5 @@
 #include "Mesh.h"
-#include "ObjMesh.h"
+#include "StaticMeshArtifact.h"
 #include "GpuObjects.h"
 #include "ResourceCache.h"
 #include <SDL3/SDL_gpu.h>
@@ -57,7 +57,7 @@ bool Mesh::load(const std::string& path)
 	std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return std::tolower(c); });
 	if (extension != ".vmesh")
 		return false;
-	auto made = ObjMesh::loadArtifact(ResourceCache::get().device(), path);
+	auto made = StaticMeshArtifact::load(ResourceCache::get().device(), path);
 	if (!made)
 		return false;
 	subMeshes = std::move(made->subMeshes);
@@ -68,11 +68,6 @@ bool Mesh::load(const std::string& path)
 	m_binds = std::move(made->m_binds);
 	path_ = path;
 	return true;
-}
-
-std::vector<double> Mesh::importObj(std::string source, std::string output)
-{
-	return ObjMesh::import(source, output);
 }
 
 SharedPtr<Mesh> Mesh::loadImported(std::string source, std::string artifact)

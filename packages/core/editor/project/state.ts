@@ -1,10 +1,28 @@
 import { batch, createSignal } from "solid-js";
 import { assetDirectories, type AssetEntry } from "../assets/database";
+import { findModelSubasset, type ModelSubassetId } from "../assets/model-info";
 import { projects } from "./store";
 
 export const [project, setProject] = createSignal(projects.info());
 export const [assets, setAssets] = createSignal<readonly AssetEntry[]>(projects.assetEntries());
-export const [selectedAsset, selectAsset] = createSignal("");
+const [selectedAsset, setSelectedAsset] = createSignal("");
+export { selectedAsset };
+const [selectedSubasset, setSelectedSubasset] = createSignal<ModelSubassetId>();
+
+export function selectAsset(path: string, subasset?: ModelSubassetId) {
+	batch(() => {
+		setSelectedAsset(path);
+		setSelectedSubasset(subasset && { kind: subasset.kind, index: subasset.index });
+	});
+}
+
+export function selectedModelSubasset() {
+	const info = selectedAssetEntry()?.imported;
+	const selection = selectedSubasset();
+	return info?.kind === "model" && selection
+		? findModelSubasset(info, selection)
+		: undefined;
+}
 export const [assetError, setAssetError] = createSignal("");
 export const [flashingAssets, setFlashingAssets] = createSignal<ReadonlySet<string>>(new Set());
 
@@ -21,6 +39,7 @@ export function updateProject() {
 			!entries.some(entry => entry.path === selection))) selectAsset("");
 		setProject(active);
 		setAssets(entries);
+		if (selectedSubasset() && !selectedModelSubasset()) setSelectedSubasset(undefined);
 		setAssetError("");
 	});
 }

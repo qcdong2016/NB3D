@@ -1,0 +1,14 @@
+import { t } from "../../core/editor/i18n";
+import type { AssetEntry } from "../../core/editor/assets/database";
+import { defaultPreview } from "../../core/editor/assets/previews";
+import { PreviewLayout } from "../../core/editor/assets/preview-layout";
+import { AudioPreviewPlayer } from "./audio-preview";
+
+export function audioPreview(entry: AssetEntry) {
+	const info = entry.imported;
+	if (info?.kind !== "audio") return defaultPreview(entry);
+	return <PreviewLayout entry={entry} type={t("audioResource")}>
+		{entry.artifact ? <AudioPreviewPlayer path={entry.artifact} duration={info.duration} />
+			: <span>{info.duration.toFixed(2)} {t("secondsUnit")}</span>}
+	</PreviewLayout>;
+}
