@@ -3,7 +3,7 @@
 #include "Texture2D.h"
 #include <SDL3/SDL_gpu.h>
 
-class Framebuffer
+class RenderTarget
 {
 public:
 	bool matches(uint32_t width, uint32_t height, SDL_GPUTextureFormat format) const;

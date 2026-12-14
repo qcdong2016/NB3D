@@ -1,16 +1,13 @@
 #include "WindowRuntime.h"
+#include "WindowCompositor.h"
 #include "Shader.h"
 #include "App.h"
 #include "Log.h"
 #include "RenderStats.h"
-#include "Scene.h"
 #include "Ui.h"
 #include "UiPipeline.h"
 #include <SDL3/SDL.h>
-#include <algorithm>
-#include <cmath>
 #include <memory>
-#include <mutex>
 #include <stdexcept>
 #include <tracy/Tracy.hpp>
 
@@ -54,93 +51,6 @@ bool handleEvents(VibeUI::Ui& ui, const WindowRuntime::HandleEscape& handleEscap
 	return true;
 }
 
-void renderSceneFramebuffers(SDL_GPUDevice* device, SDL_GPUCommandBuffer* command, SDL_GPUTextureFormat format,
-	VibeUI::Ui& ui, uint32_t width, uint32_t height)
-{
-	const auto scale = ui.displayScale();
-	for (auto& [id, preview] : App::get()->sceneFramebuffers())
-	{
-		const auto* node = ui.findElement(id);
-		if (!node) continue;
-		const auto rect = ui.boundingRect(*node);
-		if (rect.w <= 0 || rect.h <= 0) continue;
-		const auto w = uint32_t(std::clamp(std::round(rect.w * scale), 1.f, float(width)));
-		const auto h = uint32_t(std::clamp(std::round(rect.h * scale), 1.f, float(height)));
-		auto& target = preview.target;
-		if (!target.matches(w, h, format))
-		{
-			preview.dirty = true;
-			if (!target.resize(device, w, h, format)) continue;
-		}
-		if (preview.dirty)
-			preview.dirty = !preview.scene->render(device, command, target.color(), target.depth(), w, h, preview.camera.get());
-		if (!preview.dirty) ui.setViewportTexture(node->id, target.color());
-	}
-}
-
-bool renderFrame(SDL_Window* window, SDL_GPUDevice* device, VibeUI::Ui& ui, Framebuffer& framebuffer,
-	const WindowRuntime::PrepareScene& prepareScene)
-{
-	auto* command = SDL_AcquireGPUCommandBuffer(device);
-	if (!command)
-		return false;
-	SDL_GPUTexture* swapchain = nullptr;
-	uint32_t width = 0, height = 0;
-	if (!SDL_WaitAndAcquireGPUSwapchainTexture(command, window, &swapchain, &width, &height))
-	{
-		SDL_CancelGPUCommandBuffer(command);
-		return false;
-	}
-	if (!swapchain || !width || !height)
-	{
-		SDL_CancelGPUCommandBuffer(command);
-		return true;
-	}
-
-	std::unique_ptr<SDL_GPUCommandBuffer, decltype(&SDL_SubmitGPUCommandBuffer)> frame(command, SDL_SubmitGPUCommandBuffer);
-	auto* app = App::get();
-	ui.clearViewportTextures();
-	ui.layout();
-	const bool fullscreen = app->sceneFullscreen();
-	const auto format = SDL_GetGPUSwapchainTextureFormat(device, window);
-	if (const auto* node = fullscreen ? nullptr : ui.findElement(app->sceneViewport()))
-	{
-		const auto rect = ui.boundingRect(*node);
-		if (rect.w > 0 && rect.h > 0)
-		{
-			const auto scale = ui.displayScale();
-			const auto w = uint32_t(std::clamp(std::round(rect.w * scale), 1.f, float(width)));
-			const auto h = uint32_t(std::clamp(std::round(rect.h * scale), 1.f, float(height)));
-			const int element = node->id;
-			if (prepareScene) prepareScene(w, h);
-			if (framebuffer.resize(device, w, h, format) &&
-				app->scene()->render(device, command, framebuffer.color(), framebuffer.depth(), w, h, app->camera()))
-				ui.setViewportTexture(element, framebuffer.color());
-		}
-	}
-
-	renderSceneFramebuffers(device, command, format, ui, width, height);
-	bool sceneRendered = false;
-	if (fullscreen)
-	{
-		if (prepareScene) prepareScene(width, height);
-		sceneRendered = framebuffer.resize(device, width, height, SDL_GPU_TEXTUREFORMAT_INVALID) &&
-			app->scene()->render(device, command, swapchain, framebuffer.depth(), width, height, app->camera());
-	}
-	if (!sceneRendered)
-	{
-		SDL_GPUColorTargetInfo color{};
-		color.texture = swapchain;
-		color.load_op = SDL_GPU_LOADOP_CLEAR;
-		color.store_op = SDL_GPU_STOREOP_STORE;
-		color.clear_color = {0.055f, 0.055f, 0.058f, 1.f};
-		if (auto* pass = SDL_BeginGPURenderPass(command, &color, 1, nullptr))
-			SDL_EndGPURenderPass(pass);
-	}
-	ui.render(command, swapchain, width, height);
-	return SDL_SubmitGPUCommandBuffer(frame.release());
-}
-
 }
 
 struct WindowRuntime::State
@@ -148,7 +58,7 @@ struct WindowRuntime::State
 	Window window{nullptr, SDL_DestroyWindow};
 	Device device{nullptr, SDL_DestroyGPUDevice};
 	std::unique_ptr<VibeUI::Ui> ui;
-	Framebuffer framebuffer;
+	WindowCompositor compositor;
 	unsigned frameLimit{};
 	unsigned frameCount{};
 	bool initialized{};
@@ -162,7 +72,7 @@ struct WindowRuntime::State
 		if (hitTest) SDL_SetWindowHitTest(window.get(), nullptr, nullptr);
 		if (device) SDL_WaitForGPUIdle(device.get());
 		ui.reset();
-		framebuffer = {};
+		compositor.setViewport(nullptr);
 		if (booted) App::get()->shutdown();
 		if (claimed) SDL_ReleaseWindowFromGPUDevice(device.get(), window.get());
 		device.reset();
@@ -199,7 +109,7 @@ void WindowRuntime::start(const char* title, int width, int height, unsigned fra
 	if (!device || !SDL_ClaimWindowForGPUDevice(device, window)) fail("Could not initialize application GPU");
 	state->claimed = true;
 	state->booted = true;
-	if (!App::get()->boot(device, window)) fail("Could not initialize scene");
+	if (!App::get()->boot(device, window, state->compositor)) fail("Could not initialize scene");
 	state->ui = std::make_unique<VibeUI::Ui>(window, device);
 	if (!VibeUI::initPipeline(*state->ui, device, SDL_GetGPUSwapchainTextureFormat(device, window)))
 		fail("Could not initialize UI");
@@ -229,7 +139,8 @@ bool WindowRuntime::step(const PrepareScene& prepareScene, const HandleEscape& h
 	if (!handleEvents(*state.ui, handleEscape, canClose, inputBlocked)) return false;
 	state.ui->dispatchScrollEvents();
 	RenderStats::recording = {};
-	if (!renderFrame(state.window.get(), state.device.get(), *state.ui, state.framebuffer, prepareScene))
+	auto& app = *App::get();
+	if (!state.compositor.render(state.window.get(), state.device.get(), *state.ui, app.mainViewport(), prepareScene))
 		throw std::runtime_error(std::string("Could not render frame: ") + SDL_GetError());
 	FrameMark;
 	if (!state.frameLimit || ++state.frameCount != state.frameLimit) return true;

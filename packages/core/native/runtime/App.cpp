@@ -1,9 +1,8 @@
 #include "App.h"
-#include "Camera.h"
 #include "PipelineCache.h"
 #include "ResourceCache.h"
-#include "Scene.h"
 #include "Texture2D.h"
+#include "WindowCompositor.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
 
@@ -16,15 +15,15 @@ App* App::get()
 	return &app;
 }
 
-bool App::boot(SDL_GPUDevice* device, SDL_Window* window)
+bool App::boot(SDL_GPUDevice* device, SDL_Window* window, WindowCompositor& compositor)
 {
 	ResourceCache::get().setDevice(device);
 	const auto format = SDL_GetGPUSwapchainTextureFormat(device, window);
 	auto& pipelines = PipelineCache::get();
 	if (!pipelines.init(device, format))
 		return false;
-	scene_ = makeShared<Scene>();
-	scene_->setPipelineCache(&pipelines);
+	mainViewport_ = makeShared<Viewport>();
+	compositor_ = &compositor;
 	window_ = window;
 
 	return true;
@@ -38,60 +37,18 @@ void App::addShutdownHook(void (*hook)())
 
 void App::shutdown()
 {
-	sceneFramebuffers_.clear();
-	camera_ = nullptr;
-	scene_ = nullptr;
+	compositor_ = nullptr;
+	mainViewport_ = nullptr;
 	for (const auto hook : shutdownHooks_) hook();
 	PipelineCache::get().shutdown();
 	ResourceCache::get().setDevice(nullptr);
-	viewport_.clear();
 	dragRegion_.clear();
 	window_ = nullptr;
-	fullscreen_ = false;
 }
 
-Node* App::sceneRoot()
+void App::setWindowViewport(Viewport* viewport)
 {
-	return scene_.get();
-}
-
-SharedPtr<Node> App::createScene()
-{
-	auto scene = makeShared<Scene>();
-	scene->setPipelineCache(&PipelineCache::get());
-	return scene;
-}
-
-bool App::setSceneFramebuffer(std::string elementId, Node* root, Camera* camera)
-{
-	if (!root && !camera)
-	{
-		sceneFramebuffers_.erase(elementId);
-		return true;
-	}
-	auto* scene = dynamic_cast<Scene*>(root);
-	if (elementId.empty() || !scene || scene == scene_.get() || !camera) return false;
-	auto& viewport = sceneFramebuffers_[std::move(elementId)];
-	viewport.scene = SharedPtr<Scene>(scene);
-	viewport.camera = SharedPtr<Camera>(camera);
-	viewport.dirty = true;
-	return true;
-}
-
-void App::invalidateSceneFramebuffer(std::string elementId)
-{
-	if (const auto viewport = sceneFramebuffers_.find(elementId); viewport != sceneFramebuffers_.end())
-		viewport->second.dirty = true;
-}
-
-void App::setSceneViewport(std::string elementId)
-{
-	viewport_ = std::move(elementId);
-}
-
-void App::setSceneCamera(Camera* camera)
-{
-	camera_ = SharedPtr<Camera>(camera);
+	if (compositor_) compositor_->setViewport(viewport);
 }
 
 void App::clearResourceCache()

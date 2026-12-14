@@ -77,7 +77,7 @@ export function TerrainInspector(props: {
 	const editable = () => { revision(); props.transformRevision; return props.terrain.brushEditable(); };
 	const other = () => {
 		const source = linkSource();
-		return source && source.node.id() !== props.node.id() && app.sceneRoot()?.contains(source.node) ? source : undefined;
+		return source && source.node.id() !== props.node.id() && app.mainViewport()?.sceneRoot()?.contains(source.node) ? source : undefined;
 	};
 	return (
 		<>

@@ -56,7 +56,11 @@ Slang 编译器封装位于 `packages/import_slang/native/`，编译进 `engine.
 
 ## 原生模块
 
-`engine.node` 提供 `start(title, width, height, frameLimit?)`、`step(prepareScene?, handleEscape?, canClose?)` 和 `stop()`。`start` 返回原生 UI 接口。窗口请求关闭时，`canClose` 可返回 `false` 以保持窗口打开。用 `app.setSceneCamera(camera)` 设置相机，再通过 `app.setSceneFullscreen(true)` 将场景绘制到整个窗口，或通过 `app.setSceneViewport(elementId)` 将场景绘制到 UI 元素。
+`engine.node` 提供 `start(title, width, height, frameLimit?)`、`step(prepareScene?, handleEscape?, canClose?)` 和 `stop()`。`start` 返回原生 UI 接口。窗口请求关闭时，`canClose` 可返回 `false` 以保持窗口打开。
+
+用 `app.mainViewport()` 获取主视口，通过 `viewport.sceneRoot()` 访问场景根节点，再用 `viewport.setCamera(camera)` 指定相机。主视口可见时，`prepareScene(width, height)` 接收渲染目标的像素尺寸。`new Viewport()` 创建独立场景，`viewport.createView()` 创建共享该场景的视口，可单独设置相机。
+
+用 `element.setViewport(viewport)` 在 UI 元素内显示视口，或用 `app.setWindowViewport(viewport)` 将视口铺满窗口。无参调用可解除绑定。多个元素绑定同一视口时共用一张纹理，按面积最大的可见元素确定尺寸。视口默认在可见时逐帧更新。静态预览可调用 `viewport.setUpdateOnDemand(true)`，在内容或相机变更后调用 `viewport.requestUpdate()`，尺寸变化会自动触发重绘。
 
 编辑器按功能分目录：
 

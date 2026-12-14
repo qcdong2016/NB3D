@@ -1,7 +1,7 @@
 import { createMemo, Show } from "solid-js";
 import { t } from "../i18n";
 import type { AssetEntry } from "./database";
-import { MeshFramebuffer } from "./mesh-preview";
+import { MeshViewport } from "./mesh-preview";
 import { modelSubassetName, type IndexedModelSubasset, type ModelSubasset } from "./model-info";
 import { modelTexturePath } from "./model-info";
 import { PreviewLayout } from "./preview-layout";
@@ -51,7 +51,7 @@ export function ModelSubassetPreview(props: { entry: AssetEntry; item: IndexedMo
 	</PreviewLayout>;
 	return <Show when={mesh()} keyed fallback={<div class="asset-preview-content">{details()}</div>}>
 		{value => <div class="asset-preview-content asset-preview-with-mesh">
-			<div class="mesh-asset-preview"><MeshFramebuffer mesh={value} />{details()}</div>
+			<div class="mesh-asset-preview"><MeshViewport mesh={value} />{details()}</div>
 		</div>}
 	</Show>;
 }

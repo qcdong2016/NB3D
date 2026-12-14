@@ -29,6 +29,7 @@ struct UiJs::Bindings
 {
 	napi_env env;
 	Ui* ui;
+	ResolveViewport resolveViewport;
 	napi_ref prototype{};
 	napi_ref linksKey{};
 	std::shared_ptr<NodeRegistry> nodes = std::make_shared<NodeRegistry>();
@@ -94,6 +95,21 @@ Node* getNode(napi_env env, napi_value value)
 {
 	const auto* object = getObject(env, value);
 	return object ? object->node.get() : nullptr;
+}
+
+napi_value setViewport(napi_env env, napi_value self, int argc, const napi_value* argv)
+{
+	const auto* object = getObject(env, self);
+	if (!object) return nullptr;
+	auto& state = bindings(env);
+	Viewport* viewport = nullptr;
+	if (argc && Napi::type(env, argv[0]) != napi_undefined && Napi::type(env, argv[0]) != napi_null)
+	{
+		viewport = state.resolveViewport(env, argv[0]);
+		if (!viewport) return Napi::typeError(env, "Expected a live Viewport");
+	}
+	state.ui->attachViewport(object->node, viewport);
+	return Napi::undefined(env);
 }
 
 napi_value stringValue(napi_env env, std::string_view value)
@@ -538,7 +554,8 @@ bool dispatch(Bindings& state, int id, const char* event, const std::string& val
 
 }
 
-UiJs::UiJs(napi_env env, Ui& ui) : state_(std::make_unique<Bindings>(Bindings{env, &ui}))
+UiJs::UiJs(napi_env env, Ui& ui, ResolveViewport resolveViewport)
+	: state_(std::make_unique<Bindings>(Bindings{env, &ui, resolveViewport}))
 {
 	activeBindings = state_.get();
 }
@@ -580,6 +597,7 @@ napi_value UiJs::bind()
 		method<removeAttribute>("removeAttribute"),
 		method<setAttribute<true>>("_setStyleProperty"),
 		method<boundingRect>("getBoundingClientRect"),
+		method<setViewport>("setViewport"),
 		method<scrollTo<false>>("scrollTo"),
 		method<scrollTo<false>>("scroll"),
 		method<scrollTo<true>>("scrollBy"),

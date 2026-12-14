@@ -92,6 +92,7 @@ export function SceneViewport() {
 	}
 
 	onMount(() => {
+		viewport.setViewport(app.mainViewport());
 		const body = globalThis.__vibeUI.document.body;
 		const outside = (event: PointerEvent) => {
 			if (event.target !== viewport) {
@@ -114,6 +115,7 @@ export function SceneViewport() {
 			},
 		}));
 		onCleanup(() => {
+			viewport.setViewport();
 			body.removeEventListener("pointermove", outside);
 			cancelPointerDrag(viewport);
 			viewportInteraction.highlightedHandle = undefined;

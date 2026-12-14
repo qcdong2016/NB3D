@@ -1,5 +1,6 @@
 #include "WindowRuntime.h"
 #include "UiJs.h"
+#include "Viewport.h"
 #include "Values.h"
 #include "bind/bind.h"
 #include <atomic>
@@ -395,7 +396,10 @@ napi_value start(napi_env env, napi_callback_info info)
 		{
 			state.window = std::make_unique<WindowRuntime>();
 			state.window->start(title.c_str(), width, height, limit, borderless);
-			state.ui = std::make_unique<VibeUI::UiJs>(env, state.window->ui());
+			state.ui = std::make_unique<VibeUI::UiJs>(env, state.window->ui(), [](napi_env env, napi_value value) {
+				const auto* box = boxOf(env, value);
+				return boxIs(box, typeid(Viewport)) ? static_cast<Viewport*>(box->ptr) : nullptr;
+			});
 			return state.ui->bind();
 		}
 		catch (...)

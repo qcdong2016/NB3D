@@ -6,7 +6,6 @@ import { cancelPointerDrag, startPointerDrag } from "../ui/drag";
 import { Dropdown } from "../ui/dropdown";
 import type { AssetEntry } from "./database";
 
-const framebufferId = "mesh-preview-framebuffer";
 const halfTurn = Math.PI;
 const quarterTurn = halfTurn / 2;
 const angles = {
@@ -31,8 +30,9 @@ function previewTransform(mesh: Mesh) {
 		new Vector3(-(min.x + max.x) / 2, -(min.y + max.y) / 2, -(min.z + max.z) / 2)));
 }
 
-export function MeshFramebuffer(props: { mesh: Mesh }) {
-	const scene = app.createScene();
+export function MeshViewport(props: { mesh: Mesh }) {
+	const viewport = new Viewport();
+	const scene = viewport.sceneRoot();
 	if (!scene) return <span class="editor-error" role="alert">{t("meshPreviewUnavailable")}</span>;
 	const cameraNode = new Node();
 	const camera = new Camera();
@@ -40,6 +40,8 @@ export function MeshFramebuffer(props: { mesh: Mesh }) {
 	camera.farClip = 80;
 	cameraNode.addComponent(camera);
 	scene.addChild(cameraNode);
+	viewport.setCamera(camera);
+	viewport.setUpdateOnDemand(true);
 
 	const model = new Node();
 	model.setLocal(previewTransform(props.mesh));
@@ -64,7 +66,7 @@ export function MeshFramebuffer(props: { mesh: Mesh }) {
 		const horizontal = distance * cosPitch;
 		cameraNode.lookAt(new Vector3(center.x + horizontal * sinYaw, center.y + distance * sinPitch,
 			center.z + horizontal * cosYaw), center, new Vector3(-sinYaw * sinPitch, cosPitch, -cosYaw * sinPitch));
-		app.invalidateSceneFramebuffer(framebufferId);
+		viewport.requestUpdate();
 	}
 
 	function selectView(value: View) {
@@ -115,10 +117,10 @@ export function MeshFramebuffer(props: { mesh: Mesh }) {
 
 	onMount(() => {
 		reset();
-		app.setSceneFramebuffer(framebufferId, scene, camera);
+		surface.setViewport(viewport);
 		onCleanup(() => {
 			cancelPointerDrag(surface);
-			app.setSceneFramebuffer(framebufferId);
+			surface.setViewport();
 		});
 	});
 
@@ -133,7 +135,7 @@ export function MeshFramebuffer(props: { mesh: Mesh }) {
 				<Dropdown label={t("meshView")} value={view()} options={views()} onChange={selectView} />
 				<button id="mesh-preview-frame" onClick={reset}>{t("meshFrame")}</button>
 			</div>
-			<div id={framebufferId} class="mesh-preview-surface" aria-label={t("meshPreview")}
+			<div class="mesh-preview-surface" aria-label={t("meshPreview")}
 				ref={(element: Element) => { surface = element; }}
 				onPointerDown={drag}
 				onWheel={event => {
@@ -154,7 +156,7 @@ export function MeshAssetPreview(props: { entry: AssetEntry }) {
 		</Show>}>
 			{(_path) => <Show when={projects.importedMesh(props.entry.path)} keyed
 				fallback={<span class="editor-error" role="alert">{t("meshPreviewUnavailable")}</span>}>
-				{mesh => <MeshFramebuffer mesh={mesh} />}
+				{mesh => <MeshViewport mesh={mesh} />}
 			</Show>}
 		</Show>
 	);

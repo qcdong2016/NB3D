@@ -4,6 +4,7 @@
 #include "FontAtlas.h"
 #include "ScrollBox.h"
 #include "StyleSheet.h"
+#include "Viewport.h"
 #include <yoga/Yoga.h>
 #include <functional>
 #include <map>
@@ -93,11 +94,15 @@ public:
 	std::vector<int> query(std::string_view selector, bool all, std::string& error) const;
 	int elementId(std::string_view id) const;
 	const Node* findElement(std::string_view id) const;
-	void clearViewportTextures() { viewportTextures_.clear(); }
-	void setViewportTexture(int element, SDL_GPUTexture* texture)
+	struct ViewportSurface
 	{
-		viewportTextures_[element] = texture;
-	}
+		int element;
+		SDL_FPoint size;
+		SharedPtr<Viewport> viewport;
+	};
+	void attachViewport(const std::shared_ptr<Node>& node, Viewport* viewport);
+	std::vector<ViewportSurface> visibleViewports();
+	void setViewportTexture(int element, const Viewport& viewport, SDL_GPUTexture* texture);
 	float displayScale() const { return displayScale_; }
 	void layout(float displayScale = 0.f);
 	bool render(SDL_GPUCommandBuffer* command, SDL_GPUTexture* target, Uint32 width, Uint32 height, bool clear = false);
@@ -150,7 +155,13 @@ private:
 	GpuPainter painter_;
 	float displayScale_{1.f}, unitsX_{1.f}, unitsY_{1.f};
 	float logicalWidth_{}, logicalHeight_{};
-	std::map<int, SDL_GPUTexture*> viewportTextures_;
+	struct ViewportAttachment
+	{
+		std::weak_ptr<Node> node;
+		SharedPtr<Viewport> viewport;
+		SDL_GPUTexture* texture{};
+	};
+	std::map<int, ViewportAttachment> viewports_;
 	std::map<std::string, SDL_GPUTexture*> imageTextures_;
 	FontAtlas font_;
 	StyleSheet styles_;

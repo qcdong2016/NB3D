@@ -318,7 +318,7 @@ bool GpuPainter::submit(SDL_GPUCommandBuffer* command, SDL_GPUTexture* target, b
 	color.texture = target;
 	color.load_op = clear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
 	color.store_op = SDL_GPU_STOREOP_STORE;
-	color.clear_color = {0.047f, 0.067f, 0.11f, 1.f};
+	color.clear_color = {0.055f, 0.055f, 0.058f, 1.f};
 	auto* pass = SDL_BeginGPURenderPass(command, &color, 1, nullptr);
 	if (!pass) return false;
 	if (drawing)

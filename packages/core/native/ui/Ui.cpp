@@ -98,6 +98,14 @@ SDL_FRect scrollViewport(const Node& node, const SDL_FRect& rect)
 		node.scroll.clientWidth, node.scroll.clientHeight};
 }
 
+bool clipChildren(const Node& node, const SDL_FRect& viewport, const SDL_FRect& clip, SDL_FRect& result)
+{
+	auto bounds = clip;
+	if (node.scroll.clips(ScrollAxis::X)) { bounds.x = viewport.x; bounds.w = viewport.w; }
+	if (node.scroll.clips(ScrollAxis::Y)) { bounds.y = viewport.y; bounds.h = viewport.h; }
+	return SDL_GetRectIntersectionFloat(&clip, &bounds, &result);
+}
+
 bool contains(const SDL_FRect& rect, float x, float y)
 {
 	return x >= rect.x && y >= rect.y && x < rect.x + rect.w && y < rect.y + rect.h;
@@ -770,6 +778,55 @@ bool Ui::hasLayout(const Node& node) const
 	return false;
 }
 
+void Ui::attachViewport(const std::shared_ptr<Node>& node, Viewport* viewport)
+{
+	if (viewport) viewports_.insert_or_assign(node->id, ViewportAttachment{node, SharedPtr<Viewport>(viewport)});
+	else viewports_.erase(node->id);
+}
+
+void Ui::setViewportTexture(int element, const Viewport& viewport, SDL_GPUTexture* texture)
+{
+	const auto attachment = viewports_.find(element);
+	if (attachment != viewports_.end() && attachment->second.viewport.get() == &viewport)
+		attachment->second.texture = texture;
+}
+
+std::vector<Ui::ViewportSurface> Ui::visibleViewports()
+{
+	std::vector<ViewportSurface> visible;
+	const SDL_FRect window{0, 0, logicalWidth_, logicalHeight_};
+	for (auto it = viewports_.begin(); it != viewports_.end();)
+	{
+		const auto node = it->second.node.lock();
+		if (!node)
+		{
+			it = viewports_.erase(it);
+			continue;
+		}
+		auto& attachment = it->second;
+		++it;
+		attachment.texture = nullptr;
+		if (!hasLayout(*node)) continue;
+		const auto rect = absoluteBounds(*node);
+		SDL_FRect region;
+		if (!SDL_GetRectIntersectionFloat(&window, &rect, &region)) continue;
+		for (auto* parent = node->parent; parent; parent = parent->parent)
+		{
+			if (!parent->scroll.clips(ScrollAxis::X) && !parent->scroll.clips(ScrollAxis::Y)) continue;
+			SDL_FRect intersection;
+			if (!clipChildren(*parent, scrollViewport(*parent, absoluteBounds(*parent)), region, intersection))
+			{
+				region = {};
+				break;
+			}
+			region = intersection;
+		}
+		if (region.w > 0 && region.h > 0)
+			visible.push_back({node->id, {rect.w, rect.h}, attachment.viewport});
+	}
+	return visible;
+}
+
 void Ui::dispatchScrollEvents()
 {
 	std::set<int> events;
@@ -1166,10 +1223,10 @@ void Ui::drawNode(Node& node, float parentX, float parentY, const SDL_FRect& cli
 			painter_.clip(&clip);
 			emitRects(cache.background, rect.x, rect.y);
 		}
-		if (const auto viewport = viewportTextures_.find(node.id); viewport != viewportTextures_.end())
+		if (const auto viewport = viewports_.find(node.id); viewport != viewports_.end() && viewport->second.texture)
 		{
 			painter_.clip(&clip);
-			painter_.draw(viewport->second, {0, 0, 1, 1}, rect, {255, 255, 255, 255});
+			painter_.draw(viewport->second.texture, {0, 0, 1, 1}, rect, {255, 255, 255, 255});
 		}
 		if (node.tag == "img" && painter_.hasDevice())
 		{
@@ -1195,11 +1252,8 @@ void Ui::drawNode(Node& node, float parentX, float parentY, const SDL_FRect& cli
 			positionInputMethod(textArea, rect.x + cache.caretLocal);
 		return;
 	}
-	auto childBounds = clip;
-	if (node.scroll.clips(ScrollAxis::X)) { childBounds.x = viewport.x; childBounds.w = viewport.w; }
-	if (node.scroll.clips(ScrollAxis::Y)) { childBounds.y = viewport.y; childBounds.h = viewport.h; }
 	SDL_FRect childClip;
-	if (SDL_GetRectIntersectionFloat(&clip, &childBounds, &childClip))
+	if (clipChildren(node, viewport, clip, childClip))
 		for (const auto& child : node.children) drawNode(*child, rect.x - node.scroll.left, rect.y - node.scroll.top, childClip);
 	if (visible && !node.draw->bars.empty())
 	{

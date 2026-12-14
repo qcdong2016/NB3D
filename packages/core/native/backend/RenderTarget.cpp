@@ -1,11 +1,11 @@
-#include "Framebuffer.h"
+#include "RenderTarget.h"
 
-bool Framebuffer::matches(uint32_t width, uint32_t height, SDL_GPUTextureFormat format) const
+bool RenderTarget::matches(uint32_t width, uint32_t height, SDL_GPUTextureFormat format) const
 {
 	return depth_ && depth_->width() == width && depth_->height() == height && format_ == format;
 }
 
-bool Framebuffer::resize(SDL_GPUDevice* device, uint32_t width, uint32_t height, SDL_GPUTextureFormat format)
+bool RenderTarget::resize(SDL_GPUDevice* device, uint32_t width, uint32_t height, SDL_GPUTextureFormat format)
 {
 	if (matches(width, height, format)) return true;
 

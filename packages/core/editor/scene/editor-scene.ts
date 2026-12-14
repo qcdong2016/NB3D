@@ -100,8 +100,9 @@ class EditorScene {
 	private distance = 0;
 
 	start() {
-		const scene = app.sceneRoot();
-		if (!scene) return;
+		const viewport = app.mainViewport();
+		const scene = viewport?.sceneRoot();
+		if (!viewport || !scene) return;
 		scene.setName(t("scene"));
 		const debugRenderer = (name: string) => {
 			const node = new Node();
@@ -119,8 +120,7 @@ class EditorScene {
 		lens.farClip = 1000;
 		camera.addComponent(lens);
 		scene.addChild(camera);
-		app.setSceneCamera(lens);
-		app.setSceneViewport(viewportId);
+		viewport.setCamera(lens);
 		this.showDocument(document());
 	}
 
@@ -243,7 +243,7 @@ class EditorScene {
 
 	private showDocument(next: Document) {
 		if (document() !== next) document().root.removeFromParent();
-		const scene = app.sceneRoot();
+		const scene = app.mainViewport()?.sceneRoot();
 		if (scene && !scene.contains(next.root)) scene.addChild(next.root);
 		this.gizmos?.clear();
 		batch(() => {

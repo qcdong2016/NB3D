@@ -3,6 +3,8 @@
 #include <node_api.h>
 #include <memory>
 
+class Viewport;
+
 namespace VibeUI {
 
 class Ui;
@@ -11,8 +13,9 @@ class UiJs
 {
 public:
 	struct Bindings;
+	using ResolveViewport = Viewport* (*)(napi_env, napi_value);
 
-	UiJs(napi_env env, Ui& ui);
+	UiJs(napi_env env, Ui& ui, ResolveViewport resolveViewport);
 	~UiJs();
 	napi_value bind();
 

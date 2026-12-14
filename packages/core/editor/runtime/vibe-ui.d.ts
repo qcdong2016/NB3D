@@ -29,6 +29,7 @@ export interface Element {
 		setProperty(name: string, value: string): void;
 	};
 	focus(): void;
+	setViewport(viewport?: Viewport): void;
 	appendChild(child: Element): Element;
 	removeChild(child: Element): Element;
 	getBoundingClientRect(): {

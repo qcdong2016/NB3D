@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Viewport.h"
 #include <functional>
 #include <memory>
 
@@ -8,7 +9,7 @@ namespace VibeUI { class Ui; }
 class WindowRuntime
 {
 public:
-	using PrepareScene = std::function<void(unsigned width, unsigned height)>;
+	using PrepareScene = Viewport::PrepareScene;
 	using HandleEscape = std::function<bool()>;
 	using CanClose = std::function<bool()>;
 

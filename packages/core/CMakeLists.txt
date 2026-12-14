@@ -27,7 +27,8 @@ target_sources(engine PRIVATE
   native/scene/Node.cpp
   native/scene/PipelineCache.cpp
   native/scene/Scene.cpp
-  native/backend/Framebuffer.cpp
+  native/scene/Viewport.cpp
+  native/backend/RenderTarget.cpp
   native/backend/UiPipeline.cpp
   native/ui/FontAtlas.cpp
   native/ui/GpuPainter.cpp
@@ -38,6 +39,7 @@ target_sources(engine PRIVATE
   native/ui/TextLayout.cpp
   native/ui/Ui.cpp
   native/runtime/App.cpp
+  native/runtime/WindowCompositor.cpp
   native/runtime/WindowRuntime.cpp
   native/ui/UiJs.cpp
   "${VIBE_GENERATED}/reflect.cpp"
