@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { createEffect, createMemo, createSelector, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
-import { cancelPointerDrag, dragFormat, pointerDragActive, registerDropTarget, startDrag, type DragAction, type DragData } from "./drag";
+import { cancelPointerDrag, dragFormat, pointerDragActive, registerDropTarget, startDrag, type DragAction, type DragData, type DragFormat } from "./drag";
 
 export interface TreeItem<T> {
 	key: string;
@@ -10,7 +10,7 @@ export interface TreeItem<T> {
 	children?: () => TreeItem<T>[];
 }
 
-interface TreeViewProps<T> {
+interface TreeViewProps<T, External> {
 	items: readonly TreeItem<T>[];
 	label: string;
 	selectedKey?: string;
@@ -23,6 +23,11 @@ interface TreeViewProps<T> {
 	expandRequest?: { key: string; ancestors?: readonly string[] };
 	onContextMenu?: (item: TreeItem<T>, event: PointerEvent) => void;
 	onBackgroundContextMenu?: (event: PointerEvent) => void;
+	externalDrop?: {
+		format: DragFormat<External>;
+		accepts: (source: External, target: TreeItem<T>, placement: TreeDropPlacement) => boolean;
+		drop: (source: External, target: TreeItem<T>, placement: TreeDropPlacement) => boolean;
+	};
 	drag?: {
 		data: (item: TreeItem<T>) => DragData | undefined;
 		actions: readonly DragAction[];
@@ -46,7 +51,7 @@ function TreeIndent(props: { depth: number }) {
 	return <div class="editor-tree-indent" style={{ width: indent(props.depth) + "px" }} />;
 }
 
-export function TreeView<T>(props: TreeViewProps<T>) {
+export function TreeView<T, External = never>(props: TreeViewProps<T, External>) {
 	const [expanded, setExpanded] = createSignal(new Set([...props.items.map(item => item.key), ...(props.expandInitially ?? [])]));
 	const isExpanded = createSelector(expanded, (key: string, keys) => keys.has(key));
 	const isSelected = createSelector(() => props.selectedKey);
@@ -87,9 +92,24 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 				tree === viewport ? reorderTarget(item, context.pointer, !context.final) : undefined,
 			feedback: state => { if (state !== "accepted") setDropTarget(undefined); },
 		});
+		const external = props.externalDrop;
+		const unregisterExternal = external && registerDropTarget(viewport, external.format, {
+			resolve: (source, context) => {
+				const row = rowAtDrop(context.pointer, !context.final);
+				const hit = row && row.item === props.items[0] ? { ...row, placement: "inside" as const } : row ??
+					(insideTree(context.pointer) && props.items[0] ? { item: props.items[0], placement: "inside" as const } : undefined);
+				if (!hit || !external.accepts(source, hit.item, hit.placement)) return;
+				setDropTarget({ key: hit.item.key, placement: hit.placement });
+				return { action: "link", run: () => {
+					if (external.drop(source, hit.item, hit.placement) && hit.placement === "inside") expand(hit.item.key);
+				} };
+			},
+			feedback: state => { if (state !== "accepted") setDropTarget(undefined); },
+		});
 		onCleanup(() => {
 			cancelPointerDrag(viewport);
 			unregister();
+			unregisterExternal?.();
 		});
 	});
 
@@ -132,12 +152,16 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 		});
 	}
 
-	function reorderTarget(source: TreeItem<T>, event: PointerEvent, scroll: boolean) {
-		const reorder = props.drag?.reorder;
-		if (!reorder) return;
+	function insideTree(event: PointerEvent) {
 		const rect = viewport.getBoundingClientRect();
-		const x = event.clientX, y = event.clientY;
-		if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) return;
+		return event.clientX >= rect.left && event.clientX < rect.right &&
+			event.clientY >= rect.top && event.clientY < rect.bottom;
+	}
+
+	function rowAtDrop(event: PointerEvent, scroll: boolean, insideOnly = false) {
+		if (!insideTree(event)) return;
+		const rect = viewport.getBoundingClientRect();
+		const y = event.clientY;
 		if (scroll && (y < rect.top + rowHeight || y > rect.bottom - rowHeight)) {
 			const step = y < rect.top + rowHeight ? -rowHeight : rowHeight;
 			viewport.scrollTo({ top: viewport.scrollTop + step });
@@ -147,11 +171,20 @@ export function TreeView<T>(props: TreeViewProps<T>) {
 		const row = rows()[Math.floor(position / rowHeight)];
 		if (!row || row.empty) return;
 		const fraction = position % rowHeight / rowHeight;
-		const placement = reorder.insideOnly ? "inside" : fraction < 0.25 ? "before" : fraction > 0.75 ? "after" : "inside";
-		if (!reorder.canDrop(source, row.item, placement)) return;
-		setDropTarget({ key: row.item.key, placement });
+		const placement: TreeDropPlacement = insideOnly ? "inside" :
+			fraction < 0.25 ? "before" : fraction > 0.75 ? "after" : "inside";
+		return { item: row.item, placement };
+	}
+
+	function reorderTarget(source: TreeItem<T>, event: PointerEvent, scroll: boolean) {
+		const reorder = props.drag?.reorder;
+		if (!reorder) return;
+		const hit = rowAtDrop(event, scroll, reorder.insideOnly);
+		if (!hit || !reorder.canDrop(source, hit.item, hit.placement)) return;
+		const { item, placement } = hit;
+		setDropTarget({ key: item.key, placement });
 		return { action: "move" as const, run: () => {
-			if (reorder.drop(source, row.item, placement) && placement === "inside") expand(row.item.key);
+			if (reorder.drop(source, item, placement) && placement === "inside") expand(item.key);
 		} };
 	}
 

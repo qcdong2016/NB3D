@@ -3,12 +3,12 @@
 #include "Values.h"
 #include "bind/bind.h"
 #include <atomic>
-#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <limits>
 #include <memory>
 #include <unordered_set>
+#include <vector>
 #include <tracy/Tracy.hpp>
 
 namespace {
@@ -259,10 +259,10 @@ napi_value construct(napi_env env, napi_callback_info info)
 		napi_value target;
 		Napi::check(napi_get_new_target(env, info, &target));
 		if (!target) return Napi::typeError(env, "Engine constructor requires new");
-		double values[8]{};
-		const auto count = std::min(args.values.size(), std::size(values));
-		for (size_t i = 0; i < count; ++i) values[i] = Napi::numberValue(env, args.values[i]);
-		auto* box = cls.alloc(values, static_cast<int>(count));
+		std::vector<double> values;
+		values.reserve(args.values.size());
+		for (auto value : args.values) values.push_back(Napi::numberValue(env, value));
+		auto* box = cls.alloc(values.data(), static_cast<int>(values.size()));
 		if (!box) return Napi::typeError(env, "Engine type cannot be constructed");
 		addon(env).wrap(args.self, box);
 		return args.self;

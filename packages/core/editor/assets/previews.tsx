@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import type { JSX } from "solid-js";
 import type { AssetEntry } from "./database";
 import type { ImportInfo } from "./importers";
-import type { ModelSubasset } from "./model-info";
+import type { IndexedModelSubasset } from "./model-info";
 import { PreviewLayout } from "./preview-layout";
 import { ModelSubassetPreview } from "./subasset-preview";
 import { MeshAssetPreview } from "./mesh-preview";
@@ -54,10 +54,10 @@ function modelPreview(entry: AssetEntry) {
 	</PreviewLayout>;
 }
 
-type ResourceKind = ImportInfo["kind"] | ModelSubasset["kind"];
-type ResourcePreview = (entry: AssetEntry, subasset?: ModelSubasset) => JSX.Element;
+type ResourceKind = ImportInfo["kind"] | IndexedModelSubasset["kind"];
+type ResourcePreview = (entry: AssetEntry, subasset?: IndexedModelSubasset) => JSX.Element;
 
-function subassetPreview(entry: AssetEntry, item: ModelSubasset) {
+function subassetPreview(entry: AssetEntry, item: IndexedModelSubasset) {
 	return <ModelSubassetPreview entry={entry} item={item} />;
 }
 
@@ -75,7 +75,7 @@ export function registerResourcePreview(kind: ResourceKind, preview: ResourcePre
 	previews.set(kind, preview);
 }
 
-export function resourcePreview(entry: AssetEntry, subasset?: ModelSubasset) {
+export function resourcePreview(entry: AssetEntry, subasset?: IndexedModelSubasset) {
 	const kind = subasset?.kind ?? (entry.material ? "material" : entry.imported?.kind);
 	return (kind ? previews.get(kind) ?? defaultPreview : defaultPreview)(entry, subasset);
 }

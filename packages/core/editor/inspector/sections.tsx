@@ -1,5 +1,7 @@
 import { t } from "../i18n";
-import { assetReference, type AssetReference } from "../assets/reference";
+import { draggedAssetReference } from "../assets/drag";
+import { modelSubassetName } from "../assets/model-info";
+import { type AssetReference } from "../assets/reference";
 import { projects } from "../project/store";
 import { For, type JSX } from "solid-js";
 import { basename } from "../assets/files";
@@ -46,16 +48,39 @@ export function inspectorSections(type: string): readonly InspectorSection[] {
 export function referenceLabel(reference: AssetReference) {
 	assets();
 	const entry = projects.assetEntry(reference);
-	return entry ? basename(entry.path) : t("missing") + " " + reference;
+	const child = projects.modelSubasset(reference);
+	return child ? modelSubassetName(child) : entry ? basename(entry.path) : t("missing") + " " + reference;
 }
 
-function MeshProperty(props: { reference: () => AssetReference | null | undefined; skinned: boolean; set: (reference: AssetReference | null) => void }) {
-	const value = () => props.reference();
+function MeshProperty(props: InspectorSectionProps) {
+	const value = () => { props.resourceRevision; return props.resources.mesh(props.node, props.index); };
+	const label = () => {
+		const reference = value();
+		return reference ? referenceLabel(reference) : undefined;
+	};
+	const set = (reference: AssetReference | null) => {
+		props.resources.setMesh(props.node, props.index, reference);
+		props.onResourceEdit();
+	};
 	return <PropertyRow label={reflectedLabel("MeshRenderer.mesh")}>
-		<AssetDropField typeLabel={reflectedLabel("Mesh")} value={value() ? referenceLabel(value()!) : undefined}
-			title={value() ?? undefined} accepts={entry => !props.skinned && entry.imported?.kind === "mesh"}
-			onDrop={entry => { props.set(assetReference(entry)); }}
-			onClear={() => props.set(null)} />
+		<AssetDropField typeLabel={reflectedLabel("Mesh")} value={label()} title={value() ?? undefined}
+			accepts={entry => {
+				const item = entry.subasset;
+				if (!item) return props.type !== "SkinMeshDrawable" && entry.imported?.kind === "mesh";
+				if (item.kind !== "mesh") return false;
+				if (props.type !== "SkinMeshDrawable") return true;
+				const reference = value();
+				if (!item.data.skinned || entry.imported?.kind !== "model" || !reference ||
+					projects.assetEntry(reference)?.guid !== entry.guid) return false;
+				const currentPart = projects.modelSubasset(reference);
+				if (currentPart?.kind !== "mesh") return false;
+				const nodes = Object.values(entry.imported.nodes);
+				const current = nodes.find(node => node.part === currentPart.index)?.joints;
+				const next = nodes.find(node => node.part === item.index)?.joints;
+				return !!current && !!next && current.length === next.length && current.every((joint, i) => joint === next[i]);
+			}}
+			onDrop={entry => set(draggedAssetReference(entry))}
+			onClear={() => set(null)} />
 	</PropertyRow>;
 }
 
@@ -67,9 +92,7 @@ function MeshSection(props: InspectorSectionProps) {
 		return Array.from({ length: Math.max(count, saved) }, (_, slot) => slot);
 	};
 	return <>
-		<MeshProperty skinned={props.type === "SkinMeshDrawable"}
-			reference={() => { props.resourceRevision; return props.resources.mesh(props.node, props.index); }}
-			set={reference => { props.resources.setMesh(props.node, props.index, reference); props.onResourceEdit(); }} />
+		<MeshProperty {...props} />
 		<For each={slots()}>{slot => {
 			const reference = () => {
 				props.resourceRevision;
@@ -82,8 +105,8 @@ function MeshSection(props: InspectorSectionProps) {
 			};
 			return <PropertyRow label={reflectedLabel("MeshRenderer.materials") + " " + (slot + 1)}>
 				<AssetDropField typeLabel={reflectedLabel("Material")} value={reference() ? referenceLabel(reference()!) : undefined}
-					title={reference() ?? undefined} accepts={entry => Boolean(entry.material)}
-					onDrop={entry => { set(assetReference(entry)); }} onClear={() => set(null)} />
+					title={reference() ?? undefined} accepts={entry => entry.subasset ? entry.subasset.kind === "material" : Boolean(entry.material)}
+					onDrop={entry => set(draggedAssetReference(entry))} onClear={() => set(null)} />
 			</PropertyRow>;
 		}}</For>
 	</>;

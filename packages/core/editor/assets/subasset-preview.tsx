@@ -2,7 +2,8 @@ import { createMemo, Show } from "solid-js";
 import { t } from "../i18n";
 import type { AssetEntry } from "./database";
 import { MeshFramebuffer } from "./mesh-preview";
-import { modelSubassetName, type ModelSubasset } from "./model-info";
+import { modelSubassetName, type IndexedModelSubasset, type ModelSubasset } from "./model-info";
+import { modelTexturePath } from "./model-info";
 import { PreviewLayout } from "./preview-layout";
 
 export function modelSubassetType(subasset: ModelSubasset) {
@@ -28,32 +29,21 @@ export function ModelSubassetDetails(props: { item: ModelSubasset }) {
 	}
 }
 
-function texturePreviewPath(artifact: string, index: number) {
-	const output = artifact + ".texture-" + index + ".png";
-	if (Filesystem.pathKind(output) === "file") return output;
-	const temporary = output + ".tmp-" + Filesystem.randomToken();
-	try {
-		if (ModelAsset.exportTexture(artifact, index, temporary) && Filesystem.rename(temporary, output)) return output;
-	} finally {
-		Filesystem.remove(temporary);
-	}
-}
-
-export function ModelSubassetPreview(props: { entry: AssetEntry; item: ModelSubasset }) {
+export function ModelSubassetPreview(props: { entry: AssetEntry; item: IndexedModelSubasset }) {
 	const item = props.item;
-	const mesh = createMemo(() => item.kind === "mesh" && !item.data.skinned && props.entry.artifact
-		? ModelAsset.loadMesh(props.entry.artifact, item.index) : undefined);
+	const mesh = createMemo(() => item.kind === "mesh" && props.entry.artifact
+		? ModelAsset.loadMesh(props.entry.artifact, item.index, true) : undefined);
 	const image = createMemo(() => {
 		const index = item.kind === "texture" ? item.index : item.kind === "material" ? item.data.texture : undefined;
 		const info = props.entry.imported;
 		if (index === undefined || !props.entry.artifact || info?.kind !== "model") return;
 		const texture = info.textures[index];
 		if (!texture) return;
-		const path = texturePreviewPath(props.entry.artifact, index);
+		const path = modelTexturePath(props.entry.artifact, index);
 		const scale = Math.min(84 / texture.width, 60 / texture.height);
 		return path ? { path, width: texture.width * scale, height: texture.height * scale } : undefined;
 	});
-	const details = () => <PreviewLayout entry={props.entry} title={modelSubassetName(item)} type={modelSubassetType(item)} visual={
+	const details = () => <PreviewLayout entry={props.entry} guid={item.guid} title={modelSubassetName(item)} type={modelSubassetType(item)} visual={
 			<Show when={image()}>{texture => <img class="asset-preview-image" src={texture().path} alt=""
 				style={{ width: texture().width + "px", height: texture().height + "px" }} />}</Show>
 		}>

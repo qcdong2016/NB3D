@@ -2,7 +2,7 @@ import { Show, type JSX } from "solid-js";
 import type { AssetEntry } from "./database";
 import { basename } from "./files";
 
-export function PreviewLayout(props: { entry: AssetEntry; title?: string; type?: string; visual?: JSX.Element; children?: JSX.Element }) {
+export function PreviewLayout(props: { entry: AssetEntry; title?: string; type?: string; guid?: string; visual?: JSX.Element; children?: JSX.Element }) {
 	return (
 		<>
 			{props.visual}
@@ -12,7 +12,7 @@ export function PreviewLayout(props: { entry: AssetEntry; title?: string; type?:
 					<Show when={props.type}><span>{props.type}</span></Show>
 				</div>
 				{props.children}
-				<Show when={props.entry.guid}><span id="asset-guid">{props.entry.guid}</span></Show>
+				<Show when={props.guid ?? props.entry.guid}>{guid => <span id="asset-guid">{guid()}</span>}</Show>
 				<Show when={props.entry.error}><span class="editor-error">{props.entry.error}</span></Show>
 			</div>
 		</>

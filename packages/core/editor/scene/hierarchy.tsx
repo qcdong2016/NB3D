@@ -2,6 +2,7 @@ import { t, type MessageKey } from "../i18n";
 import { DragData } from "../ui/drag";
 import { scriptReferenceFormat } from "../scripts/reference-drag";
 import { reflectedLabel } from "../inspector/reflected-fields";
+import { assetDragFormat } from "../assets/drag";
 import { assetReference } from "../assets/reference";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { MenuOverlay } from "../menu";
@@ -72,6 +73,17 @@ export function SceneTree(props: { node: Node }) {
 			onContextMenu={(item, event) => {
 				select(item);
 				setContext({ item: item as SceneTreeItem, x: event.clientX, y: event.clientY });
+			}}
+			externalDrop={{
+				format: assetDragFormat,
+				accepts: (source, target, placement) => {
+					const slot = dropSlot(target as SceneTreeItem, placement);
+					return !!slot && editor.canDropModel(source, slot.parent);
+				},
+				drop: (source, target, placement) => {
+					const slot = dropSlot(target as SceneTreeItem, placement);
+					return !!slot && editor.dropModel(source, slot.parent, slot.index);
+				},
 			}}
 			drag={{
 				actions: ["move", "link"],

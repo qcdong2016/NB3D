@@ -78,7 +78,6 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 		while (materials.at(-1) === null) materials.pop();
 		return {
 			mesh: resources.mesh(node, index) ?? undefined,
-			part: resources.meshPart(node, index),
 			materials: materials.length ? materials : undefined,
 		};
 	}
@@ -121,13 +120,11 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 			const player = component as AnimationPlayer;
 			const targets = Array.from({ length: player.targetCount() }, (_, i) =>
 				({ node: reference(player.targetNode(i)), bone: player.targetBone(i) })).filter(target => target.node !== null);
-			const saved = resources.animationClip(node, index);
-			const clip = saved?.reference ?? assets.sourceReference(player.clipPath());
+			const clip = resources.animationClip(node, index) ?? assets.sourceReference(player.clipPath());
 			expect(clip || !player.clipPath(), t("unindexedAnimation") + " " + player.clipPath());
 			const standard = new AnimationPlayer();
 			state = {
 				clip,
-				clipIndex: saved?.clip,
 				step: player.frameStep() !== standard.frameStep() ? player.frameStep() : undefined,
 				hold: player.frameHold() !== standard.frameHold() ? player.frameHold() : undefined,
 				targets: targets.length ? targets : undefined,
@@ -215,7 +212,7 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 	function restoreRenderer(node: Node, index: number, state: Record<string, unknown>) {
 		const mesh = state.mesh ?? null;
 		expect(mesh === null || isAssetReference(mesh), t("invalidMeshReference"));
-		resources.setMesh(node, index, mesh, state.part === undefined ? undefined : integer(state.part, 0, 0x7fffffff));
+		resources.setMesh(node, index, mesh);
 		const slots = list(state.materials ?? []).map(value => value === null ? null : materialReference(value));
 		resources.setMaterialSlots(node, index, slots);
 	}
@@ -244,8 +241,7 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 		case "AnimationPlayer": {
 			const player = component as AnimationPlayer;
 			const clip = state.clip;
-			if (isAssetReference(clip)) resources.setAnimationClip(node, index, clip,
-				state.clipIndex === undefined ? undefined : integer(state.clipIndex, 0, 0x7fffffff));
+			if (isAssetReference(clip)) resources.setAnimationClip(node, index, clip);
 			else expect(clip === undefined, t("invalidAnimationReference"));
 			if (state.step !== undefined) player.setFrameStep(integer(state.step, 1, 0xffffffff));
 			if (state.hold !== undefined) player.setHold(integer(state.hold, 1, 0x7fffffff));

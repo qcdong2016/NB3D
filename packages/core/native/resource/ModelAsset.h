@@ -15,7 +15,7 @@ public:
 	VibeFunction()
 	static std::string info(std::string path);
 	VibeFunction()
-	static SharedPtr<Mesh> loadMesh(std::string path, int part);
+	static SharedPtr<Mesh> loadMesh(std::string path, int part, bool asStatic = false);
 	VibeFunction()
 	static SharedPtr<AnimationClip> loadClip(std::string path, int index);
 	VibeFunction()

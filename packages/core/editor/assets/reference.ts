@@ -27,3 +27,7 @@ export function isAssetReference(value: unknown): value is AssetReference {
 export function assetReference(entry: { guid?: string; path: string }): AssetReference {
 	return entry.guid ? `uid://${entry.guid}` : `res://${entry.path}`;
 }
+
+export function subassetReference(asset: { guid: string }): AssetReference {
+	return `uid://${asset.guid}`;
+}

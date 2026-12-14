@@ -97,7 +97,7 @@ std::string ModelAsset::info(std::string path)
 	return data.is_object() ? data.dump() : "";
 }
 
-SharedPtr<Mesh> ModelAsset::loadMesh(std::string artifact, int part)
+SharedPtr<Mesh> ModelAsset::loadMesh(std::string artifact, int part, bool asStatic)
 {
 	auto* device = ResourceCache::get().device();
 	if (!device || part < 0) return nullptr;
@@ -117,8 +117,8 @@ SharedPtr<Mesh> ModelAsset::loadMesh(std::string artifact, int part)
 		builder.insertAttribute(VertexAttr::Normal, normals.data(), count);
 		builder.insertAttribute(VertexAttr::Color, colors.data(), count);
 		builder.insertAttribute(VertexAttr::Uv0, uv.data(), count);
-		auto binds = makeShared<InverseBindposes>();
-		if (source.contains("binds"))
+		SharedPtr<InverseBindposes> binds;
+		if (!asStatic && source.contains("binds"))
 		{
 			const auto joints = source.at("joints").get<std::vector<Joints>>();
 			const auto weights = source.at("weights").get<std::vector<Vec4>>();
@@ -128,6 +128,7 @@ SharedPtr<Mesh> ModelAsset::loadMesh(std::string artifact, int part)
 			for (const auto& ids : joints)
 				for (const uint16_t id : ids)
 					require(id < matrices.size(), "Invalid model joint index");
+			binds = makeShared<InverseBindposes>();
 			for (const auto& matrix : matrices)
 			{
 				Matrix converted;
@@ -158,7 +159,7 @@ SharedPtr<Mesh> ModelAsset::loadMesh(std::string artifact, int part)
 				bounds.v[1][axis] = std::max(bounds.v[1][axis], point[axis]);
 			}
 		mesh->setBounds(bounds);
-		if (!binds->mats.empty()) mesh->setInverseBindposes(binds.get());
+		if (binds) mesh->setInverseBindposes(binds.get());
 		return mesh;
 	}
 	catch (...)

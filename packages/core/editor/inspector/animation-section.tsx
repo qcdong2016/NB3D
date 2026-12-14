@@ -1,9 +1,14 @@
 import { clearInterval, setInterval } from "node:timers";
 import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
+import { assetDragFormat } from "../assets/drag";
+import { subassetReference } from "../assets/reference";
+import { modelSubassetName, type IndexedModelSubasset } from "../assets/model-info";
+import { registerDropTarget, type DropFeedback } from "../ui/drag";
 import { t } from "../i18n";
 import { registerInspectorSection, type InspectorSectionProps } from "./sections";
 import { projects } from "../project/store";
 import { Dropdown } from "../ui/dropdown";
+import type { Element } from "../runtime/vibe-ui";
 import { NumberInput, PropertyRow } from "../ui/property-fields";
 
 function AnimationSection(props: InspectorSectionProps) {
@@ -12,14 +17,17 @@ function AnimationSection(props: InspectorSectionProps) {
 		props.resourceRevision;
 		return props.resources.animationClip(props.node, props.index);
 	};
-	const info = () => {
-		const saved = selected();
-		const imported = saved && projects.assetEntry(saved.reference)?.imported;
-		return imported?.kind === "model" && saved?.clip !== undefined ? imported : undefined;
+	const model = () => {
+		const reference = selected();
+		return reference && projects.modelSubasset(reference)?.kind === "clip" ? projects.assetEntry(reference) : undefined;
 	};
+	const clips = () => model()?.subassets?.filter(item => item.kind === "clip") ?? [];
+
+	const duration = () => { props.resourceRevision; return player.duration(); };
 
 	const [seconds, setSeconds] = createSignal(0);
 	const [playing, setPlaying] = createSignal(false);
+	const [dropFeedback, setDropFeedback] = createSignal<DropFeedback>();
 	let timer: ReturnType<typeof setInterval> | undefined;
 	function pause() {
 		if (timer !== undefined) clearInterval(timer);
@@ -50,30 +58,43 @@ function AnimationSection(props: InspectorSectionProps) {
 	createEffect(on(() => { props.resourceRevision; return player.clipPath(); }, stop));
 	onCleanup(stop);
 
-	return <Show when={info()}>{model => <>
+	function changeClip(clip: IndexedModelSubasset) {
+		stop();
+		props.resources.setAnimationClip(props.node, props.index, subassetReference(clip));
+		props.onResourceEdit();
+	}
+
+	return <Show when={model()}>
 		<PropertyRow label={t("modelAnimationClip")}>
-			<Dropdown label={t("modelAnimationClip")} value={String(selected()?.clip ?? 0)}
-				options={model().clips.map((clip, index) => ({
-					value: String(index), label: clip.name || t("unnamedAnimationClip", { index: index + 1 }),
-				}))} onChange={value => {
-					const saved = selected();
-					if (!saved) return;
-					stop();
-					props.resources.setAnimationClip(props.node, props.index, saved.reference, Number(value));
-					props.onResourceEdit();
-				}} />
+			<div class={dropFeedback() === "accepted" ? "animation-clip-drop-accepted" : undefined} ref={(node: Element) => {
+				onCleanup(registerDropTarget(node, assetDragFormat, {
+					resolve: entry => {
+						const clip = entry.subasset;
+						if (clip?.kind !== "clip" || entry.guid !== model()?.guid) return;
+						return { action: "link", run: () => changeClip(clip) };
+					},
+					feedback: setDropFeedback,
+				}));
+			}}>
+				<Dropdown label={t("modelAnimationClip")} value={selected() ?? ""}
+					options={clips().map(clip => ({ value: subassetReference(clip), label: modelSubassetName(clip) }))}
+					onChange={value => {
+						const clip = clips().find(item => subassetReference(item) === value);
+						if (clip) changeClip(clip);
+					}} />
+			</div>
 		</PropertyRow>
 		<PropertyRow label={t("animationPreviewTime")}>
 			<NumberInput label={t("animationPreviewTime")} read={() => Number(seconds().toFixed(3))}
 				write={value => { pause(); return seek(value); }} />
 		</PropertyRow>
 		<div class="row">
-			<button disabled={!model().clips[selected()?.clip ?? 0]?.duration} onClick={() => playing() ? pause() : play()}>
+			<button disabled={!duration()} onClick={() => playing() ? pause() : play()}>
 				{playing() ? t("pauseAnimation") : t("playAnimation")}
 			</button>
 			<button onClick={stop}>{t("stop")}</button>
 		</div>
-	</>}</Show>;
+	</Show>;
 }
 
 registerInspectorSection("AnimationPlayer", AnimationSection);

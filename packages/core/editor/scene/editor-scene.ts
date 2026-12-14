@@ -1,4 +1,7 @@
 import { cancelPointerDrag } from "../ui/drag";
+import type { DraggedAsset } from "../assets/drag";
+import { basename } from "../assets/files";
+import { modelSubassetName } from "../assets/model-info";
 import { t } from "../i18n";
 import { assetReference, type AssetReference } from "../assets/reference";
 import { batch, createMemo, createSignal } from "solid-js";
@@ -355,26 +358,63 @@ class EditorScene {
 		return true;
 	}
 
+	private attachImportedModel(parent: Node, entry: DraggedAsset, name: string, index: number,
+		local: (center: Vector3, extent: number) => Matrix, part?: number) {
+		if (!entry.artifact) return false;
+		try {
+			const { root, resources, center, extent } = instantiateModel(entry, name, part);
+			root.setLocal(local(center, extent));
+			parent.addChild(root);
+			if (index < parent.childCount() - 1) root.moveTo(parent, index);
+			document().resources.absorb(resources);
+			batch(() => { select(sceneItem(root, parent, index)); refreshHierarchy(); });
+			setDocumentError("");
+			return true;
+		} catch (error) {
+			setDocumentError(errorMessage(error));
+			return false;
+		}
+	}
+
+	canDropModel(entry: DraggedAsset, parent: Node) {
+		return this.canEdit(parent) && entry.imported?.kind === "model" && !!entry.artifact &&
+			(!entry.subasset || entry.subasset.kind === "mesh");
+	}
+
+	dropModel(entry: DraggedAsset, parent: Node, index: number, worldPosition?: Vector3) {
+		const current = projects.assetEntry(assetReference(entry));
+		const info = current?.imported;
+		if (!current || info?.kind !== "model") return false;
+		const item = entry.subasset && current.subassets?.find(child => child.guid === entry.subasset?.guid);
+		if ((entry.subasset && !item) || !this.canDropModel({ ...current, subasset: item }, parent)) return false;
+		const file = basename(current.path);
+		const name = item ? modelSubassetName(item) : file.slice(0, file.lastIndexOf("."));
+		return this.attachImportedModel(parent, current, name, index, () => worldPosition
+			? parent.worldMatrix().inverse().mul(Matrix.translate(worldPosition)) : Matrix.identity(), item?.index);
+	}
+
+	modelDropPoint(nx: number, ny: number, aspect: number) {
+		if (!this.cameraNode || !this.lens) return this.center;
+		const world = this.cameraNode.worldMatrix();
+		const eye = new Vector3(world._41, world._42, world._43);
+		const vertical = Math.tan(this.lens.fov * 0.5);
+		const target = world.transformPoint(new Vector3(nx * aspect * vertical, ny * vertical, 1));
+		const direction = new Vector3(target.x - eye.x, target.y - eye.y, target.z - eye.z);
+		const distance = -eye.y / direction.y;
+		const depth = Number.isFinite(distance) && distance > 0 && distance < this.lens.farClip ? distance : this.distance;
+		return new Vector3(eye.x + direction.x * depth, eye.y + direction.y * depth, eye.z + direction.z * depth);
+	}
+
 	addModel(parent: Node, path: string, name: string) {
 		if (!this.canEdit(parent)) return false;
 		const entry = projects.assetEntryAtPath(path);
 		if (entry?.imported?.kind === "model" && entry.artifact) {
-			try {
-				const model = instantiateModel(entry.artifact, assetReference(entry), name);
-				const { root, resources, center, extent } = model;
+			return this.attachImportedModel(parent, entry, name, parent.childCount(), (center, extent) => {
 				const scale = extent > 0 ? 1 / extent : 1;
-				const placed = Matrix.translate(this.center).mul(Matrix.scale(new Vector3(scale, scale, scale)))
+				return parent.worldMatrix().inverse().mul(Matrix.translate(this.center))
+					.mul(Matrix.scale(new Vector3(scale, scale, scale)))
 					.mul(Matrix.translate(new Vector3(-center.x, -center.y, -center.z)));
-				root.setLocal(parent.worldMatrix().inverse().mul(placed));
-				const index = parent.childCount();
-				parent.addChild(root);
-				document().resources.absorb(resources);
-				batch(() => { select(sceneItem(root, parent, index)); refreshHierarchy(); });
-				return true;
-			} catch (error) {
-				setDocumentError(errorMessage(error));
-				return false;
-			}
+			});
 		}
 		const mesh = projects.importedMesh(path);
 		if (!mesh) return false;

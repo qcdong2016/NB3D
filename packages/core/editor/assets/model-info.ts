@@ -11,6 +11,7 @@ type ModelNode = {
 
 type MeshPart = {
 	name: string;
+	sourceId?: string;
 	vertices: number;
 	triangles: number;
 	subMeshes: number;
@@ -20,22 +21,21 @@ type MeshPart = {
 
 type MaterialPart = {
 	name: string;
+	sourceId?: string;
 	baseColor: [number, number, number, number];
 	texture?: number;
 	alphaMode: number;
 	doubleSided: boolean;
 };
 
-type TexturePart = { name: string; width: number; height: number };
-type ClipPart = { name: string; duration: number; targets: number[] };
+type TexturePart = { name: string; sourceId?: string; width: number; height: number };
+type ClipPart = { name: string; sourceId?: string; duration: number; targets: number[] };
 
 export type ModelSubasset =
 	| { kind: "mesh"; index: number; data: MeshPart }
 	| { kind: "material"; index: number; data: MaterialPart }
 	| { kind: "texture"; index: number; data: TexturePart }
 	| { kind: "clip"; index: number; data: ClipPart };
-
-export type ModelSubassetId = Pick<ModelSubasset, "kind" | "index">;
 
 export function modelSubassets(info: ModelInfo): ModelSubasset[] {
 	return [
@@ -46,22 +46,15 @@ export function modelSubassets(info: ModelInfo): ModelSubasset[] {
 	];
 }
 
-export function findModelSubasset(info: ModelInfo, { kind, index }: ModelSubassetId): ModelSubasset | undefined {
-	switch (kind) {
-	case "mesh": return info.parts[index] ? { kind, index, data: info.parts[index] } : undefined;
-	case "material": return info.materials[index] ? { kind, index, data: info.materials[index] } : undefined;
-	case "texture": return info.textures[index] ? { kind, index, data: info.textures[index] } : undefined;
-	case "clip": return info.clips[index] ? { kind, index, data: info.clips[index] } : undefined;
-	}
-}
+export type IndexedModelSubasset = ModelSubasset & { guid: string };
 
 export function modelSubassetName(asset: ModelSubasset) {
 	const names = { mesh: "modelMeshName", material: "modelMaterialName", texture: "modelTextureName", clip: "unnamedAnimationClip" } as const;
 	return asset.data.name || t(names[asset.kind], { index: asset.index + 1 });
 }
 
-export function modelSubassetKey(path: string, asset: ModelSubassetId) {
-	return `@model/${path}/${asset.kind}/${asset.index}`;
+export function modelSubassetKey(asset: IndexedModelSubasset) {
+	return `@model/${asset.guid}`;
 }
 
 export type ModelInfo = {
@@ -120,11 +113,6 @@ export function readModelInfo(value: unknown): ModelInfo | undefined {
 	return value as ModelInfo;
 }
 
-export function readModelArtifact(artifact: string) {
-	const data = ModelAsset.info(artifact);
-	return data ? readModelInfo(JSON.parse(data)) : undefined;
-}
-
 export function modelMaterials(artifact: string, info: ModelInfo, part: number,
 	cache: Map<number, StandardMaterial | undefined>) {
 	return (info.parts[part]?.materials ?? []).map(index => {
@@ -132,4 +120,15 @@ export function modelMaterials(artifact: string, info: ModelInfo, part: number,
 		if (!cache.has(index)) cache.set(index, ModelAsset.loadMaterial(artifact, index));
 		return cache.get(index);
 	});
+}
+
+export function modelTexturePath(artifact: string, index: number) {
+	const output = artifact + ".texture-" + index + ".png";
+	if (Filesystem.pathKind(output) === "file") return output;
+	const temporary = output + ".tmp-" + Filesystem.randomToken();
+	try {
+		if (ModelAsset.exportTexture(artifact, index, temporary) && Filesystem.rename(temporary, output)) return output;
+	} finally {
+		Filesystem.remove(temporary);
+	}
 }

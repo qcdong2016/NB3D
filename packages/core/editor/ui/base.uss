@@ -404,6 +404,7 @@ input.editor-detail-input.editor-invalid { border-color: #cf736b; }
 	background-color: #17181a;
 	pointer-events: auto;
 }
+.animation-clip-drop-accepted button.editor-dropdown-trigger { border-color: #91cba2; background-color: #245334; }
 .asset-drop-accepted .asset-drop-bar { background-color: #245334; }
 .asset-drop-rejected .asset-drop-bar { background-color: #582c2a; }
 .asset-drop-value {

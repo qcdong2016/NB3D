@@ -43,6 +43,7 @@ export function EditorView(props: { leave: () => void; refreshAssets: () => void
 						}>{item => <DetailSection title={modelSubassetName(item)}>
 							<span>{modelSubassetType(item)}</span>
 							<ModelSubassetDetails item={item} />
+							<span>UUID {item.guid}</span>
 						</DetailSection>}</Show>
 					}>
 						{item => {

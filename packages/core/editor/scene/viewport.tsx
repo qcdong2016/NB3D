@@ -1,8 +1,9 @@
 import { t } from "../i18n";
 import { For, onCleanup, onMount, Show } from "solid-js";
-import { cancelPointerDrag, pointerDragActive, startPointerDrag } from "../ui/drag";
+import { assetDragFormat } from "../assets/drag";
+import { cancelPointerDrag, pointerDragActive, registerDropTarget, startPointerDrag } from "../ui/drag";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
-import { documentError, editor, markDirty, refreshTransform, sceneError, selection, setBrushPreview, viewportId } from "./editor-scene";
+import { document, documentError, editor, markDirty, refreshTransform, sceneError, selection, setBrushPreview, viewportId } from "./editor-scene";
 import { terrainTools } from "./terrain-tools";
 import type { TransformDrag, TransformTool } from "./transform-gizmo";
 import { setTransformTool, transformTool, viewportInteraction } from "./viewport-state";
@@ -99,6 +100,19 @@ export function SceneViewport() {
 			}
 		};
 		body.addEventListener("pointermove", outside);
+		onCleanup(registerDropTarget(viewport, assetDragFormat, {
+			resolve: (source, { pointer }) => {
+				const root = document().root;
+				if (!editor.canDropModel(source, root)) return;
+				const { rect, pointer: cursor } = gizmoPointer(pointer);
+				if (rect.width <= 0 || rect.height <= 0) return;
+				return { action: "link", run: () => {
+					const point = editor.modelDropPoint(cursor.x * 2 / rect.width - 1,
+						1 - cursor.y * 2 / rect.height, rect.width / rect.height);
+					editor.dropModel(source, root, root.childCount(), point);
+				} };
+			},
+		}));
 		onCleanup(() => {
 			body.removeEventListener("pointermove", outside);
 			cancelPointerDrag(viewport);

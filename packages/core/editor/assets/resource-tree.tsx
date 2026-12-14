@@ -9,10 +9,10 @@ import { TreeView, type TreeItem } from "../ui/tree-view";
 import { assetDirectories, type AssetEntry } from "./database";
 import { DragData } from "../ui/drag";
 import { assetDragFormat } from "./drag";
-import { modelSubassetKey, modelSubassetName, modelSubassets, type ModelSubasset } from "./model-info";
+import { modelSubassetKey, modelSubassetName, type IndexedModelSubasset } from "./model-info";
 import { parentPath } from "./files";
 
-export type ResourceTreeEntry = { path: string; name: string; directory: boolean; asset?: AssetEntry; subasset?: ModelSubasset };
+export type ResourceTreeEntry = { path: string; name: string; directory: boolean; asset?: AssetEntry; subasset?: IndexedModelSubasset };
 
 const fileIcons: Record<string, string> = {
 	audio: "mp3 ogg wav flac m4a",
@@ -60,15 +60,13 @@ function listEntries(directory: string): ResourceTreeEntry[] {
 
 function fileItem(entry: ResourceTreeEntry, list: (path: string) => ResourceTreeEntry[],
 	filter: (entry: ResourceTreeEntry) => boolean, showSubassets: boolean): TreeItem<ResourceTreeEntry> {
-	const info = entry.asset?.imported;
-	const hasSubassets = showSubassets && info?.kind === "model" &&
-		(info.parts.length || info.materials.length || info.textures.length || info.clips.length);
+	const subassets = showSubassets ? entry.asset?.subassets : undefined;
 	const children = entry.directory ? () => list(entry.path)
 		.filter(child => child.directory || filter(child))
 		.map(child => fileItem(child, list, filter, showSubassets))
-		: hasSubassets ? () => modelSubassets(info).map(subasset => {
+		: subassets?.length ? () => subassets.map(subasset => {
 			const name = modelSubassetName(subasset);
-			return { key: modelSubassetKey(entry.path, subasset), label: name, value: { ...entry, name, subasset } };
+			return { key: modelSubassetKey(subasset), label: name, value: { ...entry, name, subasset } };
 		}) : undefined;
 	return {
 		key: entry.path,
@@ -137,8 +135,8 @@ export function ResourceTree(props: {
 		drag={!props.scenesOnly && !saving && project() ? {
 			actions: ["move", "link"],
 			data: item => {
-				if (item.value.subasset) return;
-				const asset = item.value.asset;
+				const { asset, subasset } = item.value;
+				if (asset && subasset) return new DragData().set(assetDragFormat, { ...asset, subasset });
 				if (!(props.move && item.key.startsWith(assetDirectories[0] + "/")) && !asset?.imported && !asset?.material)
 					return;
 				const data = new DragData();
@@ -146,7 +144,7 @@ export function ResourceTree(props: {
 			},
 			reorder: props.move ? {
 				insideOnly: true,
-				canDrop: (source, target) => target.value.directory && canMove(source.key, target.key),
+				canDrop: (source, target) => !source.value.subasset && target.value.directory && canMove(source.key, target.key),
 				drop: (source, target) => props.move!(source.key, target.key),
 			} : undefined,
 		} : undefined}

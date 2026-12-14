@@ -397,14 +397,15 @@ void GltfImport::cook(std::string source, std::string output)
 		auto& image = model.images[i];
 		if (image.image.empty()) continue;
 		imageIds[i] = int(textures.size());
-		textureInfo.push_back({{"name", image.name}, {"width", image.width}, {"height", image.height}});
+		textureInfo.push_back({{"name", image.name}, {"sourceId", std::to_string(i)}, {"width", image.width}, {"height", image.height}});
 		textures.push_back({{"width", image.width}, {"height", image.height}, {"pixels", Json::binary(std::move(image.image))}});
 	}
-	for (const auto& material : model.materials)
+	for (size_t i = 0; i < model.materials.size(); ++i)
 	{
+		const auto& material = model.materials[i];
 		const auto& pbr = material.pbrMetallicRoughness;
 		require(pbr.baseColorFactor.size() == 4, "Invalid glTF base color");
-		Json item{{"name", material.name}, {"baseColor", floats<4>(pbr.baseColorFactor.data())},
+		Json item{{"name", material.name}, {"sourceId", std::to_string(i)}, {"baseColor", floats<4>(pbr.baseColorFactor.data())},
 			{"doubleSided", material.doubleSided}, {"alphaCutoff", material.alphaCutoff},
 			{"alphaMode", material.alphaMode == "MASK" ? 1 : material.alphaMode == "BLEND" ? 2 : 0}};
 		if (pbr.baseColorTexture.index >= 0 && pbr.baseColorTexture.texCoord == 0)
@@ -431,6 +432,7 @@ void GltfImport::cook(std::string source, std::string output)
 				std::vector<int> slots;
 				for (const auto& primitive : mesh.primitives) slots.push_back(primitive.material);
 				meshInfo.push_back({{"name", mesh.name.empty() ? node.name : mesh.name},
+					{"sourceId", std::to_string(node.mesh) + "/" + std::to_string(node.skin)},
 					{"vertices", cooked["positions"].size()}, {"triangles", cooked["triangles"].size() / 3},
 					{"subMeshes", mesh.primitives.size()}, {"skinned", node.skin >= 0}, {"materials", slots}});
 				meshes.push_back(std::move(cooked));
@@ -449,13 +451,14 @@ void GltfImport::cook(std::string source, std::string output)
 		}
 		nodes[std::to_string(id)] = std::move(data);
 	}
-	for (const auto& animation : model.animations)
+	for (size_t i = 0; i < model.animations.size(); ++i)
 	{
+		const auto& animation = model.animations[i];
 		auto clip = cookClip(model, animation, active);
 		if (clip["tracks"].empty()) continue;
 		std::vector<int> targets;
 		for (const auto& track : clip["tracks"]) targets.push_back(track.at("node").get<int>());
-		clipInfo.push_back({{"name", animation.name}, {"duration", clip["duration"]}, {"targets", targets}});
+		clipInfo.push_back({{"name", animation.name}, {"sourceId", std::to_string(i)}, {"duration", clip["duration"]}, {"targets", targets}});
 		clips.push_back(std::move(clip));
 	}
 	const Json info{{"kind", "model"}, {"nodes", std::move(nodes)}, {"roots", roots}, {"clips", std::move(clipInfo)},

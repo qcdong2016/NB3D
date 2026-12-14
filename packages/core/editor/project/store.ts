@@ -98,11 +98,13 @@ function documentAssets(database: AssetDatabase): SceneAssets {
 			return info?.kind === "script" ? info.components.find(item => item.id === component) : undefined;
 		},
 		sourceReference: path => database.sourceReference(path),
-		loadMesh(reference, part) {
-			if (part === undefined) return database.mesh(database.assetPath(reference));
+		loadMesh(reference, skinned) {
+			const resource = database.modelSubasset(reference);
+			if (!resource) return database.mesh(database.assetPath(reference));
 			const artifact = database.modelArtifact(reference);
-			return artifact ? ModelAsset.loadMesh(artifact, part) : undefined;
+			return resource.kind === "mesh" && artifact ? ModelAsset.loadMesh(artifact, resource.index, !skinned) : undefined;
 		},
+		modelSubasset: reference => database.modelSubasset(reference),
 		modelArtifact: reference => database.modelArtifact(reference),
 		textureReference: path => database.textureReference(path),
 		textureArtifact: guid => database.textureArtifact(guid),
@@ -110,6 +112,12 @@ function documentAssets(database: AssetDatabase): SceneAssets {
 		loadMaterial(reference) {
 			const entry = database.entry(reference);
 			const label = entry?.path ?? reference;
+			const resource = database.modelSubasset(reference);
+			if (resource) {
+				const material = resource.kind === "material" && entry?.imported?.kind === "model" && entry.artifact
+					? ModelAsset.loadMaterial(entry.artifact, resource.index) : undefined;
+				return material ? { value: material } : { error: t("loadMaterialFailed") + " " + reference };
+			}
 			if (!entry?.material) return { error: t("loadMaterialFailed") + " " + label + (entry?.error ? " · " + entry.error : "") };
 			const material = new StandardMaterial();
 			material.baseColor = new Color(...entry.material.baseColor);
@@ -224,6 +232,9 @@ export const projects = {
 	},
 	assetEntry(reference: AssetReference) {
 		return active?.database.entry(reference);
+	},
+	modelSubasset(reference: AssetReference) {
+		return active?.database.modelSubasset(reference);
 	},
 	scriptAsset(guid: AssetReference) {
 		const entry = active?.database.entry(guid);

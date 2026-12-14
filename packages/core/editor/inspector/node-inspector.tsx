@@ -192,8 +192,8 @@ export function Inspector(props: {
 						catch { return undefined; }
 					},
 					(name, value) => props.node.setComponentProperties(index(), JSON.stringify({ [name]: value })));
-				return <DetailSection title={reflectedLabel(item.type, item.type)}
-					action={<ComponentReferenceDrag label={reflectedLabel(item.type, item.type)} reference={() => nativeComponentReference(props.node, index())} />}>
+				return <DetailSection title={item.type}
+					action={<ComponentReferenceDrag label={item.type} reference={() => nativeComponentReference(props.node, index())} />}>
 					<Show when={fields.length || extra.length} fallback={<span class="editor-hint">{t("noEditableProperties")}</span>}>
 						<ReflectedProperties type={item.type} fields={fields} {...values} onEdit={props.onEdit} />
 						<For each={extra}>{section => createComponent(section, {

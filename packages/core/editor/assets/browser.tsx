@@ -35,7 +35,7 @@ export function AssetBrowser(props: {
 	const open = (entry: ResourceTreeEntry) => props.openDocument(entry.path);
 	const selectedKey = () => {
 		const subasset = selectedModelSubasset();
-		return subasset ? modelSubassetKey(selectedAsset(), subasset) : selectedAsset();
+		return subasset ? modelSubassetKey(subasset) : selectedAsset();
 	};
 	const reveal = createMemo(() => {
 		const path = selectedAsset();

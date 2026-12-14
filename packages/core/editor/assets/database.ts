@@ -1,12 +1,13 @@
 import { t } from "../i18n";
+import { modelSubassets, modelTexturePath, type IndexedModelSubasset } from "./model-info";
 import { join } from "node:path";
 import { copyAssetDependencies } from "./copy-dependencies";
-import { assetReference, parseAssetReference, type AssetReference } from "./reference";
+import { assetReference, parseAssetReference, subassetReference, type AssetReference } from "./reference";
 import { writeFileSync } from "node:fs";
 import { basename, isRecord, parentPath, readJson, writeJson } from "./files";
 import { importAsset, importDependencies, importerFor, isProjectImportInput, type ImportContext, type ImportInfo } from "./importers";
 import { editorAsset } from "../runtime/paths";
-import { ensureMeta, internalAssetGuid } from "./meta";
+import { ensureMeta, ensureSubassetGuids, internalAssetGuid, subassetUuids, type SubassetMeta } from "./meta";
 import { defaultMaterial, isMaterialPath, readMaterial, type MaterialData } from "./materials";
 import { scriptArtifacts } from "../scripts/import";
 import { readScriptIndex, scriptIndexKey, updateScriptIndex } from "../scripts/index";
@@ -25,6 +26,8 @@ export interface AssetEntry {
 	imported?: ImportInfo;
 	material?: MaterialData;
 	materialHash?: string;
+	subassets?: readonly IndexedModelSubasset[];
+	subassetMeta?: SubassetMeta;
 }
 
 type Source = { path: string; source: string; directory: boolean; internal: boolean };
@@ -41,6 +44,7 @@ export function errorMessage(error: unknown) {
 export class AssetDatabase {
 	private entries = new Map<string, AssetEntry>();
 	private pathsByGuid = new Map<string, string>();
+	private subassetsByGuid = new Map<string, IndexedModelSubasset>();
 	private scriptReflection?: ScriptReflection;
 	private scriptReflectionFailed = false;
 
@@ -54,7 +58,8 @@ export class AssetDatabase {
 		const entry = this.entries.get(path);
 		if (!entry) return false;
 		const value = readJson(this.root + "/" + path + ".meta");
-		return !isRecord(value) || value.version !== 1 || value.guid !== entry.guid || value.importer !== entry.importer;
+		return !isRecord(value) || value.version !== 1 || value.guid !== entry.guid || value.importer !== entry.importer ||
+			JSON.stringify(value.subassets) !== JSON.stringify(entry.subassetMeta);
 	}
 
 	assetPath(reference: AssetReference) {
@@ -62,11 +67,18 @@ export class AssetDatabase {
 		if (!parsed) return "";
 		const path = parsed.kind === "uid" ? this.pathsByGuid.get(parsed.uid) : parsed.path;
 		const entry = path && this.entries.get(path);
-		return entry && !entry.directory ? entry.path : "";
+		if (!entry || entry.directory) return "";
+		if (parsed.kind === "uid" && entry.guid !== parsed.uid && !this.subassetsByGuid.has(parsed.uid)) return "";
+		return entry.path;
 	}
 
 	entry(reference: AssetReference) {
 		return this.entries.get(this.assetPath(reference));
+	}
+
+	modelSubasset(reference: AssetReference) {
+		const parsed = parseAssetReference(reference);
+		return parsed?.kind === "uid" ? this.subassetsByGuid.get(parsed.uid) : undefined;
 	}
 
 	entryAtPath(path: string) {
@@ -109,6 +121,9 @@ export class AssetDatabase {
 
 	textureArtifact(guid: AssetReference) {
 		const entry = this.entry(guid);
+		const resource = this.modelSubasset(guid);
+		if (resource) return resource.kind === "texture" && entry?.imported?.kind === "model" &&
+			entry.imported.textures[resource.index] && entry.artifact ? modelTexturePath(entry.artifact, resource.index) : undefined;
 		return entry?.imported?.kind === "texture" ? entry.artifact : undefined;
 	}
 
@@ -123,6 +138,9 @@ export class AssetDatabase {
 		for (const entry of this.entries.values()) {
 			if (entry.imported?.kind === "texture" && (entry.artifact === path || this.root + "/" + entry.path === path))
 				return assetReference(entry);
+			if (!entry.artifact || !path.startsWith(entry.artifact + ".texture-")) continue;
+			const texture = entry.subassets?.find(item => item.kind === "texture" && path === `${entry.artifact}.texture-${item.index}.png`);
+			if (texture) return subassetReference(texture);
 		}
 	}
 
@@ -215,15 +233,27 @@ export class AssetDatabase {
 		return entry;
 	}
 
-	private importSource(file: Source, entry: AssetEntry, context: ImportContext, dependencies: Set<string> = new Set()) {
+	private importSource(file: Source, entry: AssetEntry, context: ImportContext, index: {
+		paths: Map<string, string>;
+		subassets: Map<string, IndexedModelSubasset>;
+		dependencies: Set<string>;
+	}) {
 		const guid = entry.guid;
 		if (file.directory || !guid) return;
 		const importer = importerFor(file.path);
 		try {
 			if (importer) {
 				const inputs = importDependencies(importer, file.source);
-				for (const input of inputs) dependencies.add(join(parentPath(file.path), input).replaceAll("\\", "/"));
-				Object.assign(entry, importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, context, guid, inputs));
+				for (const input of inputs) index.dependencies.add(join(parentPath(file.path), input).replaceAll("\\", "/"));
+				const result = importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, context, guid, inputs);
+				if (result.imported.kind === "model") {
+					const { metadata, indexed } = ensureSubassetGuids(file.source, modelSubassets(result.imported), index.paths);
+					entry.subassetMeta = metadata;
+					entry.subassets = indexed;
+					for (const id of subassetUuids(metadata)) index.paths.set(id, file.path);
+					for (const child of entry.subassets) index.subassets.set(child.guid, child);
+				}
+				Object.assign(entry, result);
 			}
 			if (isMaterialPath(file.path)) {
 				entry.materialHash = Filesystem.contentHash(file.source);
@@ -273,9 +303,10 @@ export class AssetDatabase {
 			sources,
 			scriptArtifact: scriptArtifacts(this.root, scriptIndex),
 		};
-		const dependencies = new Set<string>();
-		for (const file of files) this.importSource(file, entries.get(file.path)!, context, dependencies);
-		this.importDependencies = dependencies;
+		const index = { paths, subassets: new Map<string, IndexedModelSubasset>(), dependencies: new Set<string>() };
+		for (const file of files) this.importSource(file, entries.get(file.path)!, context, index);
+		this.importDependencies = index.dependencies;
+		this.subassetsByGuid = index.subassets;
 		this.entries = entries;
 		this.pathsByGuid = paths;
 	}
@@ -303,8 +334,7 @@ export class AssetDatabase {
 			Number(this.entries.has(b)) - Number(this.entries.has(a)) || a.localeCompare(b));
 		// Release removed paths first so a file moved with its sidecar keeps its GUID.
 		for (const path of ordered) {
-			const guid = this.entries.get(path)?.guid;
-			if (guid) this.pathsByGuid.delete(guid);
+			this.removeIndexedGuids(this.entries.get(path));
 		}
 		const context = { sources: [], scriptArtifact: scriptArtifacts(this.root) };
 		for (const path of ordered) {
@@ -313,9 +343,19 @@ export class AssetDatabase {
 			else {
 				const file = { path, source, directory: false, internal: false };
 				const entry = this.indexSource(file, this.pathsByGuid);
-				this.importSource(file, entry, context);
+				this.importSource(file, entry, context, {
+					paths: this.pathsByGuid, subassets: this.subassetsByGuid, dependencies: this.importDependencies,
+				});
 				this.entries.set(path, entry);
 			}
+		}
+	}
+
+	private removeIndexedGuids(entry: AssetEntry | undefined) {
+		if (entry?.guid) this.pathsByGuid.delete(entry.guid);
+		for (const guid of subassetUuids(entry?.subassetMeta)) {
+			this.pathsByGuid.delete(guid);
+			this.subassetsByGuid.delete(guid);
 		}
 	}
 
@@ -376,8 +416,7 @@ export class AssetDatabase {
 			if (removeOnFailure) {
 				Filesystem.remove(target);
 				Filesystem.remove(target + ".meta");
-				const guid = this.entries.get(relative)?.guid;
-				if (guid) this.pathsByGuid.delete(guid);
+				this.removeIndexedGuids(this.entries.get(relative));
 				this.entries.delete(relative);
 			}
 			throw error;

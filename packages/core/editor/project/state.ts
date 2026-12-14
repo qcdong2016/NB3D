@@ -1,27 +1,24 @@
 import { batch, createSignal } from "solid-js";
 import { assetDirectories, type AssetEntry } from "../assets/database";
-import { findModelSubasset, type ModelSubassetId } from "../assets/model-info";
+import type { IndexedModelSubasset } from "../assets/model-info";
 import { projects } from "./store";
 
 export const [project, setProject] = createSignal(projects.info());
 export const [assets, setAssets] = createSignal<readonly AssetEntry[]>(projects.assetEntries());
 const [selectedAsset, setSelectedAsset] = createSignal("");
 export { selectedAsset };
-const [selectedSubasset, setSelectedSubasset] = createSignal<ModelSubassetId>();
+const [selectedSubasset, setSelectedSubasset] = createSignal<string>();
 
-export function selectAsset(path: string, subasset?: ModelSubassetId) {
+export function selectAsset(path: string, subasset?: IndexedModelSubasset) {
 	batch(() => {
 		setSelectedAsset(path);
-		setSelectedSubasset(subasset && { kind: subasset.kind, index: subasset.index });
+		setSelectedSubasset(subasset?.guid);
 	});
 }
 
 export function selectedModelSubasset() {
-	const info = selectedAssetEntry()?.imported;
-	const selection = selectedSubasset();
-	return info?.kind === "model" && selection
-		? findModelSubasset(info, selection)
-		: undefined;
+	const guid = selectedSubasset();
+	return guid ? selectedAssetEntry()?.subassets?.find(item => item.guid === guid) : undefined;
 }
 export const [assetError, setAssetError] = createSignal("");
 export const [flashingAssets, setFlashingAssets] = createSignal<ReadonlySet<string>>(new Set());

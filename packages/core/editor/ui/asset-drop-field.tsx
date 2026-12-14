@@ -1,7 +1,6 @@
 import { t } from "../i18n";
 import { createSignal, onCleanup, Show } from "solid-js";
-import { assetDragFormat } from "../assets/drag";
-import type { AssetEntry } from "../assets/database";
+import { assetDragFormat, type DraggedAsset } from "../assets/drag";
 import { registerDropTarget, type DropFeedback } from "./drag";
 import type { Element } from "../runtime/vibe-ui";
 
@@ -13,8 +12,8 @@ type DropFieldProps = {
 };
 
 export function AssetDropField(props: DropFieldProps & {
-	accepts: (entry: AssetEntry) => boolean;
-	onDrop: (entry: AssetEntry) => void;
+	accepts: (entry: DraggedAsset) => boolean;
+	onDrop: (entry: DraggedAsset) => void;
 }) {
 	return <DropField typeLabel={props.typeLabel} value={props.value} title={props.title}
 		onClear={props.onClear} register={(node, feedback) => registerDropTarget(node, assetDragFormat, {

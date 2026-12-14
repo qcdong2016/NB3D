@@ -1,3 +1,4 @@
+import { draggedAssetReference } from "../assets/drag";
 import { t } from "../i18n";
 import { assetReference, isAssetReference, type AssetReference } from "../assets/reference";
 import { createSignal, For, Show } from "solid-js";
@@ -53,10 +54,11 @@ function Field(props: {
 		return <PropertyRow label={props.label}>
 			<AssetDropField typeLabel={reflectedLabel(field.resource)} value={reference() ? referenceLabel(reference()!) : undefined}
 				title={reference()} accepts={entry => {
-					const type = editors.get(entry.importer)?.type ?? (entry.imported && resourceTypes[entry.imported.kind]);
+					const type = entry.subasset?.kind === "texture" ? "Texture2D" : entry.subasset ? undefined :
+						editors.get(entry.importer)?.type ?? (entry.imported && resourceTypes[entry.imported.kind]);
 					return Boolean(type && assignable(VibeRegistry.find(type), field.resource!));
 				}}
-				onDrop={entry => { write(assetReference(entry)); }} onClear={() => write(null)} />
+				onDrop={entry => { const resource = draggedAssetReference(entry); if (resource) write(resource); }} onClear={() => write(null)} />
 		</PropertyRow>;
 	}
 	if (field.type === "Color") return <ColorField label={props.label} alpha={props.alpha}

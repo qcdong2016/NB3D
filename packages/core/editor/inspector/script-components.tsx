@@ -10,7 +10,6 @@ import { Dropdown } from "../ui/dropdown";
 import { registerDropTarget } from "../ui/drag";
 import { scriptReferenceFormat } from "../scripts/reference-drag";
 import { matchingComponents, referencedComponent, sameScriptType, type ScriptFieldValue, type ScriptReference } from "../scripts/references";
-import { reflectedLabel } from "./reflected-fields";
 import { equalScriptValues, matchesScriptValue, vectorLengths, type ScriptAttachment, type ScriptProperty, type ScriptValue } from "../scripts/schema";
 import { ComponentReferenceDrag } from "./component-reference-drag";
 import { ColorField } from "../ui/color-field";
@@ -66,7 +65,7 @@ function ScriptReferenceField(props: {
 	write: (value: ScriptFieldValue) => boolean;
 }) {
 	const root = () => document().root;
-	const label = () => props.field.kind === "native" ? reflectedLabel(props.field.type) : props.field.type;
+	const label = () => props.field.type;
 	const sameType = (attachment: ScriptAttachment) => {
 		const expected = props.field.scriptType;
 		if (!expected) return false;
@@ -81,7 +80,7 @@ function ScriptReferenceField(props: {
 	}
 	const key = (reference: ScriptReference) => (reference.component ?? reference.script?.component) + ":" + (reference.occurrence ?? 0);
 	const optionLabel = (reference: ScriptReference) => {
-		const name = reference.script ? label() : reflectedLabel(reference.component!);
+		const name = reference.script ? label() : reference.component!;
 		return name + (reference.occurrence ? " #" + (reference.occurrence + 1) : "");
 	};
 	function compatible(reference: ScriptReference) {
