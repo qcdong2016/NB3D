@@ -8,7 +8,9 @@ import { PreviewLayout } from "./preview-layout";
 
 export function modelSubassetType(subasset: ModelSubasset) {
 	switch (subasset.kind) {
-	case "mesh": return t(subasset.data.skinned ? "skinnedMesh" : "mesh");
+	case "prefab": return t("modelPrefabType");
+	case "skeleton": return t("modelSkeletonType");
+	case "mesh": return t(subasset.data.skeleton !== undefined ? "skinnedMesh" : "mesh");
 	case "material": return t("modelMaterialType");
 	case "texture": return t("modelTextureType");
 	case "clip": return t("modelAnimationClip");
@@ -18,6 +20,8 @@ export function modelSubassetType(subasset: ModelSubasset) {
 export function ModelSubassetDetails(props: { item: ModelSubasset }) {
 	const item = props.item;
 	switch (item.kind) {
+	case "prefab": return <span>{t("modelPrefabStats", { count: item.data.nodeCount })}</span>;
+	case "skeleton": return <span>{t("modelSkeletonStats", { count: item.resource.jointCount() })}</span>;
 	case "mesh": return <span>{t("meshStats", {
 		triangles: item.data.triangles, vertices: item.data.vertices, submeshes: item.data.subMeshes,
 	})}</span>;
@@ -34,7 +38,7 @@ export function ModelSubassetPreview(props: { entry: AssetEntry; item: IndexedMo
 	const mesh = createMemo(() => item.kind === "mesh" && props.entry.artifact
 		? ModelAsset.loadMesh(props.entry.artifact, item.index, true) : undefined);
 	const image = createMemo(() => {
-		const index = item.kind === "texture" ? item.index : item.kind === "material" ? item.data.texture : undefined;
+		const index = item.kind === "texture" ? item.index : undefined;
 		const info = props.entry.imported;
 		if (index === undefined || !props.entry.artifact || info?.kind !== "model") return;
 		const texture = info.textures[index];
@@ -49,9 +53,7 @@ export function ModelSubassetPreview(props: { entry: AssetEntry; item: IndexedMo
 		}>
 		<ModelSubassetDetails item={item} />
 	</PreviewLayout>;
-	return <Show when={mesh()} keyed fallback={<div class="asset-preview-content">{details()}</div>}>
-		{value => <div class="asset-preview-content asset-preview-with-mesh">
-			<div class="mesh-asset-preview"><MeshViewport mesh={value} />{details()}</div>
-		</div>}
+	return <Show when={mesh()} keyed fallback={details()}>
+		{value => <div class="mesh-asset-preview"><MeshViewport mesh={value} />{details()}</div>}
 	</Show>;
 }

@@ -1,3 +1,4 @@
+import type { SavedDocument } from "../scene/scene-document";
 import { t } from "../i18n";
 import { isRecord } from "./files";
 
@@ -6,7 +7,6 @@ type ModelNode = {
 	matrix: ConstructorParameters<typeof Matrix>;
 	children: number[];
 	part?: number;
-	joints?: number[];
 };
 
 type MeshPart = {
@@ -15,7 +15,7 @@ type MeshPart = {
 	vertices: number;
 	triangles: number;
 	subMeshes: number;
-	skinned: boolean;
+	skeleton?: number;
 	materials: number[];
 };
 
@@ -29,16 +29,29 @@ type MaterialPart = {
 };
 
 type TexturePart = { name: string; sourceId?: string; width: number; height: number };
+type SkeletonPart = { name: string; sourceId: string };
 type ClipPart = { name: string; sourceId?: string; duration: number; targets: number[] };
 
 export type ModelSubasset =
+	| { kind: "prefab"; index: number; data: { name: string; sourceId: string; nodeCount: number } }
+	| { kind: "skeleton"; index: number; data: SkeletonPart; resource: Skeleton }
 	| { kind: "mesh"; index: number; data: MeshPart }
 	| { kind: "material"; index: number; data: MaterialPart }
 	| { kind: "texture"; index: number; data: TexturePart }
 	| { kind: "clip"; index: number; data: ClipPart };
 
-export function modelSubassets(info: ModelInfo): ModelSubasset[] {
+export function modelSubassets(info: ModelInfo, name: string, artifact: string): ModelSubasset[] {
+	const skeletons = info.skeletons.map((data, index) => {
+		const resource = ModelAsset.loadSkeleton(artifact, index);
+		if (!resource || (resource.rootNode() >= 0 && !info.nodes[resource.rootNode()]))
+			throw new Error(t("invalidModelArtifact"));
+		for (let joint = 0; joint < resource.jointCount(); ++joint)
+			if (!info.nodes[resource.jointNode(joint)]) throw new Error(t("invalidModelArtifact"));
+		return { kind: "skeleton" as const, index, data, resource };
+	});
 	return [
+		{ kind: "prefab", index: 0, data: { name, sourceId: "prefab", nodeCount: Object.keys(info.nodes).length } },
+		...skeletons,
 		...info.parts.map((data, index) => ({ kind: "mesh" as const, index, data })),
 		...info.materials.map((data, index) => ({ kind: "material" as const, index, data })),
 		...info.textures.map((data, index) => ({ kind: "texture" as const, index, data })),
@@ -46,10 +59,13 @@ export function modelSubassets(info: ModelInfo): ModelSubasset[] {
 	];
 }
 
-export type IndexedModelSubasset = ModelSubasset & { guid: string };
+export type ModelSubassetWithGuid = ModelSubasset & { guid: string };
+export type IndexedModelSubasset = Exclude<ModelSubassetWithGuid, { kind: "prefab" }>
+	| (Extract<ModelSubassetWithGuid, { kind: "prefab" }> & { document: SavedDocument });
 
 export function modelSubassetName(asset: ModelSubasset) {
-	const names = { mesh: "modelMeshName", material: "modelMaterialName", texture: "modelTextureName", clip: "unnamedAnimationClip" } as const;
+	const names = { prefab: "modelPrefabType", skeleton: "modelSkeletonName",
+		mesh: "modelMeshName", material: "modelMaterialName", texture: "modelTextureName", clip: "unnamedAnimationClip" } as const;
 	return asset.data.name || t(names[asset.kind], { index: asset.index + 1 });
 }
 
@@ -62,6 +78,7 @@ export type ModelInfo = {
 	nodes: Record<string, ModelNode>;
 	roots: number[];
 	clips: ClipPart[];
+	skeletons: SkeletonPart[];
 	parts: MeshPart[];
 	materials: MaterialPart[];
 	textures: TexturePart[];
@@ -76,10 +93,12 @@ const indices = (value: unknown): value is number[] => Array.isArray(value) && v
 export function readModelInfo(value: unknown): ModelInfo | undefined {
 	if (!isRecord(value) || value.kind !== "model" || !isRecord(value.nodes) || !indices(value.roots) ||
 		!value.roots.length || !Array.isArray(value.clips) || !index(value.meshes) || !index(value.triangles)) return;
-	const { parts, materials, textures } = value;
-	if (!Array.isArray(parts) || parts.length !== value.meshes || !Array.isArray(materials) || !Array.isArray(textures)) return;
+	const { parts, materials, textures, skeletons } = value;
+	if (!Array.isArray(skeletons) || !Array.isArray(parts) || parts.length !== value.meshes ||
+		!Array.isArray(materials) || !Array.isArray(textures)) return;
 	if (parts.some(part => !isRecord(part) || typeof part.name !== "string" ||
-		!index(part.vertices) || !index(part.triangles) || !index(part.subMeshes) || typeof part.skinned !== "boolean" ||
+		!index(part.vertices) || !index(part.triangles) || !index(part.subMeshes) ||
+		(part.skeleton !== undefined && (!index(part.skeleton) || part.skeleton >= skeletons.length)) ||
 		!Array.isArray(part.materials) || part.materials.length !== part.subMeshes ||
 		part.materials.some(slot => slot !== -1 && (!index(slot) || slot >= materials.length)))) return;
 	if (materials.some(material => !isRecord(material) || typeof material.name !== "string" ||
@@ -91,12 +110,12 @@ export function readModelInfo(value: unknown): ModelInfo | undefined {
 		!index(texture.width) || !texture.width || !index(texture.height) || !texture.height)) return;
 	const nodes = value.nodes;
 	const hasNode = (id: number) => Object.hasOwn(nodes, id);
+	if (skeletons.some(skin => !isRecord(skin) || typeof skin.name !== "string" || typeof skin.sourceId !== "string")) return;
 	for (const node of Object.values(nodes)) {
 		if (!isRecord(node) || typeof node.name !== "string" || !Array.isArray(node.matrix) || node.matrix.length !== 16 ||
 			!node.matrix.every(value => typeof value === "number" && Number.isFinite(value)) ||
 			!indices(node.children) || !node.children.every(hasNode) ||
-			(node.part !== undefined && (!index(node.part) || node.part >= value.meshes)) ||
-			(node.joints !== undefined && (!indices(node.joints) || !node.joints.every(hasNode)))) return;
+			(node.part !== undefined && (!index(node.part) || node.part >= value.meshes))) return;
 	}
 	if (!value.roots.every(hasNode) || value.clips.some(clip => !isRecord(clip) || typeof clip.name !== "string" ||
 		typeof clip.duration !== "number" || !Number.isFinite(clip.duration) || clip.duration < 0 ||
@@ -111,15 +130,6 @@ export function readModelInfo(value: unknown): ModelInfo | undefined {
 	}
 	if (reachable.size !== Object.keys(nodes).length) return;
 	return value as ModelInfo;
-}
-
-export function modelMaterials(artifact: string, info: ModelInfo, part: number,
-	cache: Map<number, StandardMaterial | undefined>) {
-	return (info.parts[part]?.materials ?? []).map(index => {
-		if (index < 0) return undefined;
-		if (!cache.has(index)) cache.set(index, ModelAsset.loadMaterial(artifact, index));
-		return cache.get(index);
-	});
 }
 
 export function modelTexturePath(artifact: string, index: number) {

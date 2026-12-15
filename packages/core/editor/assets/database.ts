@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { linkModelSubassets } from "./model";
 import { modelSubassets, modelTexturePath, type IndexedModelSubasset } from "./model-info";
 import { join } from "node:path";
 import { copyAssetDependencies } from "./copy-dependencies";
@@ -247,9 +248,11 @@ export class AssetDatabase {
 				for (const input of inputs) index.dependencies.add(join(parentPath(file.path), input).replaceAll("\\", "/"));
 				const result = importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, context, guid, inputs);
 				if (result.imported.kind === "model") {
-					const { metadata, indexed } = ensureSubassetGuids(file.source, modelSubassets(result.imported), index.paths);
+					const fileName = basename(file.path);
+					const items = modelSubassets(result.imported, fileName.slice(0, fileName.lastIndexOf(".")), result.artifact);
+					const { metadata, indexed } = ensureSubassetGuids(file.source, items, index.paths);
 					entry.subassetMeta = metadata;
-					entry.subassets = indexed;
+					entry.subassets = linkModelSubassets(result.imported, indexed);
 					for (const id of subassetUuids(metadata)) index.paths.set(id, file.path);
 					for (const child of entry.subassets) index.subassets.set(child.guid, child);
 				}

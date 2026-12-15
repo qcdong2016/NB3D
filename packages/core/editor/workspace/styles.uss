@@ -427,7 +427,7 @@ button.color-field-button {
 .mesh-preview-toolbar { flex-direction: row; align-items: center; flex-shrink: 0; gap: 5px; }
 .mesh-preview-toolbar .editor-dropdown-trigger { flex-grow: 1; min-width: 0; }
 #mesh-preview-frame { flex-shrink: 0; }
-.mesh-preview-surface {
+.mesh-preview-surface, .material-preview-surface {
 	flex-grow: 1;
 	flex-shrink: 1;
 	min-height: 24px;

@@ -36,7 +36,14 @@ function children(node: Node) {
 		.filter((child): child is Node => Boolean(child?.editorVisible()));
 }
 
-export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneAssets, resources = new SceneReferences()) {
+export interface SavedDocument {
+	version: number;
+	kind: DocumentKind;
+	root: NodeUid;
+	objects: SavedObject[];
+}
+
+export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneAssets, resources = new SceneReferences()): SavedDocument {
 	const nodes: { node: Node; parent?: Node; order?: number }[] = [{ node: root }];
 	for (const { node } of nodes)
 		children(node).forEach((child, order) => nodes.push({ node: child, parent: node, order }));
@@ -113,7 +120,8 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 			const skin = component as SkinMeshDrawable;
 			const joints = Array.from({ length: skin.jointCount() }, (_, i) => reference(skin.joint(i)));
 			while (joints.at(-1) === null) joints.pop();
-			state = { ...renderer(node, index), joints: joints.length ? joints : undefined };
+			state = { ...renderer(node, index), skeleton: resources.componentAsset(node, "skeleton", index),
+				joints: joints.length ? joints : undefined };
 			break;
 		}
 		case "AnimationPlayer": {
@@ -178,7 +186,7 @@ interface SavedNode extends DocumentTransform {
 	name?: string;
 }
 
-type SavedObject = SavedNode
+export type SavedObject = SavedNode
 	| { type: string; node: NodeUid; properties?: Record<string, unknown>; state?: unknown }
 	| { type: "Script"; node: NodeUid; script: string; component: string; values?: Record<string, unknown> };
 
@@ -235,6 +243,10 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 		case "SkinMeshDrawable": {
 			const skin = component as SkinMeshDrawable;
 			restoreRenderer(node, index, state);
+			if (state.skeleton !== undefined) {
+				expect(isAssetReference(state.skeleton), t("invalidSkeletonReference"));
+				resources.setComponentAsset(node, "skeleton", index, state.skeleton);
+			}
 			resolveReferences.push(() => list(state.joints ?? []).forEach((ref, i) => skin.setJoint(i, ref === null ? undefined : findNode(ref))));
 			break;
 		}

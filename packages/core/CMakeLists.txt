@@ -12,6 +12,7 @@ target_sources(engine PRIVATE
   native/core/Shader.cpp
   native/resource/Mesh.cpp
   native/resource/ModelAsset.cpp
+  native/resource/Skeleton.cpp
   native/resource/StaticMeshArtifact.cpp
   native/resource/ResourceCache.cpp
   native/resource/Texture2D.cpp

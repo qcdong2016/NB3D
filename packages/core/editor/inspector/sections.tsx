@@ -69,15 +69,11 @@ function MeshProperty(props: InspectorSectionProps) {
 				if (!item) return props.type !== "SkinMeshDrawable" && entry.imported?.kind === "mesh";
 				if (item.kind !== "mesh") return false;
 				if (props.type !== "SkinMeshDrawable") return true;
-				const reference = value();
-				if (!item.data.skinned || entry.imported?.kind !== "model" || !reference ||
-					projects.assetEntry(reference)?.guid !== entry.guid) return false;
-				const currentPart = projects.modelSubasset(reference);
-				if (currentPart?.kind !== "mesh") return false;
-				const nodes = Object.values(entry.imported.nodes);
-				const current = nodes.find(node => node.part === currentPart.index)?.joints;
-				const next = nodes.find(node => node.part === item.index)?.joints;
-				return !!current && !!next && current.length === next.length && current.every((joint, i) => joint === next[i]);
+				const reference = props.resources.componentAsset(props.node, "skeleton", props.index);
+				if (!reference || item.data.skeleton === undefined) return false;
+				const skeleton = projects.modelSubasset(reference);
+				return skeleton?.kind === "skeleton" && skeleton.index === item.data.skeleton &&
+					projects.assetEntry(reference)?.guid === entry.guid;
 			}}
 			onDrop={entry => set(draggedAssetReference(entry))}
 			onClear={() => set(null)} />

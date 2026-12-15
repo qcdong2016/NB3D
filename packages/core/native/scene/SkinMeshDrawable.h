@@ -1,5 +1,6 @@
 #pragma once
 #include "MeshDrawable.h"
+#include "Skeleton.h"
 #include "SkinMeshDrawable.generated.h"
 
 VibeClass()
@@ -17,7 +18,10 @@ public:
 	void clearMaterials() { m_materials.clear(); refreshRenderPasses(); }
 	VibeFunction()
 	Mesh* mesh() const { return m_mesh.get(); }
-	void setInverseBindposes(InverseBindposes* poses);
+	VibeFunction()
+	void setSkeleton(Skeleton* skeleton = nullptr) { m_skeleton = skeleton; }
+	VibeFunction()
+	Skeleton* skeleton() const { return m_skeleton.get(); }
 	void setJoints(Node* const* joints, int count);
 	VibeFunction()
 	void setJoint(int index, Node* node = nullptr);
@@ -36,7 +40,7 @@ protected:
 	void onSceneSet(Scene* scene) override;
 
 private:
-	SharedPtr<InverseBindposes> m_inverseBindposes;
+	SharedPtr<Skeleton> m_skeleton;
 	std::vector<WeakPtr<Node>> m_joints;
 	float m_tint[3] = { 1.f, 1.f, 1.f };
 	bool m_blendSet = false;

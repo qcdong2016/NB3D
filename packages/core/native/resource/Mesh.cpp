@@ -4,7 +4,10 @@
 #include "ResourceCache.h"
 #include <SDL3/SDL_gpu.h>
 #include <algorithm>
+#include <array>
 #include <cctype>
+#include <cmath>
+#include <numbers>
 #include <filesystem>
 #include <cstring>
 #include <utility>
@@ -65,7 +68,7 @@ bool Mesh::load(const std::string& path)
 	ib = std::move(made->ib);
 	m_layout = made->m_layout;
 	m_box = made->m_box;
-	m_binds = std::move(made->m_binds);
+	m_jointCount = made->m_jointCount;
 	path_ = path;
 	return true;
 }
@@ -74,6 +77,46 @@ SharedPtr<Mesh> Mesh::loadImported(std::string source, std::string artifact)
 {
 	auto mesh = ResourceCache::get().load<Mesh>(artifact);
 	if (mesh) mesh->path_ = std::move(source);
+	return mesh;
+}
+
+// Unit UV sphere with radial normals and a split seam on the +Z meridian.
+SharedPtr<Mesh> Mesh::createSphere()
+{
+	auto* device = ResourceCache::get().device();
+	if (!device) return nullptr;
+
+	constexpr uint32_t slices = 96, stacks = 48, stride = slices + 1;
+	constexpr uint32_t count = stride * (stacks + 1);
+	constexpr float pi = std::numbers::pi_v<float>;
+	std::vector<std::array<float, 3>> positions(count), colors(count, {1.f, 1.f, 1.f});
+	std::vector<std::array<float, 2>> uv(count);
+	MeshBuilder builder;
+	builder.indices.reserve(6 * slices * (stacks - 1));
+	for (uint32_t row = 0; row <= stacks; ++row)
+	{
+		const float v = float(row) / stacks;
+		const float radius = row == 0 || row == stacks ? 0.f : std::sin(pi * v);
+		const float y = std::cos(pi * v);
+		for (uint32_t col = 0; col <= slices; ++col)
+		{
+			const float u = float(col) / slices;
+			const float angle = col == slices ? 0.f : 2.f * pi * u;
+			const uint32_t a = row * stride + col, b = a + stride;
+			positions[a] = {-radius * std::sin(angle), y, radius * std::cos(angle)};
+			uv[a] = {u, v};
+			if (row == stacks || col == slices) continue;
+			if (row > 0) builder.indices.insert(builder.indices.end(), {a, a + 1, b});
+			if (row + 1 < stacks) builder.indices.insert(builder.indices.end(), {a + 1, b + 1, b});
+		}
+	}
+	builder.insertAttribute(VertexAttr::Position, positions.data(), count);
+	builder.insertAttribute(VertexAttr::Normal, positions.data(), count);
+	builder.insertAttribute(VertexAttr::Uv0, uv.data(), count);
+	builder.insertAttribute(VertexAttr::Color, colors.data(), count);
+	builder.subMeshes.push_back({0, uint32_t(builder.indices.size())});
+	auto mesh = builder.build(device);
+	if (mesh) mesh->setBounds(AABB::from({-1.f, -1.f, -1.f}, {1.f, 1.f, 1.f}));
 	return mesh;
 }
 

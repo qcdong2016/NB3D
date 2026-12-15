@@ -258,6 +258,9 @@ export const projects = {
 	saveMaterial(reference: AssetReference, data: MaterialData) {
 		requireProject().database.saveMaterial(reference, data);
 	},
+	loadMaterial(reference: AssetReference) {
+		return documentAssets(requireProject().database).loadMaterial(reference);
+	},
 	applySceneReferences(root: Node, resources: SceneReferences) {
 		return resources.apply(root, documentAssets(requireProject().database));
 	},
@@ -278,18 +281,24 @@ export const projects = {
 		const parsed = parseAssetReference(reference);
 		const path = parsed?.kind === "path" ? parsed.path : database.assetPath(reference);
 		if (!path) throw new Error(t("documentNotFound") + " " + reference);
-		if (!isDocumentPath(path)) throw new Error(t("expectedFileExtension") + " " + documentSuffix);
-		const absolute = database.documentPath(path);
-		if (Filesystem.pathKind(absolute) !== "file") throw new Error(t("documentNotFound") + " " + path);
-		const hash = Filesystem.contentHash(absolute);
-		if (!hash) throw new Error(t("couldNotReadDocument") + " " + path);
-		const value = readJson(absolute);
+		const child = database.modelSubasset(reference);
+		let absolute: string | undefined, hash: string | undefined, value: unknown;
+		if (child?.kind === "prefab") {
+			value = child.document;
+		} else {
+			if (!isDocumentPath(path)) throw new Error(t("expectedFileExtension") + " " + documentSuffix);
+			absolute = database.documentPath(path);
+			if (Filesystem.pathKind(absolute) !== "file") throw new Error(t("documentNotFound") + " " + path);
+			hash = Filesystem.contentHash(absolute);
+			if (!hash) throw new Error(t("couldNotReadDocument") + " " + path);
+			value = readJson(absolute);
+		}
 		const kind: DocumentKind = isRecord(value) && value.kind === "prefab" ? "prefab" : "scene";
 		if (expectedKind && expectedKind !== kind) throw new Error(t("documentTypeDoesNotMatch"));
 		const resources = new SceneReferences();
 		const root = deserializeDocument(value, kind, resources);
 		const issues = resources.apply(root, documentAssets(database));
-		if (Filesystem.contentHash(absolute) !== hash) throw new Error(t("theDocumentChangedWhileItWasBeingRead") + " " + path);
+		if (absolute && Filesystem.contentHash(absolute) !== hash) throw new Error(t("theDocumentChangedWhileItWasBeingRead") + " " + path);
 		return { root, path, hash, kind, resources, issues };
 	},
 	saveDocument(path: string, kind: DocumentKind, root: Node, hash?: string, resources?: SceneReferences) {

@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { isRecord, readJson, writeJson } from "./files";
-import type { IndexedModelSubasset, ModelSubasset } from "./model-info";
+import type { ModelSubassetWithGuid, ModelSubasset } from "./model-info";
 
 declare const Bun: { SHA256: { hash(input: string, encoding: "hex"): string } };
 
@@ -45,6 +45,7 @@ export function ensureMeta(source: string, importer: string, taken: ReadonlyMap<
 }
 
 const subassetTypes = {
+	prefab: "Prefab", skeleton: "Skeleton",
 	mesh: "Mesh", material: "StandardMaterial", texture: "Texture2D", clip: "AnimationClip",
 } as const satisfies Record<ModelSubasset["kind"], string>;
 type SubassetType = typeof subassetTypes[keyof typeof subassetTypes];
@@ -120,7 +121,7 @@ export function ensureSubassetGuids(source: string, items: readonly ModelSubasse
 	const sidecar = source + ".meta";
 	const previous = readMeta(sidecar);
 	const stored = isRecord(previous.subassets) ? previous.subassets : {};
-	const indexed: IndexedModelSubasset[] = [];
+	const indexed: ModelSubassetWithGuid[] = [];
 	const claimed = new Set<string>();
 	function claim(existing = "") {
 		let id = existing;
@@ -137,7 +138,8 @@ export function ensureSubassetGuids(source: string, items: readonly ModelSubasse
 	for (const item of items) {
 		const type = subassetTypes[item.kind];
 		const { name, sourceId } = item.data;
-		const identity = name ? { name } : { sourceId: sourceId ?? String(item.index) };
+		// A model's single prefab follows the source file across renames.
+		const identity = name && item.kind !== "prefab" ? { name } : { sourceId: sourceId ?? String(item.index) };
 		const base = identityKey(type, identity, 0);
 		const occurrence = occurrences.get(base) ?? 0;
 		occurrences.set(base, occurrence + 1);

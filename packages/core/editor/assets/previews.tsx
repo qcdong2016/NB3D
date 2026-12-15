@@ -5,6 +5,7 @@ import type { ImportInfo } from "./importers";
 import type { IndexedModelSubasset } from "./model-info";
 import { PreviewLayout } from "./preview-layout";
 import { ModelSubassetPreview } from "./subasset-preview";
+import { MaterialPreview } from "./material-preview";
 import { MeshAssetPreview } from "./mesh-preview";
 
 export function defaultPreview(entry: AssetEntry) {
@@ -57,8 +58,8 @@ function modelPreview(entry: AssetEntry) {
 type ResourceKind = ImportInfo["kind"] | IndexedModelSubasset["kind"];
 type ResourcePreview = (entry: AssetEntry, subasset?: IndexedModelSubasset) => JSX.Element;
 
-function subassetPreview(entry: AssetEntry, item: IndexedModelSubasset) {
-	return <ModelSubassetPreview entry={entry} item={item} />;
+function subassetPreview(entry: AssetEntry, item?: IndexedModelSubasset) {
+	return item ? <ModelSubassetPreview entry={entry} item={item} /> : defaultPreview(entry);
 }
 
 const previews = new Map<ResourceKind, ResourcePreview>([
@@ -67,8 +68,10 @@ const previews = new Map<ResourceKind, ResourcePreview>([
 	["shader", shaderPreview],
 	["script", scriptPreview],
 	["model", modelPreview],
-	["material", (entry, item) => item ? subassetPreview(entry, item) : <PreviewLayout entry={entry} type={t("material")} />],
-	["clip", (entry, item) => item ? subassetPreview(entry, item) : defaultPreview(entry)],
+	["material", (entry, item) => <MaterialPreview entry={entry} item={item} />],
+	["clip", subassetPreview],
+	["prefab", subassetPreview],
+	["skeleton", subassetPreview],
 ]);
 
 export function registerResourcePreview(kind: ResourceKind, preview: ResourcePreview) {

@@ -150,7 +150,7 @@ export function ResourceTree(props: {
 		} : undefined}
 		renderIcon={(item, expanded) => {
 			const kind = item.value.subasset?.kind;
-			const icons = { mesh: "\uF1B2", material: "\uF53F", texture: "\uF03E", clip: "\uF008" };
+			const icons = { prefab: "\uF1B3", skeleton: "\uF5D7", mesh: "\uF1B2", material: "\uF53F", texture: "\uF03E", clip: "\uF008" };
 			return kind ? <span class="editor-tree-icon editor-node-icon" aria-hidden="true">{icons[kind]}</span>
 				: <img class="editor-tree-icon" src={iconPath(item.value, expanded)} alt="" />;
 		}} />;

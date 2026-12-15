@@ -175,10 +175,26 @@ export class SceneReferences {
 				if (!drawable) continue;
 				const renderer = this.renderer(node, index);
 				const reference = this.mesh(node, index);
+				const skinned = node.componentType(index) === "SkinMeshDrawable";
+				if (skinned) {
+					const skin = drawable as SkinMeshDrawable;
+					const skeleton = this.componentAsset(node, "skeleton", index);
+					const asset = skeleton && assets.modelSubasset(skeleton);
+					const mesh = reference && assets.modelSubasset(reference);
+					const compatible = skeleton && asset?.kind === "skeleton" && skin.jointCount() === asset.resource.jointCount() &&
+						(!reference || (mesh?.kind === "mesh" && mesh.data.skeleton === asset.index &&
+							assets.modelArtifact(skeleton) === assets.modelArtifact(reference)));
+					skin.setSkeleton(compatible ? asset.resource : undefined);
+					if (!compatible && (skeleton || reference)) {
+						issues.push({ node, message: t("invalidSkeletonReference") + " " + (skeleton ?? reference) });
+						skin.setMesh(undefined);
+						skin.clearMaterials();
+						continue;
+					}
+				}
 				let loaded: Mesh | undefined;
 				if (reference) {
 					renderer.mesh = reference;
-					const skinned = node.componentType(index) === "SkinMeshDrawable";
 					const key = JSON.stringify([reference, skinned]);
 					if (!meshes.has(key)) meshes.set(key, assets.loadMesh(reference, skinned));
 					loaded = meshes.get(key);

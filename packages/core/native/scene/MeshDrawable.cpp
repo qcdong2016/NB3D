@@ -250,14 +250,14 @@ void SkinMeshDrawable::onSceneSet(Scene* scene)
 AABB SkinMeshDrawable::worldBounds() const
 {
 	const auto box = localBounds();
-	if (!box.valid() || !m_inverseBindposes) return Drawable::worldBounds();
+	if (!box.valid() || !m_skeleton || m_mesh->jointCount() != m_skeleton->jointCount()) return Drawable::worldBounds();
 	AABB result;
-	const size_t count = std::min(m_joints.size(), m_inverseBindposes->mats.size());
-	for (size_t i = 0; i < count; ++i)
+	const int count = std::min(jointCount(), m_skeleton->jointCount());
+	for (int i = 0; i < count; ++i)
 	{
 		const auto* joint = m_joints[i].get();
 		if (!joint) continue;
-		const auto bound = box.transform(joint->worldMatrix() * m_inverseBindposes->mats[i]);
+		const auto bound = box.transform(joint->worldMatrix() * m_skeleton->inverseBind(i));
 		if (bound.valid())
 		{
 			result.include(bound.min());
@@ -270,12 +270,6 @@ AABB SkinMeshDrawable::worldBounds() const
 void SkinMeshDrawable::setMesh(Mesh* mesh)
 {
 	assignMesh(mesh && mesh->skinned() ? mesh : nullptr);
-	setInverseBindposes(m_mesh ? m_mesh->inverseBindposes() : nullptr);
-}
-
-void SkinMeshDrawable::setInverseBindposes(InverseBindposes* poses)
-{
-	m_inverseBindposes = poses;
 }
 
 void SkinMeshDrawable::setJoints(Node* const* joints, int count)
@@ -311,14 +305,14 @@ void SkinMeshDrawable::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, 
 	if (!node || !pipelines || !m_mesh || !m_mesh->vb || !m_mesh->ib) return;
 	ZoneScopedN("Skin");
 	const auto& fallback = pipelines->defaultMaterial();
-	Matrix palette[128];
-	if (!m_inverseBindposes || m_inverseBindposes->mats.empty() ||
-		m_inverseBindposes->mats.size() > std::size(palette) || m_joints.size() < m_inverseBindposes->mats.size()) return;
-	for (size_t i = 0; i < m_inverseBindposes->mats.size(); ++i)
+	Matrix palette[Skeleton::maxJoints];
+	if (!m_skeleton || !m_skeleton->jointCount() || m_mesh->jointCount() != m_skeleton->jointCount() ||
+		jointCount() != m_skeleton->jointCount()) return;
+	for (int i = 0; i < jointCount(); ++i)
 	{
 		const auto* joint = m_joints[i].get();
 		if (!joint) return;
-		palette[i] = joint->worldMatrix() * m_inverseBindposes->mats[i];
+		palette[i] = joint->worldMatrix() * m_skeleton->inverseBind(i);
 	}
 
 	float frame[132]{};

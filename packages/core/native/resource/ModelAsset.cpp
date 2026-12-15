@@ -4,7 +4,7 @@
 #include <memory>
 #include <algorithm>
 #include <array>
-#include <cstring>
+#include <charconv>
 #include <fstream>
 #include <stdexcept>
 
@@ -14,7 +14,6 @@ using Json = nlohmann::json;
 using Vec2 = std::array<float, 2>;
 using Vec3 = std::array<float, 3>;
 using Vec4 = std::array<float, 4>;
-using Mat = std::array<float, 16>;
 using Joints = std::array<uint16_t, 4>;
 
 void require(bool condition, const char* message)
@@ -22,37 +21,30 @@ void require(bool condition, const char* message)
 	if (!condition) throw std::runtime_error(message);
 }
 
-// A small directory lets each mesh and animation load without decoding the rest of the model.
-constexpr uint32_t artifactMagic = 0x324D4256; // VBM2
+// A small directory lets each subasset load without decoding the rest of the model.
+constexpr uint32_t artifactMagic = 0x334D4256; // VBM3
 struct ArtifactSection { uint64_t offset, length; };
 
-enum class Section { Info, Mesh, Clip, Texture };
+enum class Section { Info, Mesh, Clip, Texture, Skeleton, Count };
+using Header = std::array<uint32_t, size_t(Section::Count)>;
 Json readArtifact(const std::string& path, Section type, int index = 0)
 {
 	std::ifstream file(path, std::ios::binary | std::ios::ate);
 	if (!file) return {};
 	const auto size = uint64_t(file.tellg());
 	file.seekg(0);
-	std::array<uint32_t, 4> header{};
+	Header header{};
 	file.read(reinterpret_cast<char*>(header.data()), sizeof(header));
 	if (!file || header[0] != artifactMagic || index < 0) return {};
-	uint64_t entry = 0;
-	if (type == Section::Mesh)
+	// Info is always the first entry. The other header fields count sections by kind.
+	if (type != Section::Info && uint32_t(index) >= header[size_t(type)]) return {};
+	uint64_t entry = 0, count = 1;
+	for (size_t i = 1; i < header.size(); ++i)
 	{
-		if (uint32_t(index) >= header[1]) return {};
-		entry = 1 + uint64_t(index);
+		if (i == size_t(type)) entry = count + uint32_t(index);
+		count += header[i];
 	}
-	else if (type == Section::Clip)
-	{
-		if (uint32_t(index) >= header[2]) return {};
-		entry = 1 + uint64_t(header[1]) + uint64_t(index);
-	}
-	else if (type == Section::Texture)
-	{
-		if (uint32_t(index) >= header[3]) return {};
-		entry = 1 + uint64_t(header[1]) + header[2] + uint64_t(index);
-	}
-	const uint64_t payload = sizeof(header) + (1 + uint64_t(header[1]) + header[2] + header[3]) * sizeof(ArtifactSection);
+	const uint64_t payload = sizeof(header) + count * sizeof(ArtifactSection);
 	if (payload > size) return {};
 	file.seekg(sizeof(header) + entry * sizeof(ArtifactSection));
 	ArtifactSection section{};
@@ -67,10 +59,12 @@ Json readArtifact(const std::string& path, Section type, int index = 0)
 
 }
 
-void ModelAsset::write(const std::string& output, const Json& info, const Json& meshes, const Json& clips, const Json& textures)
+void ModelAsset::write(const std::string& output, const Json& info, const Json& meshes, const Json& clips,
+	const Json& textures, const Json& skeletons)
 {
-	const std::array<uint32_t, 4> header{artifactMagic, uint32_t(meshes.size()), uint32_t(clips.size()), uint32_t(textures.size())};
-	std::vector<ArtifactSection> directory(1 + meshes.size() + clips.size() + textures.size());
+	const Header header{artifactMagic, uint32_t(meshes.size()), uint32_t(clips.size()),
+		uint32_t(textures.size()), uint32_t(skeletons.size())};
+	std::vector<ArtifactSection> directory(1 + meshes.size() + clips.size() + textures.size() + skeletons.size());
 	std::ofstream file(output, std::ios::binary);
 	file.write(reinterpret_cast<const char*>(header.data()), sizeof(header));
 	file.write(reinterpret_cast<const char*>(directory.data()), directory.size() * sizeof(ArtifactSection));
@@ -85,6 +79,7 @@ void ModelAsset::write(const std::string& output, const Json& info, const Json& 
 	for (const auto& mesh : meshes) write(mesh);
 	for (const auto& clip : clips) write(clip);
 	for (const auto& texture : textures) write(texture);
+	for (const auto& skeleton : skeletons) write(skeleton);
 	file.seekp(sizeof(header));
 	file.write(reinterpret_cast<const char*>(directory.data()), directory.size() * sizeof(ArtifactSection));
 	file.close();
@@ -117,24 +112,17 @@ SharedPtr<Mesh> ModelAsset::loadMesh(std::string artifact, int part, bool asStat
 		builder.insertAttribute(VertexAttr::Normal, normals.data(), count);
 		builder.insertAttribute(VertexAttr::Color, colors.data(), count);
 		builder.insertAttribute(VertexAttr::Uv0, uv.data(), count);
-		SharedPtr<InverseBindposes> binds;
-		if (!asStatic && source.contains("binds"))
+		int jointCount = 0;
+		if (!asStatic && source.contains("jointCount"))
 		{
+			jointCount = source.at("jointCount").get<int>();
 			const auto joints = source.at("joints").get<std::vector<Joints>>();
 			const auto weights = source.at("weights").get<std::vector<Vec4>>();
-			const auto matrices = source.at("binds").get<std::vector<Mat>>();
-			require(joints.size() == count && weights.size() == count && !matrices.empty() && matrices.size() <= 128,
+			require(joints.size() == count && weights.size() == count && jointCount > 0 && jointCount <= Skeleton::maxJoints,
 				"Invalid model skin artifact");
 			for (const auto& ids : joints)
 				for (const uint16_t id : ids)
-					require(id < matrices.size(), "Invalid model joint index");
-			binds = makeShared<InverseBindposes>();
-			for (const auto& matrix : matrices)
-			{
-				Matrix converted;
-				std::memcpy(converted.v, matrix.data(), sizeof(matrix));
-				binds->mats.push_back(converted);
-			}
+					require(id < jointCount, "Invalid model joint index");
 			builder.insertAttribute(VertexAttr::JointIndex, joints.data(), count);
 			builder.insertAttribute(VertexAttr::JointWeight, weights.data(), count);
 		}
@@ -159,13 +147,30 @@ SharedPtr<Mesh> ModelAsset::loadMesh(std::string artifact, int part, bool asStat
 				bounds.v[1][axis] = std::max(bounds.v[1][axis], point[axis]);
 			}
 		mesh->setBounds(bounds);
-		if (binds) mesh->setInverseBindposes(binds.get());
+		mesh->setJointCount(jointCount);
 		return mesh;
 	}
 	catch (...)
 	{
 		return nullptr;
 	}
+}
+
+Json ModelAsset::readSkeleton(const std::string& path)
+{
+	const auto separator = path.rfind('#');
+	if (separator == std::string::npos) return {};
+	const auto end = path.data() + path.size();
+	int index = 0;
+	const auto [ptr, error] = std::from_chars(path.data() + separator + 1, end, index);
+	if (error != std::errc{} || ptr != end || index < 0) return {};
+	return readArtifact(path.substr(0, separator), Section::Skeleton, index);
+}
+
+SharedPtr<Skeleton> ModelAsset::loadSkeleton(std::string path, int index)
+{
+	if (path.empty() || index < 0) return nullptr;
+	return ResourceCache::get().load<Skeleton>(path + "#" + std::to_string(index));
 }
 
 SharedPtr<AnimationClip> ModelAsset::loadClip(std::string artifact, int index)

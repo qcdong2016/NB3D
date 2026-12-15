@@ -5,7 +5,7 @@ import { gltfDependencies } from "./dependencies";
 
 export const gltfImporter: AssetImporter = {
 	name: "GltfImporter",
-	version: 4,
+	version: 6,
 	extension: "vmodel",
 	dependencies: gltfDependencies,
 	run(source, output) {

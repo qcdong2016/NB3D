@@ -1,9 +1,7 @@
 import { cancelPointerDrag } from "../ui/drag";
 import type { DraggedAsset } from "../assets/drag";
-import { basename } from "../assets/files";
-import { modelSubassetName } from "../assets/model-info";
 import { t } from "../i18n";
-import { assetReference, type AssetReference } from "../assets/reference";
+import { assetReference, subassetReference, type AssetReference } from "../assets/reference";
 import { batch, createMemo, createSignal } from "solid-js";
 import { errorMessage } from "../assets/database";
 import { dismissActiveOverlay } from "../menu";
@@ -16,7 +14,7 @@ import { isDocumentPath, type DocumentKind } from "./scene-document";
 import { SceneReferences, type ResourceIssue } from "./scene-references";
 import { sceneComponentExtensions } from "./component-extensions";
 import { terrainTools } from "./terrain-tools";
-import { instantiateModel } from "../assets/model";
+import { instantiateMeshPart, modelBounds } from "../assets/model";
 import { TransformGizmo, ViewportCamera } from "./transform-gizmo";
 import { transformTool, viewportInteraction } from "./viewport-state";
 
@@ -87,6 +85,12 @@ function findCamera(node: Node): { node: Node; camera: Camera } | undefined {
 		const found = child && findCamera(child);
 		if (found) return found;
 	}
+}
+
+function modelDropItem(entry: DraggedAsset) {
+	if (entry.imported?.kind !== "model" || !entry.artifact) return;
+	const item = entry.subasset ?? entry.subassets?.find(child => child.kind === "prefab");
+	if (item?.kind === "prefab" || item?.kind === "mesh") return item;
 }
 
 class EditorScene {
@@ -206,12 +210,8 @@ class EditorScene {
 		if (!this.canEdit(parent)) return;
 		try {
 			const saved = projects.readDocument(`res://${path}`, "prefab");
-			const index = parent.childCount();
-			parent.addChild(saved.root);
-			current.resources.absorb(saved.resources);
+			this.attachInstance(parent, parent.childCount(), saved.root, saved.resources);
 			this.refreshReferences();
-			batch(() => { select(sceneItem(saved.root, parent, index)); refreshHierarchy(); });
-			setDocumentError("");
 		} catch (error) {
 			setDocumentError(errorMessage(error));
 		}
@@ -358,17 +358,26 @@ class EditorScene {
 		return true;
 	}
 
-	private attachImportedModel(parent: Node, entry: DraggedAsset, name: string, index: number,
-		local: (center: Vector3, extent: number) => Matrix, part?: number) {
-		if (!entry.artifact) return false;
+	private attachInstance(parent: Node, index: number, root: Node, resources: SceneReferences) {
+		parent.addChild(root);
+		if (index < parent.childCount() - 1) root.moveTo(parent, index);
+		document().resources.absorb(resources);
+		batch(() => { select(sceneItem(root, parent, index)); refreshHierarchy(); });
+		setDocumentError("");
+	}
+
+	private attachImportedModel(parent: Node, entry: DraggedAsset, index: number, local: (root: Node) => Matrix) {
+		const item = modelDropItem(entry);
+		if (!item || !entry.subassets) return false;
 		try {
-			const { root, resources, center, extent } = instantiateModel(entry, name, part);
-			root.setLocal(local(center, extent));
-			parent.addChild(root);
-			if (index < parent.childCount() - 1) root.moveTo(parent, index);
-			document().resources.absorb(resources);
-			batch(() => { select(sceneItem(root, parent, index)); refreshHierarchy(); });
-			setDocumentError("");
+			const instance: Pick<Document, "root" | "resources" | "issues"> = item.kind === "prefab"
+				? projects.readDocument(subassetReference(item), "prefab")
+				: instantiateMeshPart(item, entry.subassets);
+			const { root, resources } = instance;
+			const issues = instance.issues ?? projects.applySceneReferences(root, resources);
+			if (issues.length) throw new Error(issues[0].message);
+			root.setLocal(local(root));
+			this.attachInstance(parent, index, root, resources);
 			return true;
 		} catch (error) {
 			setDocumentError(errorMessage(error));
@@ -377,20 +386,16 @@ class EditorScene {
 	}
 
 	canDropModel(entry: DraggedAsset, parent: Node) {
-		return this.canEdit(parent) && entry.imported?.kind === "model" && !!entry.artifact &&
-			(!entry.subasset || entry.subasset.kind === "mesh");
+		return this.canEdit(parent) && !!modelDropItem(entry);
 	}
 
 	dropModel(entry: DraggedAsset, parent: Node, index: number, worldPosition?: Vector3) {
 		const current = projects.assetEntry(assetReference(entry));
-		const info = current?.imported;
-		if (!current || info?.kind !== "model") return false;
+		if (!current || !this.canEdit(parent)) return false;
 		const item = entry.subasset && current.subassets?.find(child => child.guid === entry.subasset?.guid);
-		if ((entry.subasset && !item) || !this.canDropModel({ ...current, subasset: item }, parent)) return false;
-		const file = basename(current.path);
-		const name = item ? modelSubassetName(item) : file.slice(0, file.lastIndexOf("."));
-		return this.attachImportedModel(parent, current, name, index, () => worldPosition
-			? parent.worldMatrix().inverse().mul(Matrix.translate(worldPosition)) : Matrix.identity(), item?.index);
+		if (entry.subasset && !item) return false;
+		return this.attachImportedModel(parent, { ...current, subasset: item }, index, () => worldPosition
+			? parent.worldMatrix().inverse().mul(Matrix.translate(worldPosition)) : Matrix.identity());
 	}
 
 	modelDropPoint(nx: number, ny: number, aspect: number) {
@@ -409,7 +414,9 @@ class EditorScene {
 		if (!this.canEdit(parent)) return false;
 		const entry = projects.assetEntryAtPath(path);
 		if (entry?.imported?.kind === "model" && entry.artifact) {
-			return this.attachImportedModel(parent, entry, name, parent.childCount(), (center, extent) => {
+			return this.attachImportedModel(parent, entry, parent.childCount(), root => {
+				root.setName(name);
+				const { center, extent } = modelBounds(root);
 				const scale = extent > 0 ? 1 / extent : 1;
 				return parent.worldMatrix().inverse().mul(Matrix.translate(this.center))
 					.mul(Matrix.scale(new Vector3(scale, scale, scale)))

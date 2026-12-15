@@ -1005,6 +1005,21 @@
     "en": "mesh data"
   },
   {
+    "key": "materialPreview",
+    "zh-CN": "材质球预览",
+    "en": "Material sphere preview"
+  },
+  {
+    "key": "materialPreviewControls",
+    "zh-CN": "拖动旋转 · 滚轮缩放 · 双击重置",
+    "en": "Drag to rotate · Scroll to zoom · Double-click to reset"
+  },
+  {
+    "key": "materialPreviewUnavailable",
+    "zh-CN": "无法加载材质球。",
+    "en": "Could not load the material sphere."
+  },
+  {
     "key": "meshPreview",
     "zh-CN": "模型预览",
     "en": "Mesh preview"
@@ -2018,6 +2033,36 @@
     "key": "pauseAnimation",
     "zh-CN": "暂停动画",
     "en": "Pause animation"
+  },
+  {
+    "key": "modelPrefabType",
+    "zh-CN": "预制体",
+    "en": "Prefab"
+  },
+  {
+    "key": "modelPrefabStats",
+    "zh-CN": "{{count}} 个模型节点",
+    "en": "{{count}} model nodes"
+  },
+  {
+    "key": "modelSkeletonType",
+    "zh-CN": "骨骼",
+    "en": "Skeleton"
+  },
+  {
+    "key": "modelSkeletonName",
+    "zh-CN": "骨骼 {{index}}",
+    "en": "Skeleton {{index}}"
+  },
+  {
+    "key": "modelSkeletonStats",
+    "zh-CN": "{{count}} 个关节",
+    "en": "{{count}} joints"
+  },
+  {
+    "key": "invalidSkeletonReference",
+    "zh-CN": "骨骼引用无效或与网格不匹配",
+    "en": "Invalid or incompatible skeleton reference"
   },
   {
     "key": "modelMeshName",

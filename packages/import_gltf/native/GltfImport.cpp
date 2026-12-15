@@ -71,16 +71,19 @@ Transform transform(const tinygltf::Node& node)
 	return value;
 }
 
-Mat localMatrix(const tinygltf::Node& node)
+Matrix localMatrix(const tinygltf::Node& node)
 {
 	if (!node.matrix.empty())
 	{
 		require(node.matrix.size() == 16, "Invalid glTF node matrix");
-		return floats<16>(node.matrix.data());
+		const auto values = floats<16>(node.matrix.data());
+		Matrix matrix;
+		std::memcpy(matrix.v, values.data(), sizeof(matrix.v));
+		return matrix;
 	}
 	const auto [t, r, s] = transform(node);
-	return packed(Matrix::translate({t[0], t[1], t[2]}) * Matrix::rotate(Quat{r[0], r[1], r[2], r[3]}) *
-		Matrix::scale({s[0], s[1], s[2]}));
+	return Matrix::translate({t[0], t[1], t[2]}) * Matrix::rotate(Quat{r[0], r[1], r[2], r[3]}) *
+		Matrix::scale({s[0], s[1], s[2]});
 }
 
 std::optional<Accessor> attribute(const tinygltf::Model& model, const tinygltf::Primitive& primitive,
@@ -205,7 +208,7 @@ struct Geometry
 			sets.emplace_back(std::move(*joints), std::move(*weights));
 		}
 		require(primitive.attributes.contains("JOINTS_0") && !sets.empty(), "glTF skinned primitive has no joint data");
-		std::array<double, 128> combined{};
+		std::array<double, Skeleton::maxJoints> combined{};
 		for (size_t i = 0; i < count; ++i)
 		{
 			combined.fill(0);
@@ -238,7 +241,7 @@ struct Geometry
 	}
 };
 
-Json skinMatrices(const tinygltf::Model& model, const tinygltf::Skin& skin)
+std::vector<Mat> skinMatrices(const tinygltf::Model& model, const tinygltf::Skin& skin)
 {
 	std::vector<Mat> result(skin.joints.size(), packed(Matrix::identity()));
 	if (skin.inverseBindMatrices >= 0)
@@ -250,11 +253,45 @@ Json skinMatrices(const tinygltf::Model& model, const tinygltf::Skin& skin)
 	return result;
 }
 
+Json cookSkeleton(const tinygltf::Model& model, const tinygltf::Skin& skin,
+	const std::vector<int>& parents, const std::vector<bool>& active)
+{
+	if (skin.skeleton >= 0)
+	{
+		at(model.nodes, skin.skeleton);
+		require(active[skin.skeleton], "glTF skeleton root is outside the selected scene");
+	}
+	std::map<int, int> indices;
+	for (const int node : skin.joints)
+	{
+		at(model.nodes, node);
+		require(active[node], "glTF skin joint is outside the selected scene");
+		require(indices.emplace(node, int(indices.size())).second, "Duplicate glTF skin joint");
+	}
+	const auto binds = skinMatrices(model, skin);
+	Json joints = Json::array();
+	for (const int node : skin.joints)
+	{
+		// Preserve palette order and fold intervening non-joint transforms into the local rest pose.
+		Matrix rest = localMatrix(model.nodes[node]);
+		int parent = parents[node];
+		while (parent >= 0 && !indices.contains(parent))
+		{
+			rest = localMatrix(model.nodes[parent]) * rest;
+			parent = parents[parent];
+		}
+		joints.push_back({{"node", node}, {"name", model.nodes[node].name},
+			{"parent", parent < 0 ? -1 : indices.at(parent)}, {"rest", packed(rest)},
+			{"inverseBind", binds[joints.size()]}});
+	}
+	return {{"name", skin.name}, {"root", skin.skeleton}, {"joints", std::move(joints)}};
+}
+
 Json cookGeometry(const tinygltf::Model& model, const tinygltf::Node& node, size_t& triangles)
 {
 	const auto* skin = node.skin >= 0 ? &at(model.skins, node.skin) : nullptr;
 	const size_t jointCount = skin ? skin->joints.size() : 0;
-	require(!skin || (jointCount && jointCount <= 128), "glTF skins must contain 1 to 128 joints");
+	require(!skin || (jointCount && jointCount <= Skeleton::maxJoints), "glTF skins must contain 1 to 128 joints");
 	Geometry geometry;
 	for (const auto& primitive : at(model.meshes, node.mesh).primitives)
 		geometry.append(model, primitive, jointCount);
@@ -266,7 +303,7 @@ Json cookGeometry(const tinygltf::Model& model, const tinygltf::Node& node, size
 	{
 		json["joints"] = geometry.joints;
 		json["weights"] = geometry.weights;
-		json["binds"] = skinMatrices(model, *skin);
+		json["jointCount"] = jointCount;
 	}
 	return json;
 }
@@ -375,6 +412,7 @@ void GltfImport::cook(std::string source, std::string output)
 	const auto roots = sceneRoots(model);
 	require(!roots.empty(), "glTF scene has no root nodes");
 	std::vector<bool> active(model.nodes.size());
+	std::vector<int> parents(model.nodes.size(), -1);
 	std::vector<int> pending = roots;
 	std::vector<int> order;
 	while (!pending.empty())
@@ -385,7 +423,12 @@ void GltfImport::cook(std::string source, std::string output)
 		require(!active[id], "glTF scene must be an acyclic node tree");
 		active[id] = true;
 		order.push_back(id);
-		pending.insert(pending.end(), node.children.rbegin(), node.children.rend());
+		for (auto it = node.children.rbegin(); it != node.children.rend(); ++it)
+		{
+			at(model.nodes, *it);
+			parents[*it] = id;
+			pending.push_back(*it);
+		}
 	}
 
 	Json nodes = Json::object(), meshes = Json::array(), meshInfo = Json::array();
@@ -416,12 +459,25 @@ void GltfImport::cook(std::string source, std::string output)
 		}
 		materials.push_back(std::move(item));
 	}
+	// Several mesh parts may use the same ordered joint palette.
+	Json skeletons = Json::array(), skeletonInfo = Json::array();
+	std::map<int, size_t> skinIndices;
+	auto skeletonIndex = [&](int id) {
+		const auto [index, fresh] = skinIndices.try_emplace(id, skeletons.size());
+		if (fresh)
+		{
+			const auto& skin = at(model.skins, id);
+			skeletons.push_back(cookSkeleton(model, skin, parents, active));
+			skeletonInfo.push_back({{"name", skin.name}, {"sourceId", std::to_string(id)}});
+		}
+		return index->second;
+	};
 	std::map<std::pair<int, int>, size_t> parts;
 	size_t triangleCount = 0;
 	for (const int id : order)
 	{
 		const auto& node = model.nodes[id];
-		Json data = {{"name", node.name}, {"matrix", localMatrix(node)}, {"children", node.children}};
+		Json data = {{"name", node.name}, {"matrix", packed(localMatrix(node))}, {"children", node.children}};
 		if (node.mesh >= 0)
 		{
 			const auto [part, fresh] = parts.try_emplace({node.mesh, node.skin}, meshes.size());
@@ -434,20 +490,11 @@ void GltfImport::cook(std::string source, std::string output)
 				meshInfo.push_back({{"name", mesh.name.empty() ? node.name : mesh.name},
 					{"sourceId", std::to_string(node.mesh) + "/" + std::to_string(node.skin)},
 					{"vertices", cooked["positions"].size()}, {"triangles", cooked["triangles"].size() / 3},
-					{"subMeshes", mesh.primitives.size()}, {"skinned", node.skin >= 0}, {"materials", slots}});
+					{"subMeshes", mesh.primitives.size()}, {"materials", slots}});
+				if (node.skin >= 0) meshInfo.back()["skeleton"] = skeletonIndex(node.skin);
 				meshes.push_back(std::move(cooked));
 			}
 			data["part"] = part->second;
-			if (node.skin >= 0)
-			{
-				const auto& skin = at(model.skins, node.skin);
-				for (const int joint : skin.joints)
-				{
-					at(model.nodes, joint);
-					require(active[joint], "glTF skin joint is outside the selected scene");
-				}
-				data["joints"] = skin.joints;
-			}
 		}
 		nodes[std::to_string(id)] = std::move(data);
 	}
@@ -462,7 +509,7 @@ void GltfImport::cook(std::string source, std::string output)
 		clips.push_back(std::move(clip));
 	}
 	const Json info{{"kind", "model"}, {"nodes", std::move(nodes)}, {"roots", roots}, {"clips", std::move(clipInfo)},
-		{"meshes", parts.size()}, {"triangles", triangleCount}, {"parts", std::move(meshInfo)},
+		{"skeletons", std::move(skeletonInfo)}, {"meshes", parts.size()}, {"triangles", triangleCount}, {"parts", std::move(meshInfo)},
 		{"materials", std::move(materials)}, {"textures", std::move(textureInfo)}};
-	ModelAsset::write(output, info, meshes, clips, textures);
+	ModelAsset::write(output, info, meshes, clips, textures, skeletons);
 }

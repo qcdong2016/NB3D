@@ -77,12 +77,6 @@ struct SubMesh
 	uint32_t count = 0;
 };
 
-class InverseBindposes : public RefCounted
-{
-public:
-	std::vector<Matrix> mats;
-};
-
 VibeClass()
 class Mesh : public Resource
 {
@@ -93,6 +87,8 @@ public:
 
 	VibeFunction()
 	static SharedPtr<Mesh> loadImported(std::string source, std::string artifact);
+	VibeFunction()
+	static SharedPtr<Mesh> createSphere();
 
 	std::vector<SubMesh> subMeshes;
 	VibeFunction()
@@ -108,15 +104,15 @@ public:
 	VibeFunction()
 	AABB bounds() const;
 	void setBounds(const AABB& box) { m_box = box; }
-	InverseBindposes* inverseBindposes() const { return m_binds.get(); }
-	void setInverseBindposes(InverseBindposes* poses) { m_binds = poses; }
+	int jointCount() const { return m_jointCount; }
+	void setJointCount(int count) { m_jointCount = count; }
 	static SharedPtr<Mesh> create(SDL_GPUDevice* device, const MeshVertexBufferLayout& layout, const void* vb, uint32_t vbBytes, const void* ib, uint32_t ibBytes);
 
 private:
 	friend class MeshBuilder;
 	MeshVertexBufferLayout m_layout;
 	AABB m_box;
-	SharedPtr<InverseBindposes> m_binds;
+	int m_jointCount = 0;
 };
 
 class MeshBuilder
