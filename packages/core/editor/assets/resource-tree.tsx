@@ -5,7 +5,7 @@ import { projects } from "../project/store";
 import { editorAsset } from "../runtime/paths";
 import type { PointerEvent } from "../runtime/vibe-ui";
 import { documentSuffix, isDocumentPath } from "../scene/scene-document";
-import { TreeView, type TreeItem } from "../ui/tree-view";
+import { TreeView, type TreeItem, type TreeRevealRequest } from "../ui/tree-view";
 import { assetDirectories, type AssetEntry } from "./database";
 import { DragData } from "../ui/drag";
 import { assetDragFormat } from "./drag";
@@ -80,7 +80,8 @@ export function ResourceTree(props: {
 	scenesOnly?: boolean;
 	saveLocation?: { key: string };
 	saveSuffix?: string;
-	reveal?: { key: string };
+	expandSelection?: { key: string };
+	revealRequest?: TreeRevealRequest;
 	flashRefresh?: boolean;
 	selected?: string;
 	select: (file: ResourceTreeEntry) => void;
@@ -114,7 +115,8 @@ export function ResourceTree(props: {
 	return <TreeView items={items()}
 		label={saving ? t("saveDestination") : props.scenesOnly ? t("sceneFiles") : t("assetBrowser")}
 		expandInitially={props.scenesOnly ? ["./scene", "scene", "Assets/Scenes"] : undefined}
-		expandRequest={props.saveLocation ?? props.reveal}
+		expandRequest={props.saveLocation ?? props.expandSelection}
+		revealRequest={props.revealRequest}
 		emptyBranch={props.scenesOnly ? t("noSceneFiles") : t("emptyFolder")}
 		highlightRow={props.flashRefresh ? (item, expanded) => {
 			const paths = flashingAssets();

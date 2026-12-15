@@ -1,14 +1,12 @@
 import { clearInterval, setInterval } from "node:timers";
 import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
-import { assetDragFormat } from "../assets/drag";
 import { subassetReference } from "../assets/reference";
 import { modelSubassetName, type IndexedModelSubasset } from "../assets/model-info";
-import { registerDropTarget, type DropFeedback } from "../ui/drag";
 import { t } from "../i18n";
 import { registerInspectorSection, type InspectorSectionProps } from "./sections";
 import { projects } from "../project/store";
+import { AssetDropField } from "../ui/asset-drop-field";
 import { Dropdown } from "../ui/dropdown";
-import type { Element } from "../runtime/vibe-ui";
 import { NumberInput, PropertyRow } from "../ui/property-fields";
 
 function AnimationSection(props: InspectorSectionProps) {
@@ -27,7 +25,6 @@ function AnimationSection(props: InspectorSectionProps) {
 
 	const [seconds, setSeconds] = createSignal(0);
 	const [playing, setPlaying] = createSignal(false);
-	const [dropFeedback, setDropFeedback] = createSignal<DropFeedback>();
 	let timer: ReturnType<typeof setInterval> | undefined;
 	function pause() {
 		if (timer !== undefined) clearInterval(timer);
@@ -66,24 +63,20 @@ function AnimationSection(props: InspectorSectionProps) {
 
 	return <Show when={model()}>
 		<PropertyRow label={t("modelAnimationClip")}>
-			<div class={dropFeedback() === "accepted" ? "animation-clip-drop-accepted" : undefined} ref={(node: Element) => {
-				onCleanup(registerDropTarget(node, assetDragFormat, {
-					resolve: entry => {
-						const clip = entry.subasset;
-						if (clip?.kind !== "clip" || entry.guid !== model()?.guid) return;
-						return { action: "link", run: () => changeClip(clip) };
-					},
-					feedback: setDropFeedback,
-				}));
-			}}>
-				<Dropdown label={t("modelAnimationClip")} value={selected() ?? ""}
+			<AssetDropField typeLabel={t("modelAnimationClip")} reference={selected()}
+				accepts={entry => entry.subasset?.kind === "clip" && entry.guid === model()?.guid}
+				onDrop={entry => { if (entry.subasset?.kind === "clip") changeClip(entry.subasset); }} />
+		</PropertyRow>
+		<Show when={clips().length > 1}>
+			<PropertyRow label={t("switchAnimationClip")}>
+				<Dropdown label={t("switchAnimationClip")} value={selected() ?? ""}
 					options={clips().map(clip => ({ value: subassetReference(clip), label: modelSubassetName(clip) }))}
 					onChange={value => {
 						const clip = clips().find(item => subassetReference(item) === value);
 						if (clip) changeClip(clip);
 					}} />
-			</div>
-		</PropertyRow>
+			</PropertyRow>
+		</Show>
 		<PropertyRow label={t("animationPreviewTime")}>
 			<NumberInput label={t("animationPreviewTime")} read={() => Number(seconds().toFixed(3))}
 				write={value => { pause(); return seek(value); }} />

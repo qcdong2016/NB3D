@@ -1,21 +1,51 @@
 import { t } from "../i18n";
-import { createSignal, onCleanup, Show } from "solid-js";
+import { batch, createMemo, createSignal, onCleanup, Show } from "solid-js";
 import { assetDragFormat, type DraggedAsset } from "../assets/drag";
+import { basename } from "../assets/files";
+import { modelSubassetName } from "../assets/model-info";
+import type { AssetReference } from "../assets/reference";
+import { assets, revealAsset } from "../project/state";
+import { projects } from "../project/store";
+import { activateDockTab } from "./docking";
 import { registerDropTarget, type DropFeedback } from "./drag";
 import type { Element } from "../runtime/vibe-ui";
 
-type DropFieldProps = {
+type FieldProps = {
 	typeLabel: string;
-	value?: string;
-	title?: string;
-	onClear: () => void;
+	onClear?: () => void;
 };
 
-export function AssetDropField(props: DropFieldProps & {
+type DropFieldProps = FieldProps & {
+	value?: string;
+	title?: string;
+	onLocate?: () => void;
+};
+
+export function AssetDropField(props: FieldProps & {
+	reference?: AssetReference | null;
 	accepts: (entry: DraggedAsset) => boolean;
 	onDrop: (entry: DraggedAsset) => void;
 }) {
-	return <DropField typeLabel={props.typeLabel} value={props.value} title={props.title}
+	const entry = createMemo(() => {
+		assets();
+		return props.reference ? projects.assetEntry(props.reference) : undefined;
+	});
+	const label = () => {
+		const reference = props.reference;
+		if (!reference) return;
+		const child = projects.modelSubasset(reference);
+		const asset = entry();
+		return child ? modelSubassetName(child) : asset ? basename(asset.path) : t("missing") + " " + reference;
+	};
+	const locate = () => {
+		const reference = props.reference;
+		batch(() => {
+			if (!reference || !revealAsset(reference)) return;
+			activateDockTab("editor-files");
+		});
+	};
+	return <DropField typeLabel={props.typeLabel} value={label()} title={props.reference ?? undefined}
+		onLocate={entry() ? locate : undefined}
 		onClear={props.onClear} register={(node, feedback) => registerDropTarget(node, assetDragFormat, {
 			resolve: entry => (entry.imported || entry.material) && props.accepts(entry)
 				? { action: "link", run: () => props.onDrop(entry) } : undefined,
@@ -31,6 +61,8 @@ export function DropField(props: DropFieldProps & {
 		const state = feedback();
 		return state ? "asset-drop-field asset-drop-" + state : "asset-drop-field";
 	};
+	const valueClass = () => !props.value ? "asset-drop-value" : props.onLocate
+		? "asset-drop-value asset-drop-value-filled asset-drop-value-locatable" : "asset-drop-value asset-drop-value-filled";
 	return (
 		<div class={fieldClass()}>
 			<div class="asset-drop-type-row">
@@ -44,16 +76,16 @@ export function DropField(props: DropFieldProps & {
 			<div class="asset-drop-bar" aria-label={t("acceptResource", { type: props.typeLabel })} ref={(node: Element) => {
 				onCleanup(props.register(node, setFeedback));
 			}}>
-				<div class={props.value ? "asset-drop-value asset-drop-value-filled" : "asset-drop-value"}
-					title={props.title ?? props.value}>
+				<div class={valueClass()} title={props.onLocate ? t("doubleClickToLocateReference", { target: props.title ?? props.value ?? "" })
+					: props.title ?? props.value} onDblClick={() => { if (props.value) props.onLocate?.(); }}>
 					<Show when={props.value}>
 						<div class="asset-drop-value-inset" aria-hidden="true" />
 						<span class="asset-drop-value-text">{props.value}</span>
 					</Show>
 				</div>
-				<Show when={props.value}>
+				<Show when={props.value && props.onClear}>
 					<button class="asset-drop-clear" aria-label={t("clearResource", { type: props.typeLabel })}
-						onClick={() => props.onClear()}>×</button>
+						onClick={() => props.onClear?.()}>×</button>
 				</Show>
 			</div>
 		</div>

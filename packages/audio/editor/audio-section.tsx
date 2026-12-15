@@ -2,7 +2,7 @@ import { createSignal, onCleanup, Show } from "solid-js";
 import { t } from "../../core/editor/i18n";
 import { assetReference, type AssetReference } from "../../core/editor/assets/reference";
 import { reflectedLabel } from "../../core/editor/inspector/reflected-fields";
-import { referenceLabel, registerInspectorSection, type InspectorSectionProps } from "../../core/editor/inspector/sections";
+import { registerInspectorSection, type InspectorSectionProps } from "../../core/editor/inspector/sections";
 import { AssetDropField } from "../../core/editor/ui/asset-drop-field";
 import { NumberInput, PropertyRow } from "../../core/editor/ui/property-fields";
 
@@ -24,9 +24,8 @@ function AudioSection(props: InspectorSectionProps) {
 	};
 	return <>
 		<PropertyRow label={reflectedLabel("AudioSource.clip")}>
-			<AssetDropField typeLabel={reflectedLabel("AudioClip")}
-				value={reference() ? referenceLabel(reference()!) : undefined}
-				title={reference() ?? undefined} accepts={entry => entry.imported?.kind === "audio"}
+			<AssetDropField typeLabel={reflectedLabel("AudioClip")} reference={reference()}
+				accepts={entry => entry.imported?.kind === "audio"}
 				onDrop={entry => { setReference(assetReference(entry)); }}
 				onClear={() => setReference(null)} />
 		</PropertyRow>

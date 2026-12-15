@@ -1,10 +1,10 @@
 import { t } from "../i18n";
 import { assetReference } from "../assets/reference";
 import { projects } from "../project/store";
-import { createSignal, For, Show, type JSX } from "solid-js";
+import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 import { assets } from "../project/state";
 import type { SceneReferences } from "../scene/scene-references";
-import { document, hierarchyRevision, transformRevision } from "../scene/editor-scene";
+import { document, hierarchyRevision, locateNode, transformRevision } from "../scene/editor-scene";
 import { DropField } from "../ui/asset-drop-field";
 import { Dropdown } from "../ui/dropdown";
 import { registerDropTarget } from "../ui/drag";
@@ -92,7 +92,7 @@ function ScriptReferenceField(props: {
 		if (reference.component) return options.find(candidate => candidate.component && key(candidate) === key(reference));
 		return options[0];
 	}
-	const value = () => {
+	const value = createMemo(() => {
 		hierarchyRevision();
 		transformRevision();
 		const reference = props.read();
@@ -100,9 +100,14 @@ function ScriptReferenceField(props: {
 		if (!reference.component && !reference.script && (props.field.kind !== "native" || props.field.type !== "Node")) return;
 		if (reference.component && !referencedComponent(reference)) return;
 		return compatible(reference);
+	});
+	const locate = () => {
+		const reference = value();
+		if (reference) locateNode(reference.node);
 	};
 	return <>
 		<DropField typeLabel={label()} value={value() ? value()!.node.name() || t("node") : undefined}
+			onLocate={value() ? locate : undefined}
 			register={(node, feedback) => registerDropTarget(node, scriptReferenceFormat, {
 				resolve: reference => {
 					const match = !props.field.readOnly && compatible(reference);
@@ -110,10 +115,12 @@ function ScriptReferenceField(props: {
 				},
 				feedback,
 			})}
-			onClear={() => props.write(null)} />
+			onClear={props.field.readOnly ? undefined : () => props.write(null)} />
 		<Show when={value()?.component || value()?.script}>
 			<Dropdown label={props.field.label} value={key(value()!)}
-				options={candidates(value()!.node).map(reference => ({ value: key(reference), label: optionLabel(reference) }))}
+				options={candidates(value()!.node).map(reference => ({
+					value: key(reference), label: optionLabel(reference), disabled: props.field.readOnly,
+				}))}
 				onChange={selected => {
 					const reference = candidates(value()!.node).find(item => key(item) === selected);
 					if (reference) props.write(reference);
@@ -179,7 +186,7 @@ export function ScriptComponents(props: { node: Node; resources: SceneReferences
 				{entry()?.error ?? (entry() ? t("registeredComponentMissing") : t("scriptAssetMissing"))}
 			</span>}>
 				{definition => <For each={definition.properties}>{field =>
-					<div {...({ disabled: field.readOnly } as JSX.IntrinsicElements["div"])}>
+					<div {...({ disabled: field.readOnly && field.kind === "value" } as JSX.IntrinsicElements["div"])}>
 						<PropertyRow label={field.label}>
 							{field.kind === "value"
 								? <ScriptField field={field} read={() => read(field)} write={value => write(field, value)} />

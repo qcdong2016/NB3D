@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { MenuOverlay } from "../menu";
-import { assetError, project, refreshAssets, selectAsset, selectedAsset, selectedModelSubasset, setAssetError } from "../project/state";
+import { assetError, assetReveal, project, refreshAssets, selectAsset, selectedAsset, selectedModelSubasset, setAssetError } from "../project/state";
 import { projects } from "../project/store";
 import { editorAsset } from "../runtime/paths";
 import type { PointerEvent } from "../runtime/vibe-ui";
@@ -37,7 +37,7 @@ export function AssetBrowser(props: {
 		const subasset = selectedModelSubasset();
 		return subasset ? modelSubassetKey(subasset) : selectedAsset();
 	};
-	const reveal = createMemo(() => {
+	const expandSelection = createMemo(() => {
 		const path = selectedAsset();
 		return path ? { key: selectedModelSubasset() ? path : parentPath(path) || path } : undefined;
 	});
@@ -118,7 +118,7 @@ export function AssetBrowser(props: {
 			<Show when={project()?.root} keyed fallback={
 				<ResourceTree selected={looseFile()?.path} select={setLooseFile} open={open} contextMenu={openContext} />
 			}>
-				<ResourceTree selected={selectedKey()} reveal={reveal()} flashRefresh select={entry => {
+				<ResourceTree selected={selectedKey()} expandSelection={expandSelection()} revealRequest={assetReveal()} flashRefresh select={entry => {
 					selectAsset(entry.path, entry.subasset);
 					if (entry.asset && !entry.directory) props.inspectAsset();
 				}} open={open} move={(source, folder) => change("move", source, folder)} contextMenu={openContext} backgroundMenu={event =>

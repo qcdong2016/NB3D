@@ -5,7 +5,6 @@ import { createSignal, For, Show } from "solid-js";
 import { type AssetEntry, errorMessage } from "../assets/database";
 import { basename } from "../assets/files";
 import { alphaModes, readMaterial } from "../assets/materials";
-import { referenceLabel } from "./sections";
 import { assignable, reflectedLabel, matches, propertyLabel, reflectedFields, type ReflectedField } from "./reflected-fields";
 import { updateProject } from "../project/state";
 import { projects } from "../project/store";
@@ -52,8 +51,7 @@ function Field(props: {
 	if (field.resource) {
 		const reference = () => { const value = read(); return isAssetReference(value) ? value : undefined; };
 		return <PropertyRow label={props.label}>
-			<AssetDropField typeLabel={reflectedLabel(field.resource)} value={reference() ? referenceLabel(reference()!) : undefined}
-				title={reference()} accepts={entry => {
+			<AssetDropField typeLabel={reflectedLabel(field.resource)} reference={reference()} accepts={entry => {
 					const type = entry.subasset?.kind === "texture" ? "Texture2D" : entry.subasset ? undefined :
 						editors.get(entry.importer)?.type ?? (entry.imported && resourceTypes[entry.imported.kind]);
 					return Boolean(type && assignable(VibeRegistry.find(type), field.resource!));

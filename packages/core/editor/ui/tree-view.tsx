@@ -1,5 +1,6 @@
 import { t } from "../i18n";
-import { createEffect, createMemo, createSelector, createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
+import { clearTimeout, setTimeout } from "node:timers";
+import { createEffect, createMemo, createSelector, createSignal, For, on, onCleanup, onMount, Show, type JSX } from "solid-js";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
 import { cancelPointerDrag, dragFormat, pointerDragActive, registerDropTarget, startDrag, type DragAction, type DragData, type DragFormat } from "./drag";
 
@@ -8,6 +9,11 @@ export interface TreeItem<T> {
 	label: string;
 	value: T;
 	children?: () => TreeItem<T>[];
+}
+
+export interface TreeRevealRequest {
+	key: string;
+	ancestors: readonly string[];
 }
 
 interface TreeViewProps<T, External> {
@@ -21,6 +27,7 @@ interface TreeViewProps<T, External> {
 	emptyBranch?: string;
 	expandInitially?: readonly string[];
 	expandRequest?: { key: string; ancestors?: readonly string[] };
+	revealRequest?: TreeRevealRequest;
 	onContextMenu?: (item: TreeItem<T>, event: PointerEvent) => void;
 	onBackgroundContextMenu?: (event: PointerEvent) => void;
 	externalDrop?: {
@@ -45,6 +52,7 @@ type TreeRow<T> = { item: TreeItem<T>; depth: number; empty?: true };
 
 const rowHeight = 19;
 const overscan = 6;
+const locateFlashMs = 300;
 const indent = (depth: number) => 4 + depth * 14;
 
 function TreeIndent(props: { depth: number }) {
@@ -55,6 +63,8 @@ export function TreeView<T, External = never>(props: TreeViewProps<T, External>)
 	const [expanded, setExpanded] = createSignal(new Set([...props.items.map(item => item.key), ...(props.expandInitially ?? [])]));
 	const isExpanded = createSelector(expanded, (key: string, keys) => keys.has(key));
 	const isSelected = createSelector(() => props.selectedKey);
+	const isLocated = createSelector(() => props.revealRequest?.key);
+	const [flashingReveal, setFlashingReveal] = createSignal<TreeRevealRequest>();
 	const [scrollTop, setScrollTop] = createSignal(0);
 	const [viewportRows, setViewportRows] = createSignal(48);
 	const [dropTarget, setDropTarget] = createSignal<{ key: string; placement: TreeDropPlacement }>();
@@ -143,6 +153,33 @@ export function TreeView<T, External = never>(props: TreeViewProps<T, External>)
 	const last = createMemo(() => Math.min(rows().length, first() + viewportRows() + 2 * overscan));
 	const mountedRows = createMemo(() => rows().slice(first(), last()));
 
+	createEffect(on(() => props.revealRequest, request => {
+		setFlashingReveal(undefined);
+		if (!request) return;
+		setExpanded(previous => new Set([...previous, ...request.ancestors]));
+		let canceled = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		onCleanup(() => {
+			canceled = true;
+			if (timer !== undefined) clearTimeout(timer);
+		});
+		// Wait for the expanded rows and virtual spacers to update the scroll range.
+		queueMicrotask(() => {
+			if (canceled) return;
+			const index = rows().findIndex(row => !row.empty && row.item.key === request.key);
+			if (index < 0) return;
+			const top = index * rowHeight;
+			const scroll = viewport.scrollTop;
+			const height = viewport.clientHeight;
+			if (top < scroll || top + rowHeight > scroll + height) {
+				viewport.scrollTo({ top: top < scroll ? top : top + rowHeight - height });
+				setScrollTop(viewport.scrollTop);
+			}
+			setFlashingReveal(request);
+			timer = setTimeout(() => setFlashingReveal(undefined), locateFlashMs);
+		});
+	}));
+
 	function toggle(item: TreeItem<T>) {
 		setExpanded(previous => {
 			const next = new Set(previous);
@@ -193,10 +230,18 @@ export function TreeView<T, External = never>(props: TreeViewProps<T, External>)
 		const isBranch = Boolean(item.children);
 		const open = () => isBranch && isExpanded(item.key);
 		const selected = () => isSelected(item.key);
+		const located = () => isLocated(item.key);
 		const arrow = () => open() ? "\uF0D7" : "\uF0DA";
 		const expandedState = () => open() ? "true" : "false";
 		const placement = () => dropTarget()?.key === item.key ? dropTarget()?.placement : undefined;
 		const highlighted = () => props.highlightRow?.(item, open());
+		const rowClass = () => [
+			"editor-tree-row",
+			selected() ? "editor-tree-selected" : located() ? "editor-tree-located" : "",
+			highlighted() ? "editor-tree-refreshed" : "",
+			located() && flashingReveal() === props.revealRequest ? "editor-tree-locate-flash" : "",
+			placement() === "inside" ? "editor-tree-drop-inside" : "",
+		].filter(Boolean).join(" ");
 		return (
 			<div class="editor-tree-item" style={{ height: rowHeight + "px" }} onPointerDown={(event: PointerEvent) => {
 				if (event.button !== 2 || !props.onContextMenu || pointerDragActive()) return;
@@ -204,7 +249,7 @@ export function TreeView<T, External = never>(props: TreeViewProps<T, External>)
 				event.stopPropagation();
 				props.onContextMenu(item, event);
 			}}>
-				<button class={`editor-tree-row${selected() ? " editor-tree-selected" : ""}${highlighted() ? " editor-tree-refreshed" : ""}${placement() === "inside" ? " editor-tree-drop-inside" : ""}`}
+				<button class={rowClass()}
 					data-tree-key={item.key} title={item.label}
 					aria-pressed={selected() ? "true" : "false"}
 					onPointerDown={(event: PointerEvent) => {

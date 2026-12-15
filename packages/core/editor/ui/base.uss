@@ -216,10 +216,13 @@ button.editor-tree-row {
 	font-size: 12px;
 }
 button.editor-tree-row:hover { background-color: #2b3037; }
-button.editor-tree-row.editor-tree-selected { background-color: #244867; color: #ffffff; }
 button.editor-tree-row.editor-tree-refreshed { background-color: #5a461b; border-color: #e7bd54; color: #fff1c4; }
+button.editor-tree-row.editor-tree-located { background-color: #45474c; color: #f0f0f0; }
+button.editor-tree-row.editor-tree-selected { background-color: #244867; color: #ffffff; }
 button.editor-tree-row.editor-tree-drop-inside { border-color: #6cb8ee; background-color: #285674; }
 button.editor-tree-row:focus { border-color: #5a9cce; }
+button.editor-tree-row.editor-tree-locate-flash { border-color: #d0d2d6; }
+button.editor-tree-row.editor-tree-located.editor-tree-locate-flash { background-color: #73777e; color: #ffffff; }
 .editor-tree-arrow { flex-shrink: 0; }
 .editor-tree-indent { flex-shrink: 0; }
 .editor-tree-icon { width: 16px; height: 16px; flex-shrink: 0; }
@@ -404,7 +407,6 @@ input.editor-detail-input.editor-invalid { border-color: #cf736b; }
 	background-color: #17181a;
 	pointer-events: auto;
 }
-.animation-clip-drop-accepted button.editor-dropdown-trigger { border-color: #91cba2; background-color: #245334; }
 .asset-drop-accepted .asset-drop-bar { background-color: #245334; }
 .asset-drop-rejected .asset-drop-bar { background-color: #582c2a; }
 .asset-drop-value {
@@ -420,6 +422,7 @@ input.editor-detail-input.editor-invalid { border-color: #cf736b; }
 .asset-drop-value-inset { width: 7px; flex-shrink: 0; }
 .asset-drop-value-text { min-width: 0; flex-shrink: 1; }
 .asset-drop-value-filled { background-color: #b9bcc1; color: #17181a; }
+.asset-drop-value-locatable { pointer-events: auto; }
 .asset-drop-accepted .asset-drop-value-filled { background-color: #91cba2; }
 .asset-drop-rejected .asset-drop-value-filled { background-color: #d89994; }
 button.asset-drop-clear {

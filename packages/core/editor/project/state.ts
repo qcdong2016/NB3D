@@ -1,6 +1,9 @@
 import { batch, createSignal } from "solid-js";
 import { assetDirectories, type AssetEntry } from "../assets/database";
-import type { IndexedModelSubasset } from "../assets/model-info";
+import { parentPath } from "../assets/files";
+import { modelSubassetKey, type IndexedModelSubasset } from "../assets/model-info";
+import type { AssetReference } from "../assets/reference";
+import type { TreeRevealRequest } from "../ui/tree-view";
 import { projects } from "./store";
 
 export const [project, setProject] = createSignal(projects.info());
@@ -8,12 +11,25 @@ export const [assets, setAssets] = createSignal<readonly AssetEntry[]>(projects.
 const [selectedAsset, setSelectedAsset] = createSignal("");
 export { selectedAsset };
 const [selectedSubasset, setSelectedSubasset] = createSignal<string>();
+const [assetReveal, setAssetReveal] = createSignal<TreeRevealRequest>();
+export { assetReveal };
 
 export function selectAsset(path: string, subasset?: IndexedModelSubasset) {
 	batch(() => {
 		setSelectedAsset(path);
 		setSelectedSubasset(subasset?.guid);
+		setAssetReveal(undefined);
 	});
+}
+
+export function revealAsset(reference: AssetReference) {
+	const path = projects.assetPath(reference);
+	if (!path) return false;
+	const subasset = projects.modelSubasset(reference);
+	const ancestors: string[] = [];
+	for (let folder = subasset ? path : parentPath(path); folder; folder = parentPath(folder)) ancestors.push(folder);
+	setAssetReveal({ key: subasset ? modelSubassetKey(subasset) : path, ancestors });
+	return true;
 }
 
 export function selectedModelSubasset() {

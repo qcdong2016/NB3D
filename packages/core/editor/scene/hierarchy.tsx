@@ -8,7 +8,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { MenuOverlay } from "../menu";
 import { assets } from "../project/state";
 import { TreeView, type TreeDropPlacement, type TreeItem } from "../ui/tree-view";
-import { editor, hierarchyRevision, select, selection, setSceneError } from "./editor-scene";
+import { editor, hierarchyRevision, nodeReveal, select, selection, setSceneError } from "./editor-scene";
 import { sceneItem, type SceneTreeItem } from "./hierarchy-items";
 import { componentTypes } from "./scene-document";
 
@@ -69,7 +69,7 @@ export function SceneTree(props: { node: Node }) {
 	return (
 		<>
 		<TreeView items={items()} label={t("hierarchy")} selectedKey={selection()?.key} onSelect={select}
-			expandRequest={expandRequest()}
+			expandRequest={expandRequest()} revealRequest={nodeReveal()}
 			onContextMenu={(item, event) => {
 				select(item);
 				setContext({ item: item as SceneTreeItem, x: event.clientX, y: event.clientY });

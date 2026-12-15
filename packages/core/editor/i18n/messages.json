@@ -585,6 +585,11 @@
     "en": "Document type does not match"
   },
   {
+    "key": "doubleClickToLocateReference",
+    "zh-CN": "双击定位 {{target}}",
+    "en": "Double-click to locate {{target}}"
+  },
+  {
     "key": "doubleSided",
     "zh-CN": "双面渲染",
     "en": "Double-sided"
@@ -1853,6 +1858,11 @@
     "key": "surface",
     "zh-CN": "表面",
     "en": "Surface"
+  },
+  {
+    "key": "switchAnimationClip",
+    "zh-CN": "切换动画片段",
+    "en": "Switch Animation Clip"
   },
   {
     "key": "symbolicLinkOperation",

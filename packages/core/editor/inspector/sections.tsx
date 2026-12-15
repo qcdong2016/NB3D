@@ -1,11 +1,7 @@
-import { t } from "../i18n";
 import { draggedAssetReference } from "../assets/drag";
-import { modelSubassetName } from "../assets/model-info";
 import { type AssetReference } from "../assets/reference";
 import { projects } from "../project/store";
 import { For, type JSX } from "solid-js";
-import { basename } from "../assets/files";
-import { assets } from "../project/state";
 import { reflectedLabel } from "./reflected-fields";
 import { currentMesh, meshDrawable, type SceneReferences } from "../scene/scene-references";
 import { AssetDropField } from "../ui/asset-drop-field";
@@ -45,25 +41,14 @@ export function inspectorSections(type: string): readonly InspectorSection[] {
 	return sections.get(type) ?? [];
 }
 
-export function referenceLabel(reference: AssetReference) {
-	assets();
-	const entry = projects.assetEntry(reference);
-	const child = projects.modelSubasset(reference);
-	return child ? modelSubassetName(child) : entry ? basename(entry.path) : t("missing") + " " + reference;
-}
-
 function MeshProperty(props: InspectorSectionProps) {
 	const value = () => { props.resourceRevision; return props.resources.mesh(props.node, props.index); };
-	const label = () => {
-		const reference = value();
-		return reference ? referenceLabel(reference) : undefined;
-	};
 	const set = (reference: AssetReference | null) => {
 		props.resources.setMesh(props.node, props.index, reference);
 		props.onResourceEdit();
 	};
 	return <PropertyRow label={reflectedLabel("MeshRenderer.mesh")}>
-		<AssetDropField typeLabel={reflectedLabel("Mesh")} value={label()} title={value() ?? undefined}
+		<AssetDropField typeLabel={reflectedLabel("Mesh")} reference={value()}
 			accepts={entry => {
 				const item = entry.subasset;
 				if (!item) return props.type !== "SkinMeshDrawable" && entry.imported?.kind === "mesh";
@@ -100,8 +85,8 @@ function MeshSection(props: InspectorSectionProps) {
 				props.onResourceEdit();
 			};
 			return <PropertyRow label={reflectedLabel("MeshRenderer.materials") + " " + (slot + 1)}>
-				<AssetDropField typeLabel={reflectedLabel("Material")} value={reference() ? referenceLabel(reference()!) : undefined}
-					title={reference() ?? undefined} accepts={entry => entry.subasset ? entry.subasset.kind === "material" : Boolean(entry.material)}
+				<AssetDropField typeLabel={reflectedLabel("Material")} reference={reference()}
+					accepts={entry => entry.subasset ? entry.subasset.kind === "material" : Boolean(entry.material)}
 					onDrop={entry => set(draggedAssetReference(entry))} onClear={() => set(null)} />
 			</PropertyRow>;
 		}}</For>

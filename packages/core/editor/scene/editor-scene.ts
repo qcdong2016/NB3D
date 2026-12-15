@@ -7,7 +7,8 @@ import { errorMessage } from "../assets/database";
 import { dismissActiveOverlay } from "../menu";
 import { assets, hasProject, updateProject } from "../project/state";
 import { projects } from "../project/store";
-import type { TreeItem } from "../ui/tree-view";
+import { activateDockTab } from "../ui/docking";
+import type { TreeItem, TreeRevealRequest } from "../ui/tree-view";
 import { drawSelectedGizmos } from "./gizmos";
 import { nodeKey, sceneItem, type SceneTreeItem } from "./hierarchy-items";
 import { isDocumentPath, type DocumentKind } from "./scene-document";
@@ -50,10 +51,35 @@ function beforeLeaving(run: () => void) {
 	if (dirty()) setConfirmChange({ run });
 	else run();
 }
-export const [selection, select] = createSignal<TreeItem<Node>>();
+const [selection, setSelection] = createSignal<TreeItem<Node>>();
+const [nodeReveal, setNodeReveal] = createSignal<TreeRevealRequest>();
+export { selection, nodeReveal };
 export const [sceneError, setSceneError] = createSignal("");
 const [hierarchyRevision, setHierarchyRevision] = createSignal(0);
 const [transformRevision, setTransformRevision] = createSignal(0);
+
+export function select<T extends TreeItem<Node>>(item?: T) {
+	batch(() => {
+		setNodeReveal(undefined);
+		setSelection(() => item);
+	});
+}
+
+export function locateNode(node: Node) {
+	const root = document().root;
+	if (!root.contains(node) || !node.editorVisible()) return;
+	const rootId = root.id();
+	const ancestors: string[] = [];
+	for (let current = node.id() === rootId ? undefined : node.parent(); current; current = current.parent()) {
+		if (!current.editorVisible()) return;
+		ancestors.push(nodeKey(current));
+		if (current.id() === rootId) break;
+	}
+	batch(() => {
+		activateDockTab("editor-hierarchy");
+		setNodeReveal({ key: nodeKey(node), ancestors });
+	});
+}
 
 export function refreshTransform() {
 	setTransformRevision(value => value + 1);
