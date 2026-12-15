@@ -18,6 +18,8 @@ public:
 	void shutdown();
 	void clear();
 	VibeFunction()
+	void setPersistent(bool enabled) { m_persistent = enabled; }
+	VibeFunction()
 	void addLine(const Vector3& a, const Vector3& b, const Color& color, bool depthTest = true);
 	VibeFunction()
 	void addTriangle(const Vector3& a, const Vector3& b, const Vector3& c, const Color& color, bool depthTest = true);
@@ -42,6 +44,7 @@ private:
 	SDL_GPUDevice* m_device = nullptr;
 	SDL_GPUTextureFormat m_format = SDL_GPU_TEXTUREFORMAT_INVALID;
 	bool m_ready = false;
+	bool m_persistent = false;
 	SharedPtr<Shader> m_vs;
 	SharedPtr<Shader> m_fs;
 	SharedPtr<GpuPipeline> m_line;

@@ -87,8 +87,6 @@ public:
 
 	VibeFunction()
 	static SharedPtr<Mesh> loadImported(std::string source, std::string artifact);
-	VibeFunction()
-	static SharedPtr<Mesh> createSphere();
 
 	std::vector<SubMesh> subMeshes;
 	VibeFunction()

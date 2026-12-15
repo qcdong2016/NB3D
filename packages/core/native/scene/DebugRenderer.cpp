@@ -211,12 +211,14 @@ void DebugRenderer::flush(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, co
 {
 	if (!m_ready || verts.empty() || !pipe)
 	{
-		verts.clear();
+		if (!m_persistent)
+			verts.clear();
 		return;
 	}
 	buf = GpuBuffer::upload(m_device, verts.data(), (uint32_t)(verts.size() * sizeof(V)), SDL_GPU_BUFFERUSAGE_VERTEX);
 	uint32_t n = buf ? (uint32_t)verts.size() : 0;
-	verts.clear();
+	if (!m_persistent)
+		verts.clear();
 	if (!buf || !n)
 		return;
 	SDL_BindGPUGraphicsPipeline(pass, pipe);
@@ -231,7 +233,8 @@ void DebugRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, con
 {
 	if (!cmd || !pass)
 	{
-		clear();
+		if (!m_persistent)
+			clear();
 		return;
 	}
 	if (bucket == RenderPassKind::Opaque)
