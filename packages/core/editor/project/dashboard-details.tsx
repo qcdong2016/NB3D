@@ -1,0 +1,44 @@
+import { Show } from "solid-js";
+import { t } from "../i18n";
+import type { DashboardProject } from "./dashboard-state";
+
+export function DashboardDetails(props: {
+	entry: DashboardProject | undefined;
+	open: (root: string) => void;
+	toggleFavorite: (entry: DashboardProject) => void;
+	showFolder: (root: string) => Promise<void>;
+	remove: (root: string) => void;
+}) {
+	return (
+		<div class="dashboard-details">
+			<Show when={props.entry} fallback={<div class="dashboard-details-empty">
+				<span class="dashboard-muted">{t("noProjectSelected")}</span>
+			</div>}>{entry => <>
+				<div class="dashboard-details-heading">
+					<span class="dashboard-mark dashboard-icon" aria-hidden="true">{"\uF07B"}</span>
+					<button id="dashboard-favorite"
+						class={entry().favorite ? "dashboard-favorite dashboard-icon on" : "dashboard-favorite dashboard-icon"}
+						aria-pressed={entry().favorite ? "true" : "false"}
+						aria-label={t(entry().favorite ? "unfavoriteProject" : "favoriteProject")}
+						title={t(entry().favorite ? "unfavoriteProject" : "favoriteProject")}
+						onClick={() => props.toggleFavorite(entry())}>
+						{"\uF005"}
+					</button>
+				</div>
+				<span class="dashboard-details-name" title={entry().name}>{entry().name}</span>
+				<span class="dashboard-details-path" title={entry().root}>{entry().root}</span>
+				<Show when={!entry().available}>
+					<span class="dashboard-warning">{t(entry().folderExists ? "invalidProjectConfiguration" : "missingProjectFolder")}</span>
+				</Show>
+				<div class="dashboard-details-actions">
+					<button id="dashboard-open" class="primary-action" disabled={!entry().available}
+						onClick={() => props.open(entry().root)}>{t("openProject")}</button>
+					<button id="dashboard-folder" disabled={!entry().folderExists}
+						onClick={() => void props.showFolder(entry().root)}>{t("showFolder")}</button>
+					<button id="dashboard-remove" class="dashboard-remove"
+						onClick={() => props.remove(entry().root)}>{t("removeFromRecentProjects")}</button>
+				</div>
+			</>}</Show>
+		</div>
+	);
+}

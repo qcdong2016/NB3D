@@ -160,6 +160,11 @@
     "en": "Brightness"
   },
   {
+    "key": "browseProjectFolder",
+    "zh-CN": "浏览…",
+    "en": "Browse…"
+  },
+  {
     "key": "brushRadius",
     "zh-CN": "笔刷半径",
     "en": "Brush radius"
@@ -188,6 +193,16 @@
     "key": "clearLog",
     "zh-CN": "清空",
     "en": "Clear log"
+  },
+  {
+    "key": "clearProjectFilters",
+    "zh-CN": "清除筛选",
+    "en": "Clear Filters"
+  },
+  {
+    "key": "clearProjectSearch",
+    "zh-CN": "清除搜索",
+    "en": "Clear Search"
   },
   {
     "key": "clearResource",
@@ -465,6 +480,16 @@
     "en": "Cylinder"
   },
   {
+    "key": "dashboardEmptyHint",
+    "zh-CN": "新建项目，或导入已有的 Vibe 项目。",
+    "en": "Create a project or import an existing Vibe project."
+  },
+  {
+    "key": "dashboardProjectCount",
+    "zh-CN": "显示 {{shown}} / {{total}} 个项目",
+    "en": "Showing {{shown}} of {{total}} projects"
+  },
+  {
     "key": "debugRenderer",
     "zh-CN": "调试渲染器",
     "en": "Debug Renderer"
@@ -650,6 +675,16 @@
     "en": "Far clip plane"
   },
   {
+    "key": "favoriteProject",
+    "zh-CN": "收藏项目",
+    "en": "Add to Favorites"
+  },
+  {
+    "key": "favoriteProjects",
+    "zh-CN": "收藏",
+    "en": "Favorites"
+  },
+  {
     "key": "fieldOfView",
     "zh-CN": "视野角",
     "en": "Field of view"
@@ -668,6 +703,11 @@
     "key": "filename",
     "zh-CN": "文件名",
     "en": "Filename"
+  },
+  {
+    "key": "filterProjects",
+    "zh-CN": "搜索项目名称或路径",
+    "en": "Search name or path"
   },
   {
     "key": "folderPath",
@@ -843,6 +883,11 @@
     "key": "invalidNumber",
     "zh-CN": "数值无效",
     "en": "Invalid number"
+  },
+  {
+    "key": "invalidProjectConfiguration",
+    "zh-CN": "项目配置无效或缺少 Assets 文件夹",
+    "en": "Invalid project configuration or missing Assets folder"
   },
   {
     "key": "invalidProjectDevDependencies",
@@ -1110,6 +1155,11 @@
     "en": "Missing or invalid"
   },
   {
+    "key": "missingProjectFolder",
+    "zh-CN": "找不到项目文件夹",
+    "en": "Project folder is missing"
+  },
+  {
     "key": "missingShaderData",
     "zh-CN": "Slang 未返回着色器数据",
     "en": "Slang did not return shader data"
@@ -1200,9 +1250,24 @@
     "en": "No editable properties"
   },
   {
+    "key": "noFavoriteProjects",
+    "zh-CN": "暂无收藏项目",
+    "en": "No favorite projects"
+  },
+  {
     "key": "noLogsYet",
     "zh-CN": "暂无日志",
     "en": "No logs yet"
+  },
+  {
+    "key": "noMatchingProjects",
+    "zh-CN": "没有匹配的项目",
+    "en": "No matching projects"
+  },
+  {
+    "key": "noProjectSelected",
+    "zh-CN": "未选择项目",
+    "en": "No project selected"
   },
   {
     "key": "noProjectsYet",
@@ -1405,14 +1470,14 @@
     "en": "Project Settings"
   },
   {
+    "key": "projectUnavailable",
+    "zh-CN": "不可用",
+    "en": "Unavailable"
+  },
+  {
     "key": "projects",
     "zh-CN": "项目",
     "en": "Projects"
-  },
-  {
-    "key": "projectsSubtitle",
-    "zh-CN": "继续已有项目，或在所选文件夹下新建",
-    "en": "Open an existing project or create one in a folder you select"
   },
   {
     "key": "propertyLabelRequired",
@@ -1735,6 +1800,26 @@
     "en": "skinned mesh data"
   },
   {
+    "key": "sortProjectName",
+    "zh-CN": "按名称",
+    "en": "By Name"
+  },
+  {
+    "key": "sortProjectPath",
+    "zh-CN": "按路径",
+    "en": "By Path"
+  },
+  {
+    "key": "sortProjects",
+    "zh-CN": "项目排序",
+    "en": "Sort Projects"
+  },
+  {
+    "key": "sortRecentProjects",
+    "zh-CN": "最近打开",
+    "en": "Recently Opened"
+  },
+  {
     "key": "sourceVolume",
     "zh-CN": "音源音量",
     "en": "Source volume"
@@ -1898,6 +1983,11 @@
     "key": "transform",
     "zh-CN": "变换",
     "en": "Transform"
+  },
+  {
+    "key": "unfavoriteProject",
+    "zh-CN": "取消收藏",
+    "en": "Remove from Favorites"
   },
   {
     "key": "unindexedAnimation",

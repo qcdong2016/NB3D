@@ -21,27 +21,35 @@ interface OpenProject {
 let active: OpenProject | undefined;
 const registryFile = parentPath(unmanagedRoot) + "/.vibe/projects.json";
 
-function readRoots() {
-	const data = readJson(registryFile);
-	if (!isRecord(data) || !Array.isArray(data.projects)) return [];
-	return data.projects.flatMap(item => isRecord(item) && typeof item.root === "string" ? [item.root] : []);
+interface RegisteredProject {
+	root: string;
+	favorite?: boolean;
 }
 
-function writeRoots(roots: string[]) {
+function readRegistry(): RegisteredProject[] {
+	const data = readJson(registryFile);
+	if (!isRecord(data) || !Array.isArray(data.projects)) return [];
+	return data.projects.flatMap(item => isRecord(item) && typeof item.root === "string"
+		? [{ root: item.root, favorite: item.favorite === true || undefined }] : []);
+}
+
+function writeRegistry(entries: RegisteredProject[]) {
 	const directory = parentPath(registryFile);
 	if (Filesystem.pathKind(directory) !== "directory" && !Filesystem.createDirectory(directory, true))
 		throw new Error(t("couldNotSaveRecentProjects"));
-	if (!writeJson(registryFile, { version: 1, projects: roots.map(root => ({ root })) }))
+	if (!writeJson(registryFile, { version: 1, projects: entries }))
 		throw new Error(t("couldNotSaveRecentProjects"));
 }
 
 function remember(root: string) {
-	writeRoots([root, ...readRoots().filter(item => item !== root)]);
+	const entries = readRegistry();
+	writeRegistry([entries.find(item => item.root === root) ?? { root }, ...entries.filter(item => item.root !== root)]);
 }
 
-function storedName(root: string) {
-	const config = readJson(root + "/" + projectFile);
-	return isRecord(config) && typeof config.name === "string" && validName(config.name) ? config.name : "";
+function projectName(file: string) {
+	const config = readJson(file);
+	return isRecord(config) && config.version === 1 && typeof config.name === "string" && validName(config.name)
+		? config.name : "";
 }
 
 function validName(name: string) {
@@ -68,15 +76,14 @@ function open(directory: string) {
 	if (!root) throw new Error(t("resolveProjectFolderFailed"));
 	if (basename(root) === projectFile && Filesystem.pathKind(root) !== "directory") root = parentPath(root);
 	const file = root + "/" + projectFile;
-	const config = readJson(file);
-	if (!isRecord(config) || config.version !== 1 || typeof config.name !== "string" || !validName(config.name))
-		throw new Error(t("missingOrInvalid") + " " + projectFile);
+	const name = projectName(file);
+	if (!name) throw new Error(t("missingOrInvalid") + " " + projectFile);
 	if (Filesystem.pathKind(root + "/" + assetDirectories[0]) !== "directory")
 		throw new Error(t("theProjectIsMissingItsAssetsFolder"));
 	const database = new AssetDatabase(root);
 	database.refresh();
 	changeDirectory(root);
-	active = { name: config.name, root, file, database };
+	active = { name, root, file, database };
 	try { remember(root); }
 	catch (error) {
 		active = undefined;
@@ -140,13 +147,19 @@ export const projects = {
 		return active && { name: active.name, root: active.root, file: active.file };
 	},
 	list() {
-		return readRoots().map(root => {
-			const name = storedName(root);
-			return { root, name: name || basename(root), missing: !name };
+		return readRegistry().map(({ root, favorite }) => {
+			const folderExists = Filesystem.pathKind(root) === "directory";
+			const name = folderExists ? projectName(root + "/" + projectFile) : "";
+			const available = Boolean(name) && Filesystem.pathKind(root + "/" + assetDirectories[0]) === "directory";
+			return { root, favorite: Boolean(favorite), name: name || basename(root), available, folderExists };
 		});
 	},
+	setFavorite(root: string, favorite: boolean) {
+		return result(() => writeRegistry(readRegistry().map(entry => entry.root === root
+			? { root, favorite: favorite || undefined } : entry)));
+	},
 	forget(root: string) {
-		return result(() => writeRoots(readRoots().filter(item => item !== root)));
+		return result(() => writeRegistry(readRegistry().filter(item => item.root !== root)));
 	},
 	initialize(path: string) {
 		if (!path) return;

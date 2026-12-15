@@ -19,15 +19,16 @@ export function ProjectDialog(props: {
 	kind: ProjectDialogKind;
 	close: () => void;
 	onSwitch?: () => void;
-	initialPath?: string;
 	initialFolder?: string;
 }) {
 	const [name, setName] = createSignal(props.kind === "settings" ? project()?.name ?? "" : "");
-	const [path, setPath] = createSignal(props.initialPath ?? (props.kind === "folder" && props.initialFolder
-		? props.initialFolder + "/" : ""));
+	const [path, setPath] = createSignal(props.kind === "folder" && props.initialFolder ? props.initialFolder + "/" : "");
 	const [destination, setDestination] = createSignal(props.initialFolder ?? assetDirectories[0]);
 	const [error, setError] = createSignal("");
 	const needName = props.kind === "create" || props.kind === "settings";
+	const browseProject = props.kind === "create" || props.kind === "open";
+	const canSubmit = () => (!needName || !!name().trim()) && (props.kind === "settings" || !!path().trim());
+	const submitProject = () => { if (browseProject && canSubmit()) submit(); };
 	const pathLabel = () => props.kind === "import" ? t("assetFilePath") : props.kind === "folder" ? t("folderPath") :
 		props.kind === "create" ? t("parentFolder") : t("projectPath");
 	const placeholder = () => props.kind === "import" ? t("assetFilePathHint")
@@ -67,16 +68,24 @@ export function ProjectDialog(props: {
 					<div class="scene-dialog-title">{t(labels[props.kind])}</div>
 					<Show when={needName}>
 						<span>{t("projectName")}</span>
-						<input id="project-name" aria-label={t("projectName")} value={name()} onInput={e => setName(e.target.value)} />
+						<input id="project-name" aria-label={t("projectName")} value={name()}
+							onInput={e => setName(e.target.value)} onChange={submitProject} />
 					</Show>
 					<Show when={props.kind !== "settings"} fallback={<span class="project-path">{project()?.root}</span>}>
 						<span>{pathLabel()}</span>
-						<Show when={props.initialPath} fallback={
+						<div class="project-path-field">
 							<input id="project-path" aria-label={pathLabel()} placeholder={placeholder()} value={path()}
-								onInput={e => setPath(e.target.value)} />
-						}>
-							<span class="project-path">{path()}</span>
-						</Show>
+								onInput={e => setPath(e.target.value)} onChange={submitProject} />
+							<Show when={browseProject}>
+								<button id="project-browse" onClick={() => {
+									const folder = Filesystem.chooseDirectory();
+									if (folder) {
+										setPath(folder);
+										setError("");
+									}
+								}}>{t("browseProjectFolder")}</button>
+							</Show>
+						</div>
 					</Show>
 					<Show when={props.kind === "create" && path().trim() && name().trim()}>
 						<span>{t("projectFolder")}</span>
@@ -90,7 +99,7 @@ export function ProjectDialog(props: {
 					<Show when={error()}><span class="editor-error" role="alert">{error()}</span></Show>
 					<div class="row scene-dialog-actions">
 						<button id="project-confirm" class="primary-action"
-							disabled={(needName && !name().trim()) || (props.kind !== "settings" && !path().trim())}
+							disabled={!canSubmit()}
 							onClick={submit}>{props.kind === "settings" ? t("save") : t(labels[props.kind])}</button>
 						<button onClick={props.close}>{t("cancel")}</button>
 					</div>
