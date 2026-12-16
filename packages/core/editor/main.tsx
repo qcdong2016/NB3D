@@ -1,10 +1,12 @@
 import { t } from "./i18n";
 import { text } from "./text";
-import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, ErrorBoundary, For, on, onCleanup, Show } from "solid-js";
 import { clearInterval, clearTimeout, setInterval, setTimeout } from "node:timers";
 import { render } from "./runtime/renderer";
-import { canInstantiatePrefab, editor, hasPrefabs } from "./scene/editor-scene";
-import { instantiatePrefabDialog, openFolderDialog, openImportDialog, openPrefabDialog, openSceneDialog } from "./workspace/dialogs";
+import { canInstantiatePrefab, editor, handleEditorEscape, hasPrefabs } from "./scene/editor-scene";
+import { playback, stopPlay, updatePlay } from "./scene/play";
+import { instantiatePrefabDialog, openFolderDialog, openImportDialog, openPrefabDialog, openSceneDialog, openStartupSceneDialog } from "./workspace/dialogs";
+import type { Element } from "./runtime/vibe-ui";
 import { EditorView } from "./workspace/view";
 import { TitleBar } from "./workspace/title-bar";
 import { EditorSettings } from "./workspace/settings";
@@ -25,7 +27,8 @@ import { watchAssets } from "./assets/watch";
 import baseStyles from "./ui/base.uss?raw";
 import editorStyles from "./workspace/styles.uss?raw";
 
-export { exitRequested, handleEditorEscape as dismissActiveOverlay } from "./scene/editor-scene";
+export { exitRequested } from "./scene/editor-scene";
+export const dismissActiveOverlay = () => stopPlay() || handleEditorEscape();
 export { canCloseEditor } from "./workspace/dialogs";
 export const prepareScene = (width: number, height: number) => editor.prepare(width, height);
 
@@ -41,6 +44,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 	const [refreshPhase, setRefreshPhase] = createSignal<"idle" | "pending" | "draining">("idle");
 	const inputBlocked = () => refreshPhase() !== "idle";
 	let watcher: ReturnType<typeof watchAssets> | undefined;
+	let refreshAfterPlay = false;
 	let flashTimer: ReturnType<typeof setTimeout> | undefined;
 	function clearFlash() {
 		if (flashTimer !== undefined) clearTimeout(flashTimer);
@@ -64,6 +68,10 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 	}
 	function requestRefresh(paths?: readonly string[]) {
 		if (!project() || refreshPhase() === "pending") return;
+		if (playback()) {
+			refreshAfterPlay = true;
+			return;
+		}
 		if (paths && projects.canRefreshFiles(paths)) runRefresh(paths);
 		else {
 			clearFlash();
@@ -88,7 +96,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 		saveDocument: () => editor.save(),
 		canInstantiatePrefab, instantiatePrefab: instantiatePrefabDialog,
 		hasPrefabs, hasProject, openFolderDialog, openImportDialog, openPrefabDialog,
-		openSceneDialog, refreshAssets: requestRefresh, returnToProjects: () => editor.returnToProjects(),
+		openSceneDialog, openStartupSceneDialog, refreshAssets: requestRefresh, returnToProjects: () => editor.returnToProjects(),
 		openConsole: () => setConsoleOpen(true), openSettings,
 	});
 	const dispose = render(() => {
@@ -104,8 +112,16 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 			document.body.removeEventListener("windowblur", leave);
 		});
 		const projectRoot = createMemo(() => project()?.root);
+		createEffect(on(playback, current => {
+			if (!current && refreshAfterPlay) {
+				refreshAfterPlay = false;
+				requestRefresh();
+			}
+		}));
 		createEffect(on(projectRoot, root => {
 			if (!root) return;
+			const startup = projects.startupScene();
+			if (startup) editor.openDocument(projects.assetPath(startup), "scene");
 			watcher = watchAssets(root, requestRefresh, error => setAssetError(t(text.watchAssetsFailed) + " " + errorMessage(error)),
 				projects.metadataChanged);
 			onCleanup(() => {
@@ -121,8 +137,23 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 				<Show when={editing()} fallback={<Dashboard enter={() => setEditing(true)} openSettings={openSettings} />}>
 					<EditorView leave={() => setEditing(false)} refreshAssets={requestRefresh} />
 				</Show>
-				<WindowLayer />
+				<WindowLayer hidden={Boolean(playback())} />
 				<Show when={editing() && consoleOpen()}><ConsoleWindow /></Show>
+				<Show when={playback()?.session} keyed>{session => {
+					let view!: Element;
+					onCleanup(() => view.setViewport());
+					return <div id="editor-game" ref={(node: Element) => {
+						view = node;
+						view.setViewport(session.viewport);
+					}}>
+						<ErrorBoundary fallback={error => { session.failUI(error); return null; }}>
+							<For each={session.views()}>{({ script, context }) => script.render!(context)}</For>
+						</ErrorBoundary>
+						<Show when={playback()?.state === "starting"}>
+							<div class="asset-refresh-overlay" role="status"><span>{t(text.startingGame)}</span></div>
+						</Show>
+					</div>;
+				}}</Show>
 				<OverlayHost />
 				<DragLayer />
 				<EditorSettings open={settingsOpen()} close={() => setSettingsOpen(false)}
@@ -133,5 +164,5 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 			</div>
 		</div>;
 	}, document.body);
-	return { dispose, inputBlocked, afterBlockedFrame };
+	return { dispose() { stopPlay(); dispose(); }, updatePlay, inputBlocked, afterBlockedFrame };
 }

@@ -84,6 +84,8 @@ public:
 	VibeFunction()
 	bool playOneShot(AudioClip* clip);
 	VibeFunction()
+	void setOneShotsPaused(bool paused);
+	VibeFunction()
 	void stop();
 	VibeFunction()
 	bool isPlaying() const;

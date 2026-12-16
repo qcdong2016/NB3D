@@ -1,6 +1,6 @@
 import { editorAsset, editorBindings } from "../runtime/paths";
 
-export const scriptProjectFiles = ["package.json", "tsconfig.json", "vibe-script.d.ts", "vite.config.mjs", "bind.d.ts"];
+export const scriptProjectFiles = ["package.json", "tsconfig.json", "vibe-script.d.ts", "vite.config.mjs", "solid.mjs", "bind.d.ts"];
 export const scriptTemplateFile = (name: string) =>
 	name === "bind.d.ts" ? editorBindings() : editorAsset("project-template/" + name);
 export const scriptConfigFiles = [...scriptProjectFiles, "bun.lock"];

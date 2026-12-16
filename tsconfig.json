@@ -12,6 +12,7 @@
     "skipLibCheck": true
   },
   "include": [
+    "assets/project-template/vibe-script.d.ts",
     "packages/*/editor/**/*.ts",
     "packages/*/editor/**/*.tsx",
     "build/types/bind.d.ts"

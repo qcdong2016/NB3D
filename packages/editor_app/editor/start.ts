@@ -61,9 +61,10 @@ export async function startEditor(
 		if (!engine.Filesystem.setCurrentDirectory(assets))
 			throw new Error(t(text.openEditorAssetsFailed) + " " + assets);
 		const { mountEditor, prepareScene, dismissActiveOverlay, canCloseEditor, exitRequested } = await loadEditor();
-		const { dispose, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, nativePath);
+		const { dispose, updatePlay, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, nativePath);
 		try {
 			while (!exitRequested()) {
+				updatePlay();
 				const blocked = inputBlocked();
 				if (!engine.step(prepareScene, dismissActiveOverlay, canCloseEditor, blocked)) break;
 				// Draw the overlay before scanning. Keep input blocked while the next frame drains queued events.

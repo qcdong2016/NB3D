@@ -51,7 +51,7 @@ export function linkModelSubassets(info: ModelInfo, children: ModelSubassetWithG
 				clip: subassetReference(clip), targetNodes: Array.from(targets, bone => ({ node: nodeUid(bone) })), targetBones: [...targets],
 			} });
 		}
-		return { ...child, document: { version: documentVersion, kind: "prefab", root, objects } };
+		return { ...child, document: { version: documentVersion, root, objects } };
 	});
 }
 

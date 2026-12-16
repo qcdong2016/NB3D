@@ -37,6 +37,16 @@ button.editor-window-control:focus { border-color: #5a748e; }
 button.editor-window-exit:hover { background-color: #a23941; color: #ffffff; }
 
 .editor-window-content { position: relative; flex-grow: 1; flex-shrink: 1; min-height: 0; overflow: hidden; }
+.play-controls { flex-direction: row; gap: 2px; margin-left: 8px; padding: 2px; border-radius: 4px; background-color: #151719; }
+#editor-game {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: auto;
+	background-color: #16161a;
+}
 
 .editor-stage { padding: 0; background-color: #151515; }
 

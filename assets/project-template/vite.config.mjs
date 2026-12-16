@@ -1,7 +1,8 @@
 import ts from "typescript";
 import { defineConfig } from "vite";
+import { compileSolid } from "./solid.mjs";
 
-const input = [...new Bun.Glob("Assets/**/*.[tT][sS]").scanSync()]
+const input = [...new Bun.Glob("Assets/**/*.{[tT][sS],[tT][sS][xX]}").scanSync()]
 	.filter(path => !path.toLowerCase().endsWith(".d.ts")).sort();
 const config = ts.getParsedCommandLineOfConfigFile("tsconfig.json", {}, {
 	...ts.sys,
@@ -13,7 +14,8 @@ export default defineConfig({
 		name: "standard-decorators",
 		enforce: "pre",
 		transform(code, id) {
-			if (!/\.ts$/i.test(id) || !id.includes("/Assets/")) return;
+			if (!/\.tsx?$/i.test(id) || !id.includes("/Assets/")) return;
+			if (/\.tsx$/i.test(id)) code = compileSolid(code, id);
 			return ts.transpileModule(code, {
 				fileName: id,
 				compilerOptions: {
@@ -31,7 +33,7 @@ export default defineConfig({
 		manifest: true,
 		rollupOptions: {
 			input: input.length ? input : "vibe-script.d.ts",
-			external: ["vibe:script"],
+			external: ["vibe:script", "vibe-renderer", "solid-js", "solid-js/store"],
 			output: { format: "cjs", preserveModules: true, preserveModulesRoot: "Assets", entryFileNames: "[name].cjs" },
 		},
 	},

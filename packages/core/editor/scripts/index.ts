@@ -8,7 +8,7 @@ import { ScriptReflection, type ScriptSource } from "./reflection";
 import type { ScriptComponent } from "./schema";
 
 export const scriptIndexPath = "Library/Scripts/components.json";
-const version = 1;
+const version = 2;
 
 export interface ScriptIndex {
 	version: number;
@@ -19,7 +19,7 @@ export interface ScriptIndex {
 export function scriptIndexKey(configuration: string, inputs: readonly ScriptSource[]) {
 	const sdk = Filesystem.contentHash(editorAsset("project-template/vibe-script.d.ts"));
 	const bindings = Filesystem.contentHash(editorBindings());
-	return Bun.SHA256.hash(JSON.stringify([version, "bun-scan-v1", Bun.version, sdk, bindings, configuration, inputs]), "hex");
+	return Bun.SHA256.hash(JSON.stringify([version, "bun-scan-v2", Bun.version, sdk, bindings, configuration, inputs]), "hex");
 }
 
 export function readScriptIndex(root: string): ScriptIndex | undefined {
@@ -46,6 +46,7 @@ export function updateScriptIndex(root: string, sources: readonly ScriptSource[]
 		(scripts[guid] ??= []).push({
 			uuid: componentUuid(guid, descriptor.component),
 			id: descriptor.component,
+			exportName: descriptor.exportName,
 			label: descriptor.label,
 			properties: descriptor.properties,
 		});

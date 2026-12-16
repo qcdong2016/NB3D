@@ -12,7 +12,7 @@ import { activateDockTab } from "../ui/docking";
 import type { TreeItem, TreeRevealRequest } from "../ui/tree-view";
 import { drawSelectedGizmos } from "./gizmos";
 import { nodeKey, sceneItem, type SceneTreeItem } from "./hierarchy-items";
-import { isDocumentPath, type DocumentKind } from "./scene-document";
+import { documentKind, isDocumentPath, type DocumentKind } from "./scene-document";
 import { SceneReferences, type ResourceIssue } from "./scene-references";
 import { sceneComponentExtensions } from "./component-extensions";
 import { terrainTools } from "./terrain-tools";
@@ -33,10 +33,17 @@ type Document = {
 export function createDocument(kind: DocumentKind): Document {
 	const root = new Node();
 	root.setName(kind === "scene" ? t(text.defaultSceneName) : t(text.defaultPrefabName));
+	if (kind === "scene") {
+		const camera = new Node();
+		camera.setName(t(text.camera));
+		camera.lookAt(new Vector3(0, 3, -8), new Vector3());
+		camera.createComponent(Camera);
+		root.addChild(camera);
+	}
 	return { kind, root, resources: new SceneReferences() };
 }
 
-const [document, setDocument] = createSignal(createDocument("prefab"));
+const [document, setDocument] = createSignal(createDocument("scene"));
 const [dirty, setDirty] = createSignal(false);
 export const [documentError, setDocumentError] = createSignal("");
 const [resourceIssues, setResourceIssues] = createSignal<readonly ResourceIssue[]>([]);
@@ -101,7 +108,7 @@ function refreshHierarchy() {
 	setHierarchyRevision(value => value + 1);
 }
 
-function findCamera(node: Node): { node: Node; camera: Camera } | undefined {
+export function findCamera(node: Node): { node: Node; camera: Camera } | undefined {
 	for (let i = 0; i < node.componentCount(); i++) {
 		if (node.componentType(i) !== "Camera") continue;
 		const camera = node.component(i) as Camera | undefined;
@@ -261,7 +268,7 @@ class EditorScene {
 			const error = projects.closeProject();
 			if (error) setDocumentError(error);
 			else {
-				this.showDocument(createDocument("prefab"));
+				this.showDocument(createDocument("scene"));
 				updateProject();
 				leaveEditor();
 			}
@@ -536,8 +543,7 @@ class EditorScene {
 export const editor = new EditorScene();
 
 export function bindEditorLeave(leave: () => void) { leaveEditor = leave; }
-export const prefabFiles = () => assets().filter(entry => !entry.directory && isDocumentPath(entry.path) &&
-	projects.documentKind(entry.path) === "prefab");
+export const prefabFiles = () => assets().filter(entry => !entry.directory && documentKind(entry.path) === "prefab");
 export function hasPrefabs() { return prefabFiles().length > 0; }
 export function canInstantiatePrefab() { return document().kind === "scene" && hasPrefabs(); }
 export function canCloseEditor(assetDialogOpen: boolean) {
@@ -551,4 +557,4 @@ export function canCloseEditor(assetDialogOpen: boolean) {
 	return false;
 }
 
-export { document, exitRequested, hierarchyRevision, resourceIssues, resourceRevision, setBrushPreview, transformRevision };
+export { dirty, document, exitRequested, hierarchyRevision, resourceIssues, resourceRevision, setBrushPreview, transformRevision };

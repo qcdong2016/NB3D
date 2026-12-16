@@ -128,7 +128,8 @@ export function emitDts(classes: ClassDef[], modules: ModuleDef[], out: string) 
 			exports.push(`		readonly ${name}: typeof ${name};`);
 			const n = c.kind === "value" ? (c.props ?? []).filter((p) => p.type === "float" || p.type === "double").length : 0;
 			const args = c.kind === "value" ? Array.from({ length: n }, (_, i) => `a${i}?: number`).join(", ") : "";
-			const constructor = c.ctor === false ? "\tprivate constructor();" : `\tconstructor(${args});`;
+			const access = ordered.some(derived => derived.super === c.cpp) ? "protected" : "private";
+			const constructor = c.ctor === false ? `\t${access} constructor();` : `\tconstructor(${args});`;
 			const members = [statics, inner, constructor].filter(Boolean).join("\n");
 			chunks.push(`declare class ${name}${ext} {\n${members}\n}`);
 		} else chunks.push(`interface ${name}${ext} {${inner ? "\n" + inner + "\n" : ""}}`);

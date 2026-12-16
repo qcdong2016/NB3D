@@ -198,7 +198,7 @@ bool AudioSource::playOneShot(AudioClip* clip)
 	if (generation_ == generation)
 	{
 		std::erase_if(oneShots_, [](MIX_Track* track) {
-			if (MIX_TrackPlaying(track)) return false;
+			if (MIX_TrackPlaying(track) || MIX_TrackPaused(track)) return false;
 			MIX_DestroyTrack(track);
 			return true;
 		});
@@ -209,6 +209,16 @@ bool AudioSource::playOneShot(AudioClip* clip)
 		return true;
 	}
 	return false;
+}
+
+void AudioSource::setOneShotsPaused(bool paused)
+{
+	if (generation_ != generation) return;
+	for (auto* track : oneShots_)
+	{
+		if (paused) MIX_PauseTrack(track);
+		else MIX_ResumeTrack(track);
+	}
 }
 
 void AudioSource::stop()

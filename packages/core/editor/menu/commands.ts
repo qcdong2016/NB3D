@@ -10,6 +10,7 @@ interface EditorMenuActions {
 	hasPrefabs: () => boolean;
 	openPrefabDialog: () => void;
 	openSceneDialog: () => void;
+	openStartupSceneDialog: () => void;
 	hasProject: () => boolean;
 	openImportDialog: () => void;
 	openFolderDialog: () => void;
@@ -34,6 +35,9 @@ export function createEditorMenus(actions: EditorMenuActions) {
 
 		@VibeMenu("file", text.openSceneDialog, { icon: "\uF07C", disabled: () => !actions.hasProject() })
 		static openScene() { actions.openSceneDialog(); }
+
+		@VibeMenu("file", text.setStartupScene, { icon: "\uF04B", disabled: () => !actions.hasProject() })
+		static startupScene() { actions.openStartupSceneDialog(); }
 
 		@VibeMenu("file", text.save, { icon: "\uF0C7", disabled: () => !actions.hasProject() })
 		static save() { actions.saveDocument(); }

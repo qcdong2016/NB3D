@@ -26,6 +26,7 @@ export interface ScriptProperty {
 export interface ScriptComponent {
 	uuid: string;
 	id: string;
+	exportName: string;
 	label: string;
 	properties: ScriptProperty[];
 }
@@ -71,6 +72,7 @@ export function readScriptInfo(value: unknown): ScriptInfo | undefined {
 		if (!isRecord(component) || typeof component.uuid !== "string" ||
 			!/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(component.uuid) ||
 			typeof component.id !== "string" || !component.id.trim() ||
+			typeof component.exportName !== "string" || !component.exportName ||
 			ids.has(component.id) || typeof component.label !== "string" || !component.label.trim() ||
 			!Array.isArray(component.properties)) return;
 		const properties: ScriptProperty[] = [];
@@ -90,7 +92,7 @@ export function readScriptInfo(value: unknown): ScriptInfo | undefined {
 			properties.push(field as unknown as ScriptProperty);
 		}
 		ids.add(component.id);
-		components.push({ uuid: component.uuid, id: component.id, label: component.label, properties });
+		components.push({ uuid: component.uuid, id: component.id, exportName: component.exportName, label: component.label, properties });
 	}
 	return { kind: "script", components };
 }

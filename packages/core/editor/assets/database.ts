@@ -51,6 +51,8 @@ export class AssetDatabase {
 	private scriptReflection?: ScriptReflection;
 	private scriptReflectionFailed = false;
 
+	get scriptsReady() { return !this.scriptReflectionFailed; }
+
 	constructor(private readonly root: string) {}
 
 	assets(): readonly AssetEntry[] {

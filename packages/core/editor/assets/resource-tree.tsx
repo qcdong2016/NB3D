@@ -2,10 +2,9 @@ import { t } from "../i18n";
 import { text } from "../text";
 import { createMemo } from "solid-js";
 import { assets, flashingAssets, project } from "../project/state";
-import { projects } from "../project/store";
 import { editorAsset } from "../runtime/paths";
 import type { PointerEvent } from "../runtime/vibe-ui";
-import { documentSuffix, isDocumentPath } from "../scene/scene-document";
+import { documentKind, isDocumentPath } from "../scene/scene-document";
 import { TreeView, type TreeItem, type TreeRevealRequest } from "../ui/tree-view";
 import { assetDirectories, type AssetEntry } from "./database";
 import { DragData } from "../ui/drag";
@@ -22,7 +21,7 @@ const fileIcons: Record<string, string> = {
 	csv: "csv tsv",
 	font: "ttf otf ttc woff woff2",
 	image: "png jpg jpeg gif bmp tga webp svg ico dds",
-	json: "json jsonc prefab material gltf",
+	json: "json jsonc scene prefab material gltf",
 	log: "log",
 	markdown: "md markdown",
 	shaderslang: "slang",
@@ -79,8 +78,7 @@ function fileItem(entry: ResourceTreeEntry, list: (path: string) => ResourceTree
 
 export function ResourceTree(props: {
 	scenesOnly?: boolean;
-	saveLocation?: { key: string };
-	saveSuffix?: string;
+	saveLocation?: { key: string; suffix: string };
 	expandSelection?: { key: string };
 	revealRequest?: TreeRevealRequest;
 	flashRefresh?: boolean;
@@ -93,8 +91,8 @@ export function ResourceTree(props: {
 }) {
 	const saving = Boolean(props.saveLocation);
 	const filter = (file: ResourceTreeEntry) => {
-		if (saving) return file.path.toLowerCase().endsWith(props.saveSuffix ?? documentSuffix);
-		return !props.scenesOnly || (isDocumentPath(file.path) && (!project() || projects.documentKind(file.path) === "scene"));
+		if (props.saveLocation) return file.path.toLowerCase().endsWith(props.saveLocation.suffix);
+		return !props.scenesOnly || documentKind(file.path) === "scene";
 	};
 	const items = createMemo(() => {
 		const managed = project();

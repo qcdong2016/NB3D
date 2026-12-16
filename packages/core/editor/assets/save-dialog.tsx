@@ -3,7 +3,7 @@ import { text } from "../text";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { MenuOverlay } from "../menu";
 import { assets, selectedAsset } from "../project/state";
-import { documentSuffix } from "../scene/scene-document";
+import { isDocumentPath } from "../scene/scene-document";
 import { assetDirectories } from "./database";
 import { parentPath } from "./files";
 import { ResourceTree, type ResourceTreeEntry } from "./resource-tree";
@@ -12,7 +12,7 @@ export function SaveDocumentDialog(props: {
 	title: string;
 	initialName: string;
 	initialFolder?: string;
-	suffix?: string;
+	suffix: string;
 	error: string;
 	save: (path: string) => void;
 	close: () => void;
@@ -21,7 +21,7 @@ export function SaveDocumentDialog(props: {
 	const entry = assets().find(asset => asset.path === selectedAsset() && asset.path.startsWith(root + "/"));
 	const [folder, setFolder] = createSignal(props.initialFolder ?? (entry ? (entry.directory ? entry.path : parentPath(entry.path)) : root));
 	const [selected, setSelected] = createSignal(folder());
-	const [expandRequest, expand] = createSignal({ key: folder() });
+	const [expandRequest, expand] = createSignal({ key: folder(), suffix: props.suffix });
 	const [name, setName] = createSignal(props.initialName);
 	const [validationError, setValidationError] = createSignal("");
 	const breadcrumb = createMemo(() => {
@@ -32,7 +32,7 @@ export function SaveDocumentDialog(props: {
 	function chooseFolder(path: string) {
 		setFolder(path);
 		setSelected(path);
-		expand({ key: path });
+		expand({ key: path, suffix: props.suffix });
 	}
 
 	function select(entry: ResourceTreeEntry) {
@@ -48,8 +48,12 @@ export function SaveDocumentDialog(props: {
 			setValidationError(t(text.enterAValidFilename));
 			return;
 		}
+		const suffix = props.suffix;
+		if (isDocumentPath(suffix) && isDocumentPath(entered) && !entered.toLowerCase().endsWith(suffix)) {
+			setValidationError(t(text.expectedFileExtension) + " " + suffix);
+			return;
+		}
 		setValidationError("");
-		const suffix = props.suffix ?? documentSuffix;
 		props.save(folder() + "/" + (entered.toLowerCase().endsWith(suffix) ? entered : entered + suffix));
 	}
 
@@ -66,7 +70,7 @@ export function SaveDocumentDialog(props: {
 							</>
 						)}</For>
 					</div>
-					<ResourceTree selected={selected()} saveLocation={expandRequest()} saveSuffix={props.suffix} select={select}
+					<ResourceTree selected={selected()} saveLocation={expandRequest()} select={select}
 						open={entry => { if (entry.directory) chooseFolder(entry.path); }} />
 					<div class="row save-document-name">
 						<span>{t(text.filename)}</span>

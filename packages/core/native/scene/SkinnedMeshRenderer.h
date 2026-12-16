@@ -15,7 +15,6 @@ public:
 	void setJointList(const std::vector<Node*>& joints) { setJoints(joints.data(), int(joints.size())); }
 	VibeFunction()
 	void setSkeleton(Skeleton* skeleton = nullptr) { m_skeleton = skeleton; }
-	VibeFunction()
 	Skeleton* skeleton() const { return m_skeleton.get(); }
 	void setJoints(Node* const* joints, int count);
 	VibeFunction()

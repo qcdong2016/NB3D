@@ -9,8 +9,8 @@ import { equalScriptValues, isScriptValue, type ScriptAttachment } from "../scri
 import { nativeComponentReference, referencedComponent, sameScriptType, type ScriptFieldValue } from "../scripts/references";
 import { composeTransform, serializeTransform, type DocumentTransform } from "./document-transform";
 
-export type DocumentKind = "scene" | "prefab";
-export const documentSuffix = ".prefab";
+export const documentSuffix = { scene: ".scene", prefab: ".prefab" } as const;
+export type DocumentKind = keyof typeof documentSuffix;
 export const documentVersion = 6;
 export type NodeUid = `nid://${string}`;
 
@@ -18,8 +18,14 @@ function isNodeUid(value: unknown): value is NodeUid {
 	return typeof value === "string" && /^nid:\/\/[0-9a-f]{12}$/.test(value);
 }
 
+export function documentKind(path: string): DocumentKind | undefined {
+	const lower = path.toLowerCase();
+	if (lower.endsWith(documentSuffix.scene)) return "scene";
+	if (lower.endsWith(documentSuffix.prefab)) return "prefab";
+}
+
 export function isDocumentPath(path: string) {
-	return path.toLowerCase().endsWith(documentSuffix);
+	return documentKind(path) !== undefined;
 }
 
 export function componentTypes() {
@@ -59,12 +65,12 @@ function children(node: Node) {
 
 export interface SavedDocument {
 	version: number;
-	kind: DocumentKind;
 	root: NodeUid;
 	objects: SavedObject[];
 }
 
-export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneAssets, resources = new SceneReferences()): SavedDocument {
+export function serializeDocument(root: Node, assets: SceneAssets, resources = new SceneReferences(),
+	rememberIds = true): SavedDocument {
 	const nodes: { node: Node; parent?: Node; order?: number }[] = [{ node: root }];
 	for (const { node } of nodes)
 		children(node).forEach((child, order) => nodes.push({ node: child, parent: node, order }));
@@ -178,8 +184,8 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 				values: Object.keys(values).length ? values : undefined });
 		}
 	}
-	for (const [id, uid] of ids) resources.documentIds.set(id, uid);
-	return { version: documentVersion, kind, root: ids.get(root.id())!, objects };
+	if (rememberIds) for (const [id, uid] of ids) resources.documentIds.set(id, uid);
+	return { version: documentVersion, root: ids.get(root.id())!, objects };
 }
 
 interface SavedNode extends DocumentTransform {
@@ -194,10 +200,9 @@ export type SavedObject = SavedNode
 	| { type: string; node: NodeUid; properties?: Record<string, unknown>; state?: unknown }
 	| { type: "Script"; node: NodeUid; script: string; component: string; values?: Record<string, unknown> };
 
-export function deserializeDocument(value: unknown, kind: DocumentKind, resources = new SceneReferences()) {
+export function deserializeDocument(value: unknown, resources = new SceneReferences()) {
 	const data = record(value, t(text.document));
 	expect(data.version === documentVersion, t(text.unsupportedDocumentVersion));
-	expect(data.kind === kind, t(text.documentTypeDoesNotMatch));
 	const types = componentTypes();
 	const nodes = new Map<NodeUid, Node>();
 	const resolveReferences: (() => void)[] = [];

@@ -2,6 +2,24 @@ import { t } from "../i18n";
 import { text } from "../text";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { MenuBar, type MenuGroup } from "../menu";
+import { playback, stopPlay, togglePause } from "../scene/play";
+import { openStartupSceneDialog } from "./dialogs";
+
+function PlayControls() {
+	const paused = () => playback()?.state === "paused";
+	const playLabel = () => t(paused() ? text.resume : text.play);
+	const pauseLabel = () => t(paused() ? text.resume : text.pause);
+	return <div class="play-controls" role="toolbar" aria-label={t(text.play)}>
+		<button id="editor-play" class="viewport-tool" title={playLabel()} aria-label={playLabel()}
+			disabled={Boolean(playback()) && !paused()}
+			onClick={() => paused() ? togglePause() : openStartupSceneDialog(true)}>{"\uF04B"}</button>
+		<button id="editor-pause" class={paused() ? "viewport-tool on" : "viewport-tool"}
+			title={pauseLabel()} aria-label={pauseLabel()} aria-pressed={paused()}
+			disabled={!playback() || playback()?.state === "starting"} onClick={togglePause}>{"\uF04C"}</button>
+		<button id="editor-stop" class="viewport-tool" title={t(text.stop)} aria-label={t(text.stop)}
+			disabled={!playback()} onClick={stopPlay}>{"\uF04D"}</button>
+	</div>;
+}
 
 export function TitleBar(props: { menus?: readonly MenuGroup[]; projectName?: string }) {
 	const [maximized, setMaximized] = createSignal(app.windowMaximized());
@@ -13,7 +31,8 @@ export function TitleBar(props: { menus?: readonly MenuGroup[]; projectName?: st
 		onCleanup(() => body.removeEventListener("windowstatechange", update));
 	});
 	return <div id="editor-title-bar" class="editor-title-bar">
-		<Show when={props.menus}>{menus => <MenuBar menus={menus()} />}</Show>
+		<Show when={props.menus}>{menus => <MenuBar menus={menus()} disabled={Boolean(playback())} />}</Show>
+		<Show when={props.projectName}><PlayControls /></Show>
 		<div id="editor-window-drag" class="editor-window-drag">
 			<span class="editor-window-title">{props.projectName ? `${props.projectName} · Vibe Editor` : "Vibe Editor"}</span>
 		</div>

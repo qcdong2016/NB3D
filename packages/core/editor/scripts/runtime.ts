@@ -1,0 +1,148 @@
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import * as solid from "solid-js";
+import * as store from "solid-js/store";
+import { createRenderer } from "solid-js/universal";
+import type { GameScript, ScriptContext } from "vibe:script";
+import { compileSolid } from "../../../../assets/project-template/solid.mjs";
+import { assetReference } from "../assets/reference";
+import { t } from "../i18n";
+import { projects } from "../project/store";
+import type { SceneReferences } from "../scene/scene-references";
+import { text } from "../text";
+import type { ScriptAttachment, ScriptComponent } from "./schema";
+
+export interface ScriptInstance {
+	context: ScriptContext;
+	script: GameScript;
+	source: string;
+}
+
+interface Binding {
+	node: Node;
+	attachment: ScriptAttachment;
+	definition: ScriptComponent;
+	path: string;
+}
+
+interface GameHost {
+	viewport: Viewport;
+	openScene: ScriptContext["openScene"];
+	dispatchEvent(handler: () => void): void;
+}
+
+function gameRenderer(game: GameHost) {
+	// Keep pause and error handling local to the game, including handlers changed by Solid effects.
+	const listeners = new WeakMap<Function, (event: unknown) => void>();
+	function listener(value: unknown) {
+		if (typeof value !== "function") return value;
+		let wrapped = listeners.get(value);
+		if (!wrapped) {
+			wrapped = event => game.dispatchEvent(() => value(event));
+			listeners.set(value, wrapped);
+		}
+		return wrapped;
+	}
+	return globalThis.__vibeUI.createSolidRenderer(host => createRenderer({
+		...host,
+		setProperty(node, name, value, previous) {
+			if (/^on[A-Z]/.test(name)) host.setProperty(node, name, listener(value), listener(previous));
+			else host.setProperty(node, name, value, previous);
+		},
+	}));
+}
+
+// Reflection has already consumed the decorator arguments. Running the module only needs the classes.
+const decorators = {
+	VibeComponent: () => () => {},
+	VibeProperty: () => () => {},
+};
+
+async function bundle(root: string, paths: readonly string[]) {
+	const entry = join(root, ".vibe-play.ts");
+	const source = paths.map((path, index) =>
+		`export * as script${index} from ${JSON.stringify("./" + path)};`).join("\n");
+	const result = await Bun.build({
+		entrypoints: [entry],
+		files: { [entry]: source },
+		target: "node",
+		format: "cjs",
+		external: ["vibe:script", "vibe-renderer", "solid-js", "solid-js/store"],
+		plugins: [{
+			name: "vibe-solid",
+			setup(build) {
+				build.onLoad({ filter: /\.tsx$/i }, async ({ path }) => ({
+					contents: compileSolid(await Bun.file(path).text(), path),
+					loader: "ts",
+				}));
+			},
+		}],
+		throw: false,
+	});
+	if (!result.success) throw new Error(result.logs.map(log => log.toString()).join("\n"));
+	const code = await result.outputs[0].text();
+	const projectRequire = createRequire(entry);
+	return (game: GameHost) => {
+		// Use a fresh CommonJS module graph on each Play, including shared dependencies.
+		const module = { exports: {} as Record<string, Record<string, new () => GameScript>> };
+		const gameApp = new Proxy(app, {
+			get(target, key) {
+				if (key === "mainViewport") return () => game.viewport;
+				const value = Reflect.get(target, key);
+				return typeof value === "function" ? value.bind(target) : value;
+			},
+		});
+		const run = new Function("module", "exports", "require", "Buffer", "app", code + "\n//# sourceURL=vibe-game.js");
+		// Project components and the native host must share one reactive graph, even with a local node_modules.
+		const renderer = gameRenderer(game);
+		function requireModule(name: string) {
+			switch (name) {
+				case "vibe:script": return decorators;
+				case "vibe-renderer": return renderer;
+				case "solid-js": return solid;
+				case "solid-js/store": return store;
+				default: return projectRequire(name);
+			}
+		}
+		run(module, module.exports, requireModule, Reflect.get(globalThis, "vibe").Buffer, gameApp);
+		return new Map(paths.map((path, index) => [path, module.exports["script" + index]]));
+	};
+}
+
+export async function prepareScripts(projectRoot: string, root: Node, camera: Camera, resources: SceneReferences) {
+	const bindings: Binding[] = [];
+	function visit(node: Node) {
+		for (const attachment of resources.scripts(node)) {
+			const entry = projects.scriptAsset(attachment.script);
+			if (!entry) throw new Error(t(text.scriptAssetMissing) + " " + attachment.script);
+			const info = entry.imported;
+			const definition = info?.kind === "script" && info.components.find(item => item.id === attachment.component);
+			if (!definition) throw new Error(entry.error ?? t(text.registeredComponentMissing) + " " + entry.path + " · " + attachment.component);
+			// Reflected script types use UIDs, even when the scene was written with res:// paths.
+			attachment.script = assetReference(entry);
+			bindings.push({ node, attachment, definition, path: entry.path });
+		}
+		for (let i = 0; i < node.childCount(); i++) visit(node.child(i)!);
+	}
+	visit(root);
+	if (!bindings.length) return () => [];
+	const load = await bundle(projectRoot, [...new Set(bindings.map(binding => binding.path))]);
+	return (game: GameHost): ScriptInstance[] => {
+		const modules = load(game);
+		const scripts = new Map<ScriptAttachment, GameScript>();
+		const instances = bindings.map(({ node, attachment, definition, path }) => {
+			const Type = modules.get(path)?.[definition.exportName];
+			const source = path + " · " + definition.id;
+			if (typeof Type !== "function") throw new Error(t(text.registeredComponentMissing) + " " + source);
+			const script = new Type();
+			scripts.set(attachment, script);
+			return { script, source, context: { root, node, camera, openScene: game.openScene } };
+		});
+		// Resolve forward and cyclic references before any component enters onStart.
+		for (const { attachment, definition } of bindings) {
+			const fields = resources.scriptFields(root, attachment, definition, target => scripts.get(target));
+			Object.assign(scripts.get(attachment)!, fields);
+		}
+		return instances;
+	};
+}

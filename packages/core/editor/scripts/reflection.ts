@@ -1,5 +1,6 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
+import { compileSolid } from "../../../../assets/project-template/solid.mjs";
 import { t } from "../i18n";
 import { text } from "../text";
 import { assignable } from "../inspector/reflected-fields";
@@ -18,6 +19,7 @@ export interface ScriptSource {
 
 interface ComponentDeclaration extends ScriptType {
 	className: string;
+	exportName: string;
 	label: string;
 }
 
@@ -78,11 +80,19 @@ export class ScriptReflection {
 
 	collect(sources: readonly ScriptSource[]) {
 		checkScriptSyntax(this.root, sources.map(source => source.path));
-		const modules = new Map(sources.map(({ path, hash, guid }) => {
+		const modules = new Map<string, ScriptModule>();
+		for (const { path, hash, guid } of sources) {
 			const previous = this.modules.get(path);
-			return [path, previous?.hash === hash && previous.guid === guid ? previous :
-				scanModule(path, hash, guid, readFileSync(join(this.root, path), "utf8"))];
-		}));
+			if (previous?.hash === hash && previous.guid === guid) {
+				modules.set(path, previous);
+				continue;
+			}
+			const filename = join(this.root, path);
+			const source = readFileSync(filename, "utf8");
+			// JSX text can contain unmatched punctuation. Only scan the lowered TypeScript for decorators.
+			const code = /\.tsx$/i.test(path) ? compileSolid(source, filename) : source;
+			modules.set(path, scanModule(path, hash, guid, code));
+		}
 		this.modules = modules;
 		return this.reflect();
 	}
@@ -100,7 +110,7 @@ export class ScriptReflection {
 			if (specifier.startsWith(".")) {
 				const path = normalize(join(dirname(from), specifier)).replaceAll("\\", "/");
 				const stem = path.replace(/\.(?:[cm]?js|jsx)$/i, "");
-				for (const candidate of [path, stem + ".ts", stem + ".tsx", stem + ".mts", stem + ".cts", stem + "/index.ts"]) {
+				for (const candidate of [path, stem + ".ts", stem + ".tsx", stem + ".mts", stem + ".cts", stem + "/index.ts", stem + "/index.tsx"]) {
 					const target = fromPath(candidate);
 					if (target) return target;
 				}
@@ -191,15 +201,15 @@ export class ScriptReflection {
 				if (!decorators.length) continue;
 				const [call] = decorators;
 				if (decorators.length > 1) fail(module, call.token, t(text.componentRegisteredTwice));
-				if (![...module.exports.values()].includes(declaration.name))
-					fail(module, declaration.token, t(text.registrationExportRequired));
+				const exported = [...module.exports].find(([, local]) => local === declaration.name);
+				if (!exported) fail(module, declaration.token, t(text.registrationExportRequired));
 				const config = options(module, call.arguments[0], call.token);
 				const id = label(module, config.get("id"), declaration.name, call.token, true);
 				const uid = `uid://${module.guid}` as const;
 				const key = uid + ":" + id;
 				if (componentIds.has(key)) fail(module, call.token, t(text.duplicateScriptComponentId) + " " + id);
 				componentIds.add(key);
-				classes.set(declaration, { className: declaration.name, script: uid, component: id,
+				classes.set(declaration, { className: declaration.name, exportName: exported[0], script: uid, component: id,
 					label: label(module, config.get("label"), id, call.token, true) });
 			}
 		}

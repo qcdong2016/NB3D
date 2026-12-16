@@ -6,7 +6,7 @@ import { assetError, assetReveal, project, refreshAssets, selectAsset, selectedA
 import { projects } from "../project/store";
 import { editorAsset } from "../runtime/paths";
 import type { PointerEvent } from "../runtime/vibe-ui";
-import { isDocumentPath } from "../scene/scene-document";
+import { isDocumentPath, type DocumentKind } from "../scene/scene-document";
 import { assetDirectories, errorMessage } from "./database";
 import { modelSubassetKey } from "./model-info";
 import { parentPath } from "./files";
@@ -14,7 +14,7 @@ import type { AssetOperation } from "./operations";
 import { ResourceTree, canMove, type ResourceTreeEntry } from "./resource-tree";
 import { revealFile, systemFilePath } from "./reveal-file";
 
-export type CreatableAssetKind = "prefab" | "material" | "script";
+export type CreatableAssetKind = DocumentKind | "material" | "script" | "ui";
 
 export function AssetBrowser(props: {
 	openDocument: (path: string) => void;
@@ -74,9 +74,11 @@ export function AssetBrowser(props: {
 			if (!entry.directory && isDocumentPath(entry.path))
 				actions.push({ id: "open", label: t(text.open), run: () => open(entry) });
 			creation.push(
+				{ id: "create-scene", label: t(text.newScene), run: () => props.createAsset("scene", folder) },
 				{ id: "create-prefab", label: t(text.newPrefabDialog), run: () => props.createAsset("prefab", folder) },
 				{ id: "create-material", label: t(text.newMaterialDialog), run: () => props.createAsset("material", folder) },
 				{ id: "create-script", label: t(text.newScriptDialog), run: () => props.createAsset("script", folder) },
+				{ id: "create-ui", label: t(text.newUIScript), run: () => props.createAsset("ui", folder) },
 				{ id: "create-folder", label: t(text.newFolderDialog), run: () => props.createFolder(folder) },
 			);
 			actions.push(

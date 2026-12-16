@@ -54,6 +54,7 @@ declare global {
 		};
 		loadFont(family: string, path: string): boolean;
 		setStyleSheet(source: string): void;
+		createSolidRenderer<T>(factory: (options: import("solid-js/universal").RendererOptions<Element>) => T): T;
 	};
 }
 

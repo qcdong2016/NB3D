@@ -94,7 +94,7 @@ const textureImporter: AssetImporter = {
 
 const scriptImporter: AssetImporter = {
 	name: "ScriptImporter",
-	version: 6,
+	version: 7,
 	extension: "vscript",
 	cacheKey: (context, guid) => context.scriptArtifact(guid).hash,
 	run: (_source, output, context, guid) => importScript(context.scriptArtifact(guid), output),
@@ -118,7 +118,7 @@ export function isProjectImportInput(path: string) {
 }
 
 registerAssetImporter(["png", "bmp"], textureImporter);
-registerAssetImporter(["ts"], scriptImporter);
+registerAssetImporter(["ts", "tsx"], scriptImporter);
 
 export function importerFor(path: string) {
 	if (path.toLowerCase().endsWith(".d.ts")) return;

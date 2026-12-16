@@ -4,6 +4,7 @@ import type { Element } from "../runtime/vibe-ui";
 import type { MenuGroup } from "./registry";
 
 const overlays: (() => void)[] = [];
+export const hasActiveOverlay = () => overlays.length > 0;
 
 export function OverlayHost() {
 	return <div id="editor-overlays" class="editor-overlays" />;
@@ -46,7 +47,7 @@ export function MenuOverlay(props: {
 	return null;
 }
 
-export function MenuBar(props: { menus: readonly MenuGroup[] }) {
+export function MenuBar(props: { menus: readonly MenuGroup[]; disabled?: boolean }) {
 	const [open, setOpen] = createSignal<{ menu: MenuGroup; left: number; top: number; trigger: Element }>();
 	const close = () => {
 		const trigger = open()?.trigger;
@@ -56,7 +57,7 @@ export function MenuBar(props: { menus: readonly MenuGroup[] }) {
 	return (
 		<div id="editor-menu-bar" class="menu-bar" role="menubar">
 			<For each={props.menus}>{menu => (
-				<button id={menu.id} class={open()?.menu === menu ? "menu-trigger menu-trigger-open" : "menu-trigger"}
+				<button id={menu.id} disabled={props.disabled} class={open()?.menu === menu ? "menu-trigger menu-trigger-open" : "menu-trigger"}
 					aria-haspopup="menu" aria-expanded={open()?.menu === menu ? "true" : "false"}
 					onClick={event => {
 						const trigger = event.currentTarget as unknown as Element;

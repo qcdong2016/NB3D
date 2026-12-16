@@ -1,4 +1,21 @@
 declare module "vibe:script" {
+	export interface ScriptContext {
+		readonly node: Node;
+		readonly root: Node;
+		readonly camera: Camera;
+		/** Switch game scenes after this frame. The project's startup scene is unchanged. */
+		openScene(reference: `uid://${string}` | `res://${string}`): void;
+	}
+
+	export interface GameScript {
+		onStart?(context: ScriptContext): void;
+		/** Mount a SolidJS component over the game viewport for the lifetime of this script. */
+		render?(context: ScriptContext): import("solid-js").JSX.Element;
+		/** Elapsed seconds since the last update, excluding time spent paused. */
+		onUpdate?(deltaTime: number, context: ScriptContext): void;
+		onExit?(context: ScriptContext): void;
+	}
+
 	interface PropertyOptions {
 		label?: string;
 		description?: string;

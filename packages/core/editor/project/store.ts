@@ -2,10 +2,10 @@ import { t } from "../i18n";
 import { text } from "../text";
 import { assetDirectories, AssetDatabase, errorMessage } from "../assets/database";
 import { basename, isRecord, parentPath, readJson, writeJson } from "../assets/files";
-import { deserializeDocument, documentSuffix, documentVersion, isDocumentPath, serializeDocument, type DocumentKind } from "../scene/scene-document";
+import { deserializeDocument, documentKind, documentSuffix, serializeDocument, type DocumentKind } from "../scene/scene-document";
 import { SceneReferences, type SceneAssets } from "../scene/scene-references";
 import type { MaterialData } from "../assets/materials";
-import { parseAssetReference, type AssetReference } from "../assets/reference";
+import { isAssetReference, parseAssetReference, type AssetReference } from "../assets/reference";
 import { changeAsset, type AssetOperation } from "../assets/operations";
 import { scriptProjectFiles, scriptTemplateFile } from "../scripts/project";
 
@@ -98,6 +98,12 @@ function requireProject() {
 	return active;
 }
 
+function projectConfig() {
+	const config = readJson(requireProject().file);
+	if (!isRecord(config) || config.version !== 1) throw new Error(t(text.couldNotReadTheProjectConfiguration));
+	return config;
+}
+
 function documentAssets(database: AssetDatabase): SceneAssets {
 	return {
 		scriptDefinition(reference, component) {
@@ -184,11 +190,22 @@ export const projects = {
 		return result(() => {
 			const project = requireProject();
 			if (!validName(name)) throw new Error(t(text.enterAProjectName));
-			const config = readJson(project.file);
-			if (!isRecord(config)) throw new Error(t(text.couldNotReadTheProjectConfiguration));
+			const config = projectConfig();
 			if (!writeJson(project.file, { ...config, name })) throw new Error(t(text.couldNotWriteTheProjectConfiguration));
 			project.name = name;
 		});
+	},
+	startupScene() {
+		const { startupScene } = projectConfig();
+		if (isAssetReference(startupScene) && documentKind(this.assetPath(startupScene)) === "scene") return startupScene;
+	},
+	setStartupScene(path: string) {
+		const project = requireProject();
+		const startupScene = project.database.sourceReference(path);
+		if (!startupScene || documentKind(path) !== "scene") throw new Error(t(text.selectASceneFile));
+		if (!writeJson(project.file, { ...projectConfig(), startupScene }))
+			throw new Error(t(text.couldNotWriteTheProjectConfiguration));
+		return startupScene;
 	},
 	canRefreshFiles(paths: readonly string[]) {
 		return active?.database.canRefreshFiles(paths) ?? false;
@@ -254,17 +271,15 @@ export const projects = {
 	applySceneReferences(root: Node, resources: SceneReferences) {
 		return resources.apply(root, documentAssets(requireProject().database));
 	},
-	documentKind(path: string): DocumentKind | undefined {
-		if (!isDocumentPath(path)) return;
-		try {
-			const absolute = requireProject().database.documentPath(path);
-			if (Filesystem.pathKind(absolute) !== "file") return;
-			const value = readJson(absolute);
-			if (!isRecord(value) || value.version !== documentVersion) return;
-			if (value.kind === "scene" || value.kind === "prefab") return value.kind;
-		} catch {
-			return undefined;
-		}
+	playScene(reference: AssetReference, edited?: { path?: string; root: Node; resources: SceneReferences }) {
+		const { database } = requireProject();
+		if (!database.scriptsReady) throw new Error(t(text.projectScriptBuildFailed));
+		if (!edited?.path || edited.path !== database.assetPath(reference)) return this.readDocument(reference, "scene");
+		const assets = documentAssets(database);
+		const snapshot = serializeDocument(edited.root, assets, edited.resources, false);
+		const resources = new SceneReferences();
+		const root = deserializeDocument(snapshot, resources);
+		return { root, path: edited.path, resources, issues: resources.apply(root, assets) };
 	},
 	readDocument(reference: AssetReference, expectedKind?: DocumentKind) {
 		const { database } = requireProject();
@@ -272,27 +287,27 @@ export const projects = {
 		const path = parsed?.kind === "path" ? parsed.path : database.assetPath(reference);
 		if (!path) throw new Error(t(text.documentNotFound) + " " + reference);
 		const child = database.modelSubasset(reference);
+		const kind = child?.kind === "prefab" ? "prefab" : documentKind(path);
+		if (!kind) throw new Error(t(text.expectedFileExtension) + " " + Object.values(documentSuffix).join(", "));
+		if (expectedKind && expectedKind !== kind) throw new Error(t(text.documentTypeDoesNotMatch));
 		let absolute: string | undefined, hash: string | undefined, value: unknown;
 		if (child?.kind === "prefab") {
 			value = child.document;
 		} else {
-			if (!isDocumentPath(path)) throw new Error(t(text.expectedFileExtension) + " " + documentSuffix);
 			absolute = database.documentPath(path);
 			if (Filesystem.pathKind(absolute) !== "file") throw new Error(t(text.documentNotFound) + " " + path);
 			hash = Filesystem.contentHash(absolute);
 			if (!hash) throw new Error(t(text.couldNotReadDocument) + " " + path);
 			value = readJson(absolute);
 		}
-		const kind: DocumentKind = isRecord(value) && value.kind === "prefab" ? "prefab" : "scene";
-		if (expectedKind && expectedKind !== kind) throw new Error(t(text.documentTypeDoesNotMatch));
 		const resources = new SceneReferences();
-		const root = deserializeDocument(value, kind, resources);
+		const root = deserializeDocument(value, resources);
 		const issues = resources.apply(root, documentAssets(database));
 		if (absolute && Filesystem.contentHash(absolute) !== hash) throw new Error(t(text.theDocumentChangedWhileItWasBeingRead) + " " + path);
 		return { root, path, hash, kind, resources, issues };
 	},
 	saveDocument(path: string, kind: DocumentKind, root: Node, hash?: string, resources?: SceneReferences) {
-		if (!isDocumentPath(path)) throw new Error(t(text.expectedFileExtension) + " " + documentSuffix);
+		if (documentKind(path) !== kind) throw new Error(t(text.expectedFileExtension) + " " + documentSuffix[kind]);
 		const { database } = requireProject();
 		const absolute = database.documentPath(path);
 		const kindOnDisk = Filesystem.pathKind(absolute);
@@ -300,7 +315,7 @@ export const projects = {
 			kindOnDisk !== "missing" || Filesystem.pathKind(absolute + ".meta") !== "missing")
 			throw new Error(hash ? t(text.theDocumentHasChangedOnDisk) + " " + path : t(text.fileOrMetaExists) + " " + path);
 
-		const value = serializeDocument(kind, root, documentAssets(database), resources);
+		const value = serializeDocument(root, documentAssets(database), resources);
 		if (!writeJson(absolute, value)) throw new Error(t(text.couldNotSaveDocument) + " " + path);
 		if (!hash) {
 			try { database.registerDocument(path); }

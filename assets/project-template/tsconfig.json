@@ -4,9 +4,12 @@
     "lib": ["ESNext"],
     "module": "Preserve",
     "moduleResolution": "Bundler",
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "skipLibCheck": true,
     "strict": true,
     "noEmit": true,
     "types": []
   },
-  "include": ["Assets/**/*.ts", "vibe-script.d.ts", "bind.d.ts"]
+  "include": ["Assets/**/*.ts", "Assets/**/*.tsx", "vibe-script.d.ts", "bind.d.ts"]
 }

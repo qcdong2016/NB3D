@@ -77,9 +77,11 @@ Slang 编译器封装位于 `packages/import_slang/native/`，编译进 `engine.
 
 ## 使用
 
-打开项目后，通过 **File → 新建场景** 或 **新建 Prefab** 开始编辑。首次使用 **File → 保存** 时，在目录树里选择 `Assets/` 下的保存位置，填写文件名，如 `新组件.prefab`，然后点击保存或按回车。在文件浏览器里双击 `.prefab` 即可打开。关闭或切换文档、返回项目列表或退出前，编辑器会提示处理未保存的更改。
+打开项目时，编辑器优先载入项目的启动场景。没有设置启动场景时，编辑器会打开一个未保存的新场景。每个新场景都有一个根节点和一个朝向原点的相机子节点。新建 Prefab 只创建根节点。
 
-编辑场景时，使用 **File → 实例化 Prefab** 将已保存的 Prefab 加到选中节点下。实例是可独立编辑并随场景保存的副本。
+通过 **文件 → 新建场景** 或 **新建 Prefab** 创建文档，也可以右键资源文件夹创建。首次使用 **文件 → 保存** 时，在 `Assets/` 下选择保存位置并填写文件名。编辑器会自动补全场景的 `.scene` 或 Prefab 的 `.prefab` 后缀。在文件浏览器里双击对应文件即可打开。关闭或切换文档、返回项目列表或退出前，编辑器会提示处理未保存的更改。
+
+编辑场景时，使用 **文件 → 实例化 Prefab** 将已保存的 Prefab 加到选中节点下。实例是可独立编辑并随场景保存的副本。
 
 右键节点树可添加节点和组件。添加 `Terrain` 会生成带材质层和草地配置的默认地形。场景支持拖动旋转与滚轮缩放，使用地形笔刷时可按住 Ctrl 拖动以旋转视角。
 
@@ -100,7 +102,7 @@ Slang 编译器封装位于 `packages/import_slang/native/`，编译进 `engine.
 
 ## TypeScript 脚本组件
 
-新建项目会复制 `package.json`、`tsconfig.json`、`vite.config.mjs`、`vibe-script.d.ts` 和引擎本次构建生成的 `bind.d.ts`。脚本可以直接使用声明中的引擎全局类型。手动构建脚本前，在项目目录运行一次 `bun install`。
+新建项目会复制 `package.json`、`tsconfig.json`、`vite.config.mjs`、`solid.mjs`、`vibe-script.d.ts` 和引擎本次构建生成的 `bind.d.ts`。脚本可以直接使用声明中的引擎全局类型。编辑器自带 SolidJS 运行时和 TSX 编译器。需要代码补全或手动构建脚本时，在项目目录运行一次 `bun install`。
 
 ```ts
 import { VibeComponent, VibeProperty } from "vibe:script";
@@ -135,6 +137,83 @@ export class PlayerMovement {
 
 脚本反射索引保存在 `Library/Scripts/components.json`，源码和相关配置未变时可以在重开项目后复用。组件 UUID 仍由脚本 UID 和显式组件 ID 派生。项目的 `bun run build` 仍可用于完整类型检查和生成脚本产物。
 
+## 示例集
+
+在仓库根目录运行 `bun run editor --project examples/Gallery`，点击 **试玩** 打开示例选择页。点击卡片进入场景，左上角的 **返回示例集** 回到选择页。
+
+- **光轨** 演示 3D 场景上的 SolidJS 控制栏。六盏灯分别变速运动或改变亮度。切换静止、0.5×、1× 和 2× 可以改变整体节奏。要微调单灯，停止试玩，打开 `Assets/MovingLights/LightStage.scene`，展开「灯光」并选中灯，在检查器里调整参数。
+- **星阵** 演示纯 SolidJS 的四关解谜游戏。点击一个方格会翻转该格和上下左右的邻格，点亮全部九格即可进入下一关。
+
+## 用 SolidJS 开发游戏 UI
+
+右键 `Assets/` 下的文件夹，选择 **新建 → 新建 SolidJS UI**。编辑器会创建一个带计数按钮的 `.tsx` 脚本。右键场景节点，选择 **添加组件**，挂载刚创建的脚本。将场景保存为启动场景后点击 **试玩** 查看界面。
+
+```tsx
+import { createSignal } from "solid-js";
+import { VibeComponent, type GameScript, type ScriptContext } from "vibe:script";
+
+@VibeComponent()
+export class GameMenu implements GameScript {
+	render({ openScene }: ScriptContext) {
+		const [count, setCount] = createSignal(0);
+		return <div style={{ padding: "16px", gap: "8px" }}>
+			<button onClick={() => setCount(n => n + 1)}>{"点击次数 " + count()}</button>
+			<button onClick={() => openScene("res://Assets/Level.scene")}>进入关卡</button>
+		</div>;
+	}
+}
+```
+
+项目可以从 `solid-js` 和 `solid-js/store` 导入响应式 API。TSX 使用 Solid Universal 渲染到游戏视口的原生 UI 层，布局和样式沿用编辑器支持的 Flex 和 USS 属性。使用 `style` 设置样式，浏览器 DOM 和 `solid-js/web` 不适用于这个渲染器。示例中的 `Level.scene` 可替换为项目里的场景路径或 `uid://` 引用。
+
+脚本的 `render` 在 `onStart` 完成后挂载一次。节点离开场景、切换场景或停止试玩时，Solid 自动卸载组件并执行 `onCleanup`。暂停期间游戏脚本的更新和 UI 事件处理暂停。调用 `openScene` 会在当前帧结束后切换试玩场景，保留启动配置和编辑状态。
+
+## 试玩
+
+1. 在自己的项目中，保存默认场景或新建一个 `.scene` 文件。试玩按层级深度优先顺序使用第一个相机。
+2. 在资源目录中新建 TypeScript 脚本，右键节点选择 **添加组件** 挂载脚本。在检查器里修改 `@VibeProperty` 字段，保存时字段值和引用会随场景写入。
+3. 点击标题栏的 **试玩** 并选择启动场景。之后可通过 **文件 → 设置启动场景** 更换。项目将场景的资源引用保存在 `vibe.project.json` 的 `startupScene` 字段。
+4. 点击 **暂停** 冻结更新，再次点击可继续。点击 **停止** 或按 Escape 返回原来的编辑视图。
+
+每次试玩都创建独立的场景、视口和脚本实例。正在编辑启动场景时，试玩包含尚未保存的修改。正在编辑其他文档时，试玩读取磁盘上的启动场景。停止会丢弃试玩中的节点和属性变更。
+
+编辑器用 Bun 在内存中构建场景挂载的脚本及其依赖。脚本类使用无参构造器，所有组件的字段和引用都在首次调用 `onStart` 前绑定。生命周期回调均为可选的同步方法。`onUpdate` 的时间增量以秒为单位，排除暂停时间。节点离开场景或试玩结束时，已启动的组件会收到一次 `onExit`。
+
+```ts
+import { VibeComponent, VibeProperty, type GameScript, type ScriptContext } from "vibe:script";
+
+@VibeComponent()
+export class SpawnMarker implements GameScript {
+	@VibeProperty(Number, { label: "存活秒数", min: 0 })
+	lifetime = 2;
+
+	private marker = new Node();
+
+	onStart({ node, camera }: ScriptContext) {
+		this.marker.setName("Marker");
+		node.addChild(this.marker);
+		const center = camera.getNode()!.worldMatrix().transformPoint(new Vector3(0, 0, 4));
+		const { x, y, z } = center;
+		const lines = this.marker.createComponent(DebugRenderer)!;
+		lines.setPersistent(true);
+		lines.addBox(new Vector3(x - 0.5, y - 0.5, z - 0.5),
+			new Vector3(x + 0.5, y + 0.5, z + 0.5), new Color(1, 0.8, 0.2, 1));
+	}
+
+	onUpdate(deltaTime: number) {
+		if (!this.marker.parent()) return;
+		this.lifetime -= deltaTime;
+		if (this.lifetime <= 0) this.marker.removeFromParent();
+	}
+
+	onExit() {
+		this.marker.removeFromParent();
+	}
+}
+```
+
+`ScriptContext` 提供挂载节点 `node`、当前场景根节点 `root`、游戏相机 `camera` 和场景切换方法 `openScene`。游戏脚本中的 `app.mainViewport()` 返回试玩视口。脚本构建或回调出错时，可在控制台查看诊断。
+
 ## glTF 模型与骨骼动画
 
 1. 在 **File → 导入资源** 选择 `.gltf` 或 `.glb`。外部缓冲和贴图文件须位于模型目录或其子目录。导入会复制这些文件并保留相对路径，资源刷新会纳入依赖文件的变更。
@@ -157,12 +236,11 @@ SDL3_mixer 负责 2D 播放。脚本用 `AudioSource.play()` 播放绑定的片�
 
 ## 场景与 Prefab 格式
 
-场景和 Prefab 使用 `version: 6` 的 JSON。顶层包含 `kind`（`"scene"` 或 `"prefab"`）、根节点 UID `root` 和平铺的 `objects`。节点用 `parent` 指向父节点，根节点省略该字段。原生组件和脚本组件用 `node` 指向所属节点。保存时按节点 UID 排序，每个节点的组件紧跟在所属节点后。记录可以前向引用。兄弟节点由 `order` 决定顺序，默认值为 0，相同顺序值按 UID 排序。同一节点上的组件依照它们在数组中出现的顺序加载。
+文档类型由文件后缀决定，场景使用 `.scene`，Prefab 使用 `.prefab`。两者共用 JSON 格式，顶层只有版本号 `version`（当前为 6）、根节点 UID `root` 和平铺的 `objects`。节点用 `parent` 指向父节点，根节点省略该字段。原生组件和脚本组件用 `node` 指向所属节点。保存时按节点 UID 排序，每个节点的组件紧跟在所属节点后。记录可以前向引用。兄弟节点由 `order` 决定顺序，默认值为 0，相同顺序值按 UID 排序。同一节点上的组件依照它们在数组中出现的顺序加载。
 
 ```json
 {
   "version": 6,
-  "kind": "prefab",
   "root": "nid://000000000001",
   "objects": [
     {

@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import solid from "vite-plugin-solid";
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
 	plugins: [solid({
 		dev: false,
 		hot: false,
@@ -12,11 +12,12 @@ export default defineConfig({
 		alias: { "vibe-renderer": fileURLToPath(new URL("./packages/core/editor/runtime/renderer.js", import.meta.url)) },
 	},
 	ssr: {
-		noExternal: ["solid-js"],
+		noExternal: command === "build" ? true : ["solid-js"],
 		resolve: { conditions: ["browser"] },
 	},
 	build: {
 		ssr: "packages/editor_app/editor/standalone.ts",
+		license: { fileName: "javascript-licenses.md" },
 		target: "esnext",
 		emptyOutDir: false,
 		minify: true,
@@ -25,4 +26,4 @@ export default defineConfig({
 	server: { middlewareMode: true, ws: false, watch: null },
 	appType: "custom",
 	publicDir: false,
-});
+}));

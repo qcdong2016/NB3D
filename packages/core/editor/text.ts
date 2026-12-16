@@ -905,6 +905,10 @@ export const text = {
 		cn: "新建脚本…",
 		en: "New Script…",
 	},
+	newUIScript: {
+		cn: "新建 SolidJS UI",
+		en: "New SolidJS UI",
+	},
 	node: {
 		cn: "节点",
 		en: "node",
@@ -1336,6 +1340,30 @@ export const text = {
 	staticMenuMethodsOnly: {
 		cn: "@VibeMenu 只能注册静态方法",
 		en: "@VibeMenu can only register static methods",
+	},
+	setStartupScene: {
+		cn: "设置启动场景",
+		en: "Set Startup Scene",
+	},
+	gameCameraMissing: {
+		cn: "启动场景中找不到游戏相机。请添加相机组件。",
+		en: "The startup scene needs a Camera component.",
+	},
+	play: {
+		cn: "试玩",
+		en: "Play",
+	},
+	pause: {
+		cn: "暂停",
+		en: "Pause",
+	},
+	resume: {
+		cn: "继续",
+		en: "Resume",
+	},
+	startingGame: {
+		cn: "正在启动游戏…",
+		en: "Starting game…",
 	},
 	stop: {
 		cn: "停止",

@@ -1,0 +1,10 @@
+{
+  "version": 6,
+  "root": "nid://000000000001",
+  "objects": [
+    {"type": "Node", "id": "nid://000000000001", "name": "示例集"},
+    {"type": "Script", "node": "nid://000000000001", "script": "uid://bfd440e4a3a441e79c40cd3fd2932861", "component": "gallery"},
+    {"type": "Node", "id": "nid://000000000002", "parent": "nid://000000000001", "name": "相机", "position": [0, 3, -8], "rotation": [20.556, 0, 0]},
+    {"type": "Camera", "node": "nid://000000000002"}
+  ]
+}
