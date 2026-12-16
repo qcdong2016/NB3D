@@ -1,6 +1,7 @@
 import type { DraggedAsset } from "../assets/drag";
 import { isAssetReference } from "../assets/reference";
 import { t } from "../i18n";
+import { text } from "../text";
 import { projects } from "../project/store";
 import { createComponent, For, Show } from "solid-js";
 import { DetailSection, axes } from "../ui/property-fields";
@@ -76,7 +77,7 @@ function TransformFields(props: { node: Node; revision: number; onTransform: () 
 		props.onTransform();
 		return true;
 	}
-	return <DetailSection title={t("transform")}>
+	return <DetailSection title={t(text.transform)}>
 		<ReflectedProperties type="Node" fields={reflectedFields("Node", editableProperty)}
 			read={name => {
 				props.revision;
@@ -210,7 +211,7 @@ export function Inspector(props: {
 	return (
 		<div class="editor-details">
 			<div class="editor-details-header">
-				<input class="editor-detail-input" aria-label={t("nodeName")} value={props.node.name()}
+				<input class="editor-detail-input" aria-label={t(text.nodeName)} value={props.node.name()}
 					onChange={event => rename(event.currentTarget.value)} onBlur={event => rename(event.currentTarget.value)} />
 			</div>
 			<TransformFields node={props.node} revision={props.transformRevision} onTransform={props.onTransform} onEdit={props.onEdit} />
@@ -230,7 +231,7 @@ export function Inspector(props: {
 				const values = scenePropertyBindings(context, fields);
 				return <DetailSection title={item.type}
 					action={<ComponentReferenceDrag label={item.type} reference={() => nativeComponentReference(props.node, index())} />}>
-					<Show when={fields.length || extra.length} fallback={<span class="editor-hint">{t("noEditableProperties")}</span>}>
+					<Show when={fields.length || extra.length} fallback={<span class="editor-hint">{t(text.noEditableProperties)}</span>}>
 						<ReflectedProperties type={item.type} fields={fields} {...values}
 							validate={(name, value, read) => validateSceneProperty(item.type, name, value, read)} />
 						<For each={extra}>{section => createComponent(section, context)}</For>

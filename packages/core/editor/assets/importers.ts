@@ -1,5 +1,6 @@
 import { dirname, join } from "node:path";
 import { t } from "../i18n";
+import { text } from "../text";
 import { importScript, type scriptArtifacts } from "../scripts/import";
 import { readScriptInfo, type ScriptInfo } from "../scripts/schema";
 import { isRecord, readJson, writeJson } from "./files";
@@ -51,7 +52,7 @@ const textureImporter: AssetImporter = {
 	extension: "png",
 	run(source, output) {
 		const [width, height] = app.transcodeImagePng(source, output);
-		if (!width || !height) throw new Error(t("textureImportFailed"));
+		if (!width || !height) throw new Error(t(text.textureImportFailed));
 		return { kind: "texture", width, height, format: "RGBA8" };
 	},
 	readInfo(value) {
@@ -98,7 +99,7 @@ export function importDependencies(importer: AssetImporter, source: string) {
 	const paths = new Set(importer.dependencies?.(source) ?? []);
 	for (const path of paths) {
 		if (path.split("/").some(part => !part || part === "." || part === ".." || /[\\:\x00-\x1f]/.test(part)))
-			throw new Error(t("invalidImportDependency") + " " + path);
+			throw new Error(t(text.invalidImportDependency) + " " + path);
 	}
 	return [...paths];
 }
@@ -106,18 +107,18 @@ export function importDependencies(importer: AssetImporter, source: string) {
 export function importAsset(importer: AssetImporter, source: string, cache: string, context: ImportContext, guid: string, dependencies: readonly string[] = []) {
 	const sourceHash = () => {
 		const hash = Filesystem.contentHash(source);
-		if (!hash) throw new Error(t("couldNotReadAsset"));
+		if (!hash) throw new Error(t(text.couldNotReadAsset));
 		return hash;
 	};
 	const keyInput = importer.cacheKey?.(context, guid, sourceHash) ?? sourceHash();
 	const fingerprint = dependencies.length ? Bun.SHA256.hash(JSON.stringify([keyInput, dependencies.map(path => {
 		const hash = Filesystem.contentHash(join(dirname(source), path));
-		if (!hash) throw new Error(t("missingImportDependency") + " " + path);
+		if (!hash) throw new Error(t(text.missingImportDependency) + " " + path);
 		return [path, hash];
 	})]), "hex") : keyInput;
 	const kind = Filesystem.pathKind(cache);
 	if (kind !== "directory" && (kind !== "missing" || !Filesystem.createDirectory(cache, true)))
-		throw new Error(t("assetCacheDirectoryUnavailable"));
+		throw new Error(t(text.assetCacheDirectoryUnavailable));
 	const key = `${cache}/${importer.version}-${fingerprint}`;
 	const artifact = `${key}.${importer.extension}`;
 	const record = key + ".json";
@@ -127,8 +128,8 @@ export function importAsset(importer: AssetImporter, source: string, cache: stri
 	const temporary = cache + "/.import-" + Filesystem.randomToken();
 	try {
 		const imported = importer.run(source, temporary, context, guid);
-		if (!Filesystem.rename(temporary, artifact)) throw new Error(t("couldNotPublishTheAssetCache"));
-		if (!writeJson(record, imported)) throw new Error(t("couldNotWriteAssetCacheMetadata"));
+		if (!Filesystem.rename(temporary, artifact)) throw new Error(t(text.couldNotPublishTheAssetCache));
+		if (!writeJson(record, imported)) throw new Error(t(text.couldNotWriteAssetCacheMetadata));
 		return { artifact, imported };
 	} finally {
 		Filesystem.remove(temporary);

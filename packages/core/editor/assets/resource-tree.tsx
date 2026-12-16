@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { createMemo } from "solid-js";
 import { assets, flashingAssets, project } from "../project/state";
 import { projects } from "../project/store";
@@ -97,7 +98,7 @@ export function ResourceTree(props: {
 	};
 	const items = createMemo(() => {
 		const managed = project();
-		if (!managed) return [fileItem({ path: ".", name: t("assets"), directory: true }, listEntries, filter, false)];
+		if (!managed) return [fileItem({ path: ".", name: t(text.assets), directory: true }, listEntries, filter, false)];
 		const byParent = new Map<string, ResourceTreeEntry[]>();
 		for (const asset of assets()) {
 			const slash = asset.path.lastIndexOf("/");
@@ -113,11 +114,11 @@ export function ResourceTree(props: {
 			path => byParent.get(path) ?? [], filter, !saving && !props.scenesOnly));
 	});
 	return <TreeView items={items()}
-		label={saving ? t("saveDestination") : props.scenesOnly ? t("sceneFiles") : t("assetBrowser")}
+		label={saving ? t(text.saveDestination) : props.scenesOnly ? t(text.sceneFiles) : t(text.assetBrowser)}
 		expandInitially={props.scenesOnly ? ["./scene", "scene", "Assets/Scenes"] : undefined}
 		expandRequest={props.saveLocation ?? props.expandSelection}
 		revealRequest={props.revealRequest}
-		emptyBranch={props.scenesOnly ? t("noSceneFiles") : t("emptyFolder")}
+		emptyBranch={props.scenesOnly ? t(text.noSceneFiles) : t(text.emptyFolder)}
 		highlightRow={props.flashRefresh ? (item, expanded) => {
 			const paths = flashingAssets();
 			if (paths.has(item.key)) return true;

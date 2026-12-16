@@ -2,6 +2,7 @@ import { sceneComponentExtensions } from "./component-extensions";
 import type { IndexedModelSubasset } from "../assets/model-info";
 import type { NodeUid } from "./scene-document";
 import { t } from "../i18n";
+import { text } from "../text";
 import { isAssetReference, type AssetReference } from "../assets/reference";
 import { reflectedFields, type ReflectedField } from "../inspector/reflected-fields";
 import { resolveScriptFields } from "../scripts/references";
@@ -194,7 +195,7 @@ export class SceneReferences {
 					const key = JSON.stringify([value, field.resource]);
 					if (!loadedProperties.has(key)) loadedProperties.set(key, assets.loadResource(value, field.resource!));
 					const result = loadedProperties.get(key);
-					if (!result) issues.push({ node, message: t("missing") + " " + value });
+					if (!result) issues.push({ node, message: t(text.missing) + " " + value });
 					return result;
 				};
 				Reflect.set(component, field.name, Array.isArray(reference) ? reference.map(load) : load(reference));
@@ -223,7 +224,7 @@ export class SceneReferences {
 						const path = assets.sourcePath(reference);
 						if (!path || (path !== player.clipPath() && !player.load(path))) player.clearClip();
 					}
-					if (!player.clipPath()) issues.push({ node, message: t("couldNotLoadAnimation") + " " + reference });
+					if (!player.clipPath()) issues.push({ node, message: t(text.couldNotLoadAnimation) + " " + reference });
 					continue;
 				}
 				extensions.get(type)?.(node, index);
@@ -242,7 +243,7 @@ export class SceneReferences {
 							assets.modelArtifact(skeleton) === assets.modelArtifact(reference)));
 					skin.setSkeleton(compatible ? asset.resource : undefined);
 					if (!compatible && (skeleton || reference)) {
-						issues.push({ node, message: t("invalidSkeletonReference") + " " + (skeleton ?? reference) });
+						issues.push({ node, message: t(text.invalidSkeletonReference) + " " + (skeleton ?? reference) });
 						skin.mesh = undefined;
 						skin.materials = [];
 						continue;
@@ -255,7 +256,7 @@ export class SceneReferences {
 					if (!meshes.has(key)) meshes.set(key, assets.loadMesh(reference, skinned));
 					loaded = meshes.get(key);
 					if (loaded?.skinned() !== skinned) loaded = undefined;
-					if (!loaded) issues.push({ node, message: t("couldNotLoadMesh") + " " + reference });
+					if (!loaded) issues.push({ node, message: t(text.couldNotLoadMesh) + " " + reference });
 				}
 				drawable.mesh = loaded;
 
@@ -267,7 +268,7 @@ export class SceneReferences {
 					if (!materials.has(material)) materials.set(material, assets.loadMaterial(material));
 					const result = materials.get(material)!;
 					if (slot < count && result.value) assignments[slot] = result.value;
-					if (result.error) issues.push({ node, message: t("materialSlots") + " " + (slot + 1) + " · " + result.error });
+					if (result.error) issues.push({ node, message: t(text.materialSlots) + " " + (slot + 1) + " · " + result.error });
 				}
 				drawable.materials = assignments;
 

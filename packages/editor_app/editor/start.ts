@@ -1,4 +1,5 @@
 import { t } from "../../core/editor/i18n";
+import { text } from "./text";
 import { installUi } from "../../core/editor/runtime/vibe-dom.js";
 import { compileBuiltins } from "../../import_slang/editor/builtin-shaders";
 import { configureSlang } from "../../import_slang/editor/slang";
@@ -24,7 +25,7 @@ function options(args: string[]) {
 		} else if (option === "--project" && value) {
 			project = value;
 		} else {
-			throw new Error(t("editorUsage"));
+			throw new Error(t(text.editorUsage));
 		}
 	}
 	return { frames, project };
@@ -43,14 +44,14 @@ export async function startEditor(
 	const nativePath = engine.Filesystem.absolutePath(enginePath);
 	const assets = engine.Filesystem.absolutePath(assetsPath);
 	const projectPath = project ? engine.Filesystem.absolutePath(project) : "";
-	if (project && !projectPath) throw new Error(t("resolveProjectPathFailed") + " " + project);
+	if (project && !projectPath) throw new Error(t(text.resolveProjectPathFailed) + " " + project);
 	const slang = loadSlang(engine);
 	configureSlang(slang);
 	const shaderRoot = engine.Filesystem.absolutePath(shaderPath);
 	if (process.platform === "win32")
 		engine.EditorSlang.setDxcDirectory(nativePath.replace(/[/\\][^/\\]+$/, ""));
 	const shaders = compileBuiltins(engine, slang, shaderRoot, process.platform);
-	if (!engine.Shader.setCompiledShaders(shaders)) throw new Error(t("registerBuiltinShadersFailed"));
+	if (!engine.Shader.setCompiledShaders(shaders)) throw new Error(t(text.registerBuiltinShadersFailed));
 	const nativeUi = engine.start("Vibe Editor", 1280, 720, frames, true);
 	try {
 		// Preserve the editor's binding names while leaving Bun's own Buffer available.
@@ -58,7 +59,7 @@ export async function startEditor(
 		Object.assign(globalThis, bindings, { vibe: engine });
 		installUi(nativeUi);
 		if (!engine.Filesystem.setCurrentDirectory(assets))
-			throw new Error(t("openEditorAssetsFailed") + " " + assets);
+			throw new Error(t(text.openEditorAssetsFailed) + " " + assets);
 		const { mountEditor, prepareScene, dismissActiveOverlay, canCloseEditor, exitRequested } = await loadEditor();
 		const { dispose, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, nativePath);
 		try {

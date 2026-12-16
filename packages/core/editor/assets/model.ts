@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { documentVersion, type NodeUid, type SavedObject } from "../scene/scene-document";
 import { serializeTransform } from "../scene/document-transform";
 import { currentMesh, meshDrawable, SceneReferences } from "../scene/scene-references";
@@ -33,7 +34,7 @@ export function linkModelSubassets(info: ModelInfo, children: ModelSubassetWithG
 		for (const { id, parent, order } of pending) {
 			const data = info.nodes[id];
 			const node = nodeUid(id);
-			objects.push({ type: "Node", id: node, parent, order, name: data.name || t("modelNode", { index: id }),
+			objects.push({ type: "Node", id: node, parent, order, name: data.name || t(text.modelNode, { index: id }),
 				...serializeTransform(new Matrix(...data.matrix)) });
 			data.children.forEach((id, order) => pending.push({ id, parent: node, order }));
 			if (data.part === undefined) continue;

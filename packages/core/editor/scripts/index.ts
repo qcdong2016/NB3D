@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { t } from "../i18n";
+import { text } from "../text";
 import { isRecord, parentPath, readJson, writeJson } from "../assets/files";
 import { editorAsset, editorBindings } from "../runtime/paths";
 import { isGuid } from "../assets/meta";
@@ -38,7 +39,7 @@ export function updateScriptIndex(root: string, sources: readonly ScriptSource[]
 	key: string, reflection: ScriptReflection) {
 	const scripts: Record<string, ScriptComponent[]> = Object.create(null);
 	for (const source of sources) {
-		if (source.guid && !isGuid(source.guid)) throw new Error(t("invalidScriptComponentIndex"));
+		if (source.guid && !isGuid(source.guid)) throw new Error(t(text.invalidScriptComponentIndex));
 	}
 	for (const descriptor of reflection.collect(sources)) {
 		const guid = descriptor.script.slice("uid://".length);
@@ -53,8 +54,8 @@ export function updateScriptIndex(root: string, sources: readonly ScriptSource[]
 	const file = root + "/" + scriptIndexPath;
 	const folder = parentPath(file);
 	if (Filesystem.pathKind(folder) !== "directory" && !Filesystem.createDirectory(folder, true))
-		throw new Error(t("scriptBuildDirectoryUnavailable"));
+		throw new Error(t(text.scriptBuildDirectoryUnavailable));
 	const index = { version, key, scripts };
-	if (!writeJson(file, index)) throw new Error(t("couldNotWriteTheScriptComponentIndex"));
+	if (!writeJson(file, index)) throw new Error(t(text.couldNotWriteTheScriptComponentIndex));
 	return index;
 }

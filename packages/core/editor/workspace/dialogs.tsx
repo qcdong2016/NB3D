@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { batch, createSignal, For, Show } from "solid-js";
 import type { CreatableAssetKind } from "../assets/browser";
 import { errorMessage } from "../assets/database";
@@ -15,9 +16,9 @@ import { documentSuffix, isDocumentPath } from "../scene/scene-document";
 import { scriptSuffix } from "../scripts/template";
 
 const newAssets = {
-	prefab: { get title() { return t("newPrefab"); }, get name() { return t("defaultPrefabName"); }, suffix: documentSuffix },
-	material: { get title() { return t("newMaterial"); }, get name() { return t("defaultMaterialName"); }, suffix: materialSuffix },
-	script: { get title() { return t("newScript"); }, name: "NewScript", suffix: scriptSuffix },
+	prefab: { get title() { return t(text.newPrefab); }, get name() { return t(text.defaultPrefabName); }, suffix: documentSuffix },
+	material: { get title() { return t(text.newMaterial); }, get name() { return t(text.defaultMaterialName); }, suffix: materialSuffix },
+	script: { get title() { return t(text.newScript); }, name: "NewScript", suffix: scriptSuffix },
 };
 
 const [assetCreation, setAssetCreation] = createSignal<{ kind: CreatableAssetKind; folder: string }>();
@@ -73,8 +74,8 @@ export function EditorDialogs() {
 			<Show when={picker() === "prefab" || picker() === "instantiate"}>
 				<MenuOverlay dismiss={closePicker} modal initialFocus="editor-prefab-cancel">
 					<div class="scene-dialog-frame">
-						<div class="scene-dialog prefab-dialog" role="dialog" aria-modal="true" aria-label={picker() === "prefab" ? t("openPrefab") : t("instantiatePrefab")}>
-							<div class="scene-dialog-title">{picker() === "prefab" ? t("openPrefab") : t("instantiatePrefab")}</div>
+						<div class="scene-dialog prefab-dialog" role="dialog" aria-modal="true" aria-label={picker() === "prefab" ? t(text.openPrefab) : t(text.instantiatePrefab)}>
+							<div class="scene-dialog-title">{picker() === "prefab" ? t(text.openPrefab) : t(text.instantiatePrefab)}</div>
 							<div class="prefab-list">
 								<For each={prefabFiles()}>{entry => (
 									<button onClick={() => {
@@ -86,7 +87,7 @@ export function EditorDialogs() {
 								)}</For>
 							</div>
 							<div class="row scene-dialog-actions">
-								<button id="editor-prefab-cancel" onClick={closePicker}>{t("cancel")}</button>
+								<button id="editor-prefab-cancel" onClick={closePicker}>{t(text.cancel)}</button>
 							</div>
 						</div>
 					</div>
@@ -95,14 +96,14 @@ export function EditorDialogs() {
 			<Show when={confirmChange()} keyed>{change => (
 				<MenuOverlay dismiss={() => setConfirmChange(undefined)} modal initialFocus="editor-keep-editing">
 					<div class="scene-dialog-frame">
-						<div class="scene-dialog document-dialog" role="dialog" aria-modal="true" aria-label={t("unsavedChanges")}>
-							<div class="scene-dialog-title">{t("saveChanges")}</div>
-							<span class="document-dialog-text">{t("unsavedDocument", { name: document().path ?? document().root.name() })}</span>
+						<div class="scene-dialog document-dialog" role="dialog" aria-modal="true" aria-label={t(text.unsavedChanges)}>
+							<div class="scene-dialog-title">{t(text.saveChanges)}</div>
+							<span class="document-dialog-text">{t(text.unsavedDocument, { name: document().path ?? document().root.name() })}</span>
 							<div class="row scene-dialog-actions">
-								<button id="editor-keep-editing" onClick={() => setConfirmChange(undefined)}>{t("cancel")}</button>
-								<button onClick={() => { setConfirmChange(undefined); change.run(); }}>{t("discardChanges")}</button>
+								<button id="editor-keep-editing" onClick={() => setConfirmChange(undefined)}>{t(text.cancel)}</button>
+								<button onClick={() => { setConfirmChange(undefined); change.run(); }}>{t(text.discardChanges)}</button>
 								<Show when={hasProject()}>
-									<button class="primary-action" onClick={() => { setConfirmChange(undefined); editor.save(change.run); }}>{t("save")}</button>
+									<button class="primary-action" onClick={() => { setConfirmChange(undefined); editor.save(change.run); }}>{t(text.save)}</button>
 								</Show>
 							</div>
 						</div>
@@ -118,7 +119,7 @@ export function EditorDialogs() {
 			}}</Show>
 			<Show when={saveRequest()} keyed>{request => {
 				const name = document().root.name().replace(/[\\/:\x00-\x1f]/g, "_").replace(/^\.+/, "").trim() || request.kind;
-				return <SaveDocumentDialog title={request.kind === "scene" ? t("saveScene") : t("savePrefab")}
+				return <SaveDocumentDialog title={request.kind === "scene" ? t(text.saveScene) : t(text.savePrefab)}
 					initialName={isDocumentPath(name) ? name : name + documentSuffix} error={documentError()} save={path => {
 						if (!editor.saveTo(path)) return;
 						setSaveRequest(undefined);

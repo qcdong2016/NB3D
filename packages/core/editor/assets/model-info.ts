@@ -1,5 +1,6 @@
 import type { SavedDocument } from "../scene/scene-document";
 import { t } from "../i18n";
+import { text } from "../text";
 import { isRecord } from "./files";
 
 type ModelNode = {
@@ -44,9 +45,9 @@ export function modelSubassets(info: ModelInfo, name: string, artifact: string):
 	const skeletons = info.skeletons.map((data, index) => {
 		const resource = ModelAsset.loadSkeleton(artifact, index);
 		if (!resource || (resource.rootNode() >= 0 && !info.nodes[resource.rootNode()]))
-			throw new Error(t("invalidModelArtifact"));
+			throw new Error(t(text.invalidModelArtifact));
 		for (let joint = 0; joint < resource.jointCount(); ++joint)
-			if (!info.nodes[resource.jointNode(joint)]) throw new Error(t("invalidModelArtifact"));
+			if (!info.nodes[resource.jointNode(joint)]) throw new Error(t(text.invalidModelArtifact));
 		return { kind: "skeleton" as const, index, data, resource };
 	});
 	return [
@@ -64,8 +65,8 @@ export type IndexedModelSubasset = Exclude<ModelSubassetWithGuid, { kind: "prefa
 	| (Extract<ModelSubassetWithGuid, { kind: "prefab" }> & { document: SavedDocument });
 
 export function modelSubassetName(asset: ModelSubasset) {
-	const names = { prefab: "modelPrefabType", skeleton: "modelSkeletonName",
-		mesh: "modelMeshName", material: "modelMaterialName", texture: "modelTextureName", clip: "unnamedAnimationClip" } as const;
+	const names = { prefab: text.modelPrefabType, skeleton: text.modelSkeletonName,
+		mesh: text.modelMeshName, material: text.modelMaterialName, texture: text.modelTextureName, clip: text.unnamedAnimationClip } as const;
 	return asset.data.name || t(names[asset.kind], { index: asset.index + 1 });
 }
 

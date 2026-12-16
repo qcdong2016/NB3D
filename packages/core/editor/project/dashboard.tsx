@@ -1,5 +1,6 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { t } from "../i18n";
+import { text } from "../text";
 import { DashboardDetails } from "./dashboard-details";
 import { DashboardList } from "./dashboard-list";
 import { createDashboardState } from "./dashboard-state";
@@ -32,14 +33,14 @@ export function Dashboard(props: { enter: () => void; openSettings: () => void }
 						<span class="dashboard-emblem dashboard-icon" aria-hidden="true">{"\uF1B2"}</span>
 						<div class="dashboard-heading">
 							<span class="dashboard-wordmark">Vibe</span>
-							<span class="dashboard-title">{t("projects")}</span>
+							<span class="dashboard-title">{t(text.projects)}</span>
 						</div>
 					</div>
 					<div class="dashboard-actions">
-						<button id="dashboard-new" class="primary-action" onClick={() => setDialog("create")}>{t("newProject")}</button>
-						<button id="dashboard-import" onClick={() => setDialog("open")}>{t("importProject")}</button>
-						<button id="dashboard-settings" class="dashboard-settings dashboard-icon" aria-label={t("editorSettings")}
-							title={t("editorSettings")} aria-haspopup="dialog" onClick={props.openSettings}>{"\uF013"}</button>
+						<button id="dashboard-new" class="primary-action" onClick={() => setDialog("create")}>{t(text.newProject)}</button>
+						<button id="dashboard-import" onClick={() => setDialog("open")}>{t(text.importProject)}</button>
+						<button id="dashboard-settings" class="dashboard-settings dashboard-icon" aria-label={t(text.editorSettings)}
+							title={t(text.editorSettings)} aria-haspopup="dialog" onClick={props.openSettings}>{"\uF013"}</button>
 					</div>
 				</div>
 
@@ -48,7 +49,7 @@ export function Dashboard(props: { enter: () => void; openSettings: () => void }
 					<DashboardDetails entry={state.selected()} open={state.open} toggleFavorite={state.toggleFavorite}
 						showFolder={state.showFolder} remove={state.remove} />
 				</div>
-				<span class="dashboard-footer">{t("dashboardProjectCount", { shown: state.visible().length, total: state.total() })}</span>
+				<span class="dashboard-footer">{t(text.dashboardProjectCount, { shown: state.visible().length, total: state.total() })}</span>
 				<Show when={state.error()}><span class="editor-error" role="alert">{state.error()}</span></Show>
 			</div>
 			<Show when={dialog()} keyed>{kind =>

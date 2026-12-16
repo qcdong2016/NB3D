@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { For, onCleanup, onMount, Show } from "solid-js";
 import { assetDragFormat } from "../assets/drag";
 import { cancelPointerDrag, pointerDragActive, registerDropTarget, startPointerDrag } from "../ui/drag";
@@ -9,17 +10,17 @@ import type { TransformDrag, TransformTool } from "./transform-gizmo";
 import { setTransformTool, transformTool, viewportInteraction } from "./viewport-state";
 
 const transformTools: readonly { icon: string; label: string; mode?: TransformTool }[] = [
-	{ icon: "\uF256", get label() { return t("panView"); }, mode: "view" },
-	{ icon: "\uF0B2", get label() { return t("move"); }, mode: "move" },
-	{ icon: "\uF01E", get label() { return t("rotate"); }, mode: "rotate" },
-	{ icon: "\uF424", get label() { return t("scale"); }, mode: "scale" },
-	{ icon: "\uF065", get label() { return t("rectTransform"); } },
-	{ icon: "\uF047", get label() { return t("universalTransform"); }, mode: "transform" },
+	{ icon: "\uF256", get label() { return t(text.panView); }, mode: "view" },
+	{ icon: "\uF0B2", get label() { return t(text.move); }, mode: "move" },
+	{ icon: "\uF01E", get label() { return t(text.rotate); }, mode: "rotate" },
+	{ icon: "\uF424", get label() { return t(text.scale); }, mode: "scale" },
+	{ icon: "\uF065", get label() { return t(text.rectTransform); } },
+	{ icon: "\uF047", get label() { return t(text.universalTransform); }, mode: "transform" },
 ];
 
 function ViewportToolbar() {
 	return (
-		<div class="viewport-toolbar" role="toolbar" aria-label={t("viewportTools")}>
+		<div class="viewport-toolbar" role="toolbar" aria-label={t(text.viewportTools)}>
 			<For each={transformTools}>{tool => {
 				const active = () => transformTool() === tool.mode;
 				return <button class={active() ? "viewport-tool on" : "viewport-tool"} disabled={!tool.mode} title={tool.label}
@@ -203,7 +204,7 @@ export function SceneViewport() {
 					event.preventDefault();
 				}} />
 			<ViewportToolbar />
-			<Show when={documentError() || sceneError() || (brushTerrain() ? t("terrainBrushHint") : "")}>
+			<Show when={documentError() || sceneError() || (brushTerrain() ? t(text.terrainBrushHint) : "")}>
 				{status => <div class="viewport-status">
 					<span class={documentError() || sceneError() ? "editor-error" : ""}>{status()}</span>
 				</div>}

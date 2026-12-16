@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 export const scriptSuffix = ".ts";
 
 const reservedClassNames = new Set((
@@ -12,7 +13,7 @@ export function scriptTemplate(fileName: string) {
 	const name = fileName.slice(0, -scriptSuffix.length);
 	if (!fileName.toLowerCase().endsWith(scriptSuffix) ||
 		!/^[$_\p{ID_Start}][$_\u200c\u200d\p{ID_Continue}]*$/u.test(name) || reservedClassNames.has(name)) {
-		throw new Error(t("invalidScriptClassName"));
+		throw new Error(t(text.invalidScriptClassName));
 	}
 	const decorator = name === "VibeComponent" ? "RegisterComponent" : "VibeComponent";
 	const imported = decorator === "VibeComponent" ? decorator : "VibeComponent as " + decorator;

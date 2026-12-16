@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { MenuOverlay } from "../menu";
 import { assetError, assetReveal, project, refreshAssets, selectAsset, selectedAsset, selectedModelSubasset, setAssetError } from "../project/state";
@@ -71,44 +72,44 @@ export function AssetBrowser(props: {
 		if (active && managedAsset) {
 			const folder = entry.directory ? entry.path : parentPath(entry.path);
 			if (!entry.directory && isDocumentPath(entry.path))
-				actions.push({ id: "open", label: t("open"), run: () => open(entry) });
+				actions.push({ id: "open", label: t(text.open), run: () => open(entry) });
 			creation.push(
-				{ id: "create-prefab", label: t("newPrefabDialog"), run: () => props.createAsset("prefab", folder) },
-				{ id: "create-material", label: t("newMaterialDialog"), run: () => props.createAsset("material", folder) },
-				{ id: "create-script", label: t("newScriptDialog"), run: () => props.createAsset("script", folder) },
-				{ id: "create-folder", label: t("newFolderDialog"), run: () => props.createFolder(folder) },
+				{ id: "create-prefab", label: t(text.newPrefabDialog), run: () => props.createAsset("prefab", folder) },
+				{ id: "create-material", label: t(text.newMaterialDialog), run: () => props.createAsset("material", folder) },
+				{ id: "create-script", label: t(text.newScriptDialog), run: () => props.createAsset("script", folder) },
+				{ id: "create-folder", label: t(text.newFolderDialog), run: () => props.createFolder(folder) },
 			);
 			actions.push(
-				{ id: "new", label: t("new"), group: "create", run: () => setCreating(true) },
-				{ id: "import", label: t("importAssetsDialog"), group: "create", run: () => props.importResource(folder) },
+				{ id: "new", label: t(text.new), group: "create", run: () => setCreating(true) },
+				{ id: "import", label: t(text.importAssetsDialog), group: "create", run: () => props.importResource(folder) },
 			);
 			if (entry.path !== assetRoot) actions.push(
-				{ id: "cut", label: t("cut"), group: "edit", run: () => setClipboard({ root: active.root, path: entry.path, operation: "move" }) },
-				{ id: "copy", label: t("copy"), group: "edit", run: () => setClipboard({ root: active.root, path: entry.path, operation: "copy" }) },
+				{ id: "cut", label: t(text.cut), group: "edit", run: () => setClipboard({ root: active.root, path: entry.path, operation: "move" }) },
+				{ id: "copy", label: t(text.copy), group: "edit", run: () => setClipboard({ root: active.root, path: entry.path, operation: "copy" }) },
 			);
 			const copied = clipboard();
 			const canPaste = copied?.root === active.root && (copied.operation === "move"
 				? canMove(copied.path, folder)
 				: folder !== copied.path && !folder.startsWith(copied.path + "/"));
-			actions.push({ id: "paste", label: t("paste"), group: "edit", disabled: !canPaste, run: () => {
+			actions.push({ id: "paste", label: t(text.paste), group: "edit", disabled: !canPaste, run: () => {
 				if (copied) change(copied.operation, copied.path, folder);
 			} });
 			if (entry.path !== assetRoot)
-				actions.push({ id: "delete", label: t("deleteDialog"), group: "edit", run: () => setDeletion(entry.path) });
+				actions.push({ id: "delete", label: t(text.deleteDialog), group: "edit", run: () => setDeletion(entry.path) });
 		}
 		if (path) {
 			actions.push(
-				{ id: "reveal", label: t("showInFileManager"), group: "system", run: () => {
+				{ id: "reveal", label: t(text.showInFileManager), group: "system", run: () => {
 					void revealFile(path, entry.directory).catch(error => {
 						if (project()?.root === active?.root) setAssetError(errorMessage(error));
 					});
 				} },
-				{ id: "copy-path", label: t("copyAbsolutePath"), group: "system", run: () => {
-					if (!app.setClipboardText(systemFilePath(path))) setAssetError(t("couldNotCopyPath"));
+				{ id: "copy-path", label: t(text.copyAbsolutePath), group: "system", run: () => {
+					if (!app.setClipboardText(systemFilePath(path))) setAssetError(t(text.couldNotCopyPath));
 				} },
 			);
 		}
-		if (active) actions.push({ id: "refresh", label: t("refreshAssetDatabase"), group: "refresh", run: props.refresh });
+		if (active) actions.push({ id: "refresh", label: t(text.refreshAssetDatabase), group: "refresh", run: props.refresh });
 		if (actions.length) setContext({ actions, creation, x: event.clientX, y: event.clientY });
 	}
 
@@ -131,7 +132,7 @@ export function AssetBrowser(props: {
 				const top = Math.max(0, Math.min(menu.y, bounds.height - height));
 				const newIndex = menu.actions.findIndex(action => action.id === "new");
 				return <MenuOverlay dismiss={closeContext} initialFocus={"editor-asset-" + menu.actions[0].id}>
-					<div class="menu-popup editor-resource-menu" role="menu" aria-label={t("assetActions")}
+					<div class="menu-popup editor-resource-menu" role="menu" aria-label={t(text.assetActions)}
 						style={{ left: Math.max(0, Math.min(menu.x, bounds.width - 208)) + "px",
 							top: Math.max(0, Math.min(menu.y, bounds.height - height)) + "px",
 							"max-height": height + "px" }}>
@@ -149,7 +150,7 @@ export function AssetBrowser(props: {
 							</>)}</For>
 					</div>
 						<Show when={creating()}>
-							<div class="menu-popup editor-resource-menu" role="menu" aria-label={t("new")} style={{
+							<div class="menu-popup editor-resource-menu" role="menu" aria-label={t(text.new)} style={{
 								left: (left + 416 <= bounds.width ? left + 208 : Math.max(0, left - 208)) + "px",
 								top: Math.min(top + newIndex * 28, Math.max(0, bounds.height - (menu.creation.length * 28 + 10))) + "px",
 							}}>
@@ -163,15 +164,15 @@ export function AssetBrowser(props: {
 			}}</Show>
 				<Show when={deletion()} keyed>{path => (
 					<MenuOverlay modal dismiss={() => setDeletion(undefined)} initialFocus="editor-asset-cancel-delete">
-						<div class="scene-dialog-frame"><div class="scene-dialog" role="dialog" aria-label={t("deleteAssets")}>
-								<div class="scene-dialog-title">{t("permanentlyDeleteTheAsset")}</div>
+						<div class="scene-dialog-frame"><div class="scene-dialog" role="dialog" aria-label={t(text.deleteAssets)}>
+								<div class="scene-dialog-title">{t(text.permanentlyDeleteTheAsset)}</div>
 							<span>{path}</span>
 							<div class="row scene-dialog-actions">
-								<button id="editor-asset-cancel-delete" onClick={() => setDeletion(undefined)}>{t("cancel")}</button>
+								<button id="editor-asset-cancel-delete" onClick={() => setDeletion(undefined)}>{t(text.cancel)}</button>
 								<button id="editor-asset-confirm-delete" onClick={() => {
 									setDeletion(undefined);
 									change("delete", path);
-								}}>{t("delete")}</button>
+								}}>{t(text.delete)}</button>
 							</div>
 						</div></div>
 					</MenuOverlay>

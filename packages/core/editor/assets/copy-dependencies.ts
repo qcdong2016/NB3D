@@ -1,6 +1,7 @@
 import { constants, copyFileSync, lstatSync, mkdirSync, rmdirSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { t } from "../i18n";
+import { text } from "../text";
 
 export function copyAssetDependencies(source: string, target: string, dependencies: readonly string[]) {
 	const added: { path: string; metaExisted: boolean }[] = [];
@@ -19,7 +20,7 @@ export function copyAssetDependencies(source: string, target: string, dependenci
 		for (const relative of dependencies) {
 			const from = join(dirname(source), relative);
 			const to = join(dirname(target), relative);
-			if (to === target) throw new Error(t("destinationAssetOrMetaFileExists") + " " + relative);
+			if (to === target) throw new Error(t(text.destinationAssetOrMetaFileExists) + " " + relative);
 			let directory = dirname(target);
 			for (const segment of relative.split("/").slice(0, -1)) {
 				directory = join(directory, segment);
@@ -27,13 +28,13 @@ export function copyAssetDependencies(source: string, target: string, dependenci
 				if (!info) {
 					mkdirSync(directory);
 					directories.push({ path: directory, metaExisted: Boolean(lstatSync(directory + ".meta", { throwIfNoEntry: false })) });
-				} else if (!info.isDirectory()) throw new Error(t("destinationAssetOrMetaFileExists") + " " + relative);
+				} else if (!info.isDirectory()) throw new Error(t(text.destinationAssetOrMetaFileExists) + " " + relative);
 			}
 			const existing = lstatSync(to, { throwIfNoEntry: false });
 			if (existing) {
 				const hash = Filesystem.contentHash(from);
 				if (!existing.isFile() || !hash || hash !== Filesystem.contentHash(to))
-					throw new Error(t("destinationAssetOrMetaFileExists") + " " + relative);
+					throw new Error(t(text.destinationAssetOrMetaFileExists) + " " + relative);
 			} else {
 				copyFileSync(from, to, constants.COPYFILE_EXCL);
 				added.push({ path: to, metaExisted: Boolean(lstatSync(to + ".meta", { throwIfNoEntry: false })) });

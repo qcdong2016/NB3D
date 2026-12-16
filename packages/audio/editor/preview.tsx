@@ -1,4 +1,5 @@
 import { t } from "../../core/editor/i18n";
+import { text } from "./text";
 import type { AssetEntry } from "../../core/editor/assets/database";
 import { defaultPreview } from "../../core/editor/assets/previews";
 import { PreviewLayout } from "../../core/editor/assets/preview-layout";
@@ -7,8 +8,8 @@ import { AudioPreviewPlayer } from "./audio-preview";
 export function audioPreview(entry: AssetEntry) {
 	const info = entry.imported;
 	if (info?.kind !== "audio") return defaultPreview(entry);
-	return <PreviewLayout entry={entry} type={t("audioResource")}>
+	return <PreviewLayout entry={entry} type={t(text.audioResource)}>
 		{entry.artifact ? <AudioPreviewPlayer path={entry.artifact} duration={info.duration} />
-			: <span>{info.duration.toFixed(2)} {t("secondsUnit")}</span>}
+			: <span>{info.duration.toFixed(2)} {t(text.secondsUnit)}</span>}
 	</PreviewLayout>;
 }

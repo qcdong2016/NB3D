@@ -1,5 +1,6 @@
 import { createMemo, Show } from "solid-js";
 import { t } from "../i18n";
+import { text } from "../text";
 import type { AssetEntry } from "./database";
 import { MeshViewport } from "./mesh-preview";
 import { modelSubassetName, type IndexedModelSubasset, type ModelSubasset } from "./model-info";
@@ -8,25 +9,25 @@ import { PreviewLayout } from "./preview-layout";
 
 export function modelSubassetType(subasset: ModelSubasset) {
 	switch (subasset.kind) {
-	case "prefab": return t("modelPrefabType");
-	case "skeleton": return t("modelSkeletonType");
-	case "mesh": return t(subasset.data.skeleton !== undefined ? "skinnedMesh" : "mesh");
-	case "material": return t("modelMaterialType");
-	case "texture": return t("modelTextureType");
-	case "clip": return t("modelAnimationClip");
+	case "prefab": return t(text.modelPrefabType);
+	case "skeleton": return t(text.modelSkeletonType);
+	case "mesh": return t(subasset.data.skeleton !== undefined ? text.skinnedMesh : text.mesh);
+	case "material": return t(text.modelMaterialType);
+	case "texture": return t(text.modelTextureType);
+	case "clip": return t(text.modelAnimationClip);
 	}
 }
 
 export function ModelSubassetDetails(props: { item: ModelSubasset }) {
 	const item = props.item;
 	switch (item.kind) {
-	case "prefab": return <span>{t("modelPrefabStats", { count: item.data.nodeCount })}</span>;
-	case "skeleton": return <span>{t("modelSkeletonStats", { count: item.resource.jointCount() })}</span>;
-	case "mesh": return <span>{t("meshStats", {
+	case "prefab": return <span>{t(text.modelPrefabStats, { count: item.data.nodeCount })}</span>;
+	case "skeleton": return <span>{t(text.modelSkeletonStats, { count: item.resource.jointCount() })}</span>;
+	case "mesh": return <span>{t(text.meshStats, {
 		triangles: item.data.triangles, vertices: item.data.vertices, submeshes: item.data.subMeshes,
 	})}</span>;
-	case "clip": return <span>{t("modelClipStats", { duration: item.data.duration.toFixed(2), targets: item.data.targets.length })}</span>;
-	case "material": return <span>{t("modelBaseColor", {
+	case "clip": return <span>{t(text.modelClipStats, { duration: item.data.duration.toFixed(2), targets: item.data.targets.length })}</span>;
+	case "material": return <span>{t(text.modelBaseColor, {
 		rgba: item.data.baseColor.map(value => value.toFixed(2)).join(", "),
 	})}</span>;
 	case "texture": return <span>{item.data.width} × {item.data.height} · RGBA8</span>;

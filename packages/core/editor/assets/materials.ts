@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { isRecord } from "./files";
 import { isAssetReference, type AssetReference } from "./reference";
 
@@ -25,7 +26,7 @@ export function readMaterial(value: unknown): MaterialData {
 		(value.alphaMode !== "opaque" && value.alphaMode !== "mask" && value.alphaMode !== "blend") ||
 		typeof value.alphaCutoff !== "number" || !(value.alphaCutoff >= 0 && value.alphaCutoff <= 1) ||
 		typeof value.doubleSided !== "boolean")
-		throw new Error(t("invalidMaterialFormat"));
+		throw new Error(t(text.invalidMaterialFormat));
 	return {
 		version: 3, shader: "standard-lit", baseColor: value.baseColor as MaterialData["baseColor"],
 		baseColorTexture: value.baseColorTexture, alphaMode: value.alphaMode, alphaCutoff: value.alphaCutoff,

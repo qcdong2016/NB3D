@@ -1,18 +1,19 @@
-import { t, type MessageKey } from "../../core/editor/i18n";
+import { t, type Message } from "../../core/editor/i18n";
+import { text } from "./text";
 import { batch, createSignal, For, Show } from "solid-js";
 import { NumberInput, PropertyRow } from "../../core/editor/ui/property-fields";
 
 type Mode = "view" | "raise" | "lower" | "layer" | "grass" | "eraseGrass";
 const modes: { id: Mode; label: string }[] = [
-	{ id: "view", get label() { return t("navigate"); } }, { id: "raise", get label() { return t("raise"); } }, { id: "lower", get label() { return t("lower"); } },
-	{ id: "layer", get label() { return t("paintLayer"); } }, { id: "grass", get label() { return t("paintGrass"); } }, { id: "eraseGrass", get label() { return t("eraseGrass"); } },
+	{ id: "view", get label() { return t(text.navigate); } }, { id: "raise", get label() { return t(text.raise); } }, { id: "lower", get label() { return t(text.lower); } },
+	{ id: "layer", get label() { return t(text.paintLayer); } }, { id: "grass", get label() { return t(text.paintGrass); } }, { id: "eraseGrass", get label() { return t(text.eraseGrass); } },
 ];
 const [mode, setMode] = createSignal<Mode>("view");
 const [radius, setRadius] = createSignal(6);
 const [strength, setStrength] = createSignal(0.35);
 const [layer, setLayer] = createSignal(1);
 const [linkSource, setLinkSource] = createSignal<{ node: Node; terrain: Terrain }>();
-const [linkMessage, setLinkMessage] = createSignal<MessageKey>();
+const [linkMessage, setLinkMessage] = createSignal<Message>();
 
 export const terrainBrush = { mode, radius };
 
@@ -83,43 +84,43 @@ export function TerrainInspector(props: {
 		<>
 			<Show when={configured()} fallback={<button id="editor-terrain-initialize" onClick={() => {
 				if (props.initialize()) refresh(value => value + 1);
-			}}>{t("loadDefaultTerrain")}</button>}>
-				<PropertyRow label={t("size")}>
-					<span>{props.terrain.cellsX()} × {props.terrain.cellsZ()} · {t("terrainPatchCount", { count: props.terrain.patchCount() })}</span>
+			}}>{t(text.loadDefaultTerrain)}</button>}>
+				<PropertyRow label={t(text.size)}>
+					<span>{props.terrain.cellsX()} × {props.terrain.cellsZ()} · {t(text.terrainPatchCount, { count: props.terrain.patchCount() })}</span>
 				</PropertyRow>
-				<button id="editor-terrain-focus" onClick={props.focus}>{t("frameTerrain")}</button>
-				<Show when={editable()} fallback={<span class="editor-hint">{t("terrainBrushAlignmentHint")}</span>}>
+				<button id="editor-terrain-focus" onClick={props.focus}>{t(text.frameTerrain)}</button>
+				<Show when={editable()} fallback={<span class="editor-hint">{t(text.terrainBrushAlignmentHint)}</span>}>
 					<div class="editor-terrain-modes">
 						<For each={modes}>{item => <button id={"editor-terrain-" + item.id}
 							class={mode() === item.id ? "on" : ""} aria-pressed={mode() === item.id ? "true" : "false"}
 							onClick={() => setMode(item.id)}>{item.label}</button>}</For>
 					</div>
-					<PropertyRow label={t("radius")}><NumberInput label={t("brushRadius")} read={radius} write={value => {
+					<PropertyRow label={t(text.radius)}><NumberInput label={t(text.brushRadius)} read={radius} write={value => {
 						if (!(value >= 0.5 && value <= 128)) return false;
 						setRadius(value);
 						return true;
 					}} /></PropertyRow>
-					<PropertyRow label={t("intensity")}><NumberInput label={t("brushStrength")} read={strength} write={value => {
+					<PropertyRow label={t(text.intensity)}><NumberInput label={t(text.brushStrength)} read={strength} write={value => {
 						if (!(value > 0 && value <= 1)) return false;
 						setStrength(value);
 						return true;
 					}} /></PropertyRow>
 					<Show when={mode() === "layer"}>
-						<PropertyRow label={t("layer")}><For each={[t("grass"), t("dirt"), t("rock"), t("sand")]}>{(name, i) =>
+						<PropertyRow label={t(text.layer)}><For each={[t(text.grass), t(text.dirt), t(text.rock), t(text.sand)]}>{(name, i) =>
 							<button class={layer() === i() ? "on" : ""} onClick={() => setLayer(i())}>{name}</button>
 						}</For></PropertyRow>
 					</Show>
 					<button onClick={() => {
 						setLinkSource({ node: props.node, terrain: props.terrain });
-						setLinkMessage("selectAnAdjacentTerrainToConnect");
-					}}>{t("setAsConnectionSource")}</button>
+						setLinkMessage(text.selectAnAdjacentTerrainToConnect);
+					}}>{t(text.setAsConnectionSource)}</button>
 					<Show when={other()}>{source => <div class="editor-terrain-modes">
 						<button onClick={() => {
 							const linked = source().terrain.connect(props.terrain);
 							if (linked) props.onEdit();
-							setLinkMessage(linked ? "terrainConnected" : "terrainConnectionFailed");
-						}}>{t("connectTo", { terrain: source().node.name() || t("terrain") })}</button>
-						<button onClick={() => { source().terrain.disconnect(props.terrain); props.onEdit(); setLinkMessage("terrainDisconnected"); }}>{t("disconnect")}</button>
+							setLinkMessage(linked ? text.terrainConnected : text.terrainConnectionFailed);
+						}}>{t(text.connectTo, { terrain: source().node.name() || t(text.terrain) })}</button>
+						<button onClick={() => { source().terrain.disconnect(props.terrain); props.onEdit(); setLinkMessage(text.terrainDisconnected); }}>{t(text.disconnect)}</button>
 					</div>}</Show>
 					<Show when={linkMessage()}>{message => <span class="editor-hint">{t(message())}</span>}</Show>
 				</Show>

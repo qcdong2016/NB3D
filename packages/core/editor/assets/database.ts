@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { linkModelSubassets } from "./model";
 import { modelSubassets, modelTexturePath, type IndexedModelSubasset } from "./model-info";
 import { join } from "node:path";
@@ -105,7 +106,7 @@ export class AssetDatabase {
 	documentPath(relative: string) {
 		const name = basename(relative);
 		if (!name || isHidden(name) || /[\\:\x00-\x1f]/.test(name))
-			throw new Error(t("invalidDocumentName"));
+			throw new Error(t(text.invalidDocumentName));
 		return this.resolveFolder(parentPath(relative)) + "/" + name;
 	}
 
@@ -152,12 +153,12 @@ export class AssetDatabase {
 	}
 
 	createMaterial(relative: string) {
-		if (!isMaterialPath(relative)) throw new Error(t("expectedAMaterialFile"));
+		if (!isMaterialPath(relative)) throw new Error(t(text.expectedAMaterialFile));
 		const path = this.documentPath(relative);
 		if (Filesystem.pathKind(path) !== "missing" || Filesystem.pathKind(path + ".meta") !== "missing")
-			throw new Error(t("fileOrMetaExists") + " " + relative);
+			throw new Error(t(text.fileOrMetaExists) + " " + relative);
 		const material = defaultMaterial();
-		if (!writeJson(path, material)) throw new Error(t("couldNotCreateMaterial") + " " + relative);
+		if (!writeJson(path, material)) throw new Error(t(text.couldNotCreateMaterial) + " " + relative);
 		try {
 			const guid = ensureMeta(path, "MaterialImporter", this.pathsByGuid);
 			const entry = { path: relative, directory: false, importer: "MaterialImporter", guid,
@@ -173,12 +174,12 @@ export class AssetDatabase {
 
 	saveMaterial(reference: AssetReference, data: MaterialData) {
 		const entry = this.entry(reference);
-		if (!entry?.material) throw new Error(t("materialCannotBeEdited") + " " + reference);
+		if (!entry?.material) throw new Error(t(text.materialCannotBeEdited) + " " + reference);
 		const path = this.documentPath(entry.path);
 		if (Filesystem.pathKind(path) !== "file" || Filesystem.contentHash(path) !== entry.materialHash)
-			throw new Error(t("materialChangedOnDisk"));
+			throw new Error(t(text.materialChangedOnDisk));
 		const material = readMaterial(data);
-		if (!writeJson(path, material)) throw new Error(t("couldNotSaveMaterial") + " " + entry.path);
+		if (!writeJson(path, material)) throw new Error(t(text.couldNotSaveMaterial) + " " + entry.path);
 		this.entries.set(entry.path, { ...entry, material, materialHash: Filesystem.contentHash(path) });
 	}
 
@@ -214,7 +215,7 @@ export class AssetDatabase {
 		for (const directory of ["Library", "Library/Imported"]) {
 			const kind = Filesystem.pathKind(this.root + "/" + directory);
 			if (kind !== "directory" && kind !== "missing")
-				throw new Error(t("importCacheDirectoryUnavailable") + " " + directory);
+				throw new Error(t(text.importCacheDirectoryUnavailable) + " " + directory);
 		}
 	}
 
@@ -225,7 +226,7 @@ export class AssetDatabase {
 		const entry: AssetEntry = { path: file.path, directory: file.directory, importer: name };
 		try {
 			const guid = file.internal ? internalAssetGuid(file.path) : ensureMeta(file.source, name, paths);
-			if (paths.has(guid)) throw new Error(t("builtInAssetGuidConflict"));
+			if (paths.has(guid)) throw new Error(t(text.builtInAssetGuidConflict));
 			entry.guid = guid;
 			paths.set(guid, file.path);
 		} catch (error) {
@@ -285,7 +286,7 @@ export class AssetDatabase {
 			return updateScriptIndex(this.root, typescript, key, this.scriptReflection);
 		} catch (error) {
 			this.scriptReflectionFailed = true;
-			logEditor("error", t("scriptReflection"), errorMessage(error));
+			logEditor("error", t(text.scriptReflection), errorMessage(error));
 			setConsoleOpen(true);
 			return previous;
 		}
@@ -365,12 +366,12 @@ export class AssetDatabase {
 	private resolveFolder(relative: string) {
 		const parts = relative.split("/");
 		if (parts[0] !== assetsDirectory || parts.some(part => !part || isHidden(part) || part.includes("\\") || part.includes(":")))
-			throw new Error(t("selectAnExistingFolderInAssets"));
+			throw new Error(t(text.selectAnExistingFolderInAssets));
 		let folder = this.root;
 		for (const part of parts) {
 			folder += "/" + part;
 			if (Filesystem.pathKind(folder) !== "directory")
-				throw new Error(t("selectAnExistingFolderInAssets"));
+				throw new Error(t(text.selectAnExistingFolderInAssets));
 		}
 		return folder;
 	}
@@ -380,17 +381,17 @@ export class AssetDatabase {
 		const name = basename(source);
 		const importer = importerFor(name);
 		if (Filesystem.pathKind(source) !== "file" || !importer || isHidden(name))
-			throw new Error(t("selectAPngBmpObjSlangWavOggOrTsFile"));
+			throw new Error(t(text.selectAPngBmpObjSlangWavOggOrTsFile));
 		const target = this.resolveFolder(destination) + "/" + name;
 		const relative = destination + "/" + name;
 		const copied = source !== target;
 		if (!copied) return this.importNewResource(relative, target, false);
 		if (Filesystem.pathKind(target) !== "missing" || Filesystem.pathKind(target + ".meta") !== "missing")
-			throw new Error(t("destinationAssetOrMetaFileExists"));
+			throw new Error(t(text.destinationAssetOrMetaFileExists));
 		const dependencies = importDependencies(importer, source);
 		const rollback = dependencies.length ? copyAssetDependencies(source, target, dependencies) : undefined;
 		try {
-			if (!Filesystem.copyFile(source, target)) throw new Error(t("couldNotCopyAsset"));
+			if (!Filesystem.copyFile(source, target)) throw new Error(t(text.couldNotCopyAsset));
 			return this.importNewResource(relative, target, true);
 		} catch (error) {
 			rollback?.();
@@ -403,7 +404,7 @@ export class AssetDatabase {
 		const target = this.documentPath(relative);
 		const code = scriptTemplate(basename(relative));
 		if (Filesystem.pathKind(target) !== "missing" || Filesystem.pathKind(target + ".meta") !== "missing")
-			throw new Error(t("destinationAssetOrMetaFileExists"));
+			throw new Error(t(text.destinationAssetOrMetaFileExists));
 		writeFileSync(target, code, { flag: "wx" });
 		return this.importNewResource(relative, target, true);
 	}
@@ -413,7 +414,7 @@ export class AssetDatabase {
 			this.refresh();
 			const entry = this.entries.get(relative);
 			if (!entry?.imported && !(entry?.importer === "ScriptImporter" && entry.guid))
-				throw new Error(entry?.error ?? t("assetImportFailed"));
+				throw new Error(entry?.error ?? t(text.assetImportFailed));
 			return relative;
 		} catch (error) {
 			if (removeOnFailure) {
@@ -429,9 +430,9 @@ export class AssetDatabase {
 	createFolder(relative: string) {
 		const name = basename(relative);
 		if (!name || isHidden(name) || name.includes("\\") || name.includes(":"))
-			throw new Error(t("invalidFolderName"));
+			throw new Error(t(text.invalidFolderName));
 		const path = this.resolveFolder(parentPath(relative)) + "/" + name;
-		if (!Filesystem.createDirectory(path)) throw new Error(t("createFolderFailed"));
+		if (!Filesystem.createDirectory(path)) throw new Error(t(text.createFolderFailed));
 		this.refresh();
 	}
 }

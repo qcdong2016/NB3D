@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
 import {
@@ -188,7 +189,7 @@ export function FloatingWindow(props: {
 					)}
 				</Show>
 				<Show when={props.close}>
-					<button class="window-close" aria-label={t("closeWindow")} title={t("closeWindow")} onClick={() => props.close?.()}>×</button>
+					<button class="window-close" aria-label={t(text.closeWindow)} title={t(text.closeWindow)} onClick={() => props.close?.()}>×</button>
 				</Show>
 			</div>
 			<div class="panel-rule window-title-rule" />

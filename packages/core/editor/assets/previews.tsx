@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import type { JSX } from "solid-js";
 import type { AssetEntry } from "./database";
 import type { ImportInfo } from "./importers";
@@ -16,7 +17,7 @@ function texturePreview(entry: AssetEntry) {
 	const info = entry.imported;
 	if (info?.kind !== "texture") return defaultPreview(entry);
 	const scale = Math.min(84 / info.width, 60 / info.height);
-	return <PreviewLayout entry={entry} type={t("texture")} visual={entry.artifact
+	return <PreviewLayout entry={entry} type={t(text.texture)} visual={entry.artifact
 		? <img class="asset-preview-image" src={entry.artifact} alt=""
 			style={{ width: (info.width * scale) + "px", height: (info.height * scale) + "px" }} />
 		: undefined}>
@@ -29,8 +30,8 @@ function meshPreview(entry: AssetEntry) {
 	if (info?.kind !== "mesh") return defaultPreview(entry);
 	return <div class="mesh-asset-preview">
 		<MeshAssetPreview entry={entry} />
-		<PreviewLayout entry={entry} type={t("mesh")}>
-			<span>{t("meshStats", { triangles: info.triangles, vertices: info.vertices, submeshes: info.subMeshes })}</span>
+		<PreviewLayout entry={entry} type={t(text.mesh)}>
+			<span>{t(text.meshStats, { triangles: info.triangles, vertices: info.vertices, submeshes: info.subMeshes })}</span>
 		</PreviewLayout>
 	</div>;
 }
@@ -38,20 +39,20 @@ function meshPreview(entry: AssetEntry) {
 function shaderPreview(entry: AssetEntry) {
 	const info = entry.imported;
 	if (info?.kind !== "shader") return defaultPreview(entry);
-	return <PreviewLayout entry={entry} type={t("shaderResource")}><span>{t("shaderEntryPoints", { count: info.entries })}</span></PreviewLayout>;
+	return <PreviewLayout entry={entry} type={t(text.shaderResource)}><span>{t(text.shaderEntryPoints, { count: info.entries })}</span></PreviewLayout>;
 }
 
 function scriptPreview(entry: AssetEntry) {
 	const info = entry.imported;
 	if (info?.kind !== "script") return defaultPreview(entry);
-	return <PreviewLayout entry={entry} type={t("scriptResource")}><span>{t("scriptComponentCount", { count: info.components.length })}</span></PreviewLayout>;
+	return <PreviewLayout entry={entry} type={t(text.scriptResource)}><span>{t(text.scriptComponentCount, { count: info.components.length })}</span></PreviewLayout>;
 }
 
 function modelPreview(entry: AssetEntry) {
 	const info = entry.imported;
 	if (info?.kind !== "model") return defaultPreview(entry);
-	return <PreviewLayout entry={entry} type={t("modelResource")}>
-		<span>{t("modelStats", { meshes: info.meshes, triangles: info.triangles, clips: info.clips.length })}</span>
+	return <PreviewLayout entry={entry} type={t(text.modelResource)}>
+		<span>{t(text.modelStats, { meshes: info.meshes, triangles: info.triangles, clips: info.clips.length })}</span>
 	</PreviewLayout>;
 }
 

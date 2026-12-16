@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { MenuBar, type MenuGroup } from "../menu";
 
@@ -17,13 +18,13 @@ export function TitleBar(props: { menus?: readonly MenuGroup[]; projectName?: st
 			<span class="editor-window-title">{props.projectName ? `${props.projectName} · Vibe Editor` : "Vibe Editor"}</span>
 		</div>
 		<div class="editor-window-controls">
-			<button id="editor-window-minimize" class="editor-window-control" aria-label={t("minimize")} title={t("minimize")}
+			<button id="editor-window-minimize" class="editor-window-control" aria-label={t(text.minimize)} title={t(text.minimize)}
 				onClick={() => app.minimizeWindow()}>{"\uF2D1"}</button>
-			<button id="editor-window-maximize" class="editor-window-control" aria-label={maximized() ? t("restore") : t("maximize")}
-				title={maximized() ? t("restore") : t("maximize")} onClick={() => {
+			<button id="editor-window-maximize" class="editor-window-control" aria-label={maximized() ? t(text.restore) : t(text.maximize)}
+				title={maximized() ? t(text.restore) : t(text.maximize)} onClick={() => {
 					if (app.toggleWindowMaximized()) setMaximized(app.windowMaximized());
 				}}>{maximized() ? "\uF2D2" : "\uF2D0"}</button>
-			<button id="editor-window-close" class="editor-window-control editor-window-exit" aria-label={t("closeWindow")} title={t("closeWindow")}
+			<button id="editor-window-close" class="editor-window-control editor-window-exit" aria-label={t(text.closeWindow)} title={t(text.closeWindow)}
 				onClick={() => app.requestWindowClose()}>{"\uF00D"}</button>
 		</div>
 	</div>;

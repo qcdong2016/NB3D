@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import { text } from "./text";
 import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js";
 import { clearInterval, clearTimeout, setInterval, setTimeout } from "node:timers";
 import { render } from "./runtime/renderer";
@@ -105,7 +106,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 		const projectRoot = createMemo(() => project()?.root);
 		createEffect(on(projectRoot, root => {
 			if (!root) return;
-			watcher = watchAssets(root, requestRefresh, error => setAssetError(t("watchAssetsFailed") + " " + errorMessage(error)),
+			watcher = watchAssets(root, requestRefresh, error => setAssetError(t(text.watchAssetsFailed) + " " + errorMessage(error)),
 				projects.metadataChanged);
 			onCleanup(() => {
 				watcher?.close();
@@ -127,7 +128,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 				<EditorSettings open={settingsOpen()} close={() => setSettingsOpen(false)}
 					restoreFocus={() => document.getElementById(editing() ? "editor-menu-window" : "dashboard-settings")?.focus()} />
 				<Show when={inputBlocked()}>
-					<div class="asset-refresh-overlay" role="status"><span>{t("refreshingAssetDatabase")}</span></div>
+					<div class="asset-refresh-overlay" role="status"><span>{t(text.refreshingAssetDatabase)}</span></div>
 				</Show>
 			</div>
 		</div>;

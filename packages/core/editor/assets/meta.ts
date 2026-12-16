@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { isRecord, readJson, writeJson } from "./files";
 import type { ModelSubassetWithGuid, ModelSubasset } from "./model-info";
 
@@ -22,10 +23,10 @@ function guid() {
 function readMeta(sidecar: string) {
 	const kind = Filesystem.pathKind(sidecar);
 	if (kind === "missing") return {};
-	if (kind !== "file") throw new Error(t("metaIsNotARegularFile"));
+	if (kind !== "file") throw new Error(t(text.metaIsNotARegularFile));
 	const value = readJson(sidecar);
 	if (!isRecord(value) || value.version !== 1 || !isGuid(value.guid))
-		throw new Error(t("invalidMetaVersionOrGuid"));
+		throw new Error(t(text.invalidMetaVersionOrGuid));
 	return value;
 }
 
@@ -39,7 +40,7 @@ export function ensureMeta(source: string, importer: string, taken: ReadonlyMap<
 	if (previous.guid !== id || previous.importer !== importer) {
 		const subassets = previous.guid === id ? previous.subassets : undefined;
 		if (!writeJson(sidecar, { ...previous, version: 1, guid: id, importer, subassets }))
-			throw new Error(t("couldNotWriteMeta"));
+			throw new Error(t(text.couldNotWriteMeta));
 	}
 	return id;
 }
@@ -150,6 +151,6 @@ export function ensureSubassetGuids(source: string, items: readonly ModelSubasse
 	}
 	const subassets = nameSubassetRecords(records.values());
 	if (JSON.stringify(previous.subassets) !== JSON.stringify(subassets) &&
-		!writeJson(sidecar, { ...previous, subassets })) throw new Error(t("couldNotWriteMeta"));
+		!writeJson(sidecar, { ...previous, subassets })) throw new Error(t(text.couldNotWriteMeta));
 	return { metadata: subassets, indexed };
 }

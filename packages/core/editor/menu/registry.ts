@@ -1,7 +1,8 @@
-import { t, type MessageKey } from "../i18n";
+import { t, type Message } from "../i18n";
+import { text } from "../text";
 export interface MenuItem {
 	id: string;
-	label: MessageKey;
+	label: Message;
 	icon?: string;
 	run: () => void;
 	disabled?: () => boolean;
@@ -9,7 +10,7 @@ export interface MenuItem {
 
 export interface MenuGroup {
 	id: string;
-	label: MessageKey;
+	label: Message;
 	items: readonly MenuItem[];
 }
 
@@ -22,14 +23,14 @@ export function createMenuRegistry() {
 	const groups = new Map<string, MenuGroup & { items: MenuItem[] }>();
 	let itemCount = 0;
 
-	function VibeMenu(groupName: "file" | "window", label: MessageKey, options?: MenuOptions) {
+	function VibeMenu(groupName: "file" | "window", label: Message, options?: MenuOptions) {
 
 		return function<This>(method: (this: This) => void, context: ClassMethodDecoratorContext<This>) {
-			if (!context.static) throw new Error(t("staticMenuMethodsOnly"));
+			if (!context.static) throw new Error(t(text.staticMenuMethodsOnly));
 			context.addInitializer(function () {
 				let group = groups.get(groupName);
 				if (!group) {
-					group = { id: "editor-menu-" + groupName, label: groupName === "file" ? "fileMenu" : "windowMenu", items: [] };
+					group = { id: "editor-menu-" + groupName, label: groupName === "file" ? text.fileMenu : text.windowMenu, items: [] };
 					groups.set(groupName, group);
 				}
 				group.items.push({

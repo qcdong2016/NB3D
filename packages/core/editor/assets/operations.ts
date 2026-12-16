@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { cpSync, lstatSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { assetDirectories } from "./database";
 import { basename, parentPath } from "./files";
@@ -11,22 +12,22 @@ export function changeAsset(root: string, operation: AssetOperation, source: str
 		const parts = path.split("/");
 		if (parts[0] !== assets || parts.some(part => !part || part.startsWith(".") ||
 			part.endsWith(".meta") || /[\\:\x00-\x1f]/.test(part)))
-			throw new Error(t("selectAssetInAssets"));
+			throw new Error(t(text.selectAssetInAssets));
 		let absolute = root;
 		for (const part of parts) {
 			absolute += "/" + part;
-			if (kind(absolute)?.isSymbolicLink()) throw new Error(t("symbolicLinkOperation"));
+			if (kind(absolute)?.isSymbolicLink()) throw new Error(t(text.symbolicLinkOperation));
 		}
 		return absolute;
 	}
 
 	const kind = (path: string) => lstatSync(path, { throwIfNoEntry: false });
-	if (source === assets) throw new Error(t("assetsRootOperation"));
+	if (source === assets) throw new Error(t(text.assetsRootOperation));
 	const from = resolve(source);
 	const info = kind(from);
-	if (!info?.isFile() && !info?.isDirectory()) throw new Error(t("theAssetNoLongerExists"));
+	if (!info?.isFile() && !info?.isDirectory()) throw new Error(t(text.theAssetNoLongerExists));
 	const sidecar = kind(from + ".meta");
-	if (sidecar && !sidecar.isFile()) throw new Error(t("metaIsNotARegularFile"));
+	if (sidecar && !sidecar.isFile()) throw new Error(t(text.metaIsNotARegularFile));
 
 	function movePair(target: string) {
 		if (sidecar) renameSync(from + ".meta", target + ".meta");
@@ -52,9 +53,9 @@ export function changeAsset(root: string, operation: AssetOperation, source: str
 	}
 
 	if (!folder || folder === source || folder.startsWith(source + "/"))
-		throw new Error(t("nestedAssetDestination"));
+		throw new Error(t(text.nestedAssetDestination));
 	const destination = resolve(folder);
-	if (!kind(destination)?.isDirectory()) throw new Error(t("theDestinationFolderNoLongerExists"));
+	if (!kind(destination)?.isDirectory()) throw new Error(t(text.theDestinationFolderNoLongerExists));
 
 	let name = basename(source);
 	const occupied = (path: string) => kind(path) || kind(path + ".meta");
@@ -63,10 +64,10 @@ export function changeAsset(root: string, operation: AssetOperation, source: str
 		const stem = dot > 0 ? name.slice(0, dot) : name;
 		const extension = dot > 0 ? name.slice(dot) : "";
 		for (let index = 1; occupied(destination + "/" + name); index++)
-			name = stem + (index === 1 ? " " + t("copySuffix") : " " + t("copySuffix") + " " + index) + extension;
+			name = stem + (index === 1 ? " " + t(text.copySuffix) : " " + t(text.copySuffix) + " " + index) + extension;
 	}
 	const target = destination + "/" + name;
-	if (occupied(target)) throw new Error(t("destinationAssetOrMetaExists"));
+	if (occupied(target)) throw new Error(t(text.destinationAssetOrMetaExists));
 	if (operation === "move") movePair(target);
 	else {
 		const staging = destination + "/.copy-" + Filesystem.randomToken();
@@ -74,7 +75,7 @@ export function changeAsset(root: string, operation: AssetOperation, source: str
 		try {
 			cpSync(from, staging + "/asset", { recursive: true, verbatimSymlinks: true });
 			if (sidecar) cpSync(from + ".meta", staging + "/asset.meta");
-			if (occupied(target)) throw new Error(t("destinationAssetOrMetaExists"));
+			if (occupied(target)) throw new Error(t(text.destinationAssetOrMetaExists));
 			if (sidecar) renameSync(staging + "/asset.meta", target + ".meta");
 			try { renameSync(staging + "/asset", target); }
 			catch (error) {

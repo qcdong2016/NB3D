@@ -1,4 +1,5 @@
 import { t } from "../../core/editor/i18n";
+import { text } from "./text";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { cancelPointerDrag, startPointerDrag } from "../../core/editor/ui/drag";
 import type { Element, KeyEvent, PointerEvent } from "../../core/editor/runtime/vibe-ui";
@@ -44,14 +45,14 @@ export function AudioPreviewPlayer(props: { path: string; duration: number }) {
 			if (source.pause()) {
 				setPosition(Math.min(source.playbackTime(), duration()));
 				setPlaying(false);
-			} else setError(t("couldNotPauseAudio"));
+			} else setError(t(text.couldNotPauseAudio));
 			return;
 		}
 		if (playing()) setPosition(duration());
 		if (!source.clipPath()) {
 			const clip = AudioClip.load(props.path, false);
 			if (!clip) {
-				setError(t("couldNotLoadAudio"));
+				setError(t(text.couldNotLoadAudio));
 				return;
 			}
 			source.setClip(clip);
@@ -61,13 +62,13 @@ export function AudioPreviewPlayer(props: { path: string; duration: number }) {
 		const started = resumed ? source.resume() : source.playFrom(start);
 		if (started && !resumed) setPosition(start);
 		setPlaying(started);
-		if (!started) setError(t("audioOutputFailed"));
+		if (!started) setError(t(text.audioOutputFailed));
 	}
 
 	function seek(value: number) {
 		const next = Math.max(0, Math.min(value, duration()));
 		if ((source.isPlaying() || source.isPaused()) && !source.seek(next)) {
-			setError(t("couldNotSeekToThatPosition"));
+			setError(t(text.couldNotSeekToThatPosition));
 			return;
 		}
 		if (playing() && !source.isPlaying()) setPlaying(false);
@@ -98,11 +99,11 @@ export function AudioPreviewPlayer(props: { path: string; duration: number }) {
 
 	return <>
 		<div class="row asset-audio-player">
-			<button class="asset-audio-toggle" aria-label={playing() ? t("pauseAudio") : t("playAudio")}
+			<button class="asset-audio-toggle" aria-label={playing() ? t(text.pauseAudio) : t(text.playAudio)}
 				onClick={togglePlayback}>{playing() ? "\uF04C" : "\uF04B"}</button>
 			<div class="asset-audio-timeline">
 				<span class="asset-audio-time">{formatTime(current(), precise())} / {formatTime(duration(), precise())}</span>
-				<button class="asset-audio-slider" role="slider" aria-label={t("audioPlaybackPosition")}
+				<button class="asset-audio-slider" role="slider" aria-label={t(text.audioPlaybackPosition)}
 					aria-valuemin={0} aria-valuemax={duration()} aria-valuenow={current()}
 					aria-valuetext={formatTime(current(), precise())}
 					disabled={duration() <= 0} ref={(element: Element) => { slider = element; }}

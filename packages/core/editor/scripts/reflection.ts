@@ -1,6 +1,7 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
 import { t } from "../i18n";
+import { text } from "../text";
 import { assignable } from "../inspector/reflected-fields";
 import { editorBindings } from "../runtime/paths";
 import { endOfExpression, qualifiedName, readDecorator, scanModule, stringLiteral,
@@ -164,13 +165,13 @@ export class ScriptReflection {
 			if (!argument) return result;
 			const source = constant(module, argument);
 			const fields = source.tokens.length === 1 && source.tokens[0].text === "{" && source.tokens[0].children;
-			if (!fields) fail(module, argument[0] ?? site, t("scriptReflectionLiteralOptions"));
+			if (!fields) fail(module, argument[0] ?? site, t(text.scriptReflectionLiteralOptions));
 			for (const field of split(fields, ",")) {
-				if (!field.length) fail(module, site, t("scriptReflectionLiteralOptions"));
-				const text = field[0].text;
-				const name = identifier.test(text) ? text : stringLiteral(text);
+				if (!field.length) fail(module, site, t(text.scriptReflectionLiteralOptions));
+				const token = field[0].text;
+				const name = identifier.test(token) ? token : stringLiteral(token);
 				const value = field[1]?.text === ":" ? literal(constant(source.module, field.slice(2)).tokens) : undefined;
-				if (!name || value === undefined) fail(source.module, field[0], t("scriptReflectionLiteralOptions"));
+				if (!name || value === undefined) fail(source.module, field[0], t(text.scriptReflectionLiteralOptions));
 				result.set(name, value);
 			}
 			return result;
@@ -179,7 +180,7 @@ export class ScriptReflection {
 		function label(module: ScriptModule, value: Literal | undefined, fallback: string, at: Token, component = false) {
 			if (value === undefined) return fallback;
 			if (typeof value !== "string" || !value.trim())
-				fail(module, at, t(component ? "componentLabelRequired" : "propertyLabelRequired"));
+				fail(module, at, t(component ? text.componentLabelRequired : text.propertyLabelRequired));
 			return value;
 		}
 
@@ -189,14 +190,14 @@ export class ScriptReflection {
 				const decorators = declaration.decorators.filter(item => decoratorIs(module, item.name, "VibeComponent"));
 				if (!decorators.length) continue;
 				const [call] = decorators;
-				if (decorators.length > 1) fail(module, call.token, t("componentRegisteredTwice"));
+				if (decorators.length > 1) fail(module, call.token, t(text.componentRegisteredTwice));
 				if (![...module.exports.values()].includes(declaration.name))
-					fail(module, declaration.token, t("registrationExportRequired"));
+					fail(module, declaration.token, t(text.registrationExportRequired));
 				const config = options(module, call.arguments[0], call.token);
 				const id = label(module, config.get("id"), declaration.name, call.token, true);
 				const uid = `uid://${module.guid}` as const;
 				const key = uid + ":" + id;
-				if (componentIds.has(key)) fail(module, call.token, t("duplicateScriptComponentId") + " " + id);
+				if (componentIds.has(key)) fail(module, call.token, t(text.duplicateScriptComponentId) + " " + id);
 				componentIds.add(key);
 				classes.set(declaration, { className: declaration.name, script: uid, component: id,
 					label: label(module, config.get("label"), id, call.token, true) });
@@ -204,7 +205,7 @@ export class ScriptReflection {
 		}
 
 		function resolveType(module: ScriptModule, argument: Token[] | undefined, site: Token) {
-			if (!argument?.length) fail(module, site, t("invalidPropertyType"));
+			if (!argument?.length) fail(module, site, t(text.invalidPropertyType));
 			const source = constant(module, argument);
 			const name = qualifiedName(source.tokens);
 			const binding = name && lookup(source.module, name);
@@ -218,7 +219,7 @@ export class ScriptReflection {
 				if (Object.hasOwn(primitives, type)) return { kind: "value" as const, type: primitives[type] };
 				if (native.has(type)) return { kind: isValueType(type) ? "value" as const : "native" as const, type };
 			}
-			fail(module, argument[0], t("invalidPropertyType"));
+			fail(module, argument[0], t(text.invalidPropertyType));
 		}
 
 		const fields = new Map<ClassDeclaration, Map<string, ScriptProperty>>();
@@ -226,7 +227,7 @@ export class ScriptReflection {
 		function collectFields(module: ScriptModule, declaration: ClassDeclaration): Map<string, ScriptProperty> {
 			const cached = fields.get(declaration);
 			if (cached) return cached;
-			if (visiting.has(declaration)) fail(module, declaration.token, t("scriptReflectionCircularBase"));
+			if (visiting.has(declaration)) fail(module, declaration.token, t(text.scriptReflectionCircularBase));
 			visiting.add(declaration);
 			const base = declaration.base && lookup(module, declaration.base);
 			const result = new Map(base && base.kind === "class" ? collectFields(base.module, base.declaration) : []);
@@ -237,7 +238,7 @@ export class ScriptReflection {
 				while (body[i]?.text === "@") {
 					const { end, decorator } = readDecorator(body, i);
 					if (decorator && decoratorIs(module, decorator.name, "VibeProperty")) {
-						if (call) fail(module, decorator.token, t("scriptReflectionDuplicateProperty"));
+						if (call) fail(module, decorator.token, t(text.scriptReflectionDuplicateProperty));
 						call = decorator;
 					}
 					i = end;
@@ -249,7 +250,7 @@ export class ScriptReflection {
 				const next = body[i + 1];
 				if (!name || /^(?:private|protected|static|accessor)$/.test(name) ||
 					next && (/^[<(]$/.test(next.text) ||
-					/^(?:get|set)$/.test(name) && identifier.test(next.text))) fail(module, field ?? call.token, t("propertyMustBePublic"));
+					/^(?:get|set)$/.test(name) && identifier.test(next.text))) fail(module, field ?? call.token, t(text.propertyMustBePublic));
 				const resolved = resolveType(module, call.arguments[0], call.token);
 				const config = options(module, call.arguments[1], call.token);
 				const description = config.get("description"), readOnly = config.get("readOnly");
@@ -259,7 +260,7 @@ export class ScriptReflection {
 					(min !== undefined && typeof min !== "number") ||
 					(max !== undefined && typeof max !== "number") ||
 					(step !== undefined && (typeof step !== "number" || step <= 0)) ||
-					(min !== undefined && max !== undefined && min > max)) fail(module, call.token, t("invalidPropertyOptions"));
+					(min !== undefined && max !== undefined && min > max)) fail(module, call.token, t(text.invalidPropertyOptions));
 				const end = endOfExpression(module.source, body, i);
 				const assignment = body.slice(i + 1, end).findIndex(token => token.text === "=");
 				const initial = assignment >= 0 ? literal(body.slice(i + assignment + 2, end)) : undefined;

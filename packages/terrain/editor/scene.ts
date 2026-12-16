@@ -1,5 +1,6 @@
 import { isAssetReference } from "../../core/editor/assets/reference";
 import { t } from "../../core/editor/i18n";
+import { text } from "./text";
 import { registerSceneComponent } from "../../core/editor/scene/component-extensions";
 import { color, expect, integer, list, number, record } from "../../core/editor/scene/document-values";
 import { registerTerrainTools } from "../../core/editor/scene/terrain-tools";
@@ -33,7 +34,7 @@ registerSceneComponent("Terrain", {
 			if (!layer) return null;
 			const path = layer.texture();
 			const texture = resources.componentAsset(node, "terrainTexture", i) ?? (path ? assets.textureReference(path) : undefined);
-			expect(texture || !path, t("unindexedTerrainTexture") + " " + path);
+			expect(texture || !path, t(text.unindexedTerrainTexture) + " " + path);
 			return {
 				tint: differentColor(layer.tint(), defaultLayer.tint()),
 				texture,
@@ -63,30 +64,30 @@ registerSceneComponent("Terrain", {
 		const layers = new Map<string, TerrainLayer>();
 		const grasses = new Map<string, TerrainGrass>();
 		return (node, _index, component, state) => {
-			expect(!terrains.has(node.id()), t("oneTerrainPerNode"));
+			expect(!terrains.has(node.id()), t(text.oneTerrainPerNode));
 			const tile = component as Terrain;
 			terrains.set(node.id(), tile);
 			if (!state) return;
 			const [x, z] = list(state.cells, 2).map(value => integer(value, 1, 1024));
-			expect(tile.configure(x, z, number(state.spacing ?? 1), integer(state.patchSize ?? 32, 4, 64)), t("invalidTerrainConfiguration"));
+			expect(tile.configure(x, z, number(state.spacing ?? 1), integer(state.patchSize ?? 32, 4, 64)), t(text.invalidTerrainConfiguration));
 			if (state.lod !== undefined) {
-				const lod = record(state.lod, t("terrainData"));
+				const lod = record(state.lod, t(text.terrainData));
 				expect(tile.setLod(integer(lod.levels ?? tile.lodLevels(), 1, 7), number(lod.distance ?? tile.lodDistance())),
-					t("invalidTerrainConfiguration"));
+					t(text.invalidTerrainConfiguration));
 			}
 			const samples = (x + 1) * (z + 1);
 			if (state.heights !== undefined)
-				expect(tile.setHeights(list(state.heights, samples).map(number)), t("invalidTerrainSamples"));
+				expect(tile.setHeights(list(state.heights, samples).map(number)), t(text.invalidTerrainSamples));
 			if (state.weights !== undefined)
-				expect(tile.setWeights(list(state.weights, 4 * samples).map(number)), t("invalidTerrainSamples"));
+				expect(tile.setWeights(list(state.weights, 4 * samples).map(number)), t(text.invalidTerrainSamples));
 			const savedLayers = list(state.layers ?? []);
-			expect(savedLayers.length <= 4, t("invalidTerrainLayerConfiguration"));
+			expect(savedLayers.length <= 4, t(text.invalidTerrainLayerConfiguration));
 			savedLayers.forEach((value, index) => {
 				if (value === null) return;
-				const data = record(value, t("terrainLayer"));
+				const data = record(value, t(text.terrainLayer));
 				const texture = data.texture;
 				if (texture !== undefined) {
-					expect(isAssetReference(texture), t("invalidTerrainTextureReference"));
+					expect(isAssetReference(texture), t(text.invalidTerrainTextureReference));
 					resources.setComponentAsset(node, "terrainTexture", index, texture);
 				}
 				const key = JSON.stringify(data);
@@ -94,13 +95,13 @@ registerSceneComponent("Terrain", {
 				if (!layer) {
 					layer = new TerrainLayer();
 					expect(layer.configure(data.tint === undefined ? layer.tint() : color(data.tint), "",
-						number(data.repeat ?? layer.repeat())), t("invalidTerrainLayerConfiguration"));
+						number(data.repeat ?? layer.repeat())), t(text.invalidTerrainLayerConfiguration));
 					layers.set(key, layer);
 				}
-				expect(tile.setLayer(index, layer), t("couldNotSetTerrainLayer"));
+				expect(tile.setLayer(index, layer), t(text.couldNotSetTerrainLayer));
 			});
 			if (state.grass !== undefined) {
-				const data = record(state.grass, t("grassConfiguration"));
+				const data = record(state.grass, t(text.grassConfiguration));
 				const key = JSON.stringify(data);
 				let grass = grasses.get(key);
 				if (!grass) {
@@ -109,17 +110,17 @@ registerSceneComponent("Terrain", {
 					expect(grass.configure(data.tint === undefined ? grass.tint() : color(data.tint),
 						number(data.density ?? density), number(data.minHeight ?? min), number(data.maxHeight ?? max),
 						number(data.drawDistance ?? distance), integer(data.seed ?? seed, -2147483648, 2147483647),
-						integer(data.layer ?? layer, -1, 3)), t("invalidGrassConfiguration"));
+						integer(data.layer ?? layer, -1, 3)), t(text.invalidGrassConfiguration));
 					grasses.set(key, grass);
 				}
-				expect(tile.setGrass(grass), t("couldNotSetGrass"));
+				expect(tile.setGrass(grass), t(text.couldNotSetGrass));
 			}
 			if (state.grassDensities !== undefined)
-				expect(tile.setGrassDensities(list(state.grassDensities, samples).map(number)), t("invalidGrassSamples"));
+				expect(tile.setGrassDensities(list(state.grassDensities, samples).map(number)), t(text.invalidGrassSamples));
 			defer(() => {
 				for (const reference of list(state.neighbors ?? [])) {
 					const neighbor = terrains.get(findNode(reference).id());
-					expect(neighbor && neighbor !== tile && tile.connect(neighbor), t("invalidTerrainConnection"));
+					expect(neighbor && neighbor !== tile && tile.connect(neighbor), t(text.invalidTerrainConnection));
 				}
 			});
 		};
@@ -138,7 +139,7 @@ registerSceneComponent("Terrain", {
 				const applied = path === (artifact ?? "") || layer.configure(layer.tint(), artifact ?? "", layer.repeat());
 				if (!artifact || !applied) {
 					if (!applied) layer.configure(layer.tint(), "", layer.repeat());
-					issues.push({ node, message: t("couldNotLoadTerrainTexture") + " " + texture });
+					issues.push({ node, message: t(text.couldNotLoadTerrainTexture) + " " + texture });
 				}
 			}
 		};

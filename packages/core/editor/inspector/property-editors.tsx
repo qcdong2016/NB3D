@@ -2,6 +2,7 @@ import { createComponent, createMemo, createSignal, For, Show, type Component as
 import { draggedAssetReference, type DraggedAsset } from "../assets/drag";
 import { assetObjectType, isAssetReference } from "../assets/reference";
 import { t } from "../i18n";
+import { text } from "../text";
 import { document, hierarchyRevision, locateNode } from "../scene/editor-scene";
 import { scriptReferenceFormat } from "../scripts/reference-drag";
 import { matchingComponents, referencedComponent, type ScriptReference } from "../scripts/references";
@@ -33,7 +34,7 @@ function EnumEditor(props: EditorProps) {
 function BooleanEditor(props: EditorProps) {
 	return <Show when={props.read() !== undefined} fallback={
 		<Dropdown label={props.label} value="" options={[
-			{ value: "true", label: t("booleanTrue") }, { value: "false", label: t("booleanFalse") },
+			{ value: "true", label: t(text.booleanTrue) }, { value: "false", label: t(text.booleanFalse) },
 		]} onChange={value => props.write(value === "true")} />
 	}>
 		<Checkbox label={props.label} checked={props.read() === true} onChange={props.write} />
@@ -134,7 +135,7 @@ function SceneReferenceEditor(props: EditorProps) {
 		}
 		if (assignable(VibeRegistry.find(reference.component), type)) return referencedComponent(reference);
 	}
-	return <DropField typeLabel={label()} value={targetNode()?.name() || (targetNode() ? t("node") : undefined)}
+	return <DropField typeLabel={label()} value={targetNode()?.name() || (targetNode() ? t(text.node) : undefined)}
 		onLocate={targetNode() ? () => { const node = targetNode(); if (node) locateNode(node); } : undefined}
 		onClear={props.clearable === false ? undefined : () => props.write(undefined)}
 		register={(node, feedback) => registerDropTarget(node, scriptReferenceFormat, {

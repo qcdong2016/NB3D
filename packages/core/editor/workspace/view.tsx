@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { onCleanup, onMount, Show } from "solid-js";
 import { AssetBrowser } from "../assets/browser";
 import { AssetPreviewPanel } from "../assets/preview-panel";
@@ -28,12 +29,12 @@ export function EditorView(props: { leave: () => void; refreshAssets: () => void
 	return (
 		<div class="editor-workspace">
 			<div id="dock-area" class="stage editor-stage">
-				<FloatingWindow id="editor-hierarchy" title={t("hierarchy")} dockOnly>
+				<FloatingWindow id="editor-hierarchy" title={t(text.hierarchy)} dockOnly>
 					<Show when={document()} keyed>
 						{current => <SceneTree node={current.root} />}
 					</Show>
 				</FloatingWindow>
-				<FloatingWindow id="editor-inspector" title={t("inspector")} dockOnly>
+				<FloatingWindow id="editor-inspector" title={t(text.inspector)} dockOnly>
 					<Show when={selection()} keyed fallback={
 						<Show when={selectedModelSubasset()} keyed fallback={
 							<Show when={inspectedAsset()?.path} keyed>
@@ -55,10 +56,10 @@ export function EditorView(props: { leave: () => void; refreshAssets: () => void
 						}}
 					</Show>
 				</FloatingWindow>
-				<FloatingWindow id="editor-preview" title={t("preview")} dockOnly>
+				<FloatingWindow id="editor-preview" title={t(text.preview)} dockOnly>
 					<AssetPreviewPanel />
 				</FloatingWindow>
-				<FloatingWindow id="editor-files" title={t("assetBrowser")} dockOnly>
+				<FloatingWindow id="editor-files" title={t(text.assetBrowser)} dockOnly>
 					<AssetBrowser openDocument={path => editor.openDocument(path)} inspectAsset={() => select(undefined)}
 						onAssetChange={(operation, source, target) => {
 							const current = document();
@@ -75,7 +76,7 @@ export function EditorView(props: { leave: () => void; refreshAssets: () => void
 						createFolder={openFolderDialog} importResource={openImportDialog} refresh={props.refreshAssets}
 						createAsset={openCreateAssetDialog} />
 				</FloatingWindow>
-				<FloatingWindow id="editor-scene" title={t("viewport")} dockOnly>
+				<FloatingWindow id="editor-scene" title={t(text.viewport)} dockOnly>
 					<Show when={document()} keyed>
 						<SceneViewport />
 					</Show>

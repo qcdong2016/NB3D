@@ -1,5 +1,6 @@
 import { sceneComponentExtensions } from "./component-extensions";
 import { t } from "../i18n";
+import { text } from "../text";
 import { expect, integer, list, number, record, string } from "./document-values";
 import { SceneReferences, sceneAssetField, type NativeAssetProperty, type SceneAssets } from "./scene-references";
 import { isAssetReference } from "../assets/reference";
@@ -74,7 +75,7 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 		if (!properties) {
 			const index = scratch.componentCount();
 			const constructor = types[type as keyof typeof types];
-			expect(constructor && scratch.createComponent<Component>(constructor), t("unknownComponent") + " " + type);
+			expect(constructor && scratch.createComponent<Component>(constructor), t(text.unknownComponent) + " " + type);
 			properties = JSON.parse(scratch.componentProperties(index)) as Record<string, unknown>;
 			defaults.set(type, properties);
 		}
@@ -107,7 +108,7 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 	function serializeComponent(node: Node, index: number) {
 		const type = node.componentType(index);
 		const component = node.component(index);
-		expect(component, t("invalidComponentProperties"));
+		expect(component, t(text.invalidComponentProperties));
 		const properties = JSON.parse(node.componentProperties(index)) as Record<string, unknown>;
 		const standard = componentDefaults(type);
 		for (const key of Object.keys(properties))
@@ -148,7 +149,7 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 			const targets = Array.from({ length: player.targetCount() }, (_, i) =>
 				({ node: reference(player.targetNode(i)), bone: player.targetBone(i) })).filter(target => target.node !== null);
 			const clip = resources.animationClip(node, index) ?? assets.sourceReference(player.clipPath());
-			expect(clip || !player.clipPath(), t("unindexedAnimation") + " " + player.clipPath());
+			expect(clip || !player.clipPath(), t(text.unindexedAnimation) + " " + player.clipPath());
 			const standard = new AnimationPlayer();
 			state = {
 				clip,
@@ -210,21 +211,21 @@ export type SavedObject = SavedNode
 	| { type: "Script"; node: NodeUid; script: string; component: string; values?: Record<string, unknown> };
 
 export function deserializeDocument(value: unknown, kind: DocumentKind, resources = new SceneReferences()) {
-	const data = record(value, t("document"));
-	expect(data.version === documentVersion, t("unsupportedDocumentVersion"));
-	expect(data.kind === kind, t("documentTypeDoesNotMatch"));
+	const data = record(value, t(text.document));
+	expect(data.version === documentVersion, t(text.unsupportedDocumentVersion));
+	expect(data.kind === kind, t(text.documentTypeDoesNotMatch));
 	const types = componentTypes();
 	const nodes = new Map<NodeUid, Node>();
 	const resolveReferences: (() => void)[] = [];
 
 	function nodeUid(value: unknown) {
-		expect(isNodeUid(value), t("invalidNodeUid", { id: String(value) }));
+		expect(isNodeUid(value), t(text.invalidNodeUid, { id: String(value) }));
 		return value;
 	}
 
 	function findNode(value: unknown) {
 		const node = nodes.get(nodeUid(value));
-		expect(node, t("nodeReferenceNotFound"));
+		expect(node, t(text.nodeReferenceNotFound));
 		return node;
 	}
 
@@ -232,34 +233,34 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 		[type, extension.restore?.({ resources, findNode, defer: callback => resolveReferences.push(callback) })] as const));
 
 	function materialReference(value: unknown) {
-		expect(isAssetReference(value), t("invalidMaterialReference"));
+		expect(isAssetReference(value), t(text.invalidMaterialReference));
 		return value;
 	}
 
 	function restoreRenderer(node: Node, index: number, state: Record<string, unknown>) {
 		const mesh = state.mesh ?? null;
-		expect(mesh === null || isAssetReference(mesh), t("invalidMeshReference"));
+		expect(mesh === null || isAssetReference(mesh), t(text.invalidMeshReference));
 		resources.setMesh(node, index, mesh);
 		const slots = list(state.materials ?? []).map(value => value === null ? null : materialReference(value));
 		resources.setMaterialSlots(node, index, slots);
 	}
 
 	function restoreComponent(node: Node, value: unknown) {
-		const data = record(value, t("component"));
+		const data = record(value, t(text.component));
 		const type = string(data.type);
-		expect(Object.hasOwn(types, type), t("unknownComponent") + " " + type);
+		expect(Object.hasOwn(types, type), t(text.unknownComponent) + " " + type);
 		const index = node.componentCount();
 		const component = node.createComponent<Component>(types[type as keyof typeof types]);
-		expect(component, t("invalidComponentProperties"));
+		expect(component, t(text.invalidComponentProperties));
 		if (data.properties !== undefined) {
-			const properties = { ...record(data.properties, t("componentProperties")) };
+			const properties = { ...record(data.properties, t(text.componentProperties)) };
 			for (const field of reflectedFields(type, () => true)) {
 				if (!Object.hasOwn(properties, field.name)) continue;
 				const value = properties[field.name];
 				const nativeAsset = sceneAssetField(field) === "native";
 				if (nativeAsset) {
 					const valid = (item: unknown) => item === null || isAssetReference(item);
-					expect(field.collection ? Array.isArray(value) && value.every(valid) : valid(value), t("invalidComponentProperties"));
+					expect(field.collection ? Array.isArray(value) && value.every(valid) : valid(value), t(text.invalidComponentProperties));
 					resources.setNativeAssetProperty(node, index, field.name, value as NativeAssetProperty);
 				} else if (field.sceneObject) {
 					resolveReferences.push(() => {
@@ -267,24 +268,24 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 							if (item === null) return undefined;
 							const target = restoreField(item);
 							expect(target && typeof target === "object" && !Array.isArray(target) && !target.script,
-								t("invalidComponentProperties"));
+								t(text.invalidComponentProperties));
 							const targetType = field.sceneObject!;
 							if (!target.component) {
-								expect(assignable(VibeRegistry.find(targetType), "Node"), t("invalidComponentProperties"));
+								expect(assignable(VibeRegistry.find(targetType), "Node"), t(text.invalidComponentProperties));
 								return target.node;
 							}
-							expect(assignable(VibeRegistry.find(target.component), targetType), t("invalidComponentProperties"));
+							expect(assignable(VibeRegistry.find(target.component), targetType), t(text.invalidComponentProperties));
 							return referencedComponent(target);
 						};
 						const resolved = field.collection ? list(value).map(restoreObject) : restoreObject(value);
-						expect(Reflect.set(component, field.name, resolved), t("invalidComponentProperties"));
+						expect(Reflect.set(component, field.name, resolved), t(text.invalidComponentProperties));
 					});
 				} else continue;
 				delete properties[field.name];
 			}
-			expect(node.setComponentProperties(index, JSON.stringify(properties)), t("invalidComponentProperties"));
+			expect(node.setComponentProperties(index, JSON.stringify(properties)), t(text.invalidComponentProperties));
 		}
-		const state = record(data.state ?? {}, t("component"));
+		const state = record(data.state ?? {}, t(text.component));
 		switch (type) {
 		case "InstancedMeshDrawable": {
 			restoreRenderer(node, index, state);
@@ -294,7 +295,7 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 			const skin = component as SkinMeshDrawable;
 			restoreRenderer(node, index, state);
 			if (state.skeleton !== undefined) {
-				expect(isAssetReference(state.skeleton), t("invalidSkeletonReference"));
+				expect(isAssetReference(state.skeleton), t(text.invalidSkeletonReference));
 				resources.setComponentAsset(node, "skeleton", index, state.skeleton);
 			}
 			resolveReferences.push(() => list(state.joints ?? []).forEach((ref, i) => skin.setJoint(i, ref === null ? undefined : findNode(ref))));
@@ -304,12 +305,12 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 			const player = component as AnimationPlayer;
 			const clip = state.clip;
 			if (isAssetReference(clip)) resources.setAnimationClip(node, index, clip);
-			else expect(clip === undefined, t("invalidAnimationReference"));
+			else expect(clip === undefined, t(text.invalidAnimationReference));
 			if (state.step !== undefined) player.setFrameStep(integer(state.step, 1, 0xffffffff));
 			if (state.hold !== undefined) player.setHold(integer(state.hold, 1, 0x7fffffff));
 			resolveReferences.push(() => {
 				for (const value of list(state.targets ?? [])) {
-					const target = record(value, t("animationTarget"));
+					const target = record(value, t(text.animationTarget));
 					player.addTarget(findNode(target.node), integer(target.bone, 0, 0xffffffff));
 				}
 			});
@@ -328,33 +329,33 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 
 	function restoreField(value: unknown): ScriptFieldValue {
 		if (isScriptValue(value)) return value;
-		const data = record(value, t("scriptComponentPropertyReference"));
+		const data = record(value, t(text.scriptComponentPropertyReference));
 		const node = findNode(data.node);
 		if (data.script !== undefined) {
 			const script = data.script, component = data.scriptComponent;
 			expect(isAssetReference(script) && typeof component === "string" && component.trim() && data.component === undefined,
-				t("scriptComponentPropertyReference"));
+				t(text.scriptComponentPropertyReference));
 			const occurrence = data.occurrence === undefined ? 0 : integer(data.occurrence);
 			const attachment = resources.scripts(node).filter(value => sameScriptType(value, { script, component }))[occurrence];
-			expect(attachment, t("scriptComponentPropertyReference"));
+			expect(attachment, t(text.scriptComponentPropertyReference));
 			return { node, script: attachment, occurrence };
 		}
-		expect(data.scriptComponent === undefined, t("scriptComponentPropertyReference"));
+		expect(data.scriptComponent === undefined, t(text.scriptComponentPropertyReference));
 		if (data.component === undefined) {
-			expect(data.occurrence === undefined, t("scriptComponentPropertyReference"));
+			expect(data.occurrence === undefined, t(text.scriptComponentPropertyReference));
 			return { node };
 		}
 		const reference = {
 			node, component: string(data.component),
 			occurrence: data.occurrence === undefined ? 0 : integer(data.occurrence),
 		};
-		expect(referencedComponent(reference), t("scriptComponentPropertyReference"));
+		expect(referencedComponent(reference), t(text.scriptComponentPropertyReference));
 		return reference;
 	}
 
 	function restoreNode(data: Record<string, unknown>) {
 		const id = nodeUid(data.id);
-		expect(!nodes.has(id), t("duplicateNodeId") + " " + id);
+		expect(!nodes.has(id), t(text.duplicateNodeId) + " " + id);
 		const node = new Node();
 		nodes.set(id, node);
 		if (data.name !== undefined) node.setName(string(data.name));
@@ -367,9 +368,9 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 
 	function restoreScript(node: Node, data: Record<string, unknown>) {
 		const path = data.script, component = data.component;
-		expect(isAssetReference(path), t("invalidScriptReference"));
-		expect(typeof component === "string" && Boolean(component.trim()), t("invalidScriptComponentId"));
-		const values = record(data.values ?? {}, t("scriptComponentProperties"));
+		expect(isAssetReference(path), t(text.invalidScriptReference));
+		expect(typeof component === "string" && Boolean(component.trim()), t(text.invalidScriptComponentId));
+		const values = record(data.values ?? {}, t(text.scriptComponentProperties));
 		const attachment: ScriptAttachment = { script: path, component, values: {} };
 		resources.addScript(node, attachment);
 		resolveReferences.push(() => {
@@ -377,14 +378,14 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 		});
 	}
 
-	const objects = list(data.objects).map(value => record(value, t("document")));
+	const objects = list(data.objects).map(value => record(value, t(text.document)));
 	const nodeRecords = objects.filter(object => object.type === "Node").map(restoreNode);
 	const rootId = nodeUid(data.root);
 	const root = findNode(rootId);
 	const childrenByParent = new Map<NodeUid, typeof nodeRecords>();
 	for (const item of nodeRecords) {
 		const { id, parent } = item;
-		expect((id === rootId) === (parent === undefined), t("invalidNodeHierarchy"));
+		expect((id === rootId) === (parent === undefined), t(text.invalidNodeHierarchy));
 		if (!parent) continue;
 		findNode(parent);
 		const siblings = childrenByParent.get(parent) ?? [];
@@ -401,7 +402,7 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 			traversal.push(child);
 		}
 	}
-	expect(traversal.length === nodes.size, t("invalidNodeHierarchy"));
+	expect(traversal.length === nodes.size, t(text.invalidNodeHierarchy));
 	for (const object of objects) {
 		if (object.type === "Node") continue;
 		const node = findNode(object.node);

@@ -1,5 +1,6 @@
 import { createEffect, createMemo, onCleanup, onMount, Show } from "solid-js";
 import { t } from "../i18n";
+import { text } from "../text";
 import { assets } from "../project/state";
 import { projects } from "../project/store";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
@@ -14,7 +15,7 @@ function MaterialSphere(props: { material: StandardMaterial }) {
 	const viewport = new Viewport();
 	const scene = viewport.sceneRoot();
 	const sphere = projects.importedMesh("Internal/Models/sphere.obj");
-	if (!scene || !sphere) return <span class="editor-error" role="alert">{t("materialPreviewUnavailable")}</span>;
+	if (!scene || !sphere) return <span class="editor-error" role="alert">{t(text.materialPreviewUnavailable)}</span>;
 	const floor = sphere.bounds().min().y;
 	const radius = -floor;
 
@@ -103,7 +104,7 @@ function MaterialSphere(props: { material: StandardMaterial }) {
 	});
 
 	return <>
-		<div class="material-preview-surface" aria-label={t("materialPreview")}
+		<div class="material-preview-surface" aria-label={t(text.materialPreview)}
 			ref={(element: Element) => { surface = element; }}
 			onPointerDown={rotate} onDblClick={reset}
 			onWheel={event => {
@@ -111,7 +112,7 @@ function MaterialSphere(props: { material: StandardMaterial }) {
 				update();
 				event.preventDefault();
 			}} />
-		<span class="editor-hint mesh-preview-hint">{t("materialPreviewControls")}</span>
+		<span class="editor-hint mesh-preview-hint">{t(text.materialPreviewControls)}</span>
 	</>;
 }
 
@@ -127,7 +128,7 @@ export function MaterialPreview(props: { entry: AssetEntry; item?: IndexedModelS
 		<Show when={result().value}>{material => <MaterialSphere material={material()} />}</Show>
 		<Show when={result().error}>{error => <span class="editor-error" role="alert">{error()}</span>}</Show>
 		<PreviewLayout entry={props.entry} guid={item?.guid} title={item && modelSubassetName(item)}
-			type={item ? t("modelMaterialType") : t("material")}>
+			type={item ? t(text.modelMaterialType) : t(text.material)}>
 			{item && <ModelSubassetDetails item={item} />}
 		</PreviewLayout>
 	</div>;

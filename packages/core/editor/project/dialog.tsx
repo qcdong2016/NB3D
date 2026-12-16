@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { createSignal, Show } from "solid-js";
 import { assetDirectories } from "../assets/database";
 import { MenuOverlay } from "../menu";
@@ -8,11 +9,11 @@ import { projects } from "./store";
 export type ProjectDialogKind = "create" | "open" | "settings" | "import" | "folder";
 
 const labels = {
-	create: "newProject",
-	open: "openProject",
-	settings: "projectSettings",
-	import: "importAssets",
-	folder: "newAssetFolder",
+	create: text.newProject,
+	open: text.openProject,
+	settings: text.projectSettings,
+	import: text.importAssets,
+	folder: text.newAssetFolder,
 } as const;
 
 export function ProjectDialog(props: {
@@ -29,11 +30,11 @@ export function ProjectDialog(props: {
 	const browseProject = props.kind === "create" || props.kind === "open";
 	const canSubmit = () => (!needName || !!name().trim()) && (props.kind === "settings" || !!path().trim());
 	const submitProject = () => { if (browseProject && canSubmit()) submit(); };
-	const pathLabel = () => props.kind === "import" ? t("assetFilePath") : props.kind === "folder" ? t("folderPath") :
-		props.kind === "create" ? t("parentFolder") : t("projectPath");
-	const placeholder = () => props.kind === "import" ? t("assetFilePathHint")
+	const pathLabel = () => props.kind === "import" ? t(text.assetFilePath) : props.kind === "folder" ? t(text.folderPath) :
+		props.kind === "create" ? t(text.parentFolder) : t(text.projectPath);
+	const placeholder = () => props.kind === "import" ? t(text.assetFilePathHint)
 		: props.kind === "folder" ? "Assets/Textures"
-		: props.kind === "open" ? t("projectFolderOrVibeProjectJson") : t("parentFolderHint");
+		: props.kind === "open" ? t(text.projectFolderOrVibeProjectJson) : t(text.parentFolderHint);
 
 	function submit() {
 		const input = path().trim();
@@ -67,8 +68,8 @@ export function ProjectDialog(props: {
 				<div class="scene-dialog project-dialog" role="dialog" aria-modal="true" aria-label={t(labels[props.kind])}>
 					<div class="scene-dialog-title">{t(labels[props.kind])}</div>
 					<Show when={needName}>
-						<span>{t("projectName")}</span>
-						<input id="project-name" aria-label={t("projectName")} value={name()}
+						<span>{t(text.projectName)}</span>
+						<input id="project-name" aria-label={t(text.projectName)} value={name()}
 							onInput={e => setName(e.target.value)} onChange={submitProject} />
 					</Show>
 					<Show when={props.kind !== "settings"} fallback={<span class="project-path">{project()?.root}</span>}>
@@ -83,25 +84,25 @@ export function ProjectDialog(props: {
 										setPath(folder);
 										setError("");
 									}
-								}}>{t("browseProjectFolder")}</button>
+								}}>{t(text.browseProjectFolder)}</button>
 							</Show>
 						</div>
 					</Show>
 					<Show when={props.kind === "create" && path().trim() && name().trim()}>
-						<span>{t("projectFolder")}</span>
+						<span>{t(text.projectFolder)}</span>
 						<span id="project-folder-preview" class="project-path">{path().trim().replace(/[\\/]+$/, "") + "/" + name().trim()}</span>
 					</Show>
 					<Show when={props.kind === "import"}>
-						<span>{t("destinationFolder")}</span>
-						<input id="project-destination" aria-label={t("destinationFolder")} value={destination()}
+						<span>{t(text.destinationFolder)}</span>
+						<input id="project-destination" aria-label={t(text.destinationFolder)} value={destination()}
 							onInput={e => setDestination(e.target.value)} />
 					</Show>
 					<Show when={error()}><span class="editor-error" role="alert">{error()}</span></Show>
 					<div class="row scene-dialog-actions">
 						<button id="project-confirm" class="primary-action"
 							disabled={!canSubmit()}
-							onClick={submit}>{props.kind === "settings" ? t("save") : t(labels[props.kind])}</button>
-						<button onClick={props.close}>{t("cancel")}</button>
+							onClick={submit}>{props.kind === "settings" ? t(text.save) : t(labels[props.kind])}</button>
+						<button onClick={props.close}>{t(text.cancel)}</button>
 					</div>
 				</div>
 			</div>

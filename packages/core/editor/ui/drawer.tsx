@@ -1,6 +1,7 @@
 import { clearInterval, setInterval } from "node:timers";
 import { createEffect, createSignal, on, onCleanup, Show, type JSX } from "solid-js";
 import { t } from "../i18n";
+import { text } from "../text";
 import { MenuOverlay } from "../menu";
 
 interface DrawerProps {
@@ -52,7 +53,7 @@ export function Drawer(props: DrawerProps) {
 				<div class="editor-drawer-header">
 					<span class="editor-drawer-title">{props.title}</span>
 					<button id={closeButton()} class="editor-drawer-close" disabled={!props.open}
-						aria-label={t("close")} title={t("close")} onClick={props.onClose}>{"\uF00D"}</button>
+						aria-label={t(text.close)} title={t(text.close)} onClick={props.onClose}>{"\uF00D"}</button>
 				</div>
 				<div class="editor-drawer-body">{props.children}</div>
 			</div>

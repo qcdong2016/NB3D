@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { assetReference, type AssetReference } from "../assets/reference";
 import { createSignal, Show } from "solid-js";
 import { type AssetEntry, errorMessage } from "../assets/database";
@@ -51,7 +52,7 @@ export function AssetInspector(props: { entry: AssetEntry; onSaved: () => void }
 	return <DetailSection title={basename(props.entry.path)}>
 		<Show when={props.entry.error}><span class="editor-error" role="alert">{props.entry.error}</span></Show>
 		<Show when={values()} fallback={<Show when={!props.entry.error}>
-			<span class="editor-hint">{t("thisAssetHasNoEditableProperties")}</span>
+			<span class="editor-hint">{t(text.thisAssetHasNoEditableProperties)}</span>
 		</Show>}>{data =>
 			<ReflectedProperties type={source!.type} fields={fields} has={name => Object.hasOwn(data(), name)}
 				read={name => data()[name]} write={save} />

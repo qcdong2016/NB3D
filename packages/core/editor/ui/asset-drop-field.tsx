@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { batch, createMemo, createSignal, onCleanup, Show } from "solid-js";
 import { assetDragFormat, type DraggedAsset } from "../assets/drag";
 import { basename } from "../assets/files";
@@ -35,7 +36,7 @@ export function AssetDropField(props: FieldProps & {
 		if (!reference) return;
 		const child = projects.modelSubasset(reference);
 		const asset = entry();
-		return child ? modelSubassetName(child) : asset ? basename(asset.path) : t("missing") + " " + reference;
+		return child ? modelSubassetName(child) : asset ? basename(asset.path) : t(text.missing) + " " + reference;
 	};
 	const locate = () => {
 		const reference = props.reference;
@@ -73,10 +74,10 @@ export function DropField(props: DropFieldProps & {
 					<div class="asset-drop-type-padding" aria-hidden="true" />
 				</div>
 			</div>
-			<div class="asset-drop-bar" aria-label={t("acceptResource", { type: props.typeLabel })} ref={(node: Element) => {
+			<div class="asset-drop-bar" aria-label={t(text.acceptResource, { type: props.typeLabel })} ref={(node: Element) => {
 				onCleanup(props.register(node, setFeedback));
 			}}>
-				<div class={valueClass()} title={props.onLocate ? t("doubleClickToLocateReference", { target: props.title ?? props.value ?? "" })
+				<div class={valueClass()} title={props.onLocate ? t(text.doubleClickToLocateReference, { target: props.title ?? props.value ?? "" })
 					: props.title ?? props.value} onDblClick={() => { if (props.value) props.onLocate?.(); }}>
 					<Show when={props.value}>
 						<div class="asset-drop-value-inset" aria-hidden="true" />
@@ -84,7 +85,7 @@ export function DropField(props: DropFieldProps & {
 					</Show>
 				</div>
 				<Show when={props.value && props.onClear}>
-					<button class="asset-drop-clear" aria-label={t("clearResource", { type: props.typeLabel })}
+					<button class="asset-drop-clear" aria-label={t(text.clearResource, { type: props.typeLabel })}
 						onClick={() => props.onClear?.()}>×</button>
 				</Show>
 			</div>

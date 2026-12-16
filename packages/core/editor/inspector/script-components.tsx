@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { assetReference } from "../assets/reference";
 import { projects } from "../project/store";
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
@@ -75,7 +76,7 @@ function ScriptReferenceField(props: {
 		if (reference) locateNode(reference.node);
 	};
 	return <>
-		<DropField typeLabel={label()} value={value() ? value()!.node.name() || t("node") : undefined}
+		<DropField typeLabel={label()} value={value() ? value()!.node.name() || t(text.node) : undefined}
 			onLocate={value() ? locate : undefined}
 			register={(node, feedback) => registerDropTarget(node, scriptReferenceFormat, {
 				resolve: reference => {
@@ -152,7 +153,7 @@ export function ScriptComponents(props: { node: Node; resources: SceneReferences
 			action={<ComponentReferenceDrag label={component()?.label ?? attachment.component} reference={() => ({ node: props.node, script: attachment })} />}>
 			<span class="editor-hint">{entry()?.path ?? attachment.script}</span>
 			<Show when={component()} keyed fallback={<span class="editor-error" role="alert">
-				{entry()?.error ?? (entry() ? t("registeredComponentMissing") : t("scriptAssetMissing"))}
+				{entry()?.error ?? (entry() ? t(text.registeredComponentMissing) : t(text.scriptAssetMissing))}
 			</span>}>
 				{definition => <For each={definition.properties}>{field =>
 					<div {...({ disabled: field.readOnly && field.kind === "value" } as JSX.IntrinsicElements["div"])}>
@@ -162,7 +163,7 @@ export function ScriptComponents(props: { node: Node; resources: SceneReferences
 								: <ScriptReferenceField field={field} resources={props.resources}
 									read={() => stored(field)} write={value => write(field, value)} />}
 							<Show when={field.kind === "value" && stored(field) !== undefined && !field.readOnly}>
-								<button title={t("resetScriptProperty")} aria-label={t("resetScriptProperty")}
+								<button title={t(text.resetScriptProperty)} aria-label={t(text.resetScriptProperty)}
 									onClick={() => reset(field)}>↺</button>
 							</Show>
 						</PropertyRow>
@@ -170,7 +171,7 @@ export function ScriptComponents(props: { node: Node; resources: SceneReferences
 					</div>
 				}</For>}
 			</Show>
-			<button onClick={() => remove(attachment)}>{t("removeScriptComponent")}</button>
+			<button onClick={() => remove(attachment)}>{t(text.removeScriptComponent)}</button>
 		</DetailSection>;
 	}}</For>;
 }

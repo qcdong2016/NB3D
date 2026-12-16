@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { clearTimeout, setTimeout } from "node:timers";
 import type { Element } from "../runtime/vibe-ui";
@@ -41,20 +42,20 @@ export function ConsoleWindow() {
 		const offset = Math.min(bounds.bottom - viewport.bottom, bounds.top - viewport.top);
 		if (offset > 0) list.scrollTo({ top: list.scrollTop + offset });
 	}
-	return <FloatingWindow id="editor-console" title={t("console")} x={48} y={280} close={() => setConsoleOpen(false)}>
+	return <FloatingWindow id="editor-console" title={t(text.console)} x={48} y={280} close={() => setConsoleOpen(false)}>
 		<div class="row console-toolbar">
 			<button disabled={!consoleEntries().length} onClick={() => {
 				app.setClipboardText(consoleEntries().map(entry => `[${entry.level}] ${entry.text}`).join("\n"));
-			}}>{t("copyLog")}</button>
+			}}>{t(text.copyLog)}</button>
 			<button disabled={!consoleEntries().length} onClick={() => {
 				followLatest = true;
 				setConsoleEntries([]);
-			}}>{t("clearLog")}</button>
+			}}>{t(text.clearLog)}</button>
 		</div>
-		<div id="editor-console-log" class="console-list" role="log" aria-label={t("engineAndScriptLogs")}
+		<div id="editor-console-log" class="console-list" role="log" aria-label={t(text.engineAndScriptLogs)}
 			ref={(node: Element) => { list = node; }}
 			onScroll={() => { followLatest = list.scrollHeight - list.clientHeight - list.scrollTop <= 2; }}>
-			<Show when={consoleEntries().length} fallback={<span class="editor-hint">{t("noLogsYet")}</span>}>
+			<Show when={consoleEntries().length} fallback={<span class="editor-hint">{t(text.noLogsYet)}</span>}>
 				<For each={consoleEntries()}>{entry => <ConsoleEntry entry={entry} reveal={reveal} />}</For>
 			</Show>
 		</div>

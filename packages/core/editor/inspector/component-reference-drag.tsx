@@ -1,5 +1,6 @@
 import { onCleanup } from "solid-js";
 import { t } from "../i18n";
+import { text } from "../text";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
 import type { ScriptReference } from "../scripts/references";
 import { scriptReferenceFormat } from "../scripts/reference-drag";
@@ -9,8 +10,8 @@ export function ComponentReferenceDrag(props: { reference: () => ScriptReference
 	let handle!: Element;
 	onCleanup(() => cancelPointerDrag(handle));
 
-	return <button class="component-reference-drag" title={t("dragComponentReference")}
-		aria-label={t("dragComponentReference")} ref={(element: Element) => { handle = element; }}
+	return <button class="component-reference-drag" title={t(text.dragComponentReference)}
+		aria-label={t(text.dragComponentReference)} ref={(element: Element) => { handle = element; }}
 		onPointerDown={(event: PointerEvent) => {
 			const reference = props.reference();
 			if (!reference) return;

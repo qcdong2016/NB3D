@@ -1,4 +1,5 @@
 import { t } from "../../core/editor/i18n";
+import { text } from "./text";
 import { parentPath } from "../../core/editor/assets/files";
 import { editorShaderTargets, type SlangCompiler } from "./slang-compiler";
 
@@ -31,9 +32,9 @@ export function shaderSources(files: readonly ShaderSource[]) {
 				[file.path, Filesystem.contentHash(file.source)])]), "hex");
 		},
 		compile(source: string) {
-			if (!slang) throw new Error(t("theSlangCompilerIsNotInitialized"));
+			if (!slang) throw new Error(t(text.theSlangCompilerIsNotInitialized));
 			const path = sources.get(source);
-			if (!path) throw new Error(t("theShaderSourceFileIsOutsideTheProjectSAssetsFolder"));
+			if (!path) throw new Error(t(text.theShaderSourceFileIsOutsideTheProjectSAssetsFolder));
 			snapshot ??= files.map(file => ({
 				path: root + "/" + file.path, text: Filesystem.readText(file.source),
 			}));

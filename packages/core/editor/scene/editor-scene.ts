@@ -1,6 +1,7 @@
 import { cancelPointerDrag } from "../ui/drag";
 import type { DraggedAsset } from "../assets/drag";
 import { t } from "../i18n";
+import { text } from "../text";
 import { assetReference, subassetReference, type AssetReference } from "../assets/reference";
 import { batch, createMemo, createSignal } from "solid-js";
 import { errorMessage } from "../assets/database";
@@ -31,7 +32,7 @@ type Document = {
 
 export function createDocument(kind: DocumentKind): Document {
 	const root = new Node();
-	root.setName(kind === "scene" ? t("defaultSceneName") : t("defaultPrefabName"));
+	root.setName(kind === "scene" ? t(text.defaultSceneName) : t(text.defaultPrefabName));
 	return { kind, root, resources: new SceneReferences() };
 }
 
@@ -133,7 +134,7 @@ class EditorScene {
 		const viewport = app.mainViewport();
 		const scene = viewport?.sceneRoot();
 		if (!viewport || !scene) return;
-		scene.setName(t("scene"));
+		scene.setName(t(text.scene));
 		const debugRenderer = (name: string) => {
 			const node = new Node();
 			node.setName(name);
@@ -141,11 +142,11 @@ class EditorScene {
 			scene.addChild(node);
 			return node.createComponent(DebugRenderer);
 		};
-		this.grid = debugRenderer(t("mesh"));
+		this.grid = debugRenderer(t(text.mesh));
 		const handles = debugRenderer("Gizmos");
 		this.gizmos = handles && Gizmos.create(handles);
 		const camera = this.cameraNode = new Node();
-		camera.setName(t("editorCamera"));
+		camera.setName(t(text.editorCamera));
 		const lens = this.lens = new Camera();
 		lens.farClip = 1000;
 		camera.addComponent(lens);
@@ -297,7 +298,7 @@ class EditorScene {
 		if (!this.canEdit(parent)) return;
 		const index = parent.childCount();
 		const node = new Node();
-		node.setName(t("defaultNodeName"));
+		node.setName(t(text.defaultNodeName));
 		parent.addChild(node);
 		batch(() => { select(sceneItem(node, parent, index)); refreshHierarchy(); });
 	}

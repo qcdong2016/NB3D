@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { createSignal, For, onCleanup, Show, type JSX } from "solid-js";
 import { cancelPointerDrag, startPointerDrag } from "./drag";
 import { Popover } from "./popover";
@@ -93,14 +94,14 @@ function ColorDialog(props: {
 }) {
 	const [draft, setDraft] = createSignal(toHsv(props.initial));
 	const rgb = () => toRgb(draft());
-	const [text, setText] = createSignal(hex(props.initial, props.alpha));
+	const [hexText, setHexText] = createSignal(hex(props.initial, props.alpha));
 	const [error, setError] = createSignal<"hex" | "save">();
 	const [edited, setEdited] = createSignal(false);
 	let hexInput!: Element;
 
 	function update(value: HSVA) {
 		setDraft(value);
-		setText(hex(toRgb(value), props.alpha));
+		setHexText(hex(toRgb(value), props.alpha));
 		setEdited(false);
 		setError(undefined);
 	}
@@ -113,12 +114,12 @@ function ColorDialog(props: {
 			return false;
 		}
 		update(toHsv(color, draft()[0]));
-		input.value = text();
+		input.value = hexText();
 		return true;
 	}
 
 	function apply(close: () => void) {
-		if (edited() && !commitHex({ value: text() })) return;
+		if (edited() && !commitHex({ value: hexText() })) return;
 		const color = rgb();
 		if (color.every((channel, i) => Math.abs(channel - props.initial[i]) < 1e-9) || props.write(color)) close();
 		else setError("save");
@@ -129,7 +130,7 @@ function ColorDialog(props: {
 		{close => <>
 			<div class="scene-dialog-title">{props.label}</div>
 			<div class="color-dialog-content">
-				<ColorSurface label={t("saturationAndValue")} kind="plane" pick={(s, y) => update([draft()[0], s, 1 - y, draft()[3]])}>
+				<ColorSurface label={t(text.saturationAndValue)} kind="plane" pick={(s, y) => update([draft()[0], s, 1 - y, draft()[3]])}>
 					<div class="color-plane-base" style={{ "background-color": hex(toRgb([draft()[0], 1, 1, 1])) }} />
 					<div class="color-strips color-strips-horizontal">
 						<For each={strips}>{i => <div style={{ "background-color": "#FFFFFF" + hexByte(1 - i / (strips.length - 1)) }} />}</For>
@@ -139,14 +140,14 @@ function ColorDialog(props: {
 					</div>
 					<div class="color-plane-marker" style={{ left: percent(draft()[1]), top: percent(1 - draft()[2]) }} />
 				</ColorSurface>
-				<ColorSurface label={t("hue")} kind="hue" pick={h => update([h, draft()[1], draft()[2], draft()[3]])}>
+				<ColorSurface label={t(text.hue)} kind="hue" pick={h => update([h, draft()[1], draft()[2], draft()[3]])}>
 					<div class="color-strips color-strips-horizontal">
 						<For each={strips}>{i => <div style={{ "background-color": hex(toRgb([i / strips.length, 1, 1, 1])) }} />}</For>
 					</div>
 					<div class="color-track-marker" style={{ left: percent(draft()[0]) }} />
 				</ColorSurface>
 				<Show when={props.alpha}>
-					<ColorSurface label={t("opacity")} kind="alpha" pick={a => update([draft()[0], draft()[1], draft()[2], a])}>
+					<ColorSurface label={t(text.opacity)} kind="alpha" pick={a => update([draft()[0], draft()[1], draft()[2], a])}>
 						<Checker />
 						<div class="color-strips color-strips-horizontal">
 							<For each={strips}>{i => <div style={{ "background-color": hex(rgb()) + hexByte(i / (strips.length - 1)) }} />}</For>
@@ -157,8 +158,8 @@ function ColorDialog(props: {
 				<div class="row color-values">
 					<Swatch color={rgb()} alpha={props.alpha} />
 					<input id="editor-color-hex" class={error() === "hex" ? "editor-detail-input editor-invalid" : "editor-detail-input"}
-						aria-label={t("hexColor")} value={text()} ref={(element: Element) => { hexInput = element; }} onInput={event => {
-							setText(event.currentTarget.value);
+						aria-label={t(text.hexColor)} value={hexText()} ref={(element: Element) => { hexInput = element; }} onInput={event => {
+							setHexText(event.currentTarget.value);
 							setEdited(true);
 							setError(undefined);
 						}} onChange={event => commitHex(event.currentTarget)} onBlur={event => commitHex(event.currentTarget)} />
@@ -180,12 +181,12 @@ function ColorDialog(props: {
 					)}</For>
 				</div>
 				<Show when={error()}>
-					<span class="editor-error" role="alert">{error() === "hex" ? t("invalidHexColor") : props.error || t("couldNotSaveColor")}</span>
+					<span class="editor-error" role="alert">{error() === "hex" ? t(text.invalidHexColor) : props.error || t(text.couldNotSaveColor)}</span>
 				</Show>
 			</div>
 			<div class="row scene-dialog-actions">
-				<button onClick={close}>{t("cancel")}</button>
-				<button id="editor-color-apply" class="primary-action" onClick={() => apply(close)}>{t("apply")}</button>
+				<button onClick={close}>{t(text.cancel)}</button>
+				<button id="editor-color-apply" class="primary-action" onClick={() => apply(close)}>{t(text.apply)}</button>
 			</div>
 		</>}
 	</Popover>;
@@ -201,7 +202,7 @@ export function ColorField(props: {
 	const [original, setOriginal] = createSignal<RGBA>();
 	let trigger!: Element;
 	return <>
-		<button class="color-field-button" aria-label={t("editColor", { label: props.label })} aria-haspopup="dialog" aria-expanded={original() ? "true" : "false"}
+		<button class="color-field-button" aria-label={t(text.editColor, { label: props.label })} aria-haspopup="dialog" aria-expanded={original() ? "true" : "false"}
 			ref={(element: Element) => { trigger = element; }} onClick={() => setOriginal(props.read())}>
 			<Swatch color={props.read()} alpha={props.alpha} />
 			<span>{hex(props.read(), props.alpha)}</span>

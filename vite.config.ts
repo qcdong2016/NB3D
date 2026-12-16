@@ -12,7 +12,7 @@ export default defineConfig({
 		alias: { "vibe-renderer": fileURLToPath(new URL("./packages/core/editor/runtime/renderer.js", import.meta.url)) },
 	},
 	ssr: {
-		noExternal: ["solid-js", "@solid-primitives/i18n"],
+		noExternal: ["solid-js"],
 		resolve: { conditions: ["browser"] },
 	},
 	build: {

@@ -1,4 +1,5 @@
-import { t, type MessageKey } from "../i18n";
+import { t, type Message } from "../i18n";
+import { text } from "../text";
 import { DragData } from "../ui/drag";
 import { scriptReferenceFormat } from "../scripts/reference-drag";
 import { reflectedLabel } from "../inspector/reflected-fields";
@@ -28,8 +29,8 @@ function dropSlot(target: SceneTreeItem, placement: TreeDropPlacement) {
 	return target.parent && { parent: target.parent, index: target.index + (placement === "after" ? 1 : 0) };
 }
 
-const modelLabels: Partial<Record<string, MessageKey>> = {
-	teapot: "teapot", cube: "cube", sphere: "sphere", cylinder: "cylinder", torus: "torus", cone: "cone", plane: "plane",
+const modelLabels: Partial<Record<string, Message>> = {
+	teapot: text.teapot, cube: text.cube, sphere: text.sphere, cylinder: text.cylinder, torus: text.torus, cone: text.cone, plane: text.plane,
 };
 const modelRank = Object.keys(modelLabels);
 
@@ -68,7 +69,7 @@ export function SceneTree(props: { node: Node }) {
 
 	return (
 		<>
-		<TreeView items={items()} label={t("hierarchy")} selectedKey={selection()?.key} onSelect={select}
+		<TreeView items={items()} label={t(text.hierarchy)} selectedKey={selection()?.key} onSelect={select}
 			expandRequest={expandRequest()} revealRequest={nodeReveal()}
 			onContextMenu={(item, event) => {
 				select(item);
@@ -119,26 +120,26 @@ export function SceneTree(props: { node: Node }) {
 										editor.addNode(menu.item.value);
 										setExpandRequest({ key: menu.item.key });
 										close();
-									}}>{t("addChildNode")}</button>
+									}}>{t(text.addChildNode)}</button>
 								<button id="editor-node-add-model" class="menu-item" role="menuitem"
-									disabled={!models().length} onClick={() => setSubmenu("model")}>{t("addMesh")}</button>
+									disabled={!models().length} onClick={() => setSubmenu("model")}>{t(text.addMesh)}</button>
 								<button id="editor-node-add-component" class="menu-item" role="menuitem"
-									disabled={!components.length && !scripts().length} onClick={() => setSubmenu("component")}>{t("addComponent")}</button>
+									disabled={!components.length && !scripts().length} onClick={() => setSubmenu("component")}>{t(text.addComponent)}</button>
 								<button id="editor-node-delete" class="menu-item" role="menuitem"
-									disabled={!editor.canMoveOrDelete(menu.item)} onClick={() => { editor.deleteNode(menu.item); close(); }}>{t("deleteNode")}</button>
+									disabled={!editor.canMoveOrDelete(menu.item)} onClick={() => { editor.deleteNode(menu.item); close(); }}>{t(text.deleteNode)}</button>
 							</>}>
-								<button class="menu-item" onClick={() => setSubmenu(undefined)}>{t("backToAddMesh")}</button>
+								<button class="menu-item" onClick={() => setSubmenu(undefined)}>{t(text.backToAddMesh)}</button>
 								<For each={models()}>{model => (
 									<button class="menu-item" role="menuitem" id={"editor-add-model-" + model.path}
 										onClick={() => {
-											setSceneError(editor.addModel(menu.item.value, model.path, model.label) ? "" : t("couldNotAdd", { name: model.label }));
+											setSceneError(editor.addModel(menu.item.value, model.path, model.label) ? "" : t(text.couldNotAdd, { name: model.label }));
 											setExpandRequest({ key: menu.item.key });
 											close();
 										}}>{model.label}</button>
 								)}</For>
 							</Show>
 						}>
-							<button class="menu-item" onClick={() => setSubmenu(undefined)}>{t("backToAddComponent")}</button>
+							<button class="menu-item" onClick={() => setSubmenu(undefined)}>{t(text.backToAddComponent)}</button>
 							<For each={components}>{component => (
 								<button class="menu-item" role="menuitem" id={"editor-add-component-" + component.name}
 									onClick={() => { editor.addComponent(menu.item, component.ctor); close(); }}>{reflectedLabel(component.name)}</button>
@@ -146,7 +147,7 @@ export function SceneTree(props: { node: Node }) {
 						<For each={scripts()}>{component => (
 							<button class="menu-item" role="menuitem" title={component.path}
 								onClick={() => { editor.addScriptComponent(menu.item, component.reference, component.id); close(); }}>
-								{t("scriptComponentLabel", { name: component.label })}</button>
+								{t(text.scriptComponentLabel, { name: component.label })}</button>
 						)}</For>
 						</Show>
 					</div>

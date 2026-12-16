@@ -1,4 +1,5 @@
 import { t } from "../../core/editor/i18n";
+import { text } from "./text";
 import { isRecord } from "../../core/editor/assets/files";
 import type { AssetImporter } from "../../core/editor/assets/importers";
 
@@ -7,8 +8,13 @@ export const objImporter: AssetImporter = {
 	version: 2,
 	extension: "vmesh",
 	run(source, output) {
-		const [vertices, triangles, subMeshes] = ObjImport.cook(source, output);
-		return { kind: "mesh", vertices, triangles, subMeshes };
+		try {
+			const [vertices, triangles, subMeshes] = ObjImport.cook(source, output);
+			return { kind: "mesh", vertices, triangles, subMeshes };
+		} catch (cause) {
+			const details = cause instanceof Error ? cause.message : String(cause);
+			throw new Error(t(text.couldNotImportObj, { details }), { cause });
+		}
 	},
 	readInfo(value) {
 		if (!isRecord(value) || value.kind !== "mesh" || typeof value.vertices !== "number" ||

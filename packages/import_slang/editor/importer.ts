@@ -1,4 +1,5 @@
 import { t } from "../../core/editor/i18n";
+import { text } from "./text";
 import { isRecord, writeJson } from "../../core/editor/assets/files";
 import type { AssetImporter, ImportContext } from "../../core/editor/assets/importers";
 
@@ -21,7 +22,7 @@ export const slangImporter: AssetImporter = {
 	cacheKey: (context, _guid, sourceHash) => sourceHash() + "-" + shaders(context).fingerprint(),
 	run(source, output, context) {
 		const shader = shaders(context).compile(source);
-		if (!writeJson(output, shader)) throw new Error(t("couldNotWriteTheShaderImportCache"));
+		if (!writeJson(output, shader)) throw new Error(t(text.couldNotWriteTheShaderImportCache));
 		return { kind: "shader", entries: shader.entries.length };
 	},
 	readInfo(value) {

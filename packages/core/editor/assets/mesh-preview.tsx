@@ -1,5 +1,6 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { t } from "../i18n";
+import { text } from "../text";
 import { projects } from "../project/store";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
 import { cancelPointerDrag, startPointerDrag } from "../ui/drag";
@@ -33,7 +34,7 @@ function previewTransform(mesh: Mesh) {
 export function MeshViewport(props: { mesh: Mesh }) {
 	const viewport = new Viewport();
 	const scene = viewport.sceneRoot();
-	if (!scene) return <span class="editor-error" role="alert">{t("meshPreviewUnavailable")}</span>;
+	if (!scene) return <span class="editor-error" role="alert">{t(text.meshPreviewUnavailable)}</span>;
 	const cameraNode = new Node();
 	const camera = new Camera();
 	camera.nearClip = 0.02;
@@ -125,17 +126,17 @@ export function MeshViewport(props: { mesh: Mesh }) {
 	});
 
 	const views = () => [
-		...Object.keys(angles).map(value => ({ value: value as keyof typeof angles, label: t(value) })),
-		{ value: "meshViewFree" as const, label: t("meshViewFree"), disabled: true },
+		...(Object.keys(angles) as (keyof typeof angles)[]).map(value => ({ value, label: t(text[value]) })),
+		{ value: "meshViewFree" as const, label: t(text.meshViewFree), disabled: true },
 	];
 
 	return (
 		<div class="mesh-preview">
-			<div class="mesh-preview-toolbar" role="toolbar" aria-label={t("meshPreview")}>
-				<Dropdown label={t("meshView")} value={view()} options={views()} onChange={selectView} />
-				<button id="mesh-preview-frame" onClick={reset}>{t("meshFrame")}</button>
+			<div class="mesh-preview-toolbar" role="toolbar" aria-label={t(text.meshPreview)}>
+				<Dropdown label={t(text.meshView)} value={view()} options={views()} onChange={selectView} />
+				<button id="mesh-preview-frame" onClick={reset}>{t(text.meshFrame)}</button>
 			</div>
-			<div class="mesh-preview-surface" aria-label={t("meshPreview")}
+			<div class="mesh-preview-surface" aria-label={t(text.meshPreview)}
 				ref={(element: Element) => { surface = element; }}
 				onPointerDown={drag}
 				onWheel={event => {
@@ -143,7 +144,7 @@ export function MeshViewport(props: { mesh: Mesh }) {
 					aim();
 					event.preventDefault();
 				}} />
-			<span class="editor-hint mesh-preview-hint">{t("meshPreviewControls")}</span>
+			<span class="editor-hint mesh-preview-hint">{t(text.meshPreviewControls)}</span>
 		</div>
 	);
 }
@@ -152,10 +153,10 @@ export function MeshAssetPreview(props: { entry: AssetEntry }) {
 	const artifact = () => props.entry.imported?.kind === "mesh" ? props.entry.artifact : undefined;
 	return (
 		<Show when={artifact()} keyed fallback={<Show when={!props.entry.error}>
-			<span class="editor-hint">{t("meshPreviewUnavailable")}</span>
+			<span class="editor-hint">{t(text.meshPreviewUnavailable)}</span>
 		</Show>}>
 			{(_path) => <Show when={projects.importedMesh(props.entry.path)} keyed
-				fallback={<span class="editor-error" role="alert">{t("meshPreviewUnavailable")}</span>}>
+				fallback={<span class="editor-error" role="alert">{t(text.meshPreviewUnavailable)}</span>}>
 				{mesh => <MeshViewport mesh={mesh} />}
 			</Show>}
 		</Show>

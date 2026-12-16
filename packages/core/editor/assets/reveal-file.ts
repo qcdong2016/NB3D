@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { platform, env } from "node:process";
 import { win32 } from "node:path";
 import { parentPath } from "./files";
@@ -9,7 +10,7 @@ export function systemFilePath(path: string) {
 
 export async function revealFile(path: string, directory: boolean) {
 	if (Filesystem.pathKind(path) !== (directory ? "directory" : "file"))
-		throw new Error(t("theFileOrFolderNoLongerExists"));
+		throw new Error(t(text.theFileOrFolderNoLongerExists));
 
 	const target = systemFilePath(path);
 	if (platform === "win32") {
@@ -24,5 +25,5 @@ export async function revealFile(path: string, directory: boolean) {
 			: ["/usr/bin/xdg-open", directory ? target : parentPath(target) || "/"];
 		if (await Bun.spawn(command, { stdout: "ignore", stderr: "ignore" }).exited === 0) return;
 	}
-	throw new Error(t("couldNotOpenTheSystemFileManager"));
+	throw new Error(t(text.couldNotOpenTheSystemFileManager));
 }

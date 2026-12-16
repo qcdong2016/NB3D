@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { text } from "../text";
 import { assetDirectories, AssetDatabase, errorMessage } from "../assets/database";
 import { basename, isRecord, parentPath, readJson, writeJson } from "../assets/files";
 import { deserializeDocument, documentSuffix, documentVersion, isDocumentPath, serializeDocument, type DocumentKind } from "../scene/scene-document";
@@ -37,9 +38,9 @@ function readRegistry(): RegisteredProject[] {
 function writeRegistry(entries: RegisteredProject[]) {
 	const directory = parentPath(registryFile);
 	if (Filesystem.pathKind(directory) !== "directory" && !Filesystem.createDirectory(directory, true))
-		throw new Error(t("couldNotSaveRecentProjects"));
+		throw new Error(t(text.couldNotSaveRecentProjects));
 	if (!writeJson(registryFile, { version: 1, projects: entries }))
-		throw new Error(t("couldNotSaveRecentProjects"));
+		throw new Error(t(text.couldNotSaveRecentProjects));
 }
 
 function remember(root: string) {
@@ -67,20 +68,20 @@ function result(run: () => void) {
 }
 
 function changeDirectory(root: string) {
-	if (!Filesystem.setCurrentDirectory(root)) throw new Error(t("couldNotSwitchProjectDirectories"));
+	if (!Filesystem.setCurrentDirectory(root)) throw new Error(t(text.couldNotSwitchProjectDirectories));
 	app.clearResourceCache();
 }
 
 function open(directory: string) {
-	if (!directory) throw new Error(t("enterAProjectFolder"));
+	if (!directory) throw new Error(t(text.enterAProjectFolder));
 	let root = Filesystem.absolutePath(directory);
-	if (!root) throw new Error(t("resolveProjectFolderFailed"));
+	if (!root) throw new Error(t(text.resolveProjectFolderFailed));
 	if (basename(root) === projectFile && Filesystem.pathKind(root) !== "directory") root = parentPath(root);
 	const file = root + "/" + projectFile;
 	const name = projectName(file);
-	if (!name) throw new Error(t("missingOrInvalid") + " " + projectFile);
+	if (!name) throw new Error(t(text.missingOrInvalid) + " " + projectFile);
 	if (Filesystem.pathKind(root + "/" + assetDirectories[0]) !== "directory")
-		throw new Error(t("theProjectIsMissingItsAssetsFolder"));
+		throw new Error(t(text.theProjectIsMissingItsAssetsFolder));
 	const database = new AssetDatabase(root);
 	database.refresh();
 	changeDirectory(root);
@@ -94,7 +95,7 @@ function open(directory: string) {
 }
 
 function requireProject() {
-	if (!active) throw new Error(t("openAProjectFirst"));
+	if (!active) throw new Error(t(text.openAProjectFirst));
 	return active;
 }
 
@@ -140,9 +141,9 @@ function documentAssets(database: AssetDatabase): SceneAssets {
 			if (resource) {
 				const material = resource.kind === "material" && entry?.imported?.kind === "model" && entry.artifact
 					? ModelAsset.loadMaterial(entry.artifact, resource.index) : undefined;
-				return material ? { value: material } : { error: t("loadMaterialFailed") + " " + reference };
+				return material ? { value: material } : { error: t(text.loadMaterialFailed) + " " + reference };
 			}
-			if (!entry?.material) return { error: t("loadMaterialFailed") + " " + label + (entry?.error ? " · " + entry.error : "") };
+			if (!entry?.material) return { error: t(text.loadMaterialFailed) + " " + label + (entry?.error ? " · " + entry.error : "") };
 			const material = new StandardMaterial();
 			material.baseColor = new Color(...entry.material.baseColor);
 			material.alphaMode = alphaModes.indexOf(entry.material.alphaMode);
@@ -151,7 +152,7 @@ function documentAssets(database: AssetDatabase): SceneAssets {
 			const texture = entry.material.baseColorTexture;
 			if (texture) {
 				const image = database.texture(texture);
-				if (!image) return { value: material, error: t("materialTextureMissing", { material: label, texture: database.assetPath(texture) || texture }) };
+				if (!image) return { value: material, error: t(text.materialTextureMissing, { material: label, texture: database.assetPath(texture) || texture }) };
 				material.setBaseColorTexture(image);
 			}
 			return { value: material };
@@ -188,25 +189,25 @@ export const projects = {
 		return result(() => {
 			name = name.trim();
 			if (!validName(name) || /[\\/:*?"<>|\x00-\x1f]|\.$/.test(name))
-				throw new Error(t("invalidProjectFolderName"));
+				throw new Error(t(text.invalidProjectFolderName));
 			const parent = parentDirectory && Filesystem.absolutePath(parentDirectory);
 			if (!parent || Filesystem.pathKind(parent) !== "directory")
-				throw new Error(t("selectAnExistingParentFolder"));
+				throw new Error(t(text.selectAnExistingParentFolder));
 			const root = parent.replace(/\/$/, "") + "/" + name;
-			if (Filesystem.pathKind(root) !== "missing") throw new Error(t("projectFolderNameConflict"));
-			if (!Filesystem.createDirectory(root, false)) throw new Error(t("couldNotCreateTheProjectFolder"));
+			if (Filesystem.pathKind(root) !== "missing") throw new Error(t(text.projectFolderNameConflict));
+			if (!Filesystem.createDirectory(root, false)) throw new Error(t(text.couldNotCreateTheProjectFolder));
 
 			const assets = root + "/Assets";
 			const ignore = root + "/.gitignore";
 			const config = root + "/" + projectFile;
 			try {
-				if (!Filesystem.createDirectory(assets, false)) throw new Error(t("couldNotCreateTheAssetsFolder"));
+				if (!Filesystem.createDirectory(assets, false)) throw new Error(t(text.couldNotCreateTheAssetsFolder));
 				if (!Filesystem.writeText(ignore, "/Library/\n/node_modules/\n/dist/\n"))
-					throw new Error(t("couldNotWriteTheProjectGitignore"));
-				if (!writeJson(config, { version: 1, name })) throw new Error(t("couldNotWriteTheProjectConfiguration"));
+					throw new Error(t(text.couldNotWriteTheProjectGitignore));
+				if (!writeJson(config, { version: 1, name })) throw new Error(t(text.couldNotWriteTheProjectConfiguration));
 				for (const file of scriptProjectFiles) {
 					if (!Filesystem.copyFile(scriptTemplateFile(file), root + "/" + file))
-						throw new Error(t("writeProjectTemplateFailed", { path: file }));
+						throw new Error(t(text.writeProjectTemplateFailed, { path: file }));
 				}
 			} catch (error) {
 				Filesystem.remove(config);
@@ -231,10 +232,10 @@ export const projects = {
 	renameProject(name: string) {
 		return result(() => {
 			const project = requireProject();
-			if (!validName(name)) throw new Error(t("enterAProjectName"));
+			if (!validName(name)) throw new Error(t(text.enterAProjectName));
 			const config = readJson(project.file);
-			if (!isRecord(config)) throw new Error(t("couldNotReadTheProjectConfiguration"));
-			if (!writeJson(project.file, { ...config, name })) throw new Error(t("couldNotWriteTheProjectConfiguration"));
+			if (!isRecord(config)) throw new Error(t(text.couldNotReadTheProjectConfiguration));
+			if (!writeJson(project.file, { ...config, name })) throw new Error(t(text.couldNotWriteTheProjectConfiguration));
 			project.name = name;
 		});
 	},
@@ -310,38 +311,38 @@ export const projects = {
 		const { database } = requireProject();
 		const parsed = parseAssetReference(reference);
 		const path = parsed?.kind === "path" ? parsed.path : database.assetPath(reference);
-		if (!path) throw new Error(t("documentNotFound") + " " + reference);
+		if (!path) throw new Error(t(text.documentNotFound) + " " + reference);
 		const child = database.modelSubasset(reference);
 		let absolute: string | undefined, hash: string | undefined, value: unknown;
 		if (child?.kind === "prefab") {
 			value = child.document;
 		} else {
-			if (!isDocumentPath(path)) throw new Error(t("expectedFileExtension") + " " + documentSuffix);
+			if (!isDocumentPath(path)) throw new Error(t(text.expectedFileExtension) + " " + documentSuffix);
 			absolute = database.documentPath(path);
-			if (Filesystem.pathKind(absolute) !== "file") throw new Error(t("documentNotFound") + " " + path);
+			if (Filesystem.pathKind(absolute) !== "file") throw new Error(t(text.documentNotFound) + " " + path);
 			hash = Filesystem.contentHash(absolute);
-			if (!hash) throw new Error(t("couldNotReadDocument") + " " + path);
+			if (!hash) throw new Error(t(text.couldNotReadDocument) + " " + path);
 			value = readJson(absolute);
 		}
 		const kind: DocumentKind = isRecord(value) && value.kind === "prefab" ? "prefab" : "scene";
-		if (expectedKind && expectedKind !== kind) throw new Error(t("documentTypeDoesNotMatch"));
+		if (expectedKind && expectedKind !== kind) throw new Error(t(text.documentTypeDoesNotMatch));
 		const resources = new SceneReferences();
 		const root = deserializeDocument(value, kind, resources);
 		const issues = resources.apply(root, documentAssets(database));
-		if (absolute && Filesystem.contentHash(absolute) !== hash) throw new Error(t("theDocumentChangedWhileItWasBeingRead") + " " + path);
+		if (absolute && Filesystem.contentHash(absolute) !== hash) throw new Error(t(text.theDocumentChangedWhileItWasBeingRead) + " " + path);
 		return { root, path, hash, kind, resources, issues };
 	},
 	saveDocument(path: string, kind: DocumentKind, root: Node, hash?: string, resources?: SceneReferences) {
-		if (!isDocumentPath(path)) throw new Error(t("expectedFileExtension") + " " + documentSuffix);
+		if (!isDocumentPath(path)) throw new Error(t(text.expectedFileExtension) + " " + documentSuffix);
 		const { database } = requireProject();
 		const absolute = database.documentPath(path);
 		const kindOnDisk = Filesystem.pathKind(absolute);
 		if (hash ? kindOnDisk !== "file" || Filesystem.contentHash(absolute) !== hash :
 			kindOnDisk !== "missing" || Filesystem.pathKind(absolute + ".meta") !== "missing")
-			throw new Error(hash ? t("theDocumentHasChangedOnDisk") + " " + path : t("fileOrMetaExists") + " " + path);
+			throw new Error(hash ? t(text.theDocumentHasChangedOnDisk) + " " + path : t(text.fileOrMetaExists) + " " + path);
 
 		const value = serializeDocument(kind, root, documentAssets(database), resources);
-		if (!writeJson(absolute, value)) throw new Error(t("couldNotSaveDocument") + " " + path);
+		if (!writeJson(absolute, value)) throw new Error(t(text.couldNotSaveDocument) + " " + path);
 		if (!hash) {
 			try { database.registerDocument(path); }
 			catch (error) {
