@@ -1,6 +1,24 @@
 import type { Message } from "./i18n";
 
 export const text = {
+	layer: { cn: "图层", en: "Layer" },
+	unnamedLayer: { cn: "图层 {{index}}", en: "Layer {{index}}" },
+	editLayers: { cn: "编辑图层名称", en: "Edit layer names" },
+	editorLayer: { cn: "编辑器辅助图形", en: "Editor helpers" },
+	sceneLayers: { cn: "场景可见图层", en: "Visible scene layers" },
+	cullingMask: { cn: "剔除遮罩", en: "Culling Mask" },
+	allLayers: { cn: "全部", en: "Everything" },
+	noLayers: { cn: "无", en: "Nothing" },
+	visibleLayers: { cn: "已选 {{count}} 层", en: "{{count}} layers" },
+	duplicateLayer: { cn: "图层名称不能重复", en: "Layer names must be unique" },
+	game: {
+		cn: "游戏",
+		en: "Game",
+	},
+	noSceneCamera: {
+		cn: "当前场景没有摄像机",
+		en: "No camera in this scene",
+	},
 	acceptResource: {
 		cn: "接收 {{type}}",
 		en: "Accept {{type}}",

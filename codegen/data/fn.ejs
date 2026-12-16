@@ -45,6 +45,9 @@ void <%= sym %>(Call& c)
 		c.box(dynamic_cast<void*>(loaded.get()), *cls->type);
 <% } else if (ret.cpp === "void") { -%>
 	<%= call %>;
+<% if (property) { -%>
+	Call::propertyChanged(self, "<%= property %>");
+<% } -%>
 <% } else if (ret.a) { -%>
 	c.set(<%= call %>, "<%= ret.a %>", "<%= ret.b %>");
 <% } else { -%>

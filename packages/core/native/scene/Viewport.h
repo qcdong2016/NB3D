@@ -22,6 +22,8 @@ public:
 	VibeFunction()
 	SharedPtr<Viewport> createView() const;
 	VibeFunction()
+	void shareScene(Viewport* source);
+	VibeFunction()
 	Node* sceneRoot() const;
 	VibeFunction()
 	void setCamera(Camera* camera = nullptr);

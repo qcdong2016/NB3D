@@ -35,12 +35,14 @@ export class StarGrid implements GameScript {
 		}
 
 		return <div id="star-grid" style={screen}>
-			<div style={{ ...row, "align-self": "stretch", padding: "16px" }}><Back openScene={openScene} /></div>
+			<div style={{ ...row, "align-self": "stretch", padding: "10px", "justify-content": "space-between" }}>
+				<Back openScene={openScene} />
+				<span style={{ "font-size": "22px" }}>星阵</span>
+			</div>
 			<div style={{ "flex-grow": 1 }} />
-			<div style={{ gap: "16px", "align-items": "center", padding: "16px" }}>
-				<span style={{ "font-size": "30px" }}>星阵</span>
-				<span style={{ "font-size": "14px", color: "#a7bbd6" }}>点击一格会翻转它和上下左右的邻格，点亮全部九格即可过关。</span>
-				<div style={{ ...row, width: "290px", "justify-content": "space-between", color: "#80e8d3" }}>
+			<div style={{ gap: "9px", "align-items": "center", padding: "8px" }}>
+				<span style={{ "font-size": "14px", color: "#a7bbd6" }}>点击翻转当前格和上下左右邻格，点亮九格过关。</span>
+				<div style={{ ...row, width: "248px", "justify-content": "space-between", color: "#80e8d3" }}>
 					<span id="grid-level">{`第 ${level() + 1} / ${levels.length} 关`}</span>
 					<span id="grid-moves">{`${moves()} 步`}</span>
 				</div>
@@ -53,7 +55,7 @@ export class StarGrid implements GameScript {
 								return <button id={"cell-" + cell} aria-pressed={lit()} onClick={() => play(cell)}
 									onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
 									style={{
-										width: "90px", height: "90px", "border-radius": "14px", "border-width": "2px",
+										width: "76px", height: "76px", "border-radius": "14px", "border-width": "2px",
 										"background-color": lit() ? "#80e8d3" : "#18263d",
 										"border-color": hover() ? "#ffffff" : lit() ? "#80e8d3" : "#2b415f",
 										"align-items": "center", "justify-content": "center",

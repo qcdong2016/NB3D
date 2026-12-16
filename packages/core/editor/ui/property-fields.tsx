@@ -46,11 +46,13 @@ export function NumberInput(props: NumericMetadata & {
 		const value = props.read();
 		return value === undefined ? "" : String(props.preservePrecision ? value : Number(value.toPrecision(7)));
 	};
+	const [draft, setDraft] = createSignal<string>();
 	const [invalid, setInvalid] = createSignal(false);
 	const inRange = (value: number) => !props.range || (value >= props.range[0] && value <= props.range[1]);
 	const commit = (input: { value: string }) => {
 		const text = input.value.trim();
 		if (text === display()) {
+			setDraft(undefined);
 			setInvalid(false);
 			return;
 		}
@@ -58,10 +60,14 @@ export function NumberInput(props: NumericMetadata & {
 		const rounded = props.preservePrecision ? value : Math.fround(value);
 		const accepted = text !== "" && Number.isFinite(rounded) && inRange(value) && props.write(rounded);
 		setInvalid(!accepted);
-		if (accepted) input.value = display();
+		if (accepted) {
+			setDraft(undefined);
+			input.value = display();
+		}
 	};
 	return <input class={invalid() ? "editor-detail-input editor-invalid" : "editor-detail-input"}
-		aria-label={props.label} value={display()} onInput={() => setInvalid(false)}
+		aria-label={props.label} value={draft() ?? display()}
+		onInput={event => { setDraft(event.currentTarget.value); setInvalid(false); }}
 		onKeyDown={event => {
 			const step = props.step;
 			if (!step || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;

@@ -5,7 +5,8 @@ import { projects } from "../project/store";
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 import { assets } from "../project/state";
 import type { SceneReferences } from "../scene/scene-references";
-import { document, hierarchyRevision, locateNode, transformRevision } from "../scene/editor-scene";
+import { document, hierarchy, inspected, locateNode, runtimeDocument } from "../scene/editor-scene";
+import { playback } from "../scene/play";
 import { DropField } from "../ui/asset-drop-field";
 import { Dropdown } from "../ui/dropdown";
 import { registerDropTarget } from "../ui/drag";
@@ -15,6 +16,7 @@ import { equalScriptValues, matchesScriptValue, type ScriptAttachment, type Scri
 import { ComponentReferenceDrag } from "./component-reference-drag";
 import { PropertyEditor } from "./property-editors";
 import { DetailSection, PropertyRow } from "../ui/property-fields";
+import { observeField } from "./script-field";
 
 function ScriptField(props: {
 	field: ScriptProperty;
@@ -63,14 +65,13 @@ function ScriptReferenceField(props: {
 		return options[0];
 	}
 	const value = createMemo(() => {
-		hierarchyRevision();
-		transformRevision();
+		hierarchy().references.track();
 		const reference = props.read();
 		if (!reference || typeof reference !== "object" || Array.isArray(reference)) return;
 		if (!reference.component && !reference.script && (props.field.kind !== "native" || props.field.type !== "Node")) return;
 		if (reference.component && !referencedComponent(reference)) return;
 		return compatible(reference);
-	});
+	}, undefined, { equals: false });
 	const locate = () => {
 		const reference = value();
 		if (reference) locateNode(reference.node);
@@ -100,15 +101,15 @@ function ScriptReferenceField(props: {
 }
 
 export function ScriptComponents(props: { node: Node; resources: SceneReferences; onEdit: () => void }) {
-	const [revision, refresh] = createSignal(0);
+	const [changed, refresh] = createSignal<void>(undefined, { equals: false });
 	const scripts = () => {
-		revision();
+		inspected()?.scripts.track();
 		return [...props.resources.scripts(props.node)];
 	};
 
 	function remove(attachment: ScriptAttachment) {
 		if (!props.resources.removeScript(props.node, attachment)) return;
-		refresh(value => value + 1);
+		inspected()?.scripts.emit();
 		props.onEdit();
 	}
 
@@ -120,33 +121,51 @@ export function ScriptComponents(props: { node: Node; resources: SceneReferences
 		};
 
 		function stored(field: ScriptProperty) {
-			revision();
+			changed();
 			return Object.hasOwn(attachment.values, field.name) ? attachment.values[field.name] : undefined;
 		}
 
-		function read(field: ScriptProperty): ScriptValue | undefined {
+		const instance = createMemo(() => playback()?.session.scriptFor(attachment));
+		function read(field: ScriptProperty, live: unknown): ScriptValue | undefined {
+			if (instance()) {
+				if (matchesScriptValue(field.type, live)) return live;
+				if (live instanceof Vector2) return [live.x, live.y];
+				if (live instanceof Vector3) return [live.x, live.y, live.z];
+				if (live instanceof Vector4) return [live.x, live.y, live.z, live.w];
+				if (live instanceof Color) return [live.r, live.g, live.b, live.a];
+			}
 			const value = stored(field);
 			return matchesScriptValue(field.type, value) ? value : field.default;
+		}
+
+		function apply(field: ScriptProperty) {
+			const game = playback()?.session;
+			const instance = game?.scriptFor(attachment);
+			const definition = component();
+			if (game && instance && definition) {
+				const values = props.resources.scriptFields(game.root, attachment, definition, game.scriptFor);
+				Reflect.set(instance, field.name, values[field.name]);
+			}
+			refresh();
+			props.onEdit();
 		}
 
 		function write(field: ScriptProperty, value: ScriptFieldValue) {
 			if (field.readOnly || (field.kind === "value" && !matchesScriptValue(field.type, value))) return false;
 			const saved = value !== null && !equalScriptValues(value, field.default) ? value : undefined;
-			if (equalScriptValues(stored(field), saved)) return true;
+			if (!runtimeDocument() && equalScriptValues(stored(field), saved)) return true;
 			const values = { ...attachment.values };
 			if (saved === undefined) delete values[field.name];
 			else Object.defineProperty(values, field.name, { value: saved, enumerable: true, configurable: true });
 			attachment.values = values;
-			refresh(current => current + 1);
-			props.onEdit();
+			apply(field);
 			return true;
 		}
 
 		function reset(field: ScriptProperty) {
 			if (field.readOnly || !Object.hasOwn(attachment.values, field.name)) return;
 			delete attachment.values[field.name];
-			refresh(current => current + 1);
-			props.onEdit();
+			apply(field);
 		}
 
 		return <DetailSection title={component()?.label ?? attachment.component}
@@ -155,23 +174,30 @@ export function ScriptComponents(props: { node: Node; resources: SceneReferences
 			<Show when={component()} keyed fallback={<span class="editor-error" role="alert">
 				{entry()?.error ?? (entry() ? t(text.registeredComponentMissing) : t(text.scriptAssetMissing))}
 			</span>}>
-				{definition => <For each={definition.properties}>{field =>
-					<div {...({ disabled: field.readOnly && field.kind === "value" } as JSX.IntrinsicElements["div"])}>
+				{definition => <For each={definition.properties}>{field => {
+					const live = createMemo(() => {
+						const script = instance();
+						return script && observeField(script, field.name);
+					});
+					return <div {...({ disabled: field.readOnly && field.kind === "value" } as JSX.IntrinsicElements["div"])}>
 						<PropertyRow label={field.label}>
 							{field.kind === "value"
-								? <ScriptField field={field} read={() => read(field)} write={value => write(field, value)} />
+								? <ScriptField field={field} read={() => read(field, live()?.())} write={value => write(field, value)} />
 								: <ScriptReferenceField field={field} resources={props.resources}
-									read={() => stored(field)} write={value => write(field, value)} />}
+									read={() => {
+										const access = live();
+										return access ? playback()?.session.referenceFor(access()) : stored(field);
+									}} write={value => write(field, value)} />}
 							<Show when={field.kind === "value" && stored(field) !== undefined && !field.readOnly}>
 								<button title={t(text.resetScriptProperty)} aria-label={t(text.resetScriptProperty)}
 									onClick={() => reset(field)}>↺</button>
 							</Show>
 						</PropertyRow>
 						<Show when={field.description}><span class="editor-hint">{field.description}</span></Show>
-					</div>
-				}</For>}
+					</div>;
+				}}</For>}
 			</Show>
-			<button onClick={() => remove(attachment)}>{t(text.removeScriptComponent)}</button>
+			<button disabled={Boolean(runtimeDocument())} onClick={() => remove(attachment)}>{t(text.removeScriptComponent)}</button>
 		</DetailSection>;
 	}}</For>;
 }

@@ -17,7 +17,13 @@ export interface TreeRevealRequest {
 	ancestors: readonly string[];
 }
 
+export interface TreeViewState {
+	expanded?: Set<string>;
+	scrollTop?: number;
+}
+
 interface TreeViewProps<T, External> {
+	state?: TreeViewState;
 	items: readonly TreeItem<T>[];
 	label: string;
 	selectedKey?: string;
@@ -61,16 +67,16 @@ function TreeIndent(props: { depth: number }) {
 }
 
 export function TreeView<T, External = never>(props: TreeViewProps<T, External>) {
-	const [expanded, setExpanded] = createSignal(new Set([...props.items.map(item => item.key), ...(props.expandInitially ?? [])]));
+	const [expanded, setExpanded] = createSignal(props.state?.expanded ?? new Set([...props.items.map(item => item.key), ...(props.expandInitially ?? [])]));
 	const isExpanded = createSelector(expanded, (key: string, keys) => keys.has(key));
 	const isSelected = createSelector(() => props.selectedKey);
 	const isLocated = createSelector(() => props.revealRequest?.key);
 	const [flashingReveal, setFlashingReveal] = createSignal<TreeRevealRequest>();
-	const [scrollTop, setScrollTop] = createSignal(0);
+	const [scrollTop, setScrollTop] = createSignal(props.state?.scrollTop ?? 0);
 	const [viewportRows, setViewportRows] = createSignal(48);
 	const [dropTarget, setDropTarget] = createSignal<{ key: string; placement: TreeDropPlacement }>();
 	const rowFormat = dragFormat<{ tree: Element; item: TreeItem<T> }>("application/x-vibe-tree-row");
-	const childCache = new WeakMap<TreeItem<T>, TreeItem<T>[]>();
+	const childCache = new WeakMap<NonNullable<TreeItem<T>["children"]>, TreeItem<T>[]>();
 	const rowCache = new WeakMap<TreeItem<T>, TreeRow<T>>();
 	let viewport!: Element;
 
@@ -93,6 +99,14 @@ export function TreeView<T, External = never>(props: TreeViewProps<T, External>)
 	// A dock can resize independently of the window. The full UI height is an upper
 	// bound on any dock viewport, so dock resizing never reveals unmounted rows.
 	onMount(() => {
+		const state = props.state;
+		if (state) {
+			if (state.scrollTop) viewport.scrollTo({ top: state.scrollTop });
+			onCleanup(() => {
+				state.expanded = expanded();
+				state.scrollTop = scrollTop();
+			});
+		}
 		const body = globalThis.__vibeUI.document.body;
 		const measure = () => setViewportRows(Math.max(1, Math.ceil(body.getBoundingClientRect().height / rowHeight)));
 		measure();
@@ -134,11 +148,13 @@ export function TreeView<T, External = never>(props: TreeViewProps<T, External>)
 				rowCache.set(item, row);
 			}
 			result.push(row);
-			if (!item.children || !openKeys.has(item.key)) return;
-			let children = childCache.get(item);
+			if (!openKeys.has(item.key)) return;
+			const load = item.children;
+			if (!load) return;
+			let children = childCache.get(load);
 			if (!children) {
-				children = item.children();
-				childCache.set(item, children);
+				children = load();
+				childCache.set(load, children);
 			}
 			if (children.length === 0 && props.emptyBranch) result.push({ item, depth: depth + 1, empty: true });
 			for (const child of children) visit(child, depth + 1);
@@ -184,8 +200,8 @@ export function TreeView<T, External = never>(props: TreeViewProps<T, External>)
 	function toggle(item: TreeItem<T>) {
 		setExpanded(previous => {
 			const next = new Set(previous);
-			if (next.delete(item.key)) childCache.delete(item);
-			else next.add(item.key);
+			if (!next.delete(item.key)) next.add(item.key);
+			else if (item.children) childCache.delete(item.children);
 			return next;
 		});
 	}
@@ -228,8 +244,8 @@ export function TreeView<T, External = never>(props: TreeViewProps<T, External>)
 
 	function Row(row: TreeRow<T>) {
 		const item = row.item;
-		const isBranch = Boolean(item.children);
-		const open = () => isBranch && isExpanded(item.key);
+		const isBranch = () => Boolean(item.children);
+		const open = () => isBranch() && isExpanded(item.key);
 		const selected = () => isSelected(item.key);
 		const located = () => isLocated(item.key);
 		const arrow = () => open() ? "\uF0D7" : "\uF0DA";
@@ -270,7 +286,7 @@ export function TreeView<T, External = never>(props: TreeViewProps<T, External>)
 					{props.renderIcon(item, open())}
 					<span class="editor-tree-name">{item.label}</span>
 				</button>
-				<Show when={isBranch} fallback={<div />}>
+				<Show when={isBranch()} fallback={<div />}>
 					<button class="editor-tree-toggle" style={{ left: (indent(row.depth) + 5) + "px", width: rowHeight + "px" }}
 						aria-label={open() ? t(text.collapse) : t(text.expand)} aria-expanded={expandedState()}
 						onClick={() => toggle(item)}>{arrow()}</button>

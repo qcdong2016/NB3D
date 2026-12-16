@@ -229,6 +229,7 @@ function fillTypes(items: Item[]) {
 function view(it: Item) {
 	return {
 		sym: sym(it),
+		property: it.kind === "set" && !it.stat ? it.name : undefined,
 		selfType: it.stat ? "" : it.selfType,
 		nullableSelf: !!it.nullableSelf,
 		params: it.params.map((p, i) => ({

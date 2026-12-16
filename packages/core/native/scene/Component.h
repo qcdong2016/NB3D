@@ -24,6 +24,7 @@ public:
 	int nodeIndex() const;
 	Scene* getScene() const;
 	void remove();
+	void propertyChanged(const char* field = "");
 	virtual void prepareRender(Scene&, SDL_GPUDevice*) {}
 
 protected:

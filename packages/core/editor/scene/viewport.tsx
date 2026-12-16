@@ -1,10 +1,11 @@
 import { t } from "../i18n";
 import { text } from "../text";
 import { For, onCleanup, onMount, Show } from "solid-js";
+import { LayerMaskField } from "../inspector/layers";
 import { assetDragFormat } from "../assets/drag";
 import { cancelPointerDrag, pointerDragActive, registerDropTarget, startPointerDrag } from "../ui/drag";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
-import { document, documentError, editor, markDirty, refreshTransform, sceneError, selection, setBrushPreview, viewportId } from "./editor-scene";
+import { document, documentError, editor, markDirty, sceneError, selection, setBrushPreview, viewportId } from "./editor-scene";
 import { terrainTools } from "./terrain-tools";
 import type { TransformDrag, TransformTool } from "./transform-gizmo";
 import { setTransformTool, transformTool, viewportInteraction } from "./viewport-state";
@@ -32,6 +33,7 @@ function ViewportToolbar() {
 						setTransformTool(tool.mode);
 					}}>{tool.icon}</button>;
 			}}</For>
+			<LayerMaskField camera={editor.sceneCamera} scene />
 		</div>
 	);
 }
@@ -50,7 +52,6 @@ export function SceneViewport() {
 		if (!transform.changed) return;
 		if (!committed) {
 			transform.node.setLocal(transform.drag.original);
-			refreshTransform();
 		} else {
 			markDirty();
 		}
@@ -129,7 +130,7 @@ export function SceneViewport() {
 		const { rect, pointer } = gizmoPointer(event);
 		if (drag.transform) {
 			const transform = drag.transform;
-			if (selection()?.value.id() !== transform.node.id()) {
+			if (selection()?.id() !== transform.node.id()) {
 				cancelPointerDrag(viewport);
 				return;
 			}
@@ -137,7 +138,6 @@ export function SceneViewport() {
 			if (local && (local !== transform.drag.original || transform.changed)) {
 				transform.node.setLocal(local);
 				transform.changed = local !== transform.drag.original;
-				refreshTransform();
 			}
 		} else if (drag.terrain) {
 			if (drag.terrain === brushTerrain()) brushAt(event, drag.terrain);
@@ -167,7 +167,7 @@ export function SceneViewport() {
 					const gizmo = !terrain && !event.ctrlKey ? editor.transformGizmo(rect.width, rect.height) : undefined;
 					const hit = gizmo?.pick(pointer);
 					const active = hit && gizmo?.begin(pointer, hit);
-					const node = selection()?.value;
+					const node = selection();
 					const transform = active && node ? { node, drag: active, changed: false } : undefined;
 					startPointerDrag(event, viewport, {
 						threshold: 0,
@@ -204,7 +204,7 @@ export function SceneViewport() {
 					event.preventDefault();
 				}} />
 			<ViewportToolbar />
-			<Show when={documentError() || sceneError() || (brushTerrain() ? t(text.terrainBrushHint) : "")}>
+			<Show when={documentError() || sceneError() || (brushTerrain() ? t(text.terrainBrushHint) : undefined)} fallback={<div />}>
 				{status => <div class="viewport-status">
 					<span class={documentError() || sceneError() ? "editor-error" : ""}>{status()}</span>
 				</div>}

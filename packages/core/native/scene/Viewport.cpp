@@ -16,6 +16,13 @@ SharedPtr<Viewport> Viewport::createView() const
 	return makeShared<Viewport>(scene_);
 }
 
+void Viewport::shareScene(Viewport* source)
+{
+	if (!source || scene_.get() == source->scene_.get()) return;
+	scene_ = source->scene_;
+	requestUpdate();
+}
+
 Node* Viewport::sceneRoot() const
 {
 	return scene_.get();

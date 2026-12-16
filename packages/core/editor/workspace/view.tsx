@@ -9,9 +9,9 @@ import { DetailSection } from "../ui/property-fields";
 import { AssetInspector } from "../inspector/asset-inspector";
 import { Inspector } from "../inspector/node-inspector";
 import { selectedAssetEntry, selectedModelSubasset } from "../project/state";
-import { bindEditorLeave, document, editor, markDirty, refreshTransform, resourceIssues, resourceRevision, select, selection, transformRevision } from "../scene/editor-scene";
+import { bindEditorLeave, document, editor, markDirty, resourceIssues, runtimeDocument, select, selection } from "../scene/editor-scene";
 import { SceneTree } from "../scene/hierarchy";
-import { bumpNames } from "../scene/hierarchy-items";
+import { GameViewport } from "../scene/game-viewport";
 import { SceneViewport } from "../scene/viewport";
 import { FloatingWindow } from "../ui/floating-window";
 import { EditorDialogs, openCreateAssetDialog, openFolderDialog, openImportDialog } from "./dialogs";
@@ -21,7 +21,7 @@ export function EditorView(props: { leave: () => void; refreshAssets: () => void
 	bindEditorLeave(props.leave);
 	const inspectedAsset = () => {
 		const entry = selectedAssetEntry();
-		return entry && !entry.directory ? entry : undefined;
+		return !runtimeDocument() && entry && !entry.directory ? entry : undefined;
 	};
 	onMount(() => {
 		onCleanup(mountEditorDock());
@@ -46,13 +46,12 @@ export function EditorView(props: { leave: () => void; refreshAssets: () => void
 							<span>UUID {item.guid}</span>
 						</DetailSection>}</Show>
 					}>
-						{item => {
+						{node => {
 							const current = document();
-							return <Inspector node={item.value} resources={current.resources} resourceRevision={resourceRevision()}
-								resourceErrors={resourceIssues().filter(issue => issue.node.id() === item.value.id()).map(issue => issue.message)}
+							return <Inspector node={node} resources={current.resources}
+								resourceErrors={resourceIssues().filter(issue => issue.node.id() === node.id()).map(issue => issue.message)}
 								onResourceEdit={() => editor.resourceEdited()}
-								onEdit={markDirty} onRename={() => { markDirty(); bumpNames(value => value + 1); }}
-								transformRevision={transformRevision()} onTransform={refreshTransform} />;
+								onEdit={markDirty} />;
 						}}
 					</Show>
 				</FloatingWindow>
@@ -60,7 +59,7 @@ export function EditorView(props: { leave: () => void; refreshAssets: () => void
 					<AssetPreviewPanel />
 				</FloatingWindow>
 				<FloatingWindow id="editor-files" title={t(text.assetBrowser)} dockOnly>
-					<AssetBrowser openDocument={path => editor.openDocument(path)} inspectAsset={() => select(undefined)}
+					<AssetBrowser readOnly={Boolean(runtimeDocument())} openDocument={path => editor.openDocument(path)} inspectAsset={() => { if (!runtimeDocument()) select(); }}
 						onAssetChange={(operation, source, target) => {
 							const current = document();
 							const path = current.path;
@@ -76,10 +75,13 @@ export function EditorView(props: { leave: () => void; refreshAssets: () => void
 						createFolder={openFolderDialog} importResource={openImportDialog} refresh={props.refreshAssets}
 						createAsset={openCreateAssetDialog} />
 				</FloatingWindow>
-				<FloatingWindow id="editor-scene" title={t(text.viewport)} dockOnly>
+				<FloatingWindow id="editor-scene" title={t(text.scene)} dockOnly>
 					<Show when={document()} keyed>
 						<SceneViewport />
 					</Show>
+				</FloatingWindow>
+				<FloatingWindow id="editor-game" title={t(text.game)} dockOnly>
+					<GameViewport />
 				</FloatingWindow>
 			</div>
 			<EditorDialogs />

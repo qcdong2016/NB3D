@@ -169,6 +169,7 @@ export function serializeDocument(root: Node, assets: SceneAssets, resources = n
 			parent: reference(parent) ?? undefined,
 			order: order || undefined,
 			name: node.name() || undefined,
+			layer: node.layer || undefined,
 			...serializeTransform(node.local()),
 		});
 		for (let index = 0; index < node.componentCount(); index++)
@@ -194,6 +195,7 @@ interface SavedNode extends DocumentTransform {
 	parent?: NodeUid;
 	order?: number;
 	name?: string;
+	layer?: number;
 }
 
 export type SavedObject = SavedNode
@@ -234,6 +236,7 @@ export function deserializeDocument(value: unknown, resources = new SceneReferen
 			for (const field of reflectedFields(type, () => true)) {
 				if (!Object.hasOwn(properties, field.name)) continue;
 				const value = properties[field.name];
+				if (type === "Camera" && field.name === "cullingMask") integer(value, -0x80000000, 0x7fffffff);
 				if (field.resource) {
 					expect(isAssetProperty(value, field.collection), t(text.invalidComponentProperties));
 					resources.setAsset(node, index, field.name, value);
@@ -308,6 +311,7 @@ export function deserializeDocument(value: unknown, resources = new SceneReferen
 		const node = new Node();
 		nodes.set(id, node);
 		if (data.name !== undefined) node.setName(string(data.name));
+		if (data.layer !== undefined) node.layer = integer(data.layer, 0, 31);
 		node.setLocal(composeTransform({
 			position: vector(data.position), rotation: vector(data.rotation), scale: vector(data.scale), shear: vector(data.shear),
 		}));

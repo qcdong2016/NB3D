@@ -70,12 +70,11 @@ export function TerrainInspector(props: {
 	terrain: Terrain;
 	focus: () => void;
 	initialize: () => boolean;
-	transformRevision: number;
+	trackTransform: () => void;
 	onEdit: () => void;
 }) {
-	const [revision, refresh] = createSignal(0);
-	const configured = () => { revision(); return props.terrain.patchCount() > 0; };
-	const editable = () => { revision(); props.transformRevision; return props.terrain.brushEditable(); };
+	const [configured, setConfigured] = createSignal(props.terrain.patchCount() > 0);
+	const editable = () => { props.trackTransform(); return props.terrain.brushEditable(); };
 	const other = () => {
 		const source = linkSource();
 		return source && source.node.id() !== props.node.id() && app.mainViewport()?.sceneRoot()?.contains(source.node) ? source : undefined;
@@ -83,7 +82,7 @@ export function TerrainInspector(props: {
 	return (
 		<>
 			<Show when={configured()} fallback={<button id="editor-terrain-initialize" onClick={() => {
-				if (props.initialize()) refresh(value => value + 1);
+				if (props.initialize()) setConfigured(props.terrain.patchCount() > 0);
 			}}>{t(text.loadDefaultTerrain)}</button>}>
 				<PropertyRow label={t(text.size)}>
 					<span>{props.terrain.cellsX()} × {props.terrain.cellsZ()} · {t(text.terrainPatchCount, { count: props.terrain.patchCount() })}</span>

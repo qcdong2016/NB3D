@@ -712,5 +712,7 @@ void Terrain::prepareRender(Scene& scene, SDL_GPUDevice* device)
 				}
 			}
 			if (m_grass || p.grassNode) prepareGrass(scene, device, p, x, z, world);
+			if (p.node) p.node->setLayer(getNode()->layer());
+			if (p.grassNode) p.grassNode->setLayer(getNode()->layer());
 		}
 }

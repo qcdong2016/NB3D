@@ -177,7 +177,9 @@ button.window-close:focus { border-color: #529de6; }
 button.dock-tab {
 	position: relative;
 	min-height: 28px;
-	padding: 4px 10px;
+	width: 84px;
+	align-items: center;
+	padding: 4px 0;
 	flex-shrink: 0;
 	justify-content: center;
 	background-color: #1b1b1b;

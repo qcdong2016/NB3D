@@ -134,6 +134,7 @@ bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUText
 		return false;
 	Matrix vp = cam->viewProj(w, h);
 	setFrustum(vp);
+	m_cullingMask = static_cast<uint32_t>(cam->cullingMask);
 	SDL_GPUColorTargetInfo ct{};
 	ct.texture = color;
 	ct.clear_color = { 0.12f, 0.12f, 0.14f, 1.f };
@@ -178,6 +179,8 @@ void Scene::collectVisible()
 	}
 	else
 		m_visible.clear();
+	// Cull before sorting and building instance batches, for both render passes.
+	std::erase_if(m_visible, [this](Drawable* drawable) { return !includes(drawable->getNode()); });
 	for (auto* drawable : m_visible)
 		if (auto* renderer = dynamic_cast<MeshRenderer*>(drawable)) renderer->refreshRenderPasses();
 	sort();

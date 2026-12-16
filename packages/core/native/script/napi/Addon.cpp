@@ -1,6 +1,7 @@
 #include "WindowRuntime.h"
 #include "UiJs.h"
 #include "Viewport.h"
+#include "Scene.h"
 #include "Values.h"
 #include "bind/bind.h"
 #include <atomic>
@@ -46,9 +47,37 @@ struct Addon
 	std::unique_ptr<WindowRuntime> window;
 	std::unique_ptr<VibeUI::UiJs> ui;
 	bool stepping{};
+	SharedPtr<Scene> observed;
+	Scene::Observer observer;
+	napi_ref listener{};
+
+	void stopObserving()
+	{
+		if (observed) observed->observer = nullptr;
+		observed = nullptr;
+		observer.pending.clear();
+		if (listener) napi_delete_reference(env, std::exchange(listener, nullptr));
+	}
+
+	void dispatchChanges()
+	{
+		if (observer.pending.empty()) return;
+		// Dispatch only after the native call has completed. A callback may call
+		// back into the engine or replace its subscription.
+		auto changes = std::exchange(observer.pending, {});
+		const auto callback = Napi::value(env, listener);
+		for (const auto& change : changes)
+		{
+			const napi_value args[] = {Napi::number(env, static_cast<double>(change.node)),
+				Napi::string(env, change.kind), Napi::number(env, change.index), Napi::string(env, change.field),
+				Napi::number(env, change.destination)};
+			Napi::call(env, Napi::undefined(env), callback, std::size(args), args);
+		}
+	}
 
 	void stop()
 	{
+		stopObserving();
 		if (!window) return;
 		ui.reset();
 		for (auto* box : *boxes)
@@ -263,6 +292,8 @@ napi_value invoke(napi_env env, napi_callback_info info)
 		ZoneTransientN(bindZone, name, true);
 		try { fn(call); }
 		catch (const BindError& error) { return Napi::typeError(env, error.what()); }
+		if constexpr (member != Member::Getter)
+			addon(env).dispatchChanges();
 		return frame.result ? frame.result : Napi::undefined(env);
 	});
 }
@@ -426,6 +457,33 @@ napi_value start(napi_env env, napi_callback_info info)
 	});
 }
 
+napi_value observeScene(napi_env env, napi_callback_info info)
+{
+	return Napi::callback(env, [&] {
+		auto& state = addon(env);
+		const Napi::Args args(env, info);
+		if (args.values.empty())
+		{
+			state.stopObserving();
+			return Napi::undefined(env);
+		}
+		auto* box = boxOf(env, args.values[0]);
+		if (!boxIs(box, typeid(Node)) || args.values.size() < 2 || Napi::type(env, args.values[1]) != napi_function)
+			return Napi::typeError(env, "Expected a scene node and a change listener");
+		auto* scene = static_cast<Node*>(box->ptr)->getScene();
+		if (!scene) return Napi::typeError(env, "Node is not attached to a scene");
+		const auto target = args.values.size() > 2 ? Napi::numberValue(env, args.values[2]) : 0;
+		if (!(target >= 0 && target <= 9007199254740991. && target == std::floor(target)))
+			return Napi::typeError(env, "Expected a node ID");
+		state.stopObserving();
+		state.listener = Napi::reference(env, args.values[1]);
+		state.observed = SharedPtr<Scene>(scene);
+		state.observer.target = static_cast<uint64_t>(target);
+		scene->observer = &state.observer;
+		return Napi::undefined(env);
+	});
+}
+
 napi_value step(napi_env env, napi_callback_info info)
 {
 	return Napi::callback(env, [&] {
@@ -449,7 +507,7 @@ napi_value step(napi_env env, napi_callback_info info)
 		const auto escape = callback(1);
 		const auto close = callback(2);
 		const bool inputBlocked = args.values.size() > 3 && Napi::truthy(env, args.values[3]);
-		return Napi::boolean(env, state.window->step(
+		const bool running = state.window->step(
 			[&](unsigned width, unsigned height) {
 				if (!prepare) return;
 				const napi_value size[]{Napi::number(env, width), Napi::number(env, height)};
@@ -457,7 +515,9 @@ napi_value step(napi_env env, napi_callback_info info)
 			},
 			[&] { return escape && Napi::truthy(env, Napi::call(env, Napi::undefined(env), escape, 0, nullptr)); },
 			[&] { return !close || Napi::truthy(env, Napi::call(env, Napi::undefined(env), close, 0, nullptr)); },
-			inputBlocked));
+			inputBlocked);
+		state.dispatchChanges();
+		return Napi::boolean(env, running);
 	});
 }
 
@@ -487,6 +547,7 @@ NAPI_MODULE_INIT()
 		bind(env, exports);
 		const napi_property_descriptor methods[] = {
 			{"start", nullptr, start, nullptr, nullptr, nullptr, napi_default_method, nullptr},
+			{"observeScene", nullptr, observeScene, nullptr, nullptr, nullptr, napi_default_method, nullptr},
 			{"step", nullptr, step, nullptr, nullptr, nullptr, napi_default_method, nullptr},
 			{"stop", nullptr, stop, nullptr, nullptr, nullptr, napi_default_method, nullptr},
 		};

@@ -58,7 +58,9 @@ Slang 编译器封装位于 `packages/import_slang/native/`，编译进 `engine.
 
 `engine.node` 提供 `start(title, width, height, frameLimit?)`、`step(prepareScene?, handleEscape?, canClose?)` 和 `stop()`。`start` 返回原生 UI 接口。窗口请求关闭时，`canClose` 可返回 `false` 以保持窗口打开。
 
-用 `app.mainViewport()` 获取主视口，通过 `viewport.sceneRoot()` 访问场景根节点，再用 `viewport.setCamera(camera)` 指定相机。主视口可见时，`prepareScene(width, height)` 接收渲染目标的像素尺寸。`new Viewport()` 创建独立场景，`viewport.createView()` 创建共享该场景的视口，可单独设置相机。
+用 `app.mainViewport()` 获取主视口，通过 `viewport.sceneRoot()` 访问场景根节点，再用 `viewport.setCamera(camera)` 指定相机。主视口可见时，`prepareScene(width, height)` 接收渲染目标的像素尺寸。`new Viewport()` 创建独立场景，`viewport.createView()` 创建共享该场景的视口，可单独设置相机。`viewport.shareScene(source)` 将现有视口切换到另一个视口的场景，保留自己的相机。
+
+`engine.observeScene(root, listener, target?)` 订阅节点的增删、移动、可见性、名称、组件及图层变化。传入 `target` 节点 ID 后，变换和组件属性事件只针对该节点；调用 `engine.observeScene()` 解除订阅。事件在原生调用结束后分发，因此监听器可以安全地再次访问或修改场景。
 
 用 `element.setViewport(viewport)` 在 UI 元素内显示视口，或用 `app.setWindowViewport(viewport)` 将视口铺满窗口。无参调用可解除绑定。多个元素绑定同一视口时共用一张纹理，按面积最大的可见元素确定尺寸。视口默认在可见时逐帧更新。静态预览可调用 `viewport.setUpdateOnDemand(true)`，在内容或相机变更后调用 `viewport.requestUpdate()`，尺寸变化会自动触发重绘。
 
@@ -141,7 +143,7 @@ export class PlayerMovement {
 
 在仓库根目录运行 `bun run editor --project examples/Gallery`，点击 **试玩** 打开示例选择页。点击卡片进入场景，左上角的 **返回示例集** 回到选择页。
 
-- **光轨** 演示 3D 场景上的 SolidJS 控制栏。六盏灯分别变速运动或改变亮度。切换静止、0.5×、1× 和 2× 可以改变整体节奏。要微调单灯，停止试玩，打开 `Assets/MovingLights/LightStage.scene`，展开「灯光」并选中灯，在检查器里调整参数。
+- **光轨** 演示 3D 场景上的 SolidJS 控制栏。六盏灯分别变速运动或改变亮度。切换静止、0.5×、1× 和 2× 可以改变整体节奏。展开「灯光」并选中灯，可以在检查器里临时调整转速、振幅和周期。要保存参数，停止试玩后打开 `Assets/MovingLights/LightStage.scene` 编辑。
 - **星阵** 演示纯 SolidJS 的四关解谜游戏。点击一个方格会翻转该格和上下左右的邻格，点亮全部九格即可进入下一关。
 
 ## 用 SolidJS 开发游戏 UI
@@ -173,9 +175,26 @@ export class GameMenu implements GameScript {
 1. 在自己的项目中，保存默认场景或新建一个 `.scene` 文件。试玩按层级深度优先顺序使用第一个相机。
 2. 在资源目录中新建 TypeScript 脚本，右键节点选择 **添加组件** 挂载脚本。在检查器里修改 `@VibeProperty` 字段，保存时字段值和引用会随场景写入。
 3. 点击标题栏的 **试玩** 并选择启动场景。之后可通过 **文件 → 设置启动场景** 更换。项目将场景的资源引用保存在 `vibe.project.json` 的 `startupScene` 字段。
-4. 点击 **暂停** 冻结更新，再次点击可继续。点击 **停止** 或按 Escape 返回原来的编辑视图。
+4. 试玩自动切到 **游戏** 标签页。切回 **场景** 可以用编辑器相机观察和操作正在运行的物件。拖动标签到停靠区侧面的箭头，可以并排查看两台相机的画面。未试玩时，游戏视口显示当前文档的相机预览，脚本不会启动。
+5. 点击 **暂停** 冻结脚本更新，再次点击可继续。暂停时仍可编辑运行中的节点并查看两个视口的变化。点击 **停止** 或按 Escape 返回原来的编辑视图。菜单或拖动操作开启时，Escape 先取消当前操作。
 
-每次试玩都创建独立的场景、视口和脚本实例。正在编辑启动场景时，试玩包含尚未保存的修改。正在编辑其他文档时，试玩读取磁盘上的启动场景。停止会丢弃试玩中的节点和属性变更。
+每次试玩都创建独立的场景和脚本实例。正在编辑启动场景时，试玩包含尚未保存的修改。正在编辑其他文档时，试玩读取磁盘上的启动场景。节点树跟随运行中的场景和层级变化。停止后丢弃试玩期间的修改，恢复原文档、选择、树的展开状态和编辑器相机。
+
+### 图层与相机
+
+节点在检查器中选择一个 **图层**。点击旁边的 **…** 可编辑项目图层名称，名称保存在 `vibe.project.json` 的 `layers` 中。场景和 Prefab 按编号保存图层，父子节点可分别设置。
+
+游戏相机的 **剔除遮罩** 与场景工具栏的 **场景可见图层** 分别控制各自可见的层。选中表示可见。第 31 层保留给网格、选中轮廓和变换手柄，普通相机默认显示第 0 至 30 层。图层筛选不影响节点树、游戏脚本或 SolidJS 界面。
+
+```ts
+node.layer = 8;
+camera.cullingMask &= ~(1 << 8); // 隐藏第 8 层
+camera.cullingMask |= 1 << 8;    // 显示第 8 层
+```
+
+在 **光轨** 示例中，第 8 层的灯位标记默认只在场景视口显示。选中相机，在剔除遮罩里勾选第 8 层可以让标记出现在游戏里。取消勾选第 9 层可以隐藏游戏中的星环雕塑，场景视口仍可编辑它。
+
+### 脚本运行
 
 编辑器用 Bun 在内存中构建场景挂载的脚本及其依赖。脚本类使用无参构造器，所有组件的字段和引用都在首次调用 `onStart` 前绑定。生命周期回调均为可选的同步方法。`onUpdate` 的时间增量以秒为单位，排除暂停时间。节点离开场景或试玩结束时，已启动的组件会收到一次 `onExit`。
 

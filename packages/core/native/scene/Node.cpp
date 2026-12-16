@@ -16,13 +16,38 @@ std::string Node::componentProperties(int i) const
 bool Node::setComponentProperties(int i, std::string json)
 {
 	auto* item = component(i);
-	return item && VibeJson::load(item, item->getClass(), std::string_view(json));
+	if (!item) return false;
+	const bool loaded = VibeJson::load(item, item->getClass(), std::string_view(json));
+	item->propertyChanged();
+	return loaded;
 }
 
 uint64_t Node::nextId()
 {
 	static std::atomic<uint64_t> next{1};
 	return next.fetch_add(1, std::memory_order_relaxed);
+}
+
+void Node::notify(const char* kind, int index, int destination)
+{
+	if (m_scene && m_scene->observer)
+		m_scene->observer->pending.push_back({m_id, kind, index, {}, destination});
+}
+
+void Node::notifyTarget(const char* kind)
+{
+	if (m_scene && m_scene->observer && m_scene->observer->target == m_id)
+		notify(kind);
+}
+
+void Node::setEditorVisible(bool visible)
+{
+	if (m_editorVisible == visible) return;
+	m_editorVisible = visible;
+	if (!m_parent || !m_scene || !m_scene->observer) return;
+	const auto& siblings = m_parent->m_children;
+	const auto it = std::find_if(siblings.begin(), siblings.end(), [this](const auto& n) { return n.get() == this; });
+	if (it != siblings.end()) m_parent->notify("visibility", static_cast<int>(it - siblings.begin()));
 }
 
 void Node::dirtyWorld()
@@ -41,6 +66,7 @@ void Node::setLocal(const Matrix& m)
 {
 	m_local = m;
 	dirtyWorld();
+	notifyTarget("transform");
 }
 
 void Node::setAnimationPose(const AnimationPlayer* owner, const Matrix& pose)
@@ -57,14 +83,53 @@ void Node::clearAnimationPose(const AnimationPlayer* owner)
 	dirtyWorld();
 }
 
-void Node::applyTransform()
+void Node::setPosition(const Vector3& value)
 {
-	Matrix rx, ry, rz;
-	glm_rotate_x(Matrix::identity().v, euler.x, rx.v);
-	glm_rotate_y(Matrix::identity().v, euler.y, ry.v);
-	glm_rotate_z(Matrix::identity().v, euler.z, rz.v);
-	m_local = Matrix::translate(position) * ry * rx * rz * Matrix::scale(scale);
-	dirtyWorld();
+	Matrix local = m_local;
+	local._41 = value.x;
+	local._42 = value.y;
+	local._43 = value.z;
+	setLocal(local);
+}
+
+Vector3 Node::scale() const
+{
+	const auto& m = m_local;
+	const auto x = std::hypot(m._11, m._12, m._13);
+	const auto y = std::hypot(m._21, m._22, m._23);
+	const auto z = std::hypot(m._31, m._32, m._33);
+	const auto det = m._11 * (m._22 * m._33 - m._23 * m._32)
+		- m._21 * (m._12 * m._33 - m._13 * m._32) + m._31 * (m._12 * m._23 - m._13 * m._22);
+	return {det < 0 ? -x : x, y, z};
+}
+
+Vector3 Node::euler() const
+{
+	const auto& m = m_local;
+	const auto s = scale();
+	if (!s.x || !s.y || !s.z) return {};
+	const float pitch = std::atan2(-m._32, std::hypot(m._31, m._33));
+	if (std::abs(m._32) > 0.999999f * s.z)
+		return {pitch, std::atan2(-m._13 / s.x, m._11 / s.x), 0.f};
+	return {pitch, std::atan2(m._31, m._33), std::atan2(m._12 / s.x, m._22 / s.y)};
+}
+
+void Node::setEuler(const Vector3& radians)
+{
+	setLocal(Matrix::translate(position()) * Matrix::rotateY(radians.y) * Matrix::rotateX(radians.x)
+		* Matrix::rotateZ(radians.z) * Matrix::scale(scale()));
+}
+
+void Node::setScale(const Vector3& value)
+{
+	const auto current = scale();
+	Matrix local = m_local;
+	for (int axis = 0; axis < 3; ++axis)
+	{
+		if (current.v[axis] == 0.f) local.v[axis][axis] = value.v[axis];
+		else glm_vec3_scale(local.v[axis], value.v[axis] / current.v[axis], local.v[axis]);
+	}
+	setLocal(local);
 }
 
 void Node::aim(const Vector3& dir, const Vector3& pos)
@@ -74,17 +139,16 @@ void Node::aim(const Vector3& dir, const Vector3& pos)
 	if (glm_vec3_norm(d) < 1e-4f)
 		glm_vec3_copy(fwd, d);
 	const Vector3 up = std::abs(d[1]) > 0.999f * glm_vec3_norm(d) ? Vector3(0.f, 0.f, 1.f) : Vector3(0.f, 1.f, 0.f);
+	const auto size = scale();
 	lookAt(pos, Vector3(pos.x + d[0], pos.y + d[1], pos.z + d[2]), up);
-	setLocal(m_local * Matrix::scale(scale));
+	setLocal(m_local * Matrix::scale(size));
 }
 
 void Node::lookAt(const Vector3& eye, const Vector3& target, const Vector3& up)
 {
 	Matrix view;
 	glm_lookat_lh((float*)eye.v, (float*)target.v, (float*)up.v, view.v);
-	glm_mat4_inv(view.v, m_local.v);
-	position = eye;
-	dirtyWorld();
+	setLocal(view.inverse());
 }
 
 Node* Node::find(const char* path) const
@@ -129,10 +193,11 @@ void Node::addChild(Node* child)
 	if (child->m_parent == this)
 		return;
 	if (child->m_parent)
-			child->removeFromParent();
+		child->removeFromParent();
 	child->m_parent = this;
 	child->dirtyWorld();
 	m_children.push_back(keep);
+	notify("insert", ChildCount() - 1);
 	if (m_scene)
 		child->enter(m_scene);
 }
@@ -152,6 +217,7 @@ void Node::removeFromParent()
 		if (ch[i].get() == this)
 		{
 			ch.erase(ch.begin() + (ptrdiff_t)i);
+			p->notify("remove", static_cast<int>(i));
 			break;
 		}
 	}
@@ -174,11 +240,14 @@ bool Node::moveTo(Node* parent, int index)
 		return node.get() == this;
 	});
 	if (source == siblings.end()) return false;
+	const auto from = static_cast<int>(source - siblings.begin());
 	if (m_parent == parent)
 	{
 		const auto destination = siblings.begin() + index;
+		if (destination == source || destination == source + 1) return true;
 		if (source < destination) std::rotate(source, source + 1, destination);
 		else if (destination < source) std::rotate(destination, source, source + 1);
+		parent->notify("move", from, from < index ? index - 1 : index);
 		return true;
 	}
 
@@ -190,9 +259,10 @@ bool Node::moveTo(Node* parent, int index)
 	destination.reserve(destination.size() + 1);
 	auto node = std::move(*source);
 	siblings.erase(source);
+	m_parent->notify("remove", from);
 	m_parent = parent;
 	destination.insert(destination.begin() + index, std::move(node));
-	position = {newLocal._41, newLocal._42, newLocal._43};
+	parent->notify("insert", index);
 	setLocal(newLocal);
 	return true;
 }
@@ -203,6 +273,7 @@ void Node::addComponent(Component* component)
 		return;
 	m_components.emplace_back(component);
 	component->setNode(this);
+	notify("components");
 }
 
 void Node::removeComponent(Component* component)
@@ -216,6 +287,7 @@ void Node::removeComponent(Component* component)
 		SharedPtr<Component> keep = m_components[i];
 		m_components.erase(m_components.begin() + (ptrdiff_t)i);
 		keep->setNode(nullptr);
+		notify("components");
 		return;
 	}
 }

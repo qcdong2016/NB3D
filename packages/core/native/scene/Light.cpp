@@ -158,16 +158,17 @@ void writeGpuLight(const Scene* scene, float* dst)
 	dst[11] = 0.f;
 	if (!scene)
 		return;
-	if (!scene->Ambients().empty())
+	for (auto* a : scene->Ambients())
 	{
-		const AmbientLight* a = scene->Ambients()[0];
+		if (!scene->includes(a->getNode())) continue;
 		dst[0] = a->color.r * a->brightness;
 		dst[1] = a->color.g * a->brightness;
 		dst[2] = a->color.b * a->brightness;
+		break;
 	}
-	if (!scene->Directionals().empty())
+	for (auto* d : scene->Directionals())
 	{
-		const DirectionalLight* d = scene->Directionals()[0];
+		if (!scene->includes(d->getNode())) continue;
 		Vector3 dir = d->direction();
 		float l = sqrtf(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
 		if (l > 1e-4f)
@@ -179,6 +180,7 @@ void writeGpuLight(const Scene* scene, float* dst)
 		dst[8] = d->color.r * d->illuminance;
 		dst[9] = d->color.g * d->illuminance;
 		dst[10] = d->color.b * d->illuminance;
+		break;
 	}
 }
 
@@ -200,6 +202,7 @@ void writeObjectLights(Scene* scene, const AABB& box, float* dst)
 	int n = 0;
 	for (Drawable* d : hit)
 	{
+		if (!scene->includes(d->getNode())) continue;
 		PointLight* point = dynamic_cast<PointLight*>(d);
 		SpotLight* spot = point ? nullptr : dynamic_cast<SpotLight*>(d);
 		if (!point && !spot)

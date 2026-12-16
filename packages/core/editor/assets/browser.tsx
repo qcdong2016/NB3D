@@ -17,6 +17,7 @@ import { revealFile, systemFilePath } from "./reveal-file";
 export type CreatableAssetKind = DocumentKind | "material" | "script" | "ui";
 
 export function AssetBrowser(props: {
+	readOnly?: boolean;
 	openDocument: (path: string) => void;
 	createAsset: (kind: CreatableAssetKind, folder: string) => void;
 	createFolder: (folder: string) => void;
@@ -44,6 +45,7 @@ export function AssetBrowser(props: {
 	});
 
 	function change(operation: AssetOperation, source: string, folder?: string) {
+		if (props.readOnly) return false;
 		try {
 			const target = projects.changeAsset(operation, source, folder);
 			if (operation === "move" && clipboard()?.path === source) setClipboard(undefined);
@@ -69,7 +71,7 @@ export function AssetBrowser(props: {
 			path = editorAsset(entry.path.slice(internalRoot.length + 1));
 		const actions: Action[] = [];
 		const creation: Action[] = [];
-		if (active && managedAsset) {
+		if (active && managedAsset && !props.readOnly) {
 			const folder = entry.directory ? entry.path : parentPath(entry.path);
 			if (!entry.directory && isDocumentPath(entry.path))
 				actions.push({ id: "open", label: t(text.open), run: () => open(entry) });
@@ -111,7 +113,7 @@ export function AssetBrowser(props: {
 				} },
 			);
 		}
-		if (active) actions.push({ id: "refresh", label: t(text.refreshAssetDatabase), group: "refresh", run: props.refresh });
+		if (active && !props.readOnly) actions.push({ id: "refresh", label: t(text.refreshAssetDatabase), group: "refresh", run: props.refresh });
 		if (actions.length) setContext({ actions, creation, x: event.clientX, y: event.clientY });
 	}
 
@@ -124,7 +126,7 @@ export function AssetBrowser(props: {
 				<ResourceTree selected={selectedKey()} expandSelection={expandSelection()} revealRequest={assetReveal()} flashRefresh select={entry => {
 					selectAsset(entry.path, entry.subasset);
 					if (entry.asset && !entry.directory) props.inspectAsset();
-				}} open={open} move={(source, folder) => change("move", source, folder)} contextMenu={openContext} backgroundMenu={event =>
+				}} open={open} move={props.readOnly ? undefined : (source, folder) => change("move", source, folder)} contextMenu={openContext} backgroundMenu={event =>
 					openContext({ path: assetRoot, name: assetRoot, directory: true }, event)} />
 			</Show>
 			<Show when={context()} keyed>{menu => {

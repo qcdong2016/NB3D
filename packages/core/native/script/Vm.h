@@ -140,6 +140,12 @@ public:
 	ScriptVM* vm = nullptr;
 	Box* wrap = nullptr;
 
+	template<class T> static void propertyChanged(T* object, const char* name)
+	{
+		if constexpr (std::is_base_of_v<Component, T>)
+			if (object) object->propertyChanged(name);
+	}
+
 	int n() const { return vm->argCount(); }
 	int i32(int i) const { return vm->argInt(i); }
 	double f64(int i) const { return vm->argNum(i); }

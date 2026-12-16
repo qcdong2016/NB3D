@@ -173,6 +173,7 @@ export function emitDts(classes: ClassDef[], modules: ModuleDef[], out: string) 
 	const engine: {
 ${exports.join("\n")}
 		start(title: string, width: number, height: number, frameLimit?: number, borderless?: boolean): unknown;
+		observeScene(root?: Node, listener?: (node: number, kind: "insert" | "remove" | "move" | "visibility" | "components" | "name" | "transform" | "layer" | "property", index: number, field: string, destination: number) => void, target?: number): void;
 		step(prepareScene?: (width: number, height: number) => void, handleEscape?: () => boolean, canClose?: () => boolean, inputBlocked?: boolean): boolean;
 		stop(): void;
 	};

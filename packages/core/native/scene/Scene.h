@@ -18,6 +18,23 @@ class SkinnedMeshRenderer;
 class Scene : public Node
 {
 public:
+	// Changes contain only IDs and values. A subscriber can consume them after a
+	// mutation finishes, without keeping removed nodes alive or reentering the graph.
+	struct Change
+	{
+		uint64_t node;
+		const char* kind;
+		int index = -1;
+		std::string field;
+		int destination = -1;
+	};
+	struct Observer
+	{
+		uint64_t target{};
+		std::vector<Change> pending;
+	};
+	Observer* observer = nullptr;
+
 	Scene();
 	~Scene() override;
 	Node* root() { return this; }
@@ -53,6 +70,7 @@ public:
 	const float* gpuLight() const { return m_gpuLight; }
 	void setFrustum(const Matrix& vp);
 	bool sees(const AABB& box) const;
+	bool includes(const Node* node) const { return node && (m_cullingMask & (1u << node->layer())); }
 
 private:
 	friend class DirectionalLight;
@@ -90,5 +108,6 @@ private:
 	Vector3 m_eye{ 0.f, 0.f, 0.f };
 	float m_gpuLight[12]{};
 	vec4 m_frustum[6]{};
+	uint32_t m_cullingMask = ~0u;
 	bool m_sorted = false;
 };

@@ -9,12 +9,14 @@ import { dismissActiveOverlay } from "../menu";
 import { assets, hasProject, updateProject } from "../project/state";
 import { projects } from "../project/store";
 import { activateDockTab } from "../ui/docking";
-import type { TreeItem, TreeRevealRequest } from "../ui/tree-view";
+import type { TreeRevealRequest } from "../ui/tree-view";
 import { drawSelectedGizmos } from "./gizmos";
-import { nodeKey, sceneItem, type SceneTreeItem } from "./hierarchy-items";
+import { HierarchyModel, InspectedNode } from "./hierarchy-model";
+import { nodeKey, type SceneTreeItem } from "./hierarchy-items";
 import { documentKind, isDocumentPath, type DocumentKind } from "./scene-document";
 import { SceneReferences, type ResourceIssue } from "./scene-references";
 import { sceneComponentExtensions } from "./component-extensions";
+import { editorLayer } from "./layers";
 import { terrainTools } from "./terrain-tools";
 import { instantiateMeshPart, modelBounds } from "../assets/model";
 import { TransformGizmo, ViewportCamera } from "./transform-gizmo";
@@ -43,33 +45,42 @@ export function createDocument(kind: DocumentKind): Document {
 	return { kind, root, resources: new SceneReferences() };
 }
 
-const [document, setDocument] = createSignal(createDocument("scene"));
+const [editDocument, setDocument] = createSignal(createDocument("scene"));
+const [runtimeDocument, setRuntimeDocument] = createSignal<Document>();
+const document = createMemo(() => runtimeDocument() ?? editDocument());
+export { editDocument, runtimeDocument };
 const [dirty, setDirty] = createSignal(false);
 export const [documentError, setDocumentError] = createSignal("");
 const [resourceIssues, setResourceIssues] = createSignal<readonly ResourceIssue[]>([]);
-const [resourceRevision, setResourceRevision] = createSignal(0);
 export const [confirmChange, setConfirmChange] = createSignal<{ run: () => void }>();
 export const [saveRequest, setSaveRequest] = createSignal<{ kind: DocumentKind; afterSave?: () => void }>();
 const [exitRequested, setExitRequested] = createSignal(false);
 let leaveEditor = () => {};
-export const markDirty = () => setDirty(true);
+export const markDirty = () => { if (!runtimeDocument()) setDirty(true); };
 
 function beforeLeaving(run: () => void) {
+	if (runtimeDocument()) return;
 	cancelPointerDrag();
 	if (dirty()) setConfirmChange({ run });
 	else run();
 }
-const [selection, setSelection] = createSignal<TreeItem<Node>>();
+const [selection, setSelection] = createSignal<Node>();
 const [nodeReveal, setNodeReveal] = createSignal<TreeRevealRequest>();
 export { selection, nodeReveal };
 export const [sceneError, setSceneError] = createSignal("");
-const [hierarchyRevision, setHierarchyRevision] = createSignal(0);
-const [transformRevision, setTransformRevision] = createSignal(0);
+export const hierarchy = createMemo(() => new HierarchyModel(document().root, () => {
+	cancelPointerDrag();
+	select();
+}));
+export const inspected = createMemo(() => {
+	const node = selection();
+	return node && new InspectedNode(node);
+});
 
-export function select<T extends TreeItem<Node>>(item?: T) {
+export function select(node?: Node) {
 	batch(() => {
 		setNodeReveal(undefined);
-		setSelection(() => item);
+		setSelection(node);
 	});
 }
 
@@ -89,24 +100,15 @@ export function locateNode(node: Node) {
 	});
 }
 
-export function refreshTransform() {
-	setTransformRevision(value => value + 1);
-	setBrushPreview(undefined);
-}
-
 export function handleEditorEscape() {
 	return cancelPointerDrag() || dismissActiveOverlay();
 }
 const [brushPreview, setBrushPreview] = createSignal<{ terrain: Component; point: Vector3 }>();
 const selectedTerrain = createMemo(() => {
-	const node = selection()?.value;
+	inspected()?.components.track();
+	const node = selection();
 	return node ? terrainTools.find(node) : undefined;
 });
-
-function refreshHierarchy() {
-	markDirty();
-	setHierarchyRevision(value => value + 1);
-}
 
 export function findCamera(node: Node): { node: Node; camera: Camera } | undefined {
 	for (let i = 0; i < node.componentCount(); i++) {
@@ -128,9 +130,12 @@ function modelDropItem(entry: DraggedAsset) {
 }
 
 class EditorScene {
+	editView!: Viewport;
+	private restoreEditView?: () => void;
 	private cameraNode?: Node;
 	private lens?: Camera;
 	private gizmos?: Gizmos;
+	private readonly helpers = new Node();
 	private grid?: DebugRenderer;
 	private center = new Vector3();
 	private yaw = 0;
@@ -142,30 +147,30 @@ class EditorScene {
 		const scene = viewport?.sceneRoot();
 		if (!viewport || !scene) return;
 		scene.setName(t(text.scene));
-		const debugRenderer = (name: string) => {
-			const node = new Node();
-			node.setName(name);
-			node.setEditorVisible(false);
-			scene.addChild(node);
-			return node.createComponent(DebugRenderer);
-		};
-		this.grid = debugRenderer(t(text.mesh));
-		const handles = debugRenderer("Gizmos");
-		this.gizmos = handles && Gizmos.create(handles);
+		this.editView = viewport.createView()!;
+		this.helpers.setName("Gizmos");
+		this.helpers.setEditorVisible(false);
+		this.helpers.layer = editorLayer;
+		scene.addChild(this.helpers);
+		this.grid = this.helpers.createComponent(DebugRenderer);
+		this.gizmos = this.grid && Gizmos.create(this.grid);
 		const camera = this.cameraNode = new Node();
 		camera.setName(t(text.editorCamera));
 		const lens = this.lens = new Camera();
 		lens.farClip = 1000;
+		lens.cullingMask = -1;
 		camera.addComponent(lens);
-		scene.addChild(camera);
 		viewport.setCamera(lens);
 		this.showDocument(document());
 	}
 
+	get sceneCamera() { return this.lens!; }
+
 	prepare(width: number, height: number) {
-		this.grid?.addGrid(60, 1, new Color(62 / 255, 62 / 255, 72 / 255));
 		this.gizmos?.clear();
-		const node = selection()?.value;
+		if (!this.helpersVisible()) return;
+		this.grid?.addGrid(60, 1, new Color(62 / 255, 62 / 255, 72 / 255));
+		const node = selection();
 		const preview = brushPreview();
 		const brushPoint = terrainTools.brush.mode() !== "view" && preview?.terrain === selectedTerrain() ? preview?.point : undefined;
 		if (!(width > 0 && height > 0) || !node || !this.cameraNode || !this.lens) return;
@@ -210,7 +215,7 @@ class EditorScene {
 	}
 
 	save(afterSave?: () => void) {
-		if (!hasProject()) return;
+		if (runtimeDocument() || !hasProject()) return;
 		const current = document();
 		if (current.path) {
 			if (this.saveTo(current.path)) afterSave?.();
@@ -221,7 +226,8 @@ class EditorScene {
 	}
 
 	saveTo(path: string) {
-		const current = document();
+		if (runtimeDocument()) return false;
+		const current = editDocument();
 		try {
 			const saved = projects.saveDocument(path, current.kind, current.root, current.hash, current.resources);
 			// The root stays mounted so saving retains selection and inspector focus.
@@ -240,7 +246,7 @@ class EditorScene {
 	instantiatePrefab(path: string) {
 		const current = document();
 		if (current.kind !== "scene") return;
-		const parent = selection()?.value ?? current.root;
+		const parent = selection() ?? current.root;
 		if (!this.canEdit(parent)) return;
 		try {
 			const saved = projects.readDocument(`res://${path}`, "prefab");
@@ -255,7 +261,7 @@ class EditorScene {
 		if (!hasProject()) return;
 		const current = document();
 		setResourceIssues(projects.applySceneReferences(current.root, current.resources));
-		setResourceRevision(value => value + 1);
+		inspected()?.resources.emit();
 	}
 
 	resourceEdited() {
@@ -275,6 +281,46 @@ class EditorScene {
 		});
 	}
 
+	// Keep the original graph, resource bindings and editor camera alive across game scene changes.
+	showRuntime(viewport: Viewport, next: Document) {
+		const main = app.mainViewport()!;
+		const lens = this.lens!;
+		if (!this.restoreEditView) {
+			const { center, yaw, pitch, distance } = this;
+			const { fov, nearClip, farClip, cullingMask } = lens;
+			const eye = this.cameraNode!.local();
+			const selected = selection(), issues = resourceIssues();
+			const sceneMessage = sceneError(), documentMessage = documentError();
+			this.restoreEditView = () => {
+				main.shareScene(this.editView);
+				main.sceneRoot()!.addChild(this.helpers);
+				Object.assign(this, { center, yaw, pitch, distance });
+				Object.assign(lens, { fov, nearClip, farClip, cullingMask });
+				this.cameraNode!.setLocal(eye);
+				setRuntimeDocument(undefined);
+				setResourceIssues(issues);
+				setSceneError(sceneMessage);
+				setDocumentError(documentMessage);
+				select(selected);
+			};
+		}
+		main.shareScene(viewport);
+		main.sceneRoot()!.addChild(this.helpers);
+		setRuntimeDocument(next);
+		setSceneError("");
+		setDocumentError("");
+		setResourceIssues(next.issues ?? []);
+		setBrushPreview(undefined);
+		this.resetView();
+		select(next.root);
+	}
+
+	restoreDocument() {
+		this.restoreEditView?.();
+		this.restoreEditView = undefined;
+		setBrushPreview(undefined);
+	}
+
 	private showDocument(next: Document) {
 		if (document() !== next) document().root.removeFromParent();
 		const scene = app.mainViewport()?.sceneRoot();
@@ -289,7 +335,7 @@ class EditorScene {
 			setDocument(next);
 			setResourceIssues(next.issues ?? []);
 			this.resetView();
-			select(sceneItem(next.root));
+			select(next.root);
 		});
 	}
 
@@ -303,11 +349,10 @@ class EditorScene {
 
 	addNode(parent: Node) {
 		if (!this.canEdit(parent)) return;
-		const index = parent.childCount();
 		const node = new Node();
 		node.setName(t(text.defaultNodeName));
 		parent.addChild(node);
-		batch(() => { select(sceneItem(node, parent, index)); refreshHierarchy(); });
+		batch(() => { select(node); markDirty(); });
 	}
 
 	addComponent(item: SceneTreeItem, constructor: new () => Component) {
@@ -321,7 +366,7 @@ class EditorScene {
 		const component = item.value.createComponent(constructor);
 		if (!component) return;
 		extension?.added?.(item.value, component);
-		batch(() => { select({ ...item }); refreshHierarchy(); });
+		batch(() => { select(item.value); markDirty(); });
 	}
 
 	addScriptComponent(item: SceneTreeItem, script: AssetReference, component: string) {
@@ -330,7 +375,11 @@ class EditorScene {
 		const info = entry?.imported;
 		if (!entry || info?.kind !== "script" || !info.components.some(entry => entry.id === component)) return;
 		document().resources.addScript(item.value, { script, component, values: {} });
-		batch(() => { select({ ...item }); refreshHierarchy(); });
+		batch(() => {
+			select(item.value);
+			inspected()?.scripts.emit();
+			markDirty();
+		});
 	}
 
 	initializeTerrain(node: Node, terrain: Component) {
@@ -351,13 +400,18 @@ class EditorScene {
 	}
 
 	brushing() {
-		transformRevision();
+		inspected()?.transform.track();
 		const terrain = selectedTerrain();
 		return terrainTools.brush.mode() !== "view" && terrain && terrainTools.editable(terrain) ? terrain : undefined;
 	}
 
+	private helpersVisible() {
+		return Boolean(this.lens && (this.lens.cullingMask & (1 << editorLayer)));
+	}
+
 	transformGizmo(width: number, height: number) {
-		const node = selection()?.value;
+		if (!this.helpersVisible()) return;
+		const node = selection();
 		if (!node || !this.cameraNode || !this.lens || width <= 0 || height <= 0 || transformTool() === "view") return;
 		const camera = new ViewportCamera(this.cameraNode.worldMatrix(), this.lens.fov, this.lens.nearClip,
 			this.lens.farClip, width, height);
@@ -380,15 +434,15 @@ class EditorScene {
 		node.removeFromParent();
 		this.refreshReferences();
 		batch(() => {
-			select({ key: nodeKey(parent), value: parent, label: parent.name() });
-			refreshHierarchy();
+			select(parent);
+			markDirty();
 		});
 	}
 
 	moveNode(source: SceneTreeItem, parent: Node, index: number) {
 		const node = source.value;
 		if (!this.canMoveOrDelete(source) || !this.canEdit(parent) || !node.moveTo(parent, index)) return false;
-		batch(() => { select({ ...source, parent }); refreshHierarchy(); });
+		batch(() => { select(node); markDirty(); });
 		return true;
 	}
 
@@ -396,7 +450,7 @@ class EditorScene {
 		parent.addChild(root);
 		if (index < parent.childCount() - 1) root.moveTo(parent, index);
 		document().resources.absorb(resources);
-		batch(() => { select(sceneItem(root, parent, index)); refreshHierarchy(); });
+		batch(() => { select(root); markDirty(); });
 		setDocumentError("");
 	}
 
@@ -478,9 +532,8 @@ class EditorScene {
 		const drawable = new StaticMeshRenderer();
 		drawable.setMesh(mesh);
 		node.addComponent(drawable);
-		const index = parent.childCount();
 		parent.addChild(node);
-		batch(() => { select(sceneItem(node, parent, index)); refreshHierarchy(); });
+		batch(() => { select(node); markDirty(); });
 		return true;
 	}
 
@@ -557,4 +610,4 @@ export function canCloseEditor(assetDialogOpen: boolean) {
 	return false;
 }
 
-export { dirty, document, exitRequested, hierarchyRevision, resourceIssues, resourceRevision, setBrushPreview, transformRevision };
+export { dirty, document, exitRequested, resourceIssues, setBrushPreview };

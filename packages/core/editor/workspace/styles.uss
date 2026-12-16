@@ -38,19 +38,25 @@ button.editor-window-exit:hover { background-color: #a23941; color: #ffffff; }
 
 .editor-window-content { position: relative; flex-grow: 1; flex-shrink: 1; min-height: 0; overflow: hidden; }
 .play-controls { flex-direction: row; gap: 2px; margin-left: 8px; padding: 2px; border-radius: 4px; background-color: #151719; }
-#editor-game {
-	position: absolute;
-	left: 0;
-	top: 0;
-	width: 100%;
-	height: 100%;
+#editor-game-viewport {
+	position: relative;
+	flex-grow: 1;
+	min-height: 0;
+	overflow: hidden;
 	pointer-events: auto;
 	background-color: #16161a;
+}
+
+#editor-game-viewport .game-placeholder {
+	flex-grow: 1;
+	align-items: center;
+	justify-content: center;
 }
 
 .editor-stage { padding: 0; background-color: #151515; }
 
 #editor-scene .window-content,
+#editor-game .window-content,
 #editor-files .window-content,
 #editor-hierarchy .window-content {
 	flex-grow: 1;
@@ -472,6 +478,17 @@ button.color-field-button {
 .editor-details { gap: 5px; }
 .editor-details-header { padding: 5px 6px; background-color: #191a1d; border-radius: 3px; }
 .editor-details-header .editor-detail-input { width: 100%; }
+.editor-details-header .editor-detail-row { margin-top: 4px; }
+.layer-settings, .layer-menu { width: 216px; padding: 5px; }
+.layer-settings { gap: 6px; }
+.layer-names { max-height: 256px; min-height: 0; flex-shrink: 1; overflow-y: auto; }
+.layer-name { flex-shrink: 0; gap: 5px; align-items: center; padding: 2px; }
+.layer-name span { width: 21px; color: #9eabb9; }
+.layer-name input { flex-grow: 1; min-width: 0; }
+.layer-actions { gap: 4px; margin-bottom: 4px; flex-shrink: 0; }
+.layer-actions button { flex-grow: 1; }
+button.layer-option { flex-direction: row; gap: 6px; align-items: center; justify-content: flex-start; }
+.layer-check { width: 14px; font-family: icons; color: #79bdff; }
 .editor-terrain-modes { flex-direction: row; flex-wrap: wrap; gap: 3px; padding: 3px 0; }
 .editor-terrain-modes button { align-items: center; }
 

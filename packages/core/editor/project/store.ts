@@ -195,6 +195,16 @@ export const projects = {
 			project.name = name;
 		});
 	},
+	layerNames(): Record<string, string> {
+		const { layers } = projectConfig();
+		if (!isRecord(layers)) return {};
+		return Object.fromEntries(Object.entries(layers).filter((entry): entry is [string, string] =>
+			typeof entry[1] === "string" && validName(entry[1])));
+	},
+	setLayerNames(layers: Record<string, string>) {
+		if (!writeJson(requireProject().file, { ...projectConfig(), layers }))
+			throw new Error(t(text.couldNotWriteTheProjectConfiguration));
+	},
 	startupScene() {
 		const { startupScene } = projectConfig();
 		if (isAssetReference(startupScene) && documentKind(this.assetPath(startupScene)) === "scene") return startupScene;

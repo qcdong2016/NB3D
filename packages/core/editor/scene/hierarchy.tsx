@@ -8,9 +8,9 @@ import { assetReference } from "../assets/reference";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { MenuOverlay } from "../menu";
 import { assets } from "../project/state";
-import { TreeView, type TreeDropPlacement, type TreeItem } from "../ui/tree-view";
-import { editor, hierarchyRevision, nodeReveal, select, selection, setSceneError } from "./editor-scene";
-import { sceneItem, type SceneTreeItem } from "./hierarchy-items";
+import { TreeView, type TreeViewState, type TreeDropPlacement, type TreeItem } from "../ui/tree-view";
+import { editor, hierarchy, nodeReveal, runtimeDocument, select, selection, setSceneError } from "./editor-scene";
+import type { SceneTreeItem } from "./hierarchy-items";
 import { componentTypes } from "./scene-document";
 
 function treeIcon(node: Node, isRoot: boolean) {
@@ -49,14 +49,18 @@ function modelLibrary() {
 	});
 }
 
+const treeStates = new WeakMap<Node, TreeViewState>();
+
 export function SceneTree(props: { node: Node }) {
-	const items = createMemo(() => { hierarchyRevision(); return [sceneItem(props.node)]; });
+	const state = treeStates.get(props.node) ?? {};
+	treeStates.set(props.node, state);
+	const items = hierarchy().items;
 	const [expandRequest, setExpandRequest] = createSignal<{ key: string }>();
 	const [context, setContext] = createSignal<{ item: SceneTreeItem; x: number; y: number }>();
 	const [submenu, setSubmenu] = createSignal<"component" | "model">();
 	const close = () => { setContext(undefined); setSubmenu(undefined); };
 	const components = Object.entries(componentTypes()).map(([name, ctor]) => ({ name, ctor }));
-	const scripts = () => assets().flatMap(entry => {
+	const scripts = () => runtimeDocument() ? [] : assets().flatMap(entry => {
 		const info = entry.imported;
 		return info?.kind === "script"
 			? info.components.map(component => ({ ...component, reference: assetReference(entry), path: entry.path })) : [];
@@ -69,10 +73,10 @@ export function SceneTree(props: { node: Node }) {
 
 	return (
 		<>
-		<TreeView items={items()} label={t(text.hierarchy)} selectedKey={selection()?.key} onSelect={select}
+		<TreeView state={state} items={items} label={t(text.hierarchy)} selectedKey={selection()?.id().toString()} onSelect={item => select(item.value)}
 			expandRequest={expandRequest()} revealRequest={nodeReveal()}
 			onContextMenu={(item, event) => {
-				select(item);
+				select(item.value);
 				setContext({ item: item as SceneTreeItem, x: event.clientX, y: event.clientY });
 			}}
 			externalDrop={{
@@ -99,9 +103,13 @@ export function SceneTree(props: { node: Node }) {
 				},
 			}}
 			renderIcon={entry => {
-				const icon = treeIcon(entry.value, !(entry as SceneTreeItem).parent);
-				return <span class={`editor-tree-icon editor-node-icon editor-node-icon-${icon.kind}`}
-					aria-hidden="true">{icon.glyph}</span>;
+				const item = entry as SceneTreeItem;
+				const icon = createMemo(() => {
+					item.components.track();
+					return treeIcon(item.value, !item.parent);
+				});
+				return <span class={`editor-tree-icon editor-node-icon editor-node-icon-${icon().kind}`}
+					aria-hidden="true">{icon().glyph}</span>;
 			}} />
 		<Show when={context()} keyed fallback={<div />}>{menu => {
 			const frame = globalThis.__vibeUI.document.body.getBoundingClientRect();

@@ -61,7 +61,7 @@ export async function startEditor(
 		if (!engine.Filesystem.setCurrentDirectory(assets))
 			throw new Error(t(text.openEditorAssetsFailed) + " " + assets);
 		const { mountEditor, prepareScene, dismissActiveOverlay, canCloseEditor, exitRequested } = await loadEditor();
-		const { dispose, updatePlay, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, nativePath);
+		const { dispose, updatePlay, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, nativePath, engine.observeScene);
 		try {
 			while (!exitRequested()) {
 				updatePlay();

@@ -7,7 +7,6 @@ export interface InspectorSectionProps {
 	type: string;
 	index: number;
 	resources: SceneReferences;
-	resourceRevision: number;
 	onResourceEdit: () => void;
 	onEdit: () => void;
 }

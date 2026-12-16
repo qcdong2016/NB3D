@@ -1,10 +1,10 @@
-import { createComponent, createMemo, createSignal, For, Show, type Component as Editor } from "solid-js";
+import { createComponent, createMemo, For, Show, type Component as Editor } from "solid-js";
 import { draggedAssetReference } from "../assets/drag";
 import { isAssetReference } from "../assets/reference";
 import { projects } from "../project/store";
 import { t } from "../i18n";
 import { text } from "../text";
-import { document, hierarchyRevision, locateNode } from "../scene/editor-scene";
+import { document, hierarchy, locateNode } from "../scene/editor-scene";
 import { scriptReferenceFormat } from "../scripts/reference-drag";
 import { matchingComponents, referencedComponent, type ScriptReference } from "../scripts/references";
 import { AssetDropField, DropField } from "../ui/asset-drop-field";
@@ -120,7 +120,7 @@ function SceneReferenceEditor(props: EditorProps) {
 	const type = props.sceneObject!;
 	const label = () => reflectedLabel(type);
 	const targetNode = () => {
-		hierarchyRevision();
+		hierarchy().references.track();
 		const value = props.read();
 		const node = value instanceof Node ? value : value instanceof Component ? value.getNode() : undefined;
 		return node && document().root.contains(node) ? node : undefined;
@@ -178,13 +178,11 @@ export function ReflectedProperties(props: {
 	validate?: (name: string, value: unknown, read: (name: string) => unknown) => boolean;
 	onEdit?: () => void;
 }) {
-	const [revision, refresh] = createSignal(0);
-	const read = (name: string) => { revision(); return props.read(name); };
+	const read = props.read;
 
 	function write(name: string, value: unknown) {
 		if (props.validate && !props.validate(name, value, read)) return false;
 		if (!props.write(name, value)) return false;
-		refresh(value => value + 1);
 		props.onEdit?.();
 		return true;
 	}

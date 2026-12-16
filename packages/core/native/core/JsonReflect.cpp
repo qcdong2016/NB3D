@@ -3,6 +3,7 @@
 #include "ResourceCache.h"
 #include "math_types.hpp"
 #include <cstring>
+#include <limits>
 #include <string>
 #include <stdexcept>
 
@@ -25,6 +26,8 @@ nlohmann::json VibeJson::properties(const void* obj, const VibeClassInfo* cls)
 			if (p.count <= 1) json[p.name] = values[0];
 			else json[p.name] = std::vector<float>(values, values + p.count);
 		}
+		else if (type == "int" && p.count <= 1)
+			json[p.name] = *static_cast<const int*>(addr);
 		else if (std::strcmp(p.type, "bool") == 0)
 			json[p.name] = *static_cast<const bool*>(addr);
 		else if (std::strcmp(p.type, "Color") == 0)
@@ -153,6 +156,13 @@ static bool Apply(void* obj, const VibeProperty& p, const nlohmann::json& j, SDL
 				return false;
 			f[i] = j[i].get<float>();
 		}
+		return true;
+	}
+	if (std::strcmp(p.type, "int") == 0 && p.count <= 1)
+	{
+		if (!j.is_number_integer() || j < std::numeric_limits<int>::min() || j > std::numeric_limits<int>::max())
+			return false;
+		*static_cast<int*>(addr) = j.get<int>();
 		return true;
 	}
 	if (std::strcmp(p.type, "bool") == 0)

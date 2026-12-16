@@ -14,6 +14,8 @@ public:
 	float nearClip = 0.1f;
 	VibeProperty()
 	float farClip = 1000.f;
+	VibeProperty({ EditAnywhere: false })
+	int cullingMask = 0x7fffffff;
 
 	static void orbit(Node* node, const Vector3& at, float yaw, float pitch, float dist);
 	Vector3 position() const;

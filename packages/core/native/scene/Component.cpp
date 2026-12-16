@@ -12,6 +12,14 @@ int Component::nodeIndex() const
 	return -1;
 }
 
+void Component::propertyChanged(const char* field)
+{
+	auto* scene = getScene();
+	auto* observer = scene ? scene->observer : nullptr;
+	if (observer && observer->target == m_node->id())
+		observer->pending.push_back({m_node->id(), "property", nodeIndex(), field});
+}
+
 Scene* Component::getScene() const
 {
 	return m_node ? m_node->getScene() : nullptr;

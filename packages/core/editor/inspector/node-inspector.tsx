@@ -1,85 +1,48 @@
 import { t } from "../i18n";
 import { text } from "../text";
 import { projects } from "../project/store";
-import { createComponent, For, Show } from "solid-js";
-import { DetailSection, axes } from "../ui/property-fields";
+import { createComponent, createMemo, For, Show } from "solid-js";
+import { LayerMaskField, NodeLayerField } from "./layers";
+import { DetailSection, PropertyRow, axes } from "../ui/property-fields";
 import { reflectedFields, type ReflectedField } from "./reflected-fields";
 import { ReflectedProperties } from "./property-editors";
 import { inspectorSections, type InspectorSectionProps } from "./sections";
 import { ComponentReferenceDrag } from "./component-reference-drag";
 import { nativeComponentReference } from "../scripts/references";
+import { inspected, setBrushPreview } from "../scene/editor-scene";
 import { ScriptComponents } from "./script-components";
 import { isAssetProperty, type SceneReferences } from "../scene/scene-references";
 
 const degrees = 180 / Math.PI;
 
-function matrixScale(m: Matrix) {
-	const x = Math.hypot(m._11, m._12, m._13);
-	const y = Math.hypot(m._21, m._22, m._23);
-	const z = Math.hypot(m._31, m._32, m._33);
-	const determinant = m._11 * (m._22 * m._33 - m._23 * m._32)
-		- m._21 * (m._12 * m._33 - m._13 * m._32) + m._31 * (m._12 * m._23 - m._13 * m._22);
-	return new Vector3(determinant < 0 ? -x : x, y, z);
-}
-
-function matrixRotation(m: Matrix) {
-	const scale = matrixScale(m);
-	const sine = Math.max(-1, Math.min(1, -m._32 / scale.z));
-	const x = Math.asin(sine);
-	if (Math.abs(sine) > 0.999999)
-		return new Vector3(x * degrees, Math.atan2(-m._13 / scale.x, m._11 / scale.x) * degrees, 0);
-	return new Vector3(x * degrees, Math.atan2(m._31, m._33) * degrees,
-		Math.atan2(m._12 / scale.x, m._22 / scale.y) * degrees);
-}
-
 type Values = Record<string, unknown>;
 
-function boundValues(object: object) {
-	const values = object as Values;
-	return {
-		read: (name: string) => values[name],
-		write: (name: string, value: unknown) => name in values && Reflect.set(object, name, value),
-	};
+function scaled(value: Vector3, scale: number) {
+	return new Vector3(value.x * scale, value.y * scale, value.z * scale);
 }
 
 const editableProperty = (meta: ReflectedField["meta"]) =>
 	meta("EditAnywhere") !== "false" && meta("VisibleAnywhere") !== "true" && meta("BlueprintReadOnly") !== "true";
 
-function TransformFields(props: { node: Node; revision: number; onTransform: () => void; onEdit: () => void }) {
+function TransformFields(props: { node: Node; onEdit: () => void }) {
 	const node = props.node;
-	const values = boundValues(node);
-	const transform = {
-		position: (m: Matrix) => new Vector3(m._41, m._42, m._43),
-		euler: matrixRotation,
-		scale: matrixScale,
-	};
-	const isTransform = (name: string): name is keyof typeof transform => Object.hasOwn(transform, name);
 	function write(name: string, value: unknown) {
-		if (!isTransform(name)) return values.write(name, value);
-		const v = value as Vector3;
-		const m = node.local();
-		if (name === "position") {
-			m._41 = v.x; m._42 = v.y; m._43 = v.z;
-			node.setLocal(m);
-		} else if (name === "euler") {
-			node.setLocal(Matrix.translate(transform.position(m)).mul(Matrix.rotateY(v.y / degrees))
-				.mul(Matrix.rotateX(v.x / degrees)).mul(Matrix.rotateZ(v.z / degrees)).mul(Matrix.scale(matrixScale(m))));
-		} else {
-			const old = matrixScale(m);
-			if (axes.some(axis => Math.abs(v[axis]) < 0.0001 || Math.abs(old[axis]) < 0.0001)) return false;
-			m._11 *= v.x / old.x; m._12 *= v.x / old.x; m._13 *= v.x / old.x;
-			m._21 *= v.y / old.y; m._22 *= v.y / old.y; m._23 *= v.y / old.y;
-			m._31 *= v.z / old.z; m._32 *= v.z / old.z; m._33 *= v.z / old.z;
-			node.setLocal(m);
-		}
-		props.onTransform();
+		if (!(value instanceof Vector3)) return false;
+		if (name === "position") node.position = value;
+		else if (name === "euler") node.euler = scaled(value, 1 / degrees);
+		else if (name === "scale") {
+			const old = node.scale;
+			if (axes.some(axis => Math.abs(value[axis]) < 0.0001 || Math.abs(old[axis]) < 0.0001)) return false;
+			node.scale = value;
+		} else return false;
+		setBrushPreview(undefined);
 		return true;
 	}
 	return <DetailSection title={t(text.transform)}>
 		<ReflectedProperties type="Node" fields={reflectedFields("Node", editableProperty)}
 			read={name => {
-				props.revision;
-				return isTransform(name) ? transform[name](node.local()) : values.read(name);
+				inspected()?.transform.track();
+				return name === "euler" ? scaled(node.euler, degrees) : Reflect.get(node, name);
 			}}
 			write={write} onEdit={props.onEdit} />
 	</DetailSection>;
@@ -91,9 +54,10 @@ function scenePropertyBindings(props: InspectorSectionProps, fields: readonly Re
 	const properties = new Map(fields.map(field => [field.name, field]));
 
 	function read(name: string): unknown {
+		inspected()?.trackProperty(props.index, name);
 		const field = properties.get(name);
 		if (field?.resource) {
-			props.resourceRevision;
+			inspected()?.resources.track();
 			return props.resources.assetProperty(node, props.index, field, native[name], projects.sourceReference, true);
 		}
 		if (name in native) return native[name];
@@ -131,32 +95,33 @@ function validateSceneProperty(type: string, name: string, value: unknown, read:
 
 export function Inspector(props: {
 	node: Node;
-	transformRevision: number;
-	onRename: () => void;
 	onEdit: () => void;
-	onTransform: () => void;
 	resources: SceneReferences;
-	resourceRevision: number;
 	resourceErrors: readonly string[];
 	onResourceEdit: () => void;
 }) {
-	const components = Array.from({ length: props.node.componentCount() }, (_, i) => ({
-		value: props.node.component(i), type: props.node.componentType(i),
-	}));
+	const components = createMemo(() => {
+		inspected()?.components.track();
+		return Array.from({ length: props.node.componentCount() }, (_, i) => ({
+			value: props.node.component(i), type: props.node.componentType(i),
+		}));
+	});
+	const nodeName = () => { inspected()?.name.track(); return props.node.name(); };
 	const rename = (value: string) => {
 		if (value === props.node.name()) return;
 		props.node.setName(value);
-		props.onRename();
+		props.onEdit();
 	};
 	return (
 		<div class="editor-details">
 			<div class="editor-details-header">
-				<input class="editor-detail-input" aria-label={t(text.nodeName)} value={props.node.name()}
+				<input class="editor-detail-input" aria-label={t(text.nodeName)} value={nodeName()}
 					onChange={event => rename(event.currentTarget.value)} onBlur={event => rename(event.currentTarget.value)} />
+				<NodeLayerField node={props.node} onEdit={props.onEdit} />
 			</div>
-			<TransformFields node={props.node} revision={props.transformRevision} onTransform={props.onTransform} onEdit={props.onEdit} />
+			<TransformFields node={props.node} onEdit={props.onEdit} />
 			<For each={props.resourceErrors}>{error => <span class="editor-error" role="alert">{error}</span>}</For>
-			<For each={components}>{(item, index) => {
+			<For each={components()}>{(item, index) => {
 				const component = item.value;
 				if (!component) return;
 				const fields = reflectedFields(item.type, editableProperty);
@@ -165,7 +130,6 @@ export function Inspector(props: {
 					node: props.node, component, type: item.type,
 					get index() { return index(); },
 					get resources() { return props.resources; },
-					get resourceRevision() { return props.resourceRevision; },
 					onEdit: props.onEdit, onResourceEdit: props.onResourceEdit,
 				};
 				const values = scenePropertyBindings(context, fields);
@@ -174,6 +138,11 @@ export function Inspector(props: {
 					<Show when={fields.length || extra.length} fallback={<span class="editor-hint">{t(text.noEditableProperties)}</span>}>
 						<ReflectedProperties type={item.type} fields={fields} {...values}
 							validate={(name, value, read) => validateSceneProperty(item.type, name, value, read)} />
+						<Show when={item.type === "Camera"}>
+							<PropertyRow label={t(text.cullingMask)}>
+								<LayerMaskField camera={component as Camera} index={index()} onEdit={props.onEdit} />
+							</PropertyRow>
+						</Show>
 						<For each={extra}>{section => createComponent(section, context)}</For>
 					</Show>
 				</DetailSection>;

@@ -43,7 +43,7 @@ function Example(props: {
 		onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
 		style={{
 			width: "48%", "flex-direction": "column", "align-items": "stretch",
-			padding: "20px", gap: "10px", "border-radius": "16px",
+			padding: "12px", gap: "10px", "border-radius": "16px",
 			"background-color": hover() ? "#1a2944" : "#131e33",
 			"border-color": hover() ? props.accent : "#2a3c58",
 		}}>
@@ -60,16 +60,16 @@ export class Gallery implements GameScript {
 	render({ openScene }: ScriptContext) {
 		return <div id="gallery" style={screen}>
 			<div style={{ "flex-grow": 1 }} />
-			<div style={{ width: "96%", "max-width": "800px", padding: "20px", gap: "14px" }}>
+			<div style={{ width: "96%", "max-width": "800px", padding: "12px", gap: "14px" }}>
 				<span style={{ "font-size": "14px", color: "#80e8d3" }}>VIBE   /   EXAMPLES</span>
 				<span style={{ "font-size": "34px" }}>示例集</span>
 				<div style={{ ...row, "align-items": "stretch", "justify-content": "space-between" }}>
 					<Example id="enter-lights" number="01    /    3D" title="光轨" accent="#89d9ff"
-						description="调节六盏灯的运动节奏" enter={() => openScene("res://Assets/MovingLights/LightStage.scene")}>
+						description="调节六盏灯的节奏" enter={() => openScene("res://Assets/MovingLights/LightStage.scene")}>
 						<Orbits />
 					</Example>
 					<Example id="enter-grid" number="02    /    SOLIDJS" title="星阵" accent="#80e8d3"
-						description="翻转方格，点亮整片星阵" enter={() => openScene("res://Assets/StarGrid/StarGrid.scene")}>
+						description="翻转方格点亮星阵" enter={() => openScene("res://Assets/StarGrid/StarGrid.scene")}>
 						<Grid />
 					</Example>
 				</div>

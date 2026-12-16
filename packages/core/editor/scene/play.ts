@@ -1,13 +1,15 @@
-import { createSignal } from "solid-js";
+import { batch, createSignal } from "solid-js";
 import type { AssetReference } from "../assets/reference";
 import { t } from "../i18n";
 import { projects } from "../project/store";
 import { prepareScripts, type ScriptInstance } from "../scripts/runtime";
+import { nativeComponentReference, sameScriptType, type ScriptReference } from "../scripts/references";
+import type { ScriptAttachment } from "../scripts/schema";
 import { text } from "../text";
 import { activateDockTab } from "../ui/docking";
 import { cancelPointerDrag } from "../ui/drag";
 import { logEditor, setConsoleOpen } from "../workspace/console-log";
-import { dirty, document, findCamera } from "./editor-scene";
+import { dirty, editDocument, editor, findCamera } from "./editor-scene";
 
 type Playback = { session: PlaySession; state: "starting" | "playing" | "paused" };
 const [playback, setPlayback] = createSignal<Playback>();
@@ -32,7 +34,8 @@ class PlaySession {
 	nextScene?: AssetReference;
 	private uiError?: Error;
 	private readonly scene = this.viewport.sceneRoot()!;
-	private readonly active = new Set<ScriptInstance>();
+	private readonly active = new Map<ScriptAttachment, ScriptInstance>();
+	readonly scriptFor = (attachment: ScriptAttachment) => this.active.get(attachment)?.script;
 	private readonly pausedAudio: { source: AudioSource; resumeClip: boolean }[] = [];
 	private lastUpdate = 0;
 
@@ -40,6 +43,24 @@ class PlaySession {
 		[this.views, this.setViews] = createSignal<ScriptInstance[]>([]);
 		this.scene.addChild(root);
 		this.viewport.setCamera(camera);
+	}
+
+	referenceFor(value: unknown): ScriptReference | undefined {
+		if (value instanceof Node) return { node: value };
+		if (value instanceof Component) {
+			const owner = value.getNode();
+			return owner && nativeComponentReference(owner, value.nodeIndex());
+		}
+		if (!value) return;
+		for (const { script, attachment, context } of this.active.values()) {
+			if (script !== value) continue;
+			const node = context.node;
+			let occurrence = 0;
+			for (const entry of this.active.values()) {
+				if (entry.attachment === attachment) return { node, script: attachment, occurrence };
+				if (entry.context.node.id() === node.id() && sameScriptType(entry.attachment, attachment)) occurrence++;
+			}
+		}
 	}
 
 	// Defer navigation until the frame ends so an event cannot unmount its own scene mid-dispatch.
@@ -61,11 +82,11 @@ class PlaySession {
 	start(instances: ScriptInstance[]) {
 		for (const instance of instances) {
 			if (!this.root.contains(instance.context.node)) continue;
-			this.active.add(instance);
+			this.active.set(instance.attachment, instance);
 			this.invoke(instance, "onStart");
 		}
 		this.checkScene();
-		this.setViews([...this.active].filter(instance => instance.script.render));
+		this.setViews([...this.active.values()].filter(instance => instance.script.render));
 		this.lastUpdate = performance.now();
 	}
 
@@ -74,7 +95,7 @@ class PlaySession {
 		const now = performance.now();
 		const deltaTime = (now - this.lastUpdate) / 1000;
 		this.lastUpdate = now;
-		for (const instance of this.active) {
+		for (const instance of this.active.values()) {
 			if (this.root.contains(instance.context.node)) this.invoke(instance, "onUpdate", deltaTime);
 		}
 		this.checkScene();
@@ -83,7 +104,7 @@ class PlaySession {
 	private checkScene() {
 		if (!this.scene.contains(this.root) || !this.root.contains(this.camera.getNode()))
 			throw new Error(t(text.gameCameraMissing));
-		for (const instance of this.active) {
+		for (const instance of this.active.values()) {
 			if (!this.root.contains(instance.context.node)) this.exit(instance);
 		}
 	}
@@ -99,7 +120,7 @@ class PlaySession {
 	}
 
 	private exit(instance: ScriptInstance) {
-		this.active.delete(instance);
+		this.active.delete(instance.attachment);
 		if (instance.script.render) this.setViews(views => views.filter(view => view !== instance));
 		try { instance.script.onExit?.(instance.context); }
 		catch (error) { reportPlayError(error, instance.source + ".onExit"); }
@@ -119,7 +140,6 @@ class PlaySession {
 
 	pause() {
 		this.pauseAudio(this.scene);
-		this.viewport.setUpdateOnDemand(true);
 	}
 
 	resume() {
@@ -128,12 +148,11 @@ class PlaySession {
 			source.setOneShotsPaused(false);
 		}
 		this.pausedAudio.length = 0;
-		this.viewport.setUpdateOnDemand(false);
 		this.lastUpdate = performance.now();
 	}
 
 	stop() {
-		for (const instance of [...this.active].reverse()) this.exit(instance);
+		for (const instance of [...this.active.values()].reverse()) this.exit(instance);
 		this.viewport.setCamera();
 		for (let i = this.scene.childCount() - 1; i >= 0; i--) this.scene.child(i)?.removeFromParent();
 	}
@@ -145,20 +164,25 @@ export async function startPlay(reference: AssetReference, previous?: PlaySessio
 	cancelPointerDrag();
 	let session: PlaySession | undefined;
 	try {
-		const current = document();
+		const current = editDocument();
 		const edited = current.kind === "scene" && dirty() ? current : undefined;
 		const { root, path, resources, issues } = projects.playScene(reference, edited);
 		if (issues.length) throw new Error(issues.map(issue => issue.message).join("\n"));
 		const view = findCamera(root);
 		if (!view) throw new Error(t(text.gameCameraMissing) + " " + path);
 		session = new PlaySession(root, view.camera);
-		setPlayback({ session, state: "starting" });
+		const game = session;
+		batch(() => {
+			setPlayback({ session: game, state: "starting" });
+			editor.showRuntime(game.viewport, { kind: "scene", root, path, resources });
+			if (!previous) activateDockTab("editor-game");
+		});
 		previous?.stop();
 		const instantiate = await prepareScripts(project.root, root, view.camera, resources);
 		// Stop or window close can cancel an in-flight build before any project code executes.
 		if (playback()?.session !== session) return;
-		session.start(instantiate(session));
-		setPlayback({ session, state: "playing" });
+		game.start(instantiate(game));
+		setPlayback({ session: game, state: "playing" });
 	} catch (error) {
 		if (session && playback()?.session !== session) return;
 		stopPlay();
@@ -191,7 +215,12 @@ export function updatePlay() {
 export function stopPlay() {
 	const current = playback();
 	if (!current) return false;
-	setPlayback(undefined);
+	cancelPointerDrag();
+	batch(() => {
+		editor.restoreDocument();
+		setPlayback(undefined);
+		activateDockTab("editor-scene");
+	});
 	current.session.stop();
 	return true;
 }

@@ -13,6 +13,7 @@ import { text } from "../text";
 import type { ScriptAttachment, ScriptComponent } from "./schema";
 
 export interface ScriptInstance {
+	attachment: ScriptAttachment;
 	context: ScriptContext;
 	script: GameScript;
 	source: string;
@@ -136,7 +137,7 @@ export async function prepareScripts(projectRoot: string, root: Node, camera: Ca
 			if (typeof Type !== "function") throw new Error(t(text.registeredComponentMissing) + " " + source);
 			const script = new Type();
 			scripts.set(attachment, script);
-			return { script, source, context: { root, node, camera, openScene: game.openScene } };
+			return { script, attachment, source, context: { root, node, camera, openScene: game.openScene } };
 		});
 		// Resolve forward and cyclic references before any component enters onStart.
 		for (const { attachment, definition } of bindings) {

@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { text } from "../text";
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
 import {
 	activateDockTab, dockGuides, dockLayout, finishDock, previewRect, registerDockWindow, resizeDock,
@@ -93,12 +93,11 @@ function guideLabel(guide: Guide) {
 	return arrows[marker];
 }
 
-export function WindowLayer(props: { hidden?: boolean }) {
+export function WindowLayer() {
 	const layout = createMemo(() => dockLayout());
 	const overlay = createMemo(() => dockGuides(layout().panes));
 	const preview = createMemo(() => previewRect(overlay().target));
-	createEffect(() => {
-		if (props.hidden) return;
+	onMount(() => {
 		const { document } = globalThis.__vibeUI;
 		const fit = () => { measureLayer(); };
 		fit();
@@ -110,7 +109,7 @@ export function WindowLayer(props: { hidden?: boolean }) {
 	});
 	return (
 		<>
-			<div id="floating-windows" style={{ display: props.hidden ? "none" : "flex" }} ref={(node: Element) => { layer = node; }}>
+			<div id="floating-windows" ref={(node: Element) => { layer = node; }}>
 				<For each={layout().dividers.map(divider => divider.key)}>{key => {
 					const divider = () => layout().dividers.find(item => item.key === key);
 					return (
