@@ -12,6 +12,7 @@ class AnimationPlayer : public Component
 	GENERATED_BODY()
 public:
 	~AnimationPlayer() override;
+	VibeProperty({ Name: "clip", Type: "AnimationClip*", MetadataOnly: true, AssetReference: "animationClip", AssetClear: false });
 	VibeFunction()
 	void setClip(AnimationClip* clip = nullptr);
 	VibeFunction()

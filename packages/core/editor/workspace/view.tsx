@@ -7,7 +7,6 @@ import { modelSubassetName } from "../assets/model-info";
 import { DetailSection } from "../ui/property-fields";
 import { AssetInspector } from "../inspector/asset-inspector";
 import { Inspector } from "../inspector/node-inspector";
-import "../inspector/animation-section";
 import { selectedAssetEntry, selectedModelSubasset } from "../project/state";
 import { bindEditorLeave, document, editor, markDirty, refreshTransform, resourceIssues, resourceRevision, select, selection, transformRevision } from "../scene/editor-scene";
 import { SceneTree } from "../scene/hierarchy";

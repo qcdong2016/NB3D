@@ -1,4 +1,4 @@
-import { createSignal, For, Show, type JSX } from "solid-js";
+import { createSignal, Show, type JSX } from "solid-js";
 
 export function DetailSection(props: { title: string; action?: JSX.Element; children: JSX.Element }) {
 	const [open, setOpen] = createSignal(true);
@@ -21,14 +21,14 @@ export function PropertyRow(props: { label: string; children: JSX.Element }) {
 		<div class="editor-detail-value">{props.children}</div></div>;
 }
 
-export function BooleanField(props: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
-	return <PropertyRow label={props.label}>
+export function Checkbox(props: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+	return (
 		<button class={props.checked ? "editor-checkbox editor-checkbox-checked" : "editor-checkbox"}
 			role="checkbox" aria-label={props.label} aria-checked={props.checked ? "true" : "false"}
 			onClick={() => props.onChange(!props.checked)}>
 			<span aria-hidden="true">{props.checked ? "\uF00C" : ""}</span>
 		</button>
-	</PropertyRow>;
+	);
 }
 
 interface NumericMetadata {
@@ -36,10 +36,15 @@ interface NumericMetadata {
 	step?: number;
 }
 
-export function NumberInput(props: NumericMetadata & { label: string; read: () => number | undefined; write: (value: number) => boolean }) {
+export function NumberInput(props: NumericMetadata & {
+	label: string;
+	preservePrecision?: boolean;
+	read: () => number | undefined;
+	write: (value: number) => boolean;
+}) {
 	const display = () => {
 		const value = props.read();
-		return value === undefined ? "" : String(Number(value.toPrecision(7)));
+		return value === undefined ? "" : String(props.preservePrecision ? value : Number(value.toPrecision(7)));
 	};
 	const [invalid, setInvalid] = createSignal(false);
 	const inRange = (value: number) => !props.range || (value >= props.range[0] && value <= props.range[1]);
@@ -50,7 +55,7 @@ export function NumberInput(props: NumericMetadata & { label: string; read: () =
 			return;
 		}
 		const value = Number(text);
-		const rounded = Math.fround(value);
+		const rounded = props.preservePrecision ? value : Math.fround(value);
 		const accepted = text !== "" && Number.isFinite(rounded) && inRange(value) && props.write(rounded);
 		setInvalid(!accepted);
 		if (accepted) input.value = display();
@@ -61,7 +66,8 @@ export function NumberInput(props: NumericMetadata & { label: string; read: () =
 			const step = props.step;
 			if (!step || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
 			event.preventDefault();
-			const value = Number((Number(display()) + (event.key === "ArrowUp" ? step : -step)).toPrecision(12));
+			const next = Number(display()) + (event.key === "ArrowUp" ? step : -step);
+			const value = props.preservePrecision ? next : Number(next.toPrecision(12));
 			const [min, max] = props.range ?? [-Infinity, Infinity];
 			event.currentTarget.value = String(Math.min(max, Math.max(min, value)));
 			commit(event.currentTarget);
@@ -70,21 +76,3 @@ export function NumberInput(props: NumericMetadata & { label: string; read: () =
 }
 
 export const axes = ["x", "y", "z"] as const;
-export type Axis = typeof axes[number];
-
-export function VectorProperty(props: NumericMetadata & { label: string; read: () => Vector3; write: (value: Vector3) => boolean }) {
-	return <PropertyRow label={props.label}>
-		<For each={axes}>{axis => (
-			<div class="editor-vector-axis">
-				<span class={`editor-axis-label editor-axis-${axis}`}>{axis.toUpperCase()}</span>
-				<NumberInput label={props.label + " " + axis.toUpperCase()} range={props.range} step={props.step}
-					read={() => props.read()[axis]} write={number => {
-						const current = props.read();
-						const vector = new Vector3(current.x, current.y, current.z);
-						vector[axis] = number;
-						return props.write(vector);
-					}} />
-			</div>
-		)}</For>
-	</PropertyRow>;
-}

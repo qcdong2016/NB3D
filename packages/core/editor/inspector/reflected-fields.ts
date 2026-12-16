@@ -42,7 +42,7 @@ export function reflectedFields(type: string, include: (meta: ReflectedField["me
 			fields.push({
 				name, type, meta, owner: current.name,
 				options: enumNames.length ? enumNames.map((name, i) => ({ name, value: enumValues[i] })) : undefined,
-				resource: assignable(typeClass, "Resource") ? typeClass?.name : undefined,
+				resource: meta("AssetReference") || assignable(typeClass, "Resource") ? typeClass?.name : undefined,
 				range: limits.length === 2 && limits.every(Boolean) && Number.isFinite(min) &&
 					Number.isFinite(max) && min <= max ? [min, max] : undefined,
 				step: Number.isFinite(step) && step > 0 ? step : undefined,
@@ -60,6 +60,8 @@ const labels: Readonly<Partial<Record<string, MessageKey>>> = {
 	"InstancedMeshDrawable": "instancedMesh",
 	"SkinMeshDrawable": "skinnedMesh",
 	"AnimationPlayer": "animationPlayer",
+	"AnimationPlayer.clip": "modelAnimationClip",
+	"AnimationClip": "modelAnimationClip",
 	"AmbientLight": "ambientLight",
 	"DirectionalLight": "directionalLight",
 	"PointLight": "pointLight",
@@ -78,7 +80,6 @@ const labels: Readonly<Partial<Record<string, MessageKey>>> = {
 	"AudioSource.volume": "sourceVolume",
 	"AudioSource.loop": "loop",
 	"AudioSource.clip": "audioClip",
-	"AudioMixer.masterVolume": "masterVolume",
 	"MeshRenderer.mesh": "mesh",
 	"MeshRenderer.materials": "materialSlots",
 	"DirectionalLight.color": "color",

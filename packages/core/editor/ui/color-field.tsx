@@ -3,7 +3,7 @@ import { createSignal, For, onCleanup, Show, type JSX } from "solid-js";
 import { cancelPointerDrag, startPointerDrag } from "./drag";
 import { Popover } from "./popover";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
-import { NumberInput, PropertyRow } from "./property-fields";
+import { NumberInput } from "./property-fields";
 
 type RGBA = [number, number, number, number];
 type HSVA = [number, number, number, number];
@@ -200,7 +200,7 @@ export function ColorField(props: {
 }) {
 	const [original, setOriginal] = createSignal<RGBA>();
 	let trigger!: Element;
-	return <PropertyRow label={props.label}>
+	return <>
 		<button class="color-field-button" aria-label={t("editColor", { label: props.label })} aria-haspopup="dialog" aria-expanded={original() ? "true" : "false"}
 			ref={(element: Element) => { trigger = element; }} onClick={() => setOriginal(props.read())}>
 			<Swatch color={props.read()} alpha={props.alpha} />
@@ -210,5 +210,5 @@ export function ColorField(props: {
 			<ColorDialog anchor={trigger} label={props.label} initial={color} alpha={props.alpha}
 				write={props.write} error={props.error} close={() => setOriginal(undefined)} />
 		)}</Show>
-	</PropertyRow>;
+	</>;
 }

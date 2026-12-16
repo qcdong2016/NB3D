@@ -26,6 +26,7 @@ constexpr uint32_t EditAnywhere = 1u << 0;
 constexpr uint32_t VisibleAnywhere = 1u << 1;
 constexpr uint32_t BlueprintReadWrite = 1u << 2;
 constexpr uint32_t BlueprintReadOnly = 1u << 3;
+constexpr uint32_t MetadataOnly = 1u << 4;
 }
 
 struct VibeMeta {

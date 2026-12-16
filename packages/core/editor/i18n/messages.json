@@ -355,11 +355,6 @@
     "en": "Could not pause audio"
   },
   {
-    "key": "couldNotPlayAudioCheckTheAudioAssetAndOutputDevice",
-    "zh-CN": "无法播放音频，请检查音频资源和输出设备",
-    "en": "Could not play audio. Check the audio asset and output device."
-  },
-  {
     "key": "couldNotPublishTheAssetCache",
     "zh-CN": "无法发布资源缓存",
     "en": "Could not publish the asset cache"
@@ -1010,11 +1005,6 @@
     "en": "Lower"
   },
   {
-    "key": "masterVolume",
-    "zh-CN": "主音量",
-    "en": "Master volume"
-  },
-  {
     "key": "material",
     "zh-CN": "材质",
     "en": "Material"
@@ -1427,11 +1417,6 @@
   {
     "key": "preview",
     "zh-CN": "预览",
-    "en": "Preview"
-  },
-  {
-    "key": "previewAudio",
-    "zh-CN": "试听",
     "en": "Preview"
   },
   {
@@ -1860,11 +1845,6 @@
     "en": "Surface"
   },
   {
-    "key": "switchAnimationClip",
-    "zh-CN": "切换动画片段",
-    "en": "Switch Animation Clip"
-  },
-  {
     "key": "symbolicLinkOperation",
     "zh-CN": "无法操作符号链接",
     "en": "Symbolic links cannot be modified"
@@ -2118,21 +2098,6 @@
     "key": "unnamedAnimationClip",
     "zh-CN": "动画 {{ index }}",
     "en": "Animation {{ index }}"
-  },
-  {
-    "key": "animationPreviewTime",
-    "zh-CN": "预览时间（秒）",
-    "en": "Preview time (s)"
-  },
-  {
-    "key": "playAnimation",
-    "zh-CN": "播放动画",
-    "en": "Play animation"
-  },
-  {
-    "key": "pauseAnimation",
-    "zh-CN": "暂停动画",
-    "en": "Pause animation"
   },
   {
     "key": "modelPrefabType",

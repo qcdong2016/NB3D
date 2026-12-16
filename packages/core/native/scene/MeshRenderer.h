@@ -9,6 +9,8 @@ class MeshRenderer : public Drawable
 {
 	GENERATED_BODY()
 public:
+	VibeProperty({ Name: "mesh", Type: "Mesh*", MetadataOnly: true, AssetReference: "mesh" });
+	VibeProperty({ Name: "materials", Type: "Material*", MetadataOnly: true, AssetReference: "materials", AssetSlots: true });
 	void refreshRenderPasses();
 
 protected:

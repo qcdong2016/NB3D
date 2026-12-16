@@ -1,13 +1,15 @@
+import type { DraggedAsset } from "../assets/drag";
+import { isAssetReference } from "../assets/reference";
 import { t } from "../i18n";
-import { createComponent, createSignal, For, Show } from "solid-js";
-import { BooleanField, DetailSection, NumberInput, PropertyRow, VectorProperty, axes } from "../ui/property-fields";
-import { ColorField } from "../ui/color-field";
-import { Dropdown } from "../ui/dropdown";
-import { reflectedLabel, matches, propertyLabel, reflectedFields, type ReflectedField } from "./reflected-fields";
-import { inspectorSections, validateInspectorProperty } from "./sections";
+import { projects } from "../project/store";
+import { createComponent, For, Show } from "solid-js";
+import { DetailSection, axes } from "../ui/property-fields";
+import { reflectedFields, type ReflectedField } from "./reflected-fields";
+import { ReflectedProperties } from "./property-editors";
+import { inspectorSections, type InspectorSectionProps } from "./sections";
 import { ComponentReferenceDrag, nativeComponentReference } from "./component-reference-drag";
 import { ScriptComponents } from "./script-components";
-import type { SceneReferences } from "../scene/scene-references";
+import { currentMesh, meshDrawable, type SceneReferences } from "../scene/scene-references";
 
 const degrees = 180 / Math.PI;
 
@@ -30,85 +32,14 @@ function matrixRotation(m: Matrix) {
 		Math.atan2(m._12 / scale.x, m._22 / scale.y) * degrees);
 }
 
-
 type Values = Record<string, unknown>;
 
-function boundValues(object: object, fallback?: (name: string) => unknown,
-	writeFallback?: (name: string, value: unknown) => boolean) {
+function boundValues(object: object) {
 	const values = object as Values;
 	return {
-		read: (name: string) => name in values ? values[name] : fallback?.(name),
-		write: (name: string, value: unknown) => name in values
-			? Reflect.set(object, name, value) : writeFallback?.(name, value) ?? false,
+		read: (name: string) => values[name],
+		write: (name: string, value: unknown) => name in values && Reflect.set(object, name, value),
 	};
-}
-
-function ReflectedFieldEditor(props: {
-	field: ReflectedField;
-	label: string;
-	read: () => unknown;
-	write: (value: unknown) => boolean;
-}) {
-	const { field, read, write } = props;
-	const initial = read();
-	if (field.options && typeof initial === "number") {
-		const options = field.options.map(option => ({
-			value: String(option.value), get label() { return reflectedLabel(field.type + "." + option.name, option.name); },
-		}));
-		return <PropertyRow label={props.label}><Dropdown label={props.label} value={String(read())}
-			options={options} onChange={value => write(Number(value))} /></PropertyRow>;
-	}
-	if (initial instanceof Color) return <ColorField label={props.label} alpha read={() => {
-		const { r, g, b, a } = read() as Color;
-		return [r, g, b, a];
-	}} write={value => write(new Color(...value))} />;
-	if (field.type === "Vector3" && initial instanceof Vector3)
-		return <VectorProperty label={props.label} range={field.range} step={field.step} read={() => read() as Vector3} write={write} />;
-	if (field.type === "bool" && typeof initial === "boolean")
-		return <BooleanField label={props.label} checked={Boolean(read())} onChange={write} />;
-	if (typeof initial === "string") {
-		const commit = (value: string) => { if (value !== read()) write(value); };
-		return <PropertyRow label={props.label}><input class="editor-detail-input" aria-label={props.label} value={String(read())}
-			onChange={event => commit(event.currentTarget.value)} onBlur={event => commit(event.currentTarget.value)} /></PropertyRow>;
-	}
-	if (typeof initial === "number")
-		return <PropertyRow label={props.label}><NumberInput label={props.label} range={field.range} step={field.step} read={() => Number(read())} write={value => {
-			if (/^(?:u?int|unsigned|size_t|long)/.test(field.type) && !Number.isInteger(value)) return false;
-			return write(value);
-		}} /></PropertyRow>;
-	if (Array.isArray(initial) && initial.every(value => typeof value === "number")) {
-		return <PropertyRow label={props.label}><For each={initial}>{(_, index) =>
-			<NumberInput label={props.label + " " + (index() + 1)} range={field.range} step={field.step} read={() => (read() as number[])[index()]}
-				write={value => {
-					const next = [...read() as number[]];
-					next[index()] = value;
-					return write(next);
-				}} />
-		}</For></PropertyRow>;
-	}
-}
-
-function ReflectedProperties(props: {
-	type: string;
-	fields: readonly ReflectedField[];
-	read: (name: string) => unknown;
-	write: (name: string, value: unknown) => boolean;
-	onEdit: () => void;
-}) {
-	const [revision, refresh] = createSignal(0);
-	const read = (name: string) => { revision(); return props.read(name); };
-	return <For each={props.fields}>{field => {
-		const condition = field.meta("EditCondition");
-		return <Show when={!condition || matches(condition, props.fields, read)}>
-			<ReflectedFieldEditor field={field} label={propertyLabel(props.type, field)} read={() => read(field.name)} write={value => {
-				if (typeof value === "number" && !validateInspectorProperty(props.type, field.name, value, read)) return false;
-				if (!props.write(field.name, value)) return false;
-				refresh(value => value + 1);
-				props.onEdit();
-				return true;
-			}} />
-		</Show>;
-	}}</For>;
 }
 
 const editableProperty = (meta: ReflectedField["meta"]) =>
@@ -154,6 +85,92 @@ function TransformFields(props: { node: Node; revision: number; onTransform: () 
 	</DetailSection>;
 }
 
+function scenePropertyBindings(props: InspectorSectionProps, fields: readonly ReflectedField[]) {
+	const { node, component } = props;
+	const native = component as unknown as Record<string, unknown>;
+	const references = new Map(fields.map(field => [field.name, field.meta("AssetReference")]));
+
+	function read(name: string): unknown {
+		const reference = references.get(name);
+		if (!reference) {
+			if (name in native) return native[name];
+			try { return (JSON.parse(node.componentProperties(props.index)) as Record<string, unknown>)[name]; }
+			catch { return undefined; }
+		}
+		props.resourceRevision;
+		const { resources, index } = props;
+		switch (reference) {
+			case "mesh": return resources.mesh(node, index);
+			case "materials": {
+				const materialSlots = resources.materialSlots(node, index);
+				const count = currentMesh(meshDrawable(node, index))?.subMeshCount() ?? 0;
+				return Array.from({ length: Math.max(count, materialSlots.length) }, (_, slot) => materialSlots[slot] ?? null);
+			}
+			case "animationClip": return resources.animationClip(node, index);
+			default: return resources.componentAsset(node, reference, index);
+		}
+	}
+
+	function write(name: string, value: unknown) {
+		const reference = references.get(name);
+		if (!reference) {
+			const written = name in native ? Reflect.set(component, name, value)
+				: node.setComponentProperties(props.index, JSON.stringify({ [name]: value }));
+			if (written) props.onEdit();
+			return written;
+		}
+		const { resources, index } = props;
+		if (reference === "materials") {
+			if (!Array.isArray(value) || !value.every(item => item === null || isAssetReference(item))) return false;
+			let count = value.length;
+			const savedCount = resources.materialSlots(node, index).length;
+			while (count > savedCount && value[count - 1] === null) count--;
+			resources.setMaterialSlots(node, index, value.slice(0, count));
+		} else {
+			if (value !== null && !isAssetReference(value)) return false;
+			if (reference === "mesh") resources.setMesh(node, index, value);
+			else if (reference === "animationClip") {
+				if (!value) return false;
+				resources.setAnimationClip(node, index, value);
+			} else resources.setComponentAsset(node, reference, index, value);
+		}
+		props.onResourceEdit();
+		return true;
+	}
+
+	function acceptsAsset(field: ReflectedField, entry: DraggedAsset) {
+		switch (references.get(field.name)) {
+			case "mesh": {
+				if (props.type !== "SkinMeshDrawable") return true;
+				const reference = props.resources.componentAsset(node, "skeleton", props.index);
+				const item = entry.subasset;
+				if (!reference || item?.kind !== "mesh" || item.data.skeleton === undefined) return false;
+				const skeleton = projects.modelSubasset(reference);
+				return skeleton?.kind === "skeleton" && skeleton.index === item.data.skeleton &&
+					projects.assetEntry(reference)?.guid === entry.guid;
+			}
+			case "animationClip": {
+				const reference = props.resources.animationClip(node, props.index);
+				const model = reference && projects.modelSubasset(reference)?.kind === "clip" ? projects.assetEntry(reference) : undefined;
+				return Boolean(model && entry.guid === model.guid);
+			}
+			default: return true;
+		}
+	}
+
+	return { read, write, acceptsAsset, has: (name: string) => references.get(name) !== "animationClip" || Boolean(read(name)) };
+}
+
+function validateSceneProperty(type: string, name: string, value: unknown, read: (name: string) => unknown) {
+	if (type !== "Camera" || typeof value !== "number") return true;
+	switch (name) {
+		case "fov": return value > 0 && value < Math.PI;
+		case "nearClip": return value > 0 && value < Number(read("farClip"));
+		case "farClip": return value > Number(read("nearClip"));
+		default: return true;
+	}
+}
+
 export function Inspector(props: {
 	node: Node;
 	transformRevision: number;
@@ -186,23 +203,20 @@ export function Inspector(props: {
 				if (!component) return;
 				const fields = reflectedFields(item.type, editableProperty);
 				const extra = inspectorSections(item.type);
-				const values = boundValues(component,
-					name => {
-						try { return (JSON.parse(props.node.componentProperties(index())) as Values)[name]; }
-						catch { return undefined; }
-					},
-					(name, value) => props.node.setComponentProperties(index(), JSON.stringify({ [name]: value })));
+				const context = {
+					node: props.node, component, type: item.type,
+					get index() { return index(); },
+					get resources() { return props.resources; },
+					get resourceRevision() { return props.resourceRevision; },
+					onEdit: props.onEdit, onResourceEdit: props.onResourceEdit,
+				};
+				const values = scenePropertyBindings(context, fields);
 				return <DetailSection title={item.type}
 					action={<ComponentReferenceDrag label={item.type} reference={() => nativeComponentReference(props.node, index())} />}>
 					<Show when={fields.length || extra.length} fallback={<span class="editor-hint">{t("noEditableProperties")}</span>}>
-						<ReflectedProperties type={item.type} fields={fields} {...values} onEdit={props.onEdit} />
-						<For each={extra}>{section => createComponent(section, {
-							node: props.node, component, type: item.type,
-							get index() { return index(); },
-							get resources() { return props.resources; },
-							get resourceRevision() { return props.resourceRevision; },
-							onEdit: props.onEdit, onResourceEdit: props.onResourceEdit,
-						})}</For>
+						<ReflectedProperties type={item.type} fields={fields} {...values}
+							validate={(name, value, read) => validateSceneProperty(item.type, name, value, read)} />
+						<For each={extra}>{section => createComponent(section, context)}</For>
 					</Show>
 				</DetailSection>;
 			}}</For>

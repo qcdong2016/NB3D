@@ -7,7 +7,6 @@ import { objImporter } from "../../import_obj/editor/importer";
 import { slangImporter } from "../../import_slang/editor/importer";
 import { isShaderSource } from "../../import_slang/editor/slang";
 import "../../audio/editor/scene";
-import "../../audio/editor/audio-section";
 import "../../terrain/editor/scene";
 import "../../terrain/editor/terrain-section";
 

@@ -140,7 +140,7 @@ export class PlayerMovement {
 1. 在 **File → 导入资源** 选择 `.gltf` 或 `.glb`。外部缓冲和贴图文件须位于模型目录或其子目录。导入会复制这些文件并保留相对路径，资源刷新会纳入依赖文件的变更。
 2. 展开模型文件，可查看同名 Prefab、网格、动画片段、材质和贴图。每个被使用的 glTF `skin` 对应一个骨骼子资源，共用同一个 `skin` 的网格共用这份骨骼。静态模型不生成骨骼。
 3. 在场景或 Prefab 的节点树中右键选择 **添加模型**。导入器使用 glTF 的默认场景，未指定时使用首个场景。模型保留节点层级、网格与子网格。基础颜色、基础颜色贴图和透明模式使用引擎现有材质，未指定材质的槽使用默认材质。
-4. 选中模型根节点，在 **Animation Player** 中选择片段、播放、暂停、停止，或输入秒数定位。骨骼平移、旋转和缩放支持 `STEP`、`LINEAR` 和 `CUBICSPLINE`。场景与 Prefab 保存网格、材质、骨骼和动画片段的子资源 UUID，以及实例内的关节和动画目标节点引用。预览姿势独立于编辑姿势。
+4. 选中模型根节点，在 **Animation Player** 中查看动画片段引用。骨骼平移、旋转和缩放支持 `STEP`、`LINEAR` 和 `CUBICSPLINE`。场景与 Prefab 保存网格、材质、骨骼和动画片段的子资源 UUID，以及实例内的关节和动画目标节点引用。
 
 拖入模型文件和拖入它的 Prefab 子资源都会实例化同一个 Prefab。每个实例都有独立的节点层级和动画目标。拖到场景视口会在落点放置模型。拖到节点树的节点中间会创建子节点，拖到节点上沿或下沿可在同一层级插入。拖入网格子资源会创建一个静态网格节点，使用绑定姿势的顶点。网格、材质和贴图子资源也可拖入检查器的对应资源槽，同一模型的动画片段可拖入其 Animation Player 的片段选择框。
 
@@ -150,7 +150,7 @@ export class PlayerMovement {
 
 ## 音频
 
-在资源详情中可以播放、暂停音频，点击或拖动进度条跳转。在节点上添加 `AudioSource`，把 WAV 或 Ogg Vorbis 资源拖到「音频片段」槽。检查器可以设置音源音量、循环和主音量，也可以试听和停止。场景与 Prefab 保存音源设置和音频资源的 GUID，主音量在当前应用会话中生效。
+在资源详情中可以播放、暂停音频，点击或拖动进度条跳转。在节点上添加 `AudioSource`，把 WAV 或 Ogg Vorbis 资源拖到「音频片段」槽。检查器可以设置音源音量和循环。场景与 Prefab 保存音源设置和音频资源的 GUID。
 
 SDL3_mixer 负责 2D 播放。脚本用 `AudioSource.play()` 播放绑定的片段，循环音源可作为背景音乐。用 `AudioSource.playOneShot(clip)` 播放可叠加的短音效，用 `AudioSource.stop()` 停止该音源。用 `AudioClip.load(path, true)` 预解码短音效，或用 `AudioClip.load(path, false)` 在播放时解码。音量范围为 0–1，可用 `AudioMixer.setMasterVolume(volume)` 调整整体输出。
 - `Library/Imported/` 保存可重建的导入结果。新项目的 `.gitignore` 已排除整个 `Library/`。

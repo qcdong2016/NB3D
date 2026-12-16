@@ -13,6 +13,8 @@ nlohmann::json VibeJson::properties(const void* obj, const VibeClassInfo* cls)
 	for (int i = 0; i < cls->propertyCount; i++)
 	{
 		const auto& p = cls->properties[i];
+		if (p.flags & VibeProp::MetadataOnly)
+			continue;
 		const void* addr = static_cast<const char*>(obj) + p.offset;
 		if (std::strcmp(p.type, "float") == 0)
 		{
@@ -196,7 +198,7 @@ bool VibeJson::load(void* obj, const VibeClassInfo* cls, const nlohmann::json& j
 	for (int i = 0; i < cls->propertyCount; i++)
 	{
 		const VibeProperty& p = cls->properties[i];
-		if (!p.name || !j.contains(p.name))
+		if ((p.flags & VibeProp::MetadataOnly) || !p.name || !j.contains(p.name))
 			continue;
 		ok = Apply(obj, p, j.at(p.name), device) && ok;
 	}

@@ -1,11 +1,5 @@
-import { draggedAssetReference } from "../assets/drag";
-import { type AssetReference } from "../assets/reference";
-import { projects } from "../project/store";
-import { For, type JSX } from "solid-js";
-import { reflectedLabel } from "./reflected-fields";
-import { currentMesh, meshDrawable, type SceneReferences } from "../scene/scene-references";
-import { AssetDropField } from "../ui/asset-drop-field";
-import { PropertyRow } from "../ui/property-fields";
+import type { JSX } from "solid-js";
+import type { SceneReferences } from "../scene/scene-references";
 
 export interface InspectorSectionProps {
 	node: Node;
@@ -20,17 +14,6 @@ export interface InspectorSectionProps {
 
 type InspectorSection = (props: InspectorSectionProps) => JSX.Element;
 const sections = new Map<string, InspectorSection[]>();
-type NumberValidator = (value: number, read: (name: string) => unknown) => boolean;
-const numberValidators: Readonly<Record<string, NumberValidator>> = {
-	"Camera.fov": value => value > 0 && value < Math.PI,
-	"Camera.nearClip": (value, read) => value > 0 && value < Number(read("farClip")),
-	"Camera.farClip": (value, read) => value > Number(read("nearClip")),
-};
-
-export function validateInspectorProperty(type: string, name: string, value: number, read: (name: string) => unknown) {
-	return numberValidators[type + "." + name]?.(value, read) ?? true;
-}
-
 export function registerInspectorSection(type: string, section: InspectorSection) {
 	const registered = sections.get(type) ?? [];
 	registered.push(section);
@@ -40,58 +23,3 @@ export function registerInspectorSection(type: string, section: InspectorSection
 export function inspectorSections(type: string): readonly InspectorSection[] {
 	return sections.get(type) ?? [];
 }
-
-function MeshProperty(props: InspectorSectionProps) {
-	const value = () => { props.resourceRevision; return props.resources.mesh(props.node, props.index); };
-	const set = (reference: AssetReference | null) => {
-		props.resources.setMesh(props.node, props.index, reference);
-		props.onResourceEdit();
-	};
-	return <PropertyRow label={reflectedLabel("MeshRenderer.mesh")}>
-		<AssetDropField typeLabel={reflectedLabel("Mesh")} reference={value()}
-			accepts={entry => {
-				const item = entry.subasset;
-				if (!item) return props.type !== "SkinMeshDrawable" && entry.imported?.kind === "mesh";
-				if (item.kind !== "mesh") return false;
-				if (props.type !== "SkinMeshDrawable") return true;
-				const reference = props.resources.componentAsset(props.node, "skeleton", props.index);
-				if (!reference || item.data.skeleton === undefined) return false;
-				const skeleton = projects.modelSubasset(reference);
-				return skeleton?.kind === "skeleton" && skeleton.index === item.data.skeleton &&
-					projects.assetEntry(reference)?.guid === entry.guid;
-			}}
-			onDrop={entry => set(draggedAssetReference(entry))}
-			onClear={() => set(null)} />
-	</PropertyRow>;
-}
-
-function MeshSection(props: InspectorSectionProps) {
-	const slots = () => {
-		props.resourceRevision;
-		const count = currentMesh(meshDrawable(props.node, props.index))?.subMeshCount() ?? 0;
-		const saved = props.resources.materialSlots(props.node, props.index).length;
-		return Array.from({ length: Math.max(count, saved) }, (_, slot) => slot);
-	};
-	return <>
-		<MeshProperty {...props} />
-		<For each={slots()}>{slot => {
-			const reference = () => {
-				props.resourceRevision;
-				const saved = props.resources.materialSlots(props.node, props.index);
-				return saved[slot];
-			};
-			const set = (guid: AssetReference | null) => {
-				props.resources.setMaterial(props.node, props.index, slot, guid);
-				props.onResourceEdit();
-			};
-			return <PropertyRow label={reflectedLabel("MeshRenderer.materials") + " " + (slot + 1)}>
-				<AssetDropField typeLabel={reflectedLabel("Material")} reference={reference()}
-					accepts={entry => entry.subasset ? entry.subasset.kind === "material" : Boolean(entry.material)}
-					onDrop={entry => set(draggedAssetReference(entry))} onClear={() => set(null)} />
-			</PropertyRow>;
-		}}</For>
-	</>;
-}
-
-registerInspectorSection("InstancedMeshDrawable", MeshSection);
-registerInspectorSection("SkinMeshDrawable", MeshSection);

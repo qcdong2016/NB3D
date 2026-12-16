@@ -446,6 +446,7 @@ function pushClass(c: Klass, modules: ModuleDef[], enums: Set<string>, stem: str
 			typeNew: metaOf(f.meta, "New") === "true",
 		})),
 		props: c.props.flatMap((p) => {
+			if (metaOf(p.meta, "MetadataOnly") === "true") return [];
 			const raw = cppType(p.type);
 			const enumName = enums.has(raw) ? raw : undefined;
 			const get = metaOf(p.meta, "Get");

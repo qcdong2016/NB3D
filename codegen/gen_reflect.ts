@@ -106,14 +106,16 @@ function classView(headers: Header[], c: Klass) {
 		const ms = p.meta.length ? `${id}_Meta + ${moff}` : "nullptr";
 		moff += p.meta.length;
 		const tc = typeClassId(headers, p.type);
+		const metadataOnly = p.meta.some(m => m.key === "MetadataOnly" && m.value === "true");
+		const flags = metadataOnly ? [...p.flags, "MetadataOnly"] : p.flags;
 		return {
 			name: cppString(p.name),
 			type: cppString(p.type),
 			disp: cppString(disp),
-			flags: p.flags.map((x) => `::VibeProp::${x}`).join(" | ") || "0",
+			flags: flags.map((x) => `::VibeProp::${x}`).join(" | ") || "0",
 			ms,
 			nmeta: p.meta.length,
-			member: p.name,
+			offset: metadataOnly ? "0" : `::VibeMemberOffset(&${q}::${p.name})`,
 			count: p.count,
 			typeClass: tc ? `&${tc}` : "nullptr",
 		};

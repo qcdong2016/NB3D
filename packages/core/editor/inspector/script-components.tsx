@@ -10,10 +10,10 @@ import { Dropdown } from "../ui/dropdown";
 import { registerDropTarget } from "../ui/drag";
 import { scriptReferenceFormat } from "../scripts/reference-drag";
 import { matchingComponents, referencedComponent, sameScriptType, type ScriptFieldValue, type ScriptReference } from "../scripts/references";
-import { equalScriptValues, matchesScriptValue, vectorLengths, type ScriptAttachment, type ScriptProperty, type ScriptValue } from "../scripts/schema";
+import { equalScriptValues, matchesScriptValue, type ScriptAttachment, type ScriptProperty, type ScriptValue } from "../scripts/schema";
 import { ComponentReferenceDrag } from "./component-reference-drag";
-import { ColorField } from "../ui/color-field";
-import { DetailSection, NumberInput, PropertyRow } from "../ui/property-fields";
+import { PropertyEditor } from "./property-editors";
+import { DetailSection, PropertyRow } from "../ui/property-fields";
 
 function ScriptField(props: {
 	field: ScriptProperty;
@@ -23,39 +23,8 @@ function ScriptField(props: {
 	const { field } = props;
 	const range = field.min === undefined && field.max === undefined ? undefined :
 		[field.min ?? -Infinity, field.max ?? Infinity] as const;
-	const label = () => field.label;
-	const vector = () => props.read() as number[] | undefined;
-	switch (field.type) {
-	case "boolean":
-		return <Dropdown label={label()} value={props.read() === undefined ? "" : String(props.read())}
-			options={[{ value: "true", label: t("booleanTrue") }, { value: "false", label: t("booleanFalse") }]}
-			onChange={value => props.write(value === "true")} />;
-	case "number":
-		return <NumberInput label={label()} range={range} step={field.step}
-			read={() => props.read() as number | undefined} write={props.write} />;
-	case "string": {
-		const commit = (value: string) => { if (value !== (props.read() ?? "")) props.write(value); };
-		return <input class="editor-detail-input" aria-label={label()} value={props.read() as string | undefined ?? ""}
-			onChange={event => commit(event.currentTarget.value)} />;
-	}
-	case "Color":
-		return <ColorField label={label()} alpha read={() => (vector() ?? [0, 0, 0, 1]) as [number, number, number, number]}
-			write={value => props.write([...value])} />;
-	default: {
-		const axes = ["X", "Y", "Z", "W"].slice(0, vectorLengths[field.type]);
-		return <For each={axes}>{(axis, index) => (
-			<div class="editor-vector-axis">
-				<span class={"editor-axis-label editor-axis-" + axis.toLowerCase()}>{axis}</span>
-				<NumberInput label={label() + " " + axis} range={range} step={field.step} read={() => vector()?.[index()]}
-					write={value => {
-						const next = vector()?.slice() ?? axes.map(() => 0);
-						next[index()] = value;
-						return props.write(next);
-					}} />
-			</div>
-		)}</For>;
-	}
-	}
+	return <PropertyEditor type={field.type} label={field.label} range={range} step={field.step}
+		read={props.read} write={value => matchesScriptValue(field.type, value) && props.write(value)} />;
 }
 
 function ScriptReferenceField(props: {

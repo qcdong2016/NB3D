@@ -55,6 +55,7 @@ public:
 	float volume = 1.f;
 	VibeProperty({ GetCall: "self->loop", SetCall: "self->setLoop(a0)" })
 	bool loop = false;
+	VibeProperty({ Name: "clip", Type: "AudioClip*", MetadataOnly: true, AssetReference: "audioClip" });
 	void setVolume(float volume);
 	void setLoop(bool value);
 
