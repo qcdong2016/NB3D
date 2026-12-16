@@ -169,6 +169,12 @@ public:
 		Napi::check(napi_get_array_length(env_, arg(i), &length));
 		return static_cast<int>(length);
 	}
+	Box* argAtBox(int i, int index) override { return boxOf(env_, element(i, index)); }
+	bool argAtNil(int i, int index) override
+	{
+		const auto type = Napi::type(env_, element(i, index));
+		return type == napi_null || type == napi_undefined;
+	}
 	int argAtInt(int i, int index) override { return Napi::integerValue(env_, element(i, index)); }
 	double argAtNum(int i, int index) override
 	{
@@ -191,6 +197,15 @@ public:
 	void retNum(double v) override { result = Napi::number(env_, v); }
 	void retStr(std::string_view v) override { result = Napi::string(env_, v); }
 	void retBox(void* ptr, bool, const std::type_info& type) override { result = addon(env_).makeBox(ptr, type); }
+	void retBoxes(const std::vector<void*>& values, const std::type_info& type) override
+	{
+		result = Napi::array(env_, values.size());
+		for (uint32_t i = 0; i < values.size(); ++i)
+		{
+			const auto value = values[i] ? addon(env_).makeBox(values[i], type) : Napi::undefined(env_);
+			Napi::check(napi_set_element(env_, result, i, value));
+		}
+	}
 
 	void retBytes(std::span<const uint8_t> bytes) override
 	{

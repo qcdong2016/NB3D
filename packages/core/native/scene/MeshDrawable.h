@@ -10,15 +10,13 @@ class InstancedMeshDrawable : public MeshRenderer
 	GENERATED_BODY()
 public:
 	VibeFunction()
-	virtual void setMesh(Mesh* mesh = nullptr);
+	void setMesh(Mesh* mesh = nullptr) override;
 	VibeFunction()
 	void setMaterial(int slot, Material* material = nullptr) { assignMaterial(slot, material); }
 	VibeFunction()
 	Material* material(int slot) const { return assignedMaterial(slot); }
 	VibeFunction()
 	void clearMaterials() { m_materials.clear(); refreshRenderPasses(); }
-	VibeProperty({ Name: "mesh", Type: "Mesh*", Get: "GetMesh", Set: "setMesh", Optional: true, ScriptOnly: true });
-	Mesh* GetMesh() const { return m_mesh; }
 	void setOpacity(float v) { m_opacity = v; }
 	float Opacity() const { return m_opacity; }
 	void setInstancingEnabled(bool enabled) { m_instancing = enabled; }

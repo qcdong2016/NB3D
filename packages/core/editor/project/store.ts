@@ -4,7 +4,8 @@ import { basename, isRecord, parentPath, readJson, writeJson } from "../assets/f
 import { deserializeDocument, documentSuffix, documentVersion, isDocumentPath, serializeDocument, type DocumentKind } from "../scene/scene-document";
 import { SceneReferences, type SceneAssets } from "../scene/scene-references";
 import { alphaModes, type MaterialData } from "../assets/materials";
-import { parseAssetReference, type AssetReference } from "../assets/reference";
+import { assetObjectType, parseAssetReference, type AssetReference } from "../assets/reference";
+import { assignable } from "../inspector/reflected-fields";
 import { changeAsset, type AssetOperation } from "../assets/operations";
 import { scriptProjectFiles, scriptTemplateFile } from "../scripts/project";
 
@@ -116,6 +117,22 @@ function documentAssets(database: AssetDatabase): SceneAssets {
 		textureReference: path => database.textureReference(path),
 		textureArtifact: guid => database.textureArtifact(guid),
 		audioArtifact: guid => database.audioArtifact(guid),
+		loadResource(reference, requiredType) {
+			const entry = database.entry(reference);
+			if (!entry) return;
+			const subasset = database.modelSubasset(reference);
+			const type = assetObjectType(entry, subasset);
+			if (!type || !assignable(VibeRegistry.find(type), requiredType)) return;
+			switch (type) {
+				case "Texture2D": return database.texture(reference);
+				case "Mesh": return this.loadMesh(reference, false);
+				case "StandardMaterial": return this.loadMaterial(reference).value;
+				case "AudioClip": return entry.artifact ? ResourceCache.load(AudioClip, entry.artifact) : undefined;
+				case "Skeleton": return subasset?.kind === "skeleton" ? subasset.resource : undefined;
+				case "AnimationClip":
+					return subasset?.kind === "clip" && entry.artifact ? ModelAsset.loadClip(entry.artifact, subasset.index) : undefined;
+			}
+		},
 		loadMaterial(reference) {
 			const entry = database.entry(reference);
 			const label = entry?.path ?? reference;

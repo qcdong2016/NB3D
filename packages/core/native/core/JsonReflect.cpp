@@ -13,7 +13,10 @@ nlohmann::json VibeJson::properties(const void* obj, const VibeClassInfo* cls)
 	for (int i = 0; i < cls->propertyCount; i++)
 	{
 		const auto& p = cls->properties[i];
-		if (p.flags & VibeProp::MetadataOnly)
+		// Scene serialization handles reflected object references as asset or node IDs.
+		const std::string_view type(p.type);
+		if (p.offset == VibeProperty::AccessorOffset || type.ends_with("*") || type.starts_with("SharedPtr<") ||
+			type.starts_with("WeakPtr<") || type.starts_with("std::vector<"))
 			continue;
 		const void* addr = static_cast<const char*>(obj) + p.offset;
 		if (std::strcmp(p.type, "float") == 0)
@@ -198,7 +201,7 @@ bool VibeJson::load(void* obj, const VibeClassInfo* cls, const nlohmann::json& j
 	for (int i = 0; i < cls->propertyCount; i++)
 	{
 		const VibeProperty& p = cls->properties[i];
-		if ((p.flags & VibeProp::MetadataOnly) || !p.name || !j.contains(p.name))
+		if (p.offset == VibeProperty::AccessorOffset || !p.name || !j.contains(p.name))
 			continue;
 		ok = Apply(obj, p, j.at(p.name), device) && ok;
 	}

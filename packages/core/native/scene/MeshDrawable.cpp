@@ -62,6 +62,22 @@ Material* MeshRenderer::assignedMaterial(int slot) const
 	return slot >= 0 && size_t(slot) < m_materials.size() ? m_materials[slot].get() : nullptr;
 }
 
+std::vector<Material*> MeshRenderer::getMaterials() const
+{
+	std::vector<Material*> materials(std::max(m_materials.size(), size_t(m_mesh ? m_mesh->subMeshCount() : 0)));
+	for (size_t i = 0; i < m_materials.size(); ++i)
+		materials[i] = m_materials[i].get();
+	return materials;
+}
+
+void MeshRenderer::setMaterials(const std::vector<Material*>& materials)
+{
+	std::vector<SharedPtr<Material>> next(materials.begin(), materials.end());
+	while (!next.empty() && !next.back()) next.pop_back();
+	m_materials.swap(next);
+	refreshRenderPasses();
+}
+
 const Material& MeshRenderer::effectiveMaterial(int slot, const Material& fallback) const
 {
 	const auto* material = assignedMaterial(slot);

@@ -20,6 +20,8 @@ public:
 	~Component() override;
 	VibeFunction()
 	Node* getNode() const { return m_node; }
+	VibeFunction()
+	int nodeIndex() const;
 	Scene* getScene() const;
 	void remove();
 	virtual void prepareRender(Scene&, SDL_GPUDevice*) {}

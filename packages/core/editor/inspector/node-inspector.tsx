@@ -7,9 +7,10 @@ import { DetailSection, axes } from "../ui/property-fields";
 import { reflectedFields, type ReflectedField } from "./reflected-fields";
 import { ReflectedProperties } from "./property-editors";
 import { inspectorSections, type InspectorSectionProps } from "./sections";
-import { ComponentReferenceDrag, nativeComponentReference } from "./component-reference-drag";
+import { ComponentReferenceDrag } from "./component-reference-drag";
+import { nativeComponentReference } from "../scripts/references";
 import { ScriptComponents } from "./script-components";
-import { currentMesh, meshDrawable, type SceneReferences } from "../scene/scene-references";
+import { sceneAssetField, type SceneReferences } from "../scene/scene-references";
 
 const degrees = 180 / Math.PI;
 
@@ -88,10 +89,11 @@ function TransformFields(props: { node: Node; revision: number; onTransform: () 
 function scenePropertyBindings(props: InspectorSectionProps, fields: readonly ReflectedField[]) {
 	const { node, component } = props;
 	const native = component as unknown as Record<string, unknown>;
-	const references = new Map(fields.map(field => [field.name, field.meta("AssetReference")]));
+	const properties = new Map(fields.map(field => [field.name, field]));
 
 	function read(name: string): unknown {
-		const reference = references.get(name);
+		const field = properties.get(name);
+		const reference = field && sceneAssetField(field);
 		if (!reference) {
 			if (name in native) return native[name];
 			try { return (JSON.parse(node.componentProperties(props.index)) as Record<string, unknown>)[name]; }
@@ -103,16 +105,21 @@ function scenePropertyBindings(props: InspectorSectionProps, fields: readonly Re
 			case "mesh": return resources.mesh(node, index);
 			case "materials": {
 				const materialSlots = resources.materialSlots(node, index);
-				const count = currentMesh(meshDrawable(node, index))?.subMeshCount() ?? 0;
+				const count = Array.isArray(native[name]) ? (native[name] as unknown[]).length : 0;
 				return Array.from({ length: Math.max(count, materialSlots.length) }, (_, slot) => materialSlots[slot] ?? null);
 			}
 			case "animationClip": return resources.animationClip(node, index);
-			default: return resources.componentAsset(node, reference, index);
+			case "audioClip": return resources.componentAsset(node, reference, index);
+			default: {
+				const value = resources.nativeAssetProperty(node, index, name);
+				return value === undefined && field?.collection ? native[name] : value;
+			}
 		}
 	}
 
 	function write(name: string, value: unknown) {
-		const reference = references.get(name);
+		const field = properties.get(name);
+		const reference = field && sceneAssetField(field);
 		if (!reference) {
 			const written = name in native ? Reflect.set(component, name, value)
 				: node.setComponentProperties(props.index, JSON.stringify({ [name]: value }));
@@ -120,7 +127,11 @@ function scenePropertyBindings(props: InspectorSectionProps, fields: readonly Re
 			return written;
 		}
 		const { resources, index } = props;
-		if (reference === "materials") {
+		if (reference === "native") {
+			if (value !== null && !isAssetReference(value) &&
+				!(Array.isArray(value) && value.every(item => item === null || isAssetReference(item)))) return false;
+			resources.setNativeAssetProperty(node, index, name, value);
+		} else if (reference === "materials") {
 			if (!Array.isArray(value) || !value.every(item => item === null || isAssetReference(item))) return false;
 			let count = value.length;
 			const savedCount = resources.materialSlots(node, index).length;
@@ -139,7 +150,7 @@ function scenePropertyBindings(props: InspectorSectionProps, fields: readonly Re
 	}
 
 	function acceptsAsset(field: ReflectedField, entry: DraggedAsset) {
-		switch (references.get(field.name)) {
+		switch (sceneAssetField(field)) {
 			case "mesh": {
 				if (props.type !== "SkinMeshDrawable") return true;
 				const reference = props.resources.componentAsset(node, "skeleton", props.index);
@@ -158,7 +169,13 @@ function scenePropertyBindings(props: InspectorSectionProps, fields: readonly Re
 		}
 	}
 
-	return { read, write, acceptsAsset, has: (name: string) => references.get(name) !== "animationClip" || Boolean(read(name)) };
+	return {
+		read, write, acceptsAsset,
+		has: (name: string) => {
+			const field = properties.get(name);
+			return !field || sceneAssetField(field) !== "animationClip" || Boolean(read(name));
+		},
+	};
 }
 
 function validateSceneProperty(type: string, name: string, value: unknown, read: (name: string) => unknown) {

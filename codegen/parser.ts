@@ -65,8 +65,6 @@ export interface VibePropertySpec {
 	Optional?: boolean;
 	/** 仅生成脚本访问器，不生成按字段偏移访问的反射项 */
 	ScriptOnly?: boolean;
-	/** 仅生成反射描述，不生成成员访问或脚本绑定 */
-	MetadataOnly?: boolean;
 	/** 缺省值，用于值类型构造 */
 	Default?: string;
 }

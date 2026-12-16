@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Component.h"
+#include "Resource.h"
 #include "Audio.generated.h"
 #include <cstdint>
 #include <string>
@@ -10,10 +11,11 @@ struct MIX_Audio;
 struct MIX_Track;
 
 VibeClass()
-class AudioClip : public RefCounted
+class AudioClip : public Resource
 {
 	GENERATED_BODY()
 public:
+	AudioClip() : Resource({}) {}
 	~AudioClip() override;
 
 	VibeFunction()
@@ -23,13 +25,14 @@ public:
 	VibeFunction()
 	double duration() const;
 	VibeFunction()
-	std::string path() const { return path_; }
+	std::string path() const { return Path(); }
 
 private:
+	bool load(const std::string& path) override { return open(path, false); }
+	bool open(const std::string& path, bool predecode);
 	friend class AudioSource;
 	MIX_Audio* audio_ = nullptr;
 	std::uint64_t generation_ = 0;
-	std::string path_;
 };
 
 VibeClass()
@@ -55,7 +58,8 @@ public:
 	float volume = 1.f;
 	VibeProperty({ GetCall: "self->loop", SetCall: "self->setLoop(a0)" })
 	bool loop = false;
-	VibeProperty({ Name: "clip", Type: "AudioClip*", MetadataOnly: true, AssetReference: "audioClip" });
+	VibeProperty({ Name: "clip", Type: "AudioClip*", Get: "getClip", Set: "setClip", Optional: true });
+	AudioClip* getClip() const { return clip_.get(); }
 	void setVolume(float volume);
 	void setLoop(bool value);
 

@@ -26,7 +26,6 @@ constexpr uint32_t EditAnywhere = 1u << 0;
 constexpr uint32_t VisibleAnywhere = 1u << 1;
 constexpr uint32_t BlueprintReadWrite = 1u << 2;
 constexpr uint32_t BlueprintReadOnly = 1u << 3;
-constexpr uint32_t MetadataOnly = 1u << 4;
 }
 
 struct VibeMeta {
@@ -59,6 +58,7 @@ struct VibeFunction {
 class VibeClassInfo;
 
 struct VibeProperty {
+	static constexpr size_t AccessorOffset = size_t(-1);
 	const char* name;
 	const char* type;
 	const char* displayName;
@@ -68,6 +68,8 @@ struct VibeProperty {
 	size_t offset;
 	int count;
 	VibeClassInfo* (*typeClass)();
+	void (*get)(void* self, void* value);
+	void (*set)(void* self, const void* value);
 };
 
 struct VibeEnum {

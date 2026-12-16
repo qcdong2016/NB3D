@@ -19,12 +19,3 @@ export function ComponentReferenceDrag(props: { reference: () => ScriptReference
 			});
 		}}>{"\uF58E"}</button>;
 }
-
-export function nativeComponentReference(node: Node, index: number): ScriptReference | undefined {
-	const component = node.componentType(index);
-	if (!component) return;
-	let occurrence = 0;
-	for (let sibling = 0; sibling < index; sibling++)
-		if (node.componentType(sibling) === component) occurrence++;
-	return { node, component, occurrence };
-}

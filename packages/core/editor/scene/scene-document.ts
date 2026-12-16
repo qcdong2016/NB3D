@@ -1,10 +1,11 @@
 import { sceneComponentExtensions } from "./component-extensions";
 import { t } from "../i18n";
 import { expect, integer, list, number, record, string } from "./document-values";
-import { SceneReferences, type SceneAssets } from "./scene-references";
+import { SceneReferences, sceneAssetField, type NativeAssetProperty, type SceneAssets } from "./scene-references";
 import { isAssetReference } from "../assets/reference";
+import { assignable, reflectedFields } from "../inspector/reflected-fields";
 import { equalScriptValues, isScriptValue, type ScriptAttachment } from "../scripts/schema";
-import { referencedComponent, sameScriptType, type ScriptFieldValue } from "../scripts/references";
+import { nativeComponentReference, referencedComponent, sameScriptType, type ScriptFieldValue } from "../scripts/references";
 import { composeTransform, serializeTransform, type DocumentTransform } from "./document-transform";
 
 export type DocumentKind = "scene" | "prefab";
@@ -111,6 +112,24 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 		const standard = componentDefaults(type);
 		for (const key of Object.keys(properties))
 			if (JSON.stringify(properties[key]) === JSON.stringify(standard[key])) delete properties[key];
+		const values = component as unknown as Record<string, unknown>;
+		for (const field of reflectedFields(type, () => true)) {
+			if (sceneAssetField(field) === "native") {
+				const saved = resources.nativeAssetProperty(node, index, field.name);
+				if (saved !== undefined) properties[field.name] = saved;
+			} else if (field.sceneObject) {
+				const saveObject = (value: unknown) => {
+					if (value instanceof Node) return saveField({ node: value });
+					if (!(value instanceof Component)) return;
+					const owner = value.getNode();
+					const target = owner && nativeComponentReference(owner, value.nodeIndex());
+					return target && saveField(target);
+				};
+				const value = values[field.name];
+				const saved = field.collection && Array.isArray(value) ? value.map(item => saveObject(item) ?? null) : saveObject(value);
+				if (saved !== undefined) properties[field.name] = saved;
+			}
+		}
 		let state: unknown;
 		switch (type) {
 		case "InstancedMeshDrawable":
@@ -232,8 +251,39 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 		const index = node.componentCount();
 		const component = node.createComponent<Component>(types[type as keyof typeof types]);
 		expect(component, t("invalidComponentProperties"));
-		if (data.properties !== undefined)
-			expect(node.setComponentProperties(index, JSON.stringify(record(data.properties, t("componentProperties")))), t("invalidComponentProperties"));
+		if (data.properties !== undefined) {
+			const properties = { ...record(data.properties, t("componentProperties")) };
+			for (const field of reflectedFields(type, () => true)) {
+				if (!Object.hasOwn(properties, field.name)) continue;
+				const value = properties[field.name];
+				const nativeAsset = sceneAssetField(field) === "native";
+				if (nativeAsset) {
+					const valid = (item: unknown) => item === null || isAssetReference(item);
+					expect(field.collection ? Array.isArray(value) && value.every(valid) : valid(value), t("invalidComponentProperties"));
+					resources.setNativeAssetProperty(node, index, field.name, value as NativeAssetProperty);
+				} else if (field.sceneObject) {
+					resolveReferences.push(() => {
+						const restoreObject = (item: unknown) => {
+							if (item === null) return undefined;
+							const target = restoreField(item);
+							expect(target && typeof target === "object" && !Array.isArray(target) && !target.script,
+								t("invalidComponentProperties"));
+							const targetType = field.sceneObject!;
+							if (!target.component) {
+								expect(assignable(VibeRegistry.find(targetType), "Node"), t("invalidComponentProperties"));
+								return target.node;
+							}
+							expect(assignable(VibeRegistry.find(target.component), targetType), t("invalidComponentProperties"));
+							return referencedComponent(target);
+						};
+						const resolved = field.collection ? list(value).map(restoreObject) : restoreObject(value);
+						expect(Reflect.set(component, field.name, resolved), t("invalidComponentProperties"));
+					});
+				} else continue;
+				delete properties[field.name];
+			}
+			expect(node.setComponentProperties(index, JSON.stringify(properties)), t("invalidComponentProperties"));
+		}
 		const state = record(data.state ?? {}, t("component"));
 		switch (type) {
 		case "InstancedMeshDrawable": {

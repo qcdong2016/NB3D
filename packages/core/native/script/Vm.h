@@ -110,6 +110,8 @@ public:
 	virtual void unpinFunc(void* fn) = 0;
 	virtual int argType(int i) = 0;
 	virtual int argLen(int i) = 0;
+	virtual Box* argAtBox(int i, int index) = 0;
+	virtual bool argAtNil(int i, int index) = 0;
 	virtual int argAtInt(int i, int index) = 0;
 	virtual double argAtNum(int i, int index) = 0;
 	virtual std::string argAtFieldStr(int i, int index, const char* field) = 0;
@@ -121,12 +123,16 @@ public:
 	virtual void retNum(double v) = 0;
 	virtual void retStr(std::string_view v) = 0;
 	virtual void retBox(void* ptr, bool owned, const std::type_info& type) = 0;
+	virtual void retBoxes(const std::vector<void*>& values, const std::type_info& type) = 0;
 	virtual void retBytes(std::span<const uint8_t> bytes) = 0;
 	virtual void retNums(const double* v, int n) = 0;
 	virtual void retStrs(const std::string* v, int n) = 0;
 	virtual void retPair(const char* a, int av, const char* b, int bv) = 0;
 
 };
+
+template<class T> inline constexpr bool pointerArray = false;
+template<class T> inline constexpr bool pointerArray<std::vector<T*>> = true;
 
 class Call
 {
@@ -208,6 +214,11 @@ public:
 			vm->retStrs(nullptr, 0);
 		else
 			vm->retStrs(xs.data(), static_cast<int>(xs.size()));
+	}
+	template<class T>
+	void set(const std::vector<T*>& values)
+	{
+		vm->retBoxes(std::vector<void*>(values.begin(), values.end()), typeid(T));
 	}
 	void set(std::pair<int, int> v, const char* a, const char* b)
 	{
@@ -326,6 +337,22 @@ public:
 			if (!p)
 				bindFail("bad arg");
 			return *p;
+		}
+		else if constexpr (pointerArray<T>)
+		{
+			if (vm->argKind(i) != ArgKind::Arr)
+				bindFail("expected an array of engine objects");
+			T values;
+			const int count = vm->argLen(i);
+			values.reserve(static_cast<size_t>(count));
+			for (int index = 0; index < count; ++index)
+			{
+				auto value = cast<typename T::value_type>(vm->argAtBox(i, index));
+				if (!value && !vm->argAtNil(i, index))
+					bindFail("invalid engine object in array");
+				values.push_back(value);
+			}
+			return values;
 		}
 		else if constexpr (std::is_same_v<T, std::vector<double>>)
 		{

@@ -1,14 +1,18 @@
 import { createComponent, createMemo, createSignal, For, Show, type Component as Editor } from "solid-js";
 import { draggedAssetReference, type DraggedAsset } from "../assets/drag";
-import { isAssetReference } from "../assets/reference";
+import { assetObjectType, isAssetReference } from "../assets/reference";
 import { t } from "../i18n";
-import { AssetDropField } from "../ui/asset-drop-field";
+import { document, hierarchyRevision, locateNode } from "../scene/editor-scene";
+import { scriptReferenceFormat } from "../scripts/reference-drag";
+import { matchingComponents, referencedComponent, type ScriptReference } from "../scripts/references";
+import { AssetDropField, DropField } from "../ui/asset-drop-field";
+import { registerDropTarget } from "../ui/drag";
 import { ColorField } from "../ui/color-field";
 import { Dropdown } from "../ui/dropdown";
 import { Checkbox, NumberInput, PropertyRow } from "../ui/property-fields";
 import { assignable, matches, propertyLabel, reflectedLabel, type ReflectedField } from "./reflected-fields";
 
-type EditorProps = Pick<ReflectedField, "type" | "options" | "range" | "step" | "resource"> & {
+type EditorProps = Pick<ReflectedField, "type" | "options" | "range" | "step" | "resource" | "sceneObject"> & {
 	label: string;
 	alpha?: boolean;
 	clearable?: boolean;
@@ -98,13 +102,6 @@ function ColorEditor(props: EditorProps) {
 	}} write={value => props.write(props.read() instanceof Color ? new Color(...value) : [...value])} />;
 }
 
-const assetTypes: Readonly<Record<string, string>> = {
-	texture: "Texture2D", mesh: "Mesh", audio: "AudioClip",
-};
-const subassetTypes: Readonly<Partial<Record<NonNullable<DraggedAsset["subasset"]>["kind"], string>>> = {
-	texture: "Texture2D", mesh: "Mesh", material: "StandardMaterial", clip: "AnimationClip", skeleton: "Skeleton",
-};
-
 function AssetReferenceEditor(props: EditorProps) {
 	const reference = () => {
 		const value = props.read();
@@ -112,11 +109,41 @@ function AssetReferenceEditor(props: EditorProps) {
 	};
 	const resource = props.resource!;
 	return <AssetDropField typeLabel={reflectedLabel(resource)} reference={reference()} accepts={entry => {
-		const type = entry.subasset ? subassetTypes[entry.subasset.kind] : entry.material ? "StandardMaterial" :
-			entry.imported && assetTypes[entry.imported.kind];
+		const type = assetObjectType(entry, entry.subasset);
 		return Boolean(type && assignable(VibeRegistry.find(type), resource) && (props.acceptsAsset?.(entry) ?? true));
 	}} onDrop={entry => props.write(draggedAssetReference(entry))}
 		onClear={props.clearable === false ? undefined : () => props.write(null)} />;
+}
+
+function SceneReferenceEditor(props: EditorProps) {
+	const type = props.sceneObject!;
+	const label = () => reflectedLabel(type);
+	const targetNode = () => {
+		hierarchyRevision();
+		const value = props.read();
+		const node = value instanceof Node ? value : value instanceof Component ? value.getNode() : undefined;
+		return node && document().root.contains(node) ? node : undefined;
+	};
+	function resolve(reference: ScriptReference) {
+		if (reference.script || !document().root.contains(reference.node)) return;
+		if (assignable(VibeRegistry.find(type), "Node"))
+			return reference.component ? undefined : reference.node;
+		if (!reference.component) {
+			const candidate = matchingComponents(reference.node, type)[0];
+			return candidate && referencedComponent(candidate);
+		}
+		if (assignable(VibeRegistry.find(reference.component), type)) return referencedComponent(reference);
+	}
+	return <DropField typeLabel={label()} value={targetNode()?.name() || (targetNode() ? t("node") : undefined)}
+		onLocate={targetNode() ? () => { const node = targetNode(); if (node) locateNode(node); } : undefined}
+		onClear={props.clearable === false ? undefined : () => props.write(undefined)}
+		register={(node, feedback) => registerDropTarget(node, scriptReferenceFormat, {
+			resolve: reference => {
+				const value = resolve(reference);
+				return value ? { action: "link", run: () => { props.write(value); } } : undefined;
+			},
+			feedback,
+		})} />;
 }
 
 const editors = new Map<string, Editor<EditorProps>>([
@@ -129,8 +156,9 @@ const editors = new Map<string, Editor<EditorProps>>([
 	["Color", ColorEditor],
 ]);
 
-function editorFor(field: Pick<EditorProps, "resource" | "options" | "type">) {
+function editorFor(field: Pick<EditorProps, "resource" | "sceneObject" | "options" | "type">) {
 	if (field.resource) return AssetReferenceEditor;
+	if (field.sceneObject) return SceneReferenceEditor;
 	if (field.options) return EnumEditor;
 	return editors.get(field.type) ?? (integerType.test(field.type) ? NumericEditor : undefined);
 }
@@ -174,10 +202,10 @@ export function ReflectedProperties(props: {
 			return Array.from({ length: Array.isArray(current) ? current.length : 0 }, (_, slot) => slot);
 		};
 		return <Show when={(!props.has || props.has(field.name)) && (!condition || matches(condition, props.fields, read))}>
-			{field.meta("AssetSlots") === "true" ?
+			{field.collection && (field.resource || field.sceneObject) ?
 				<For each={slots()}>
 					{slot => <PropertyRow label={label() + " " + (slot + 1)}>
-						<PropertyEditor {...field} label={label()} read={() => (value() as unknown[])[slot]}
+						<PropertyEditor {...field} label={label()} read={() => (value() as unknown[])?.[slot]}
 							acceptsAsset={acceptsAsset} clearable={clearable} write={item => {
 								const next = (value() as unknown[]).slice();
 								next[slot] = item;

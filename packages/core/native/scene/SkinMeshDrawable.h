@@ -9,15 +9,13 @@ class SkinMeshDrawable : public MeshRenderer
 	GENERATED_BODY()
 public:
 	VibeFunction()
-	void setMesh(Mesh* mesh = nullptr);
+	void setMesh(Mesh* mesh = nullptr) override;
 	VibeFunction()
 	void setMaterial(int slot, Material* material = nullptr) { assignMaterial(slot, material); }
 	VibeFunction()
 	Material* material(int slot) const { return assignedMaterial(slot); }
 	VibeFunction()
 	void clearMaterials() { m_materials.clear(); refreshRenderPasses(); }
-	VibeFunction()
-	Mesh* mesh() const { return m_mesh.get(); }
 	VibeFunction()
 	void setSkeleton(Skeleton* skeleton = nullptr) { m_skeleton = skeleton; }
 	VibeFunction()

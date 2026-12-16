@@ -31,8 +31,8 @@ function tsOf(classes: ClassDef[], raw: string, keys?: [string, string]): string
 		s = (lookup(classes, t.slice("SharedPtr<".length, -1)) ?? "object") + " | undefined";
 	} else if (t.startsWith("std::vector<") && t.endsWith(">")) {
 		const inner = t.slice("std::vector<".length, -1).trim();
-		s = tsOf(classes, inner);
-		s += "[]";
+		const element = tsOf(classes, inner);
+		s = element.includes(" | ") ? `(${element})[]` : `${element}[]`;
 	} else if (t.endsWith("*")) {
 		s = lookup(classes, t.slice(0, -1)) ?? "object";
 		s += " | undefined";

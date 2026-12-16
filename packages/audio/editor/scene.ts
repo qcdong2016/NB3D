@@ -23,7 +23,7 @@ registerSceneComponent("AudioSource", {
 			const artifact = reference && assets.audioArtifact(reference);
 			if ((artifact || "") !== source.clipPath()) {
 				if (artifact && !clips.has(artifact)) clips.set(artifact, AudioClip.load(artifact, false));
-				source.setClip(artifact ? clips.get(artifact) : undefined);
+				source.clip = artifact ? clips.get(artifact) : undefined;
 			}
 			if (reference && !source.clipPath()) issues.push({ node, message: t("couldNotLoadAudio") + " " + reference });
 		};

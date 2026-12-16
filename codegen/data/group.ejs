@@ -54,7 +54,7 @@ static const ::VibeFunction <%= c.id %>_Fns[] = {
 <% if (c.props.length) { -%>
 static const ::VibeProperty <%= c.id %>_Props[] = {
 <% for (const p of c.props) { -%>
-	{<%= p.name %>, <%= p.type %>, <%= p.disp %>, <%= p.flags %>, <%= p.ms %>, <%= p.nmeta %>, <%= p.offset %>, <%= p.count %>, <%= p.typeClass %>},
+	{<%= p.name %>, <%= p.type %>, <%= p.disp %>, <%= p.flags %>, <%= p.ms %>, <%= p.nmeta %>, <%= p.offset %>, <%= p.count %>, <%= p.typeClass %>, <%= p.get %>, <%= p.set %>},
 <% } -%>
 };
 <% } -%>

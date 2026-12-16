@@ -1,4 +1,18 @@
 import { isGuid } from "./meta";
+import type { AssetEntry } from "./database";
+import type { IndexedModelSubasset } from "./model-info";
+
+const fileTypes: Readonly<Partial<Record<NonNullable<AssetEntry["imported"]>["kind"], string>>> = {
+	texture: "Texture2D", mesh: "Mesh", audio: "AudioClip",
+};
+const subassetTypes: Readonly<Partial<Record<IndexedModelSubasset["kind"], string>>> = {
+	texture: "Texture2D", mesh: "Mesh", material: "StandardMaterial", clip: "AnimationClip", skeleton: "Skeleton",
+};
+
+export function assetObjectType(entry: AssetEntry, subasset?: IndexedModelSubasset) {
+	return subasset ? subassetTypes[subasset.kind] : entry.material ? "StandardMaterial" :
+		entry.imported && fileTypes[entry.imported.kind];
+}
 
 export type AssetReference = `uid://${string}` | `res://${string}`;
 

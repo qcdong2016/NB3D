@@ -33,13 +33,20 @@ AudioClip::~AudioClip()
 
 SharedPtr<AudioClip> AudioClip::load(std::string path, bool predecode)
 {
-	if (!initialize()) return {};
 	auto clip = makeShared<AudioClip>();
-	clip->audio_ = MIX_LoadAudio(nullptr, path.c_str(), predecode);
-	if (!clip->audio_) return {};
-	clip->generation_ = generation;
-	clip->path_ = std::move(path);
-	return clip;
+	return clip->open(path, predecode) ? clip : SharedPtr<AudioClip>{};
+}
+
+bool AudioClip::open(const std::string& path, bool predecode)
+{
+	if (!initialize()) return false;
+	auto* audio = MIX_LoadAudio(nullptr, path.c_str(), predecode);
+	if (!audio) return false;
+	if (audio_ && generation_ == generation) MIX_DestroyAudio(audio_);
+	audio_ = audio;
+	generation_ = generation;
+	path_ = path;
+	return true;
 }
 
 double AudioClip::duration() const
@@ -96,7 +103,7 @@ void AudioSource::setClip(AudioClip* clip)
 
 std::string AudioSource::clipPath() const
 {
-	return clip_ && clip_->generation_ == generation ? clip_->path_ : std::string{};
+	return clip_ && clip_->generation_ == generation ? clip_->Path() : std::string{};
 }
 
 void AudioSource::setVolume(float value)

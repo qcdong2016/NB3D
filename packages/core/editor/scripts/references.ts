@@ -23,6 +23,15 @@ export function matchingComponents(node: Node, type: string) {
 	return matches;
 }
 
+export function nativeComponentReference(node: Node, index: number): ScriptReference | undefined {
+	const component = node.componentType(index);
+	if (!component) return;
+	let occurrence = 0;
+	for (let sibling = 0; sibling < index; sibling++)
+		if (node.componentType(sibling) === component) occurrence++;
+	return { node, component, occurrence };
+}
+
 export function referencedComponent(reference: ScriptReference) {
 	let occurrence = reference.occurrence ?? 0;
 	for (let i = 0; i < reference.node.componentCount(); i++) {

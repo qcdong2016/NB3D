@@ -5,6 +5,13 @@
 
 Component::~Component() = default;
 
+int Component::nodeIndex() const
+{
+	for (int index = 0; m_node && index < m_node->componentCount(); ++index)
+		if (m_node->component(index) == this) return index;
+	return -1;
+}
+
 Scene* Component::getScene() const
 {
 	return m_node ? m_node->getScene() : nullptr;

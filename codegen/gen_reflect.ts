@@ -20,6 +20,8 @@ function qual(c: Klass): string {
 
 function typeClassId(headers: Header[], type: string): string | null {
 	let name = type;
+	const vector = name.match(/^std::vector<(.+)>$/);
+	if (vector) name = vector[1].trim();
 	const sp = name.match(/^SharedPtr<(.+)>$/);
 	if (sp) name = sp[1];
 	name = name.replace(/\*+$/, "");
@@ -106,16 +108,19 @@ function classView(headers: Header[], c: Klass) {
 		const ms = p.meta.length ? `${id}_Meta + ${moff}` : "nullptr";
 		moff += p.meta.length;
 		const tc = typeClassId(headers, p.type);
-		const metadataOnly = p.meta.some(m => m.key === "MetadataOnly" && m.value === "true");
-		const flags = metadataOnly ? [...p.flags, "MetadataOnly"] : p.flags;
+		const meta = (key: string) => p.meta.find(entry => entry.key === key)?.value;
+		const getter = meta("Get");
+		const setter = meta("Set");
 		return {
 			name: cppString(p.name),
 			type: cppString(p.type),
 			disp: cppString(disp),
-			flags: flags.map((x) => `::VibeProp::${x}`).join(" | ") || "0",
+			flags: p.flags.map((x) => `::VibeProp::${x}`).join(" | ") || "0",
 			ms,
 			nmeta: p.meta.length,
-			offset: metadataOnly ? "0" : `::VibeMemberOffset(&${q}::${p.name})`,
+			offset: getter || setter ? "::VibeProperty::AccessorOffset" : `::VibeMemberOffset(&${q}::${p.name})`,
+			get: getter ? `[](void* self, void* value) { *static_cast<${p.type}*>(value) = static_cast<${q}*>(self)->${getter}(); }` : "nullptr",
+			set: setter ? `[](void* self, const void* value) { static_cast<${q}*>(self)->${setter}(*static_cast<${p.type} const*>(value)); }` : "nullptr",
 			count: p.count,
 			typeClass: tc ? `&${tc}` : "nullptr",
 		};

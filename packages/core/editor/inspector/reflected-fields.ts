@@ -6,6 +6,8 @@ export interface ReflectedField {
 	owner: string;
 	options?: { name: string; value: number }[];
 	resource?: string;
+	sceneObject?: string;
+	collection?: boolean;
 	range?: readonly [number, number];
 	step?: number;
 }
@@ -42,7 +44,9 @@ export function reflectedFields(type: string, include: (meta: ReflectedField["me
 			fields.push({
 				name, type, meta, owner: current.name,
 				options: enumNames.length ? enumNames.map((name, i) => ({ name, value: enumValues[i] })) : undefined,
-				resource: meta("AssetReference") || assignable(typeClass, "Resource") ? typeClass?.name : undefined,
+				resource: assignable(typeClass, "Resource") ? typeClass?.name : undefined,
+				sceneObject: assignable(typeClass, "Node") || assignable(typeClass, "Component") ? typeClass?.name : undefined,
+				collection: type.startsWith("std::vector<"),
 				range: limits.length === 2 && limits.every(Boolean) && Number.isFinite(min) &&
 					Number.isFinite(max) && min <= max ? [min, max] : undefined,
 				step: Number.isFinite(step) && step > 0 ? step : undefined,
