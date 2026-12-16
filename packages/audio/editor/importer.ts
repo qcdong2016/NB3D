@@ -7,6 +7,9 @@ export const audioImporter: AssetImporter = {
 	name: "AudioImporter",
 	version: 1,
 	extension: "vaudio",
+	resource({ artifact }) {
+		return artifact ? { type: AudioClip, load: () => ({ value: ResourceCache.load(AudioClip, artifact) }) } : undefined;
+	},
 	run(source, output) {
 		const duration = AudioClip.probeDuration(source);
 		if (duration < 0) throw new Error(t(text.couldNotDecodeAudio));

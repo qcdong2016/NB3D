@@ -1,11 +1,9 @@
 import type { NodeUid } from "./scene-document";
 import type { ResourceIssue, SceneAssets, SceneReferences } from "./scene-references";
 
-type ComponentConstructor = new () => Component;
 type ComponentState = Record<string, unknown>;
 
 export interface ComponentExtension {
-	constructor: ComponentConstructor;
 	single?: boolean;
 	added?(node: Node, component: Component): void;
 	save?(node: Node, index: number, component: Component, context: {

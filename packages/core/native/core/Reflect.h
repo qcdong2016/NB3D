@@ -111,6 +111,8 @@ public:
 	VibeProperty({ Name: "name", Type: "std::string", GetCall: "std::string(self->name)", ScriptOnly: true });
 	VibeProperty({ Name: "superName", Type: "std::string", GetCall: "std::string(self->superName ? self->superName : \"\")", ScriptOnly: true });
 	VibeProperty({ Name: "propertyCount", Type: "int", GetCall: "self->propertyCount", ScriptOnly: true });
+	VibeProperty({ Name: "editorComponent", Type: "bool", Get: "editorComponent", ScriptOnly: true });
+	bool editorComponent() const;
 	VibeFunction()
 	std::string propertyName(int index) const;
 	VibeFunction()

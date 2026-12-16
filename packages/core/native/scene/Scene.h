@@ -13,7 +13,7 @@ class SpotLight;
 class AmbientLight;
 class Bvh;
 class Drawable;
-class SkinMeshDrawable;
+class SkinnedMeshRenderer;
 
 class Scene : public Node
 {
@@ -59,7 +59,7 @@ private:
 	friend class PointLight;
 	friend class SpotLight;
 	friend class AmbientLight;
-	friend class SkinMeshDrawable;
+	friend class SkinnedMeshRenderer;
 	void addDirectional(DirectionalLight* l);
 	void removeDirectional(DirectionalLight* l);
 	void addPoint(PointLight* l);
@@ -68,8 +68,8 @@ private:
 	void removeSpot(SpotLight* l);
 	void addAmbient(AmbientLight* l);
 	void removeAmbient(AmbientLight* l);
-	void addSkinnedDrawable(SkinMeshDrawable* drawable);
-	void removeSkinnedDrawable(SkinMeshDrawable* drawable);
+	void addSkinnedRenderer(SkinnedMeshRenderer* drawable);
+	void removeSkinnedRenderer(SkinnedMeshRenderer* drawable);
 	void sort();
 	void collectVisible();
 
@@ -86,7 +86,7 @@ private:
 	std::vector<SpotLight*> m_spot;
 	std::vector<AmbientLight*> m_ambient;
 	std::vector<Component*> m_renderPreparation;
-	std::vector<SkinMeshDrawable*> m_skinned;
+	std::vector<SkinnedMeshRenderer*> m_skinned;
 	Vector3 m_eye{ 0.f, 0.f, 0.f };
 	float m_gpuLight[12]{};
 	vec4 m_frustum[6]{};

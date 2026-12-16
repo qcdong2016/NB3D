@@ -98,16 +98,17 @@ public:
 	VibeFunction()
 	bool skinned() const;
 	VibeFunction()
-	std::string assetPath() const { return Path(); }
-	VibeFunction()
 	AABB bounds() const;
 	void setBounds(const AABB& box) { m_box = box; }
 	int jointCount() const { return m_jointCount; }
 	void setJointCount(int count) { m_jointCount = count; }
+	const std::string& skinPath() const { return m_skinPath; }
 	static SharedPtr<Mesh> create(SDL_GPUDevice* device, const MeshVertexBufferLayout& layout, const void* vb, uint32_t vbBytes, const void* ib, uint32_t ibBytes);
 
 private:
 	friend class MeshBuilder;
+	friend class ModelAsset;
+	std::string m_skinPath;
 	MeshVertexBufferLayout m_layout;
 	AABB m_box;
 	int m_jointCount = 0;

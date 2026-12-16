@@ -1,11 +1,16 @@
 #pragma once
 #include "Ptr.h"
 #include <string>
+#include "Resource.generated.h"
 
+VibeClass({ Constructible: false })
 class Resource : public RefCounted
 {
+	GENERATED_BODY()
 public:
 	const std::string& Path() const { return path_; }
+	VibeFunction()
+	std::string assetPath() const { return Path(); }
 	virtual bool load(const std::string& path) = 0;
 
 protected:

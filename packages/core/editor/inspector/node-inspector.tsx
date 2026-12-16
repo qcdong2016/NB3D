@@ -1,5 +1,3 @@
-import type { DraggedAsset } from "../assets/drag";
-import { isAssetReference } from "../assets/reference";
 import { t } from "../i18n";
 import { text } from "../text";
 import { projects } from "../project/store";
@@ -11,7 +9,7 @@ import { inspectorSections, type InspectorSectionProps } from "./sections";
 import { ComponentReferenceDrag } from "./component-reference-drag";
 import { nativeComponentReference } from "../scripts/references";
 import { ScriptComponents } from "./script-components";
-import { sceneAssetField, type SceneReferences } from "../scene/scene-references";
+import { isAssetProperty, type SceneReferences } from "../scene/scene-references";
 
 const degrees = 180 / Math.PI;
 
@@ -94,89 +92,31 @@ function scenePropertyBindings(props: InspectorSectionProps, fields: readonly Re
 
 	function read(name: string): unknown {
 		const field = properties.get(name);
-		const reference = field && sceneAssetField(field);
-		if (!reference) {
-			if (name in native) return native[name];
-			try { return (JSON.parse(node.componentProperties(props.index)) as Record<string, unknown>)[name]; }
-			catch { return undefined; }
+		if (field?.resource) {
+			props.resourceRevision;
+			return props.resources.assetProperty(node, props.index, field, native[name], projects.sourceReference, true);
 		}
-		props.resourceRevision;
-		const { resources, index } = props;
-		switch (reference) {
-			case "mesh": return resources.mesh(node, index);
-			case "materials": {
-				const materialSlots = resources.materialSlots(node, index);
-				const count = Array.isArray(native[name]) ? (native[name] as unknown[]).length : 0;
-				return Array.from({ length: Math.max(count, materialSlots.length) }, (_, slot) => materialSlots[slot] ?? null);
-			}
-			case "animationClip": return resources.animationClip(node, index);
-			case "audioClip": return resources.componentAsset(node, reference, index);
-			default: {
-				const value = resources.nativeAssetProperty(node, index, name);
-				return value === undefined && field?.collection ? native[name] : value;
-			}
-		}
+		if (name in native) return native[name];
+		try { return (JSON.parse(node.componentProperties(props.index)) as Values)[name]; }
+		catch { return undefined; }
 	}
 
 	function write(name: string, value: unknown) {
 		const field = properties.get(name);
-		const reference = field && sceneAssetField(field);
-		if (!reference) {
-			const written = name in native ? Reflect.set(component, name, value)
-				: node.setComponentProperties(props.index, JSON.stringify({ [name]: value }));
-			if (written) props.onEdit();
-			return written;
+		if (!field) return false;
+		if (field.resource) {
+			if (!isAssetProperty(value, field.collection)) return false;
+			props.resources.setAsset(node, props.index, name, value);
+			props.onResourceEdit();
+			return true;
 		}
-		const { resources, index } = props;
-		if (reference === "native") {
-			if (value !== null && !isAssetReference(value) &&
-				!(Array.isArray(value) && value.every(item => item === null || isAssetReference(item)))) return false;
-			resources.setNativeAssetProperty(node, index, name, value);
-		} else if (reference === "materials") {
-			if (!Array.isArray(value) || !value.every(item => item === null || isAssetReference(item))) return false;
-			let count = value.length;
-			const savedCount = resources.materialSlots(node, index).length;
-			while (count > savedCount && value[count - 1] === null) count--;
-			resources.setMaterialSlots(node, index, value.slice(0, count));
-		} else {
-			if (value !== null && !isAssetReference(value)) return false;
-			if (reference === "mesh") resources.setMesh(node, index, value);
-			else if (reference === "animationClip") {
-				if (!value) return false;
-				resources.setAnimationClip(node, index, value);
-			} else resources.setComponentAsset(node, reference, index, value);
-		}
-		props.onResourceEdit();
-		return true;
+		const written = name in native ? Reflect.set(component, name, value)
+			: node.setComponentProperties(props.index, JSON.stringify({ [name]: value }));
+		if (written) props.onEdit();
+		return written;
 	}
 
-	function acceptsAsset(field: ReflectedField, entry: DraggedAsset) {
-		switch (sceneAssetField(field)) {
-			case "mesh": {
-				if (props.type !== "SkinMeshDrawable") return true;
-				const reference = props.resources.componentAsset(node, "skeleton", props.index);
-				const item = entry.subasset;
-				if (!reference || item?.kind !== "mesh" || item.data.skeleton === undefined) return false;
-				const skeleton = projects.modelSubasset(reference);
-				return skeleton?.kind === "skeleton" && skeleton.index === item.data.skeleton &&
-					projects.assetEntry(reference)?.guid === entry.guid;
-			}
-			case "animationClip": {
-				const reference = props.resources.animationClip(node, props.index);
-				const model = reference && projects.modelSubasset(reference)?.kind === "clip" ? projects.assetEntry(reference) : undefined;
-				return Boolean(model && entry.guid === model.guid);
-			}
-			default: return true;
-		}
-	}
-
-	return {
-		read, write, acceptsAsset,
-		has: (name: string) => {
-			const field = properties.get(name);
-			return !field || sceneAssetField(field) !== "animationClip" || Boolean(read(name));
-		},
-	};
+	return { read, write };
 }
 
 function validateSceneProperty(type: string, name: string, value: unknown, read: (name: string) => unknown) {

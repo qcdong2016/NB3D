@@ -3,7 +3,7 @@
 #include "Camera.h"
 #include "Light.h"
 #include "MeshRenderer.h"
-#include "SkinMeshDrawable.h"
+#include "SkinnedMeshRenderer.h"
 #include <algorithm>
 #include <vector>
 #include <cglm/frustum.h>
@@ -82,8 +82,8 @@ void Scene::removeAmbient(AmbientLight* l) { RemoveLight(m_ambient, l); }
 void Scene::addRenderPreparation(Component* component) { m_renderPreparation.push_back(component); }
 void Scene::removeRenderPreparation(Component* component) { std::erase(m_renderPreparation, component); }
 
-void Scene::addSkinnedDrawable(SkinMeshDrawable* drawable) { m_skinned.push_back(drawable); }
-void Scene::removeSkinnedDrawable(SkinMeshDrawable* drawable) { std::erase(m_skinned, drawable); }
+void Scene::addSkinnedRenderer(SkinnedMeshRenderer* drawable) { m_skinned.push_back(drawable); }
+void Scene::removeSkinnedRenderer(SkinnedMeshRenderer* drawable) { std::erase(m_skinned, drawable); }
 
 void Scene::sort()
 {

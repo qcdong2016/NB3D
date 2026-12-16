@@ -217,6 +217,43 @@ void AnimationPlayer::setFrameStep(double step)
 	if (step >= 1. && step <= UINT32_MAX) setStep(uint32_t(step));
 }
 
+void AnimationPlayer::setFrameHold(double hold)
+{
+	if (hold >= 1. && hold <= UINT32_MAX) setHold(uint32_t(hold));
+}
+
+std::vector<Node*> AnimationPlayer::getTargetNodes() const
+{
+	std::vector<Node*> nodes;
+	nodes.reserve(m_targets.size());
+	for (const auto& target : m_targets) nodes.push_back(target.node.get());
+	return nodes;
+}
+
+void AnimationPlayer::setTargetNodes(const std::vector<Node*>& nodes)
+{
+	stopPose();
+	m_targets.resize(nodes.size());
+	for (size_t i = 0; i < nodes.size(); ++i) m_targets[i].node = nodes[i];
+}
+
+std::vector<double> AnimationPlayer::getTargetBones() const
+{
+	std::vector<double> bones;
+	bones.reserve(m_targets.size());
+	for (const auto& target : m_targets) bones.push_back(target.boneId);
+	return bones;
+}
+
+void AnimationPlayer::setTargetBones(const std::vector<double>& bones)
+{
+	for (const double bone : bones)
+		if (!std::isfinite(bone) || bone < 0 || bone > UINT32_MAX || bone != std::floor(bone)) return;
+	stopPose();
+	m_targets.resize(bones.size());
+	for (size_t i = 0; i < bones.size(); ++i) m_targets[i].boneId = uint32_t(bones[i]);
+}
+
 Node* AnimationPlayer::targetNode(int index) const
 {
 	return index >= 0 && index < targetCount() ? m_targets[index].node.get() : nullptr;

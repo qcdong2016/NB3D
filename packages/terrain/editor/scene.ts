@@ -12,10 +12,9 @@ const differentColor = (value: Color, baseline: Color) =>
 	colorValues(value).some((channel, index) => channel !== colorValues(baseline)[index]) ? colorValues(value) : undefined;
 
 registerSceneComponent("Terrain", {
-	constructor: Terrain,
 	single: true,
 	added: (node, component) => { editor.initializeTerrain(node, component as Terrain); },
-	save(node, _index, component, { assets, resources, reference }) {
+	save(node, index, component, { assets, resources, reference }) {
 		const tile = component as Terrain;
 		const grass = tile.grass();
 		if (!tile.patchSize()) return;
@@ -33,7 +32,8 @@ registerSceneComponent("Terrain", {
 			const layer = tile.layer(i);
 			if (!layer) return null;
 			const path = layer.texture();
-			const texture = resources.componentAsset(node, "terrainTexture", i) ?? (path ? assets.textureReference(path) : undefined);
+			const saved = resources.asset(node, index, "terrainTexture." + i);
+			const texture = isAssetReference(saved) ? saved : path ? assets.textureReference(path) : undefined;
 			expect(texture || !path, t(text.unindexedTerrainTexture) + " " + path);
 			return {
 				tint: differentColor(layer.tint(), defaultLayer.tint()),
@@ -63,7 +63,7 @@ registerSceneComponent("Terrain", {
 		const terrains = new Map<number, Terrain>();
 		const layers = new Map<string, TerrainLayer>();
 		const grasses = new Map<string, TerrainGrass>();
-		return (node, _index, component, state) => {
+		return (node, componentIndex, component, state) => {
 			expect(!terrains.has(node.id()), t(text.oneTerrainPerNode));
 			const tile = component as Terrain;
 			terrains.set(node.id(), tile);
@@ -88,7 +88,7 @@ registerSceneComponent("Terrain", {
 				const texture = data.texture;
 				if (texture !== undefined) {
 					expect(isAssetReference(texture), t(text.invalidTerrainTextureReference));
-					resources.setComponentAsset(node, "terrainTexture", index, texture);
+					resources.setAsset(node, componentIndex, "terrainTexture." + index, texture);
 				}
 				const key = JSON.stringify(data);
 				let layer = layers.get(key);
@@ -132,9 +132,10 @@ registerSceneComponent("Terrain", {
 				const layer = terrain.layer(slot);
 				if (!layer) continue;
 				const path = layer.texture();
-				const texture = resources.componentAsset(node, "terrainTexture", slot) ?? (path ? assets.textureReference(path) : undefined);
+				const saved = resources.asset(node, index, "terrainTexture." + slot);
+				const texture = isAssetReference(saved) ? saved : path ? assets.textureReference(path) : undefined;
 				if (!texture) continue;
-				resources.setComponentAsset(node, "terrainTexture", slot, texture);
+				resources.setAsset(node, index, "terrainTexture." + slot, texture);
 				const artifact = assets.textureArtifact(texture);
 				const applied = path === (artifact ?? "") || layer.configure(layer.tint(), artifact ?? "", layer.repeat());
 				if (!artifact || !applied) {

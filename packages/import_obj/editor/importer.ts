@@ -7,6 +7,9 @@ export const objImporter: AssetImporter = {
 	name: "MeshImporter",
 	version: 2,
 	extension: "vmesh",
+	resource({ artifact }, reference) {
+		return artifact ? { type: Mesh, load: () => ({ value: Mesh.loadImported(reference, artifact) }) } : undefined;
+	},
 	run(source, output) {
 		try {
 			const [vertices, triangles, subMeshes] = ObjImport.cook(source, output);

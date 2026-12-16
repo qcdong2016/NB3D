@@ -2,7 +2,7 @@ import { sceneComponentExtensions } from "./component-extensions";
 import { t } from "../i18n";
 import { text } from "../text";
 import { expect, integer, list, number, record, string } from "./document-values";
-import { SceneReferences, sceneAssetField, type NativeAssetProperty, type SceneAssets } from "./scene-references";
+import { SceneReferences, isAssetProperty, type SceneAssets } from "./scene-references";
 import { isAssetReference } from "../assets/reference";
 import { assignable, reflectedFields } from "../inspector/reflected-fields";
 import { equalScriptValues, isScriptValue, type ScriptAttachment } from "../scripts/schema";
@@ -11,7 +11,7 @@ import { composeTransform, serializeTransform, type DocumentTransform } from "./
 
 export type DocumentKind = "scene" | "prefab";
 export const documentSuffix = ".prefab";
-export const documentVersion = 5;
+export const documentVersion = 6;
 export type NodeUid = `nid://${string}`;
 
 function isNodeUid(value: unknown): value is NodeUid {
@@ -23,10 +23,29 @@ export function isDocumentPath(path: string) {
 }
 
 export function componentTypes() {
-	const types: Record<string, new () => Component> = { Camera, InstancedMeshDrawable, SkinMeshDrawable, AnimationPlayer,
-		AmbientLight, DirectionalLight, PointLight, SpotLight, DebugRenderer };
-	for (const [type, extension] of sceneComponentExtensions()) types[type] = extension.constructor;
+	const types: Record<string, new () => Component> = Object.create(null);
+	for (let i = 0; i < VibeRegistry.count(); i++) {
+		const type = VibeRegistry.at(i);
+		if (!type || !type.editorComponent || !assignable(type, "Component")) continue;
+		const constructor = Reflect.get(globalThis, type.name);
+		if (typeof constructor === "function") types[type.name] = constructor;
+	}
 	return types;
+}
+
+function propertyScalar(value: unknown): value is string | number | boolean {
+	return typeof value === "string" || typeof value === "boolean" ||
+		(typeof value === "number" && Number.isFinite(value));
+}
+
+function readValueProperties(node: Node, index: number, component: Component, fields: ReturnType<typeof reflectedFields>) {
+	const properties = JSON.parse(node.componentProperties(index)) as Record<string, unknown>;
+	for (const field of fields) {
+		if (field.resource || field.sceneObject || Object.hasOwn(properties, field.name)) continue;
+		const value: unknown = Reflect.get(component, field.name);
+		if (propertyScalar(value) || (Array.isArray(value) && value.every(propertyScalar))) properties[field.name] = value;
+	}
+	return properties;
 }
 
 function compareNodeUids(left: NodeUid, right: NodeUid) {
@@ -69,26 +88,19 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 	const types = componentTypes();
 	const scratch = new Node();
 	const defaults = new Map<string, Record<string, unknown>>();
+	const fieldsByType = new Map<string, ReturnType<typeof reflectedFields>>();
 
-	function componentDefaults(type: string) {
+	function componentDefaults(type: string, fields: ReturnType<typeof reflectedFields>) {
 		let properties = defaults.get(type);
 		if (!properties) {
 			const index = scratch.componentCount();
 			const constructor = types[type as keyof typeof types];
-			expect(constructor && scratch.createComponent<Component>(constructor), t(text.unknownComponent) + " " + type);
-			properties = JSON.parse(scratch.componentProperties(index)) as Record<string, unknown>;
+			const component = constructor && scratch.createComponent<Component>(constructor);
+			expect(component, t(text.unknownComponent) + " " + type);
+			properties = readValueProperties(scratch, index, component, fields);
 			defaults.set(type, properties);
 		}
 		return properties;
-	}
-
-	function renderer(node: Node, index: number) {
-		const materials = [...resources.materialSlots(node, index)];
-		while (materials.at(-1) === null) materials.pop();
-		return {
-			mesh: resources.mesh(node, index) ?? undefined,
-			materials: materials.length ? materials : undefined,
-		};
 	}
 
 	function saveField(value: ScriptFieldValue) {
@@ -109,14 +121,16 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 		const type = node.componentType(index);
 		const component = node.component(index);
 		expect(component, t(text.invalidComponentProperties));
-		const properties = JSON.parse(node.componentProperties(index)) as Record<string, unknown>;
-		const standard = componentDefaults(type);
+		let fields = fieldsByType.get(type);
+		if (!fields) fieldsByType.set(type, fields = reflectedFields(type, () => true));
+		const properties = readValueProperties(node, index, component, fields);
+		const standard = componentDefaults(type, fields);
 		for (const key of Object.keys(properties))
 			if (JSON.stringify(properties[key]) === JSON.stringify(standard[key])) delete properties[key];
 		const values = component as unknown as Record<string, unknown>;
-		for (const field of reflectedFields(type, () => true)) {
-			if (sceneAssetField(field) === "native") {
-				const saved = resources.nativeAssetProperty(node, index, field.name);
+		for (const field of fields) {
+			if (field.resource) {
+				const saved = resources.assetProperty(node, index, field, values[field.name], assets.sourceReference);
 				if (saved !== undefined) properties[field.name] = saved;
 			} else if (field.sceneObject) {
 				const saveObject = (value: unknown) => {
@@ -128,40 +142,10 @@ export function serializeDocument(kind: DocumentKind, root: Node, assets: SceneA
 				};
 				const value = values[field.name];
 				const saved = field.collection && Array.isArray(value) ? value.map(item => saveObject(item) ?? null) : saveObject(value);
-				if (saved !== undefined) properties[field.name] = saved;
+				if (saved !== undefined && (!Array.isArray(saved) || saved.length)) properties[field.name] = saved;
 			}
 		}
-		let state: unknown;
-		switch (type) {
-		case "InstancedMeshDrawable":
-			state = renderer(node, index);
-			break;
-		case "SkinMeshDrawable": {
-			const skin = component as SkinMeshDrawable;
-			const joints = Array.from({ length: skin.jointCount() }, (_, i) => reference(skin.joint(i)));
-			while (joints.at(-1) === null) joints.pop();
-			state = { ...renderer(node, index), skeleton: resources.componentAsset(node, "skeleton", index),
-				joints: joints.length ? joints : undefined };
-			break;
-		}
-		case "AnimationPlayer": {
-			const player = component as AnimationPlayer;
-			const targets = Array.from({ length: player.targetCount() }, (_, i) =>
-				({ node: reference(player.targetNode(i)), bone: player.targetBone(i) })).filter(target => target.node !== null);
-			const clip = resources.animationClip(node, index) ?? assets.sourceReference(player.clipPath());
-			expect(clip || !player.clipPath(), t(text.unindexedAnimation) + " " + player.clipPath());
-			const standard = new AnimationPlayer();
-			state = {
-				clip,
-				step: player.frameStep() !== standard.frameStep() ? player.frameStep() : undefined,
-				hold: player.frameHold() !== standard.frameHold() ? player.frameHold() : undefined,
-				targets: targets.length ? targets : undefined,
-			};
-			break;
-		}
-		default:
-			state = sceneComponentExtensions().get(type)?.save?.(node, index, component, { assets, resources, reference });
-		}
+		const state = sceneComponentExtensions().get(type)?.save?.(node, index, component, { assets, resources, reference });
 		return {
 			type,
 			properties: Object.keys(properties).length ? properties : undefined,
@@ -232,19 +216,6 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 	const restoredExtensions = new Map([...sceneComponentExtensions()].map(([type, extension]) =>
 		[type, extension.restore?.({ resources, findNode, defer: callback => resolveReferences.push(callback) })] as const));
 
-	function materialReference(value: unknown) {
-		expect(isAssetReference(value), t(text.invalidMaterialReference));
-		return value;
-	}
-
-	function restoreRenderer(node: Node, index: number, state: Record<string, unknown>) {
-		const mesh = state.mesh ?? null;
-		expect(mesh === null || isAssetReference(mesh), t(text.invalidMeshReference));
-		resources.setMesh(node, index, mesh);
-		const slots = list(state.materials ?? []).map(value => value === null ? null : materialReference(value));
-		resources.setMaterialSlots(node, index, slots);
-	}
-
 	function restoreComponent(node: Node, value: unknown) {
 		const data = record(value, t(text.component));
 		const type = string(data.type);
@@ -254,14 +225,13 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 		expect(component, t(text.invalidComponentProperties));
 		if (data.properties !== undefined) {
 			const properties = { ...record(data.properties, t(text.componentProperties)) };
+			const direct = JSON.parse(node.componentProperties(index)) as Record<string, unknown>;
 			for (const field of reflectedFields(type, () => true)) {
 				if (!Object.hasOwn(properties, field.name)) continue;
 				const value = properties[field.name];
-				const nativeAsset = sceneAssetField(field) === "native";
-				if (nativeAsset) {
-					const valid = (item: unknown) => item === null || isAssetReference(item);
-					expect(field.collection ? Array.isArray(value) && value.every(valid) : valid(value), t(text.invalidComponentProperties));
-					resources.setNativeAssetProperty(node, index, field.name, value as NativeAssetProperty);
+				if (field.resource) {
+					expect(isAssetProperty(value, field.collection), t(text.invalidComponentProperties));
+					resources.setAsset(node, index, field.name, value);
 				} else if (field.sceneObject) {
 					resolveReferences.push(() => {
 						const restoreObject = (item: unknown) => {
@@ -280,45 +250,19 @@ export function deserializeDocument(value: unknown, kind: DocumentKind, resource
 						const resolved = field.collection ? list(value).map(restoreObject) : restoreObject(value);
 						expect(Reflect.set(component, field.name, resolved), t(text.invalidComponentProperties));
 					});
-				} else continue;
+				} else {
+					if (Object.hasOwn(direct, field.name)) continue;
+					const current: unknown = Reflect.get(component, field.name);
+					const valid = Array.isArray(current) ? Array.isArray(value) && value.every(propertyScalar)
+						: propertyScalar(current) && propertyScalar(value) && typeof value === typeof current;
+					expect(valid && Reflect.set(component, field.name, value), t(text.invalidComponentProperties));
+				}
 				delete properties[field.name];
 			}
 			expect(node.setComponentProperties(index, JSON.stringify(properties)), t(text.invalidComponentProperties));
 		}
-		const state = record(data.state ?? {}, t(text.component));
-		switch (type) {
-		case "InstancedMeshDrawable": {
-			restoreRenderer(node, index, state);
-			break;
-		}
-		case "SkinMeshDrawable": {
-			const skin = component as SkinMeshDrawable;
-			restoreRenderer(node, index, state);
-			if (state.skeleton !== undefined) {
-				expect(isAssetReference(state.skeleton), t(text.invalidSkeletonReference));
-				resources.setComponentAsset(node, "skeleton", index, state.skeleton);
-			}
-			resolveReferences.push(() => list(state.joints ?? []).forEach((ref, i) => skin.setJoint(i, ref === null ? undefined : findNode(ref))));
-			break;
-		}
-		case "AnimationPlayer": {
-			const player = component as AnimationPlayer;
-			const clip = state.clip;
-			if (isAssetReference(clip)) resources.setAnimationClip(node, index, clip);
-			else expect(clip === undefined, t(text.invalidAnimationReference));
-			if (state.step !== undefined) player.setFrameStep(integer(state.step, 1, 0xffffffff));
-			if (state.hold !== undefined) player.setHold(integer(state.hold, 1, 0x7fffffff));
-			resolveReferences.push(() => {
-				for (const value of list(state.targets ?? [])) {
-					const target = record(value, t(text.animationTarget));
-					player.addTarget(findNode(target.node), integer(target.bone, 0, 0xffffffff));
-				}
-			});
-			break;
-		}
-		default:
-			restoredExtensions.get(type)?.(node, index, component, data.state === undefined ? undefined : state);
-		}
+		const state = data.state === undefined ? undefined : record(data.state, t(text.component));
+		restoredExtensions.get(type)?.(node, index, component, state);
 	}
 
 	function vector(value: unknown): [number, number, number] | undefined {

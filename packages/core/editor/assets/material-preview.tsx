@@ -53,7 +53,7 @@ function MaterialSphere(props: { material: StandardMaterial }) {
 		grid.addLine(new Vector3(offset, floor, -extent), new Vector3(offset, floor, extent), color);
 	}
 	const model = new Node();
-	const drawable = new InstancedMeshDrawable();
+	const drawable = new StaticMeshRenderer();
 	drawable.setMesh(sphere);
 	model.addComponent(drawable);
 	scene.addChild(model);

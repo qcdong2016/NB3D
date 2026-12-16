@@ -4,9 +4,8 @@ import { assetDirectories, AssetDatabase, errorMessage } from "../assets/databas
 import { basename, isRecord, parentPath, readJson, writeJson } from "../assets/files";
 import { deserializeDocument, documentSuffix, documentVersion, isDocumentPath, serializeDocument, type DocumentKind } from "../scene/scene-document";
 import { SceneReferences, type SceneAssets } from "../scene/scene-references";
-import { alphaModes, type MaterialData } from "../assets/materials";
-import { assetObjectType, parseAssetReference, type AssetReference } from "../assets/reference";
-import { assignable } from "../inspector/reflected-fields";
+import type { MaterialData } from "../assets/materials";
+import { parseAssetReference, type AssetReference } from "../assets/reference";
 import { changeAsset, type AssetOperation } from "../assets/operations";
 import { scriptProjectFiles, scriptTemplateFile } from "../scripts/project";
 
@@ -101,62 +100,14 @@ function requireProject() {
 
 function documentAssets(database: AssetDatabase): SceneAssets {
 	return {
-		sourcePath: reference => database.sourcePath(reference),
 		scriptDefinition(reference, component) {
 			const info = database.entry(reference)?.imported;
 			return info?.kind === "script" ? info.components.find(item => item.id === component) : undefined;
 		},
 		sourceReference: path => database.sourceReference(path),
-		loadMesh(reference, skinned) {
-			const resource = database.modelSubasset(reference);
-			if (!resource) return database.mesh(database.assetPath(reference));
-			const artifact = database.modelArtifact(reference);
-			return resource.kind === "mesh" && artifact ? ModelAsset.loadMesh(artifact, resource.index, !skinned) : undefined;
-		},
-		modelSubasset: reference => database.modelSubasset(reference),
-		modelArtifact: reference => database.modelArtifact(reference),
 		textureReference: path => database.textureReference(path),
-		textureArtifact: guid => database.textureArtifact(guid),
-		audioArtifact: guid => database.audioArtifact(guid),
-		loadResource(reference, requiredType) {
-			const entry = database.entry(reference);
-			if (!entry) return;
-			const subasset = database.modelSubasset(reference);
-			const type = assetObjectType(entry, subasset);
-			if (!type || !assignable(VibeRegistry.find(type), requiredType)) return;
-			switch (type) {
-				case "Texture2D": return database.texture(reference);
-				case "Mesh": return this.loadMesh(reference, false);
-				case "StandardMaterial": return this.loadMaterial(reference).value;
-				case "AudioClip": return entry.artifact ? ResourceCache.load(AudioClip, entry.artifact) : undefined;
-				case "Skeleton": return subasset?.kind === "skeleton" ? subasset.resource : undefined;
-				case "AnimationClip":
-					return subasset?.kind === "clip" && entry.artifact ? ModelAsset.loadClip(entry.artifact, subasset.index) : undefined;
-			}
-		},
-		loadMaterial(reference) {
-			const entry = database.entry(reference);
-			const label = entry?.path ?? reference;
-			const resource = database.modelSubasset(reference);
-			if (resource) {
-				const material = resource.kind === "material" && entry?.imported?.kind === "model" && entry.artifact
-					? ModelAsset.loadMaterial(entry.artifact, resource.index) : undefined;
-				return material ? { value: material } : { error: t(text.loadMaterialFailed) + " " + reference };
-			}
-			if (!entry?.material) return { error: t(text.loadMaterialFailed) + " " + label + (entry?.error ? " · " + entry.error : "") };
-			const material = new StandardMaterial();
-			material.baseColor = new Color(...entry.material.baseColor);
-			material.alphaMode = alphaModes.indexOf(entry.material.alphaMode);
-			material.alphaCutoff = entry.material.alphaCutoff;
-			material.setDoubleSided(entry.material.doubleSided);
-			const texture = entry.material.baseColorTexture;
-			if (texture) {
-				const image = database.texture(texture);
-				if (!image) return { value: material, error: t(text.materialTextureMissing, { material: label, texture: database.assetPath(texture) || texture }) };
-				material.setBaseColorTexture(image);
-			}
-			return { value: material };
-		},
+		textureArtifact: reference => database.textureArtifact(reference),
+		loadResource: (reference, type) => database.loadResource(reference, type),
 	};
 }
 
@@ -289,8 +240,16 @@ export const projects = {
 	saveMaterial(reference: AssetReference, data: MaterialData) {
 		requireProject().database.saveMaterial(reference, data);
 	},
+	resourceType(reference: AssetReference) {
+		return active?.database.resource(reference)?.type.name;
+	},
+	sourceReference(path: string) {
+		return active?.database.sourceReference(path);
+	},
 	loadMaterial(reference: AssetReference) {
-		return documentAssets(requireProject().database).loadMaterial(reference);
+		const { value, error } = requireProject().database.loadResource(reference, "StandardMaterial");
+		return { value: value instanceof StandardMaterial ? value : undefined,
+			error: error ?? (value ? undefined : t(text.loadMaterialFailed) + " " + reference) };
 	},
 	applySceneReferences(root: Node, resources: SceneReferences) {
 		return resources.apply(root, documentAssets(requireProject().database));

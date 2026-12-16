@@ -1,6 +1,7 @@
 #include "PipelineCache.h"
 #include "Log.h"
 #include "Texture2D.h"
+#include <algorithm>
 
 PipelineCache& PipelineCache::get()
 {
@@ -79,14 +80,8 @@ Shader* PipelineCache::fragment(MaterialKind kind, bool skinned) const
 	return s && s->fs ? s->fs.get() : nullptr;
 }
 
-static bool layoutSkinned(const MeshVertexBufferLayout& layout)
+static uint32_t pipelineHash(const Material& m, bool skinned, bool alpha, bool depthWrite)
 {
-	return layout.has(VertexAttr::JointWeight) || layout.has(VertexAttr::JointIndex);
-}
-
-static uint32_t pipelineHash(const Material& m, const MeshVertexBufferLayout& layout, bool alpha, bool depthWrite)
-{
-	bool skinned = layoutSkinned(layout);
 	uint32_t h = (uint32_t)m.kind;
 	if (skinned)
 		h |= 1u << 8;
@@ -110,11 +105,14 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 {
 	if (!m_ready || !layout.stride || !attrs || !nattr || nattr > 8)
 		return nullptr;
-	uint32_t hash = pipelineHash(material, layout, blend, depthWrite) | (instanced ? 1u << 15 : 0u);
+	// Static draws may use a mesh with skin data while binding only the static vertex attributes.
+	const bool useSkin = std::any_of(attrs, attrs + nattr, [](const VertexBind& binding) {
+		return binding.attr == VertexAttr::JointIndex;
+	});
+	uint32_t hash = pipelineHash(material, useSkin, blend, depthWrite) | (instanced ? 1u << 15 : 0u);
 	uint64_t key = ((uint64_t)layout.Hash() << 32) | hash;
 	for (uint32_t i = 0; i < nattr; ++i)
 		key = key * 0x100000001b3ull ^ (((uint64_t)attrs[i].attr << 8) | attrs[i].location);
-	bool useSkin = (hash & (1u << 8)) != 0;
 	bool cullNone = (hash & (1u << 9)) != 0;
 	bool multiply = (hash & (1u << 10)) != 0;
 	bool alpha = (hash & (1u << 11)) != 0;

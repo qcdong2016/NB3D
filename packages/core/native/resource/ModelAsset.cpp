@@ -148,6 +148,12 @@ SharedPtr<Mesh> ModelAsset::loadMesh(std::string artifact, int part, bool asStat
 			}
 		mesh->setBounds(bounds);
 		mesh->setJointCount(jointCount);
+		if (jointCount)
+		{
+			const auto info = readArtifact(artifact, Section::Info);
+			const int skeleton = info.at("parts").at(part).at("skeleton").get<int>();
+			mesh->m_skinPath = artifact + "#" + std::to_string(skeleton);
+		}
 		return mesh;
 	}
 	catch (...)

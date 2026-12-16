@@ -399,7 +399,7 @@ class EditorScene {
 		try {
 			const instance: Pick<Document, "root" | "resources" | "issues"> = item.kind === "prefab"
 				? projects.readDocument(subassetReference(item), "prefab")
-				: instantiateMeshPart(item, entry.subassets);
+				: instantiateMeshPart(item);
 			const { root, resources } = instance;
 			const issues = instance.issues ?? projects.applySceneReferences(root, resources);
 			if (issues.length) throw new Error(issues[0].message);
@@ -468,7 +468,7 @@ class EditorScene {
 			.mul(Matrix.scale(new Vector3(scale, scale, scale)))
 			.mul(Matrix.translate(new Vector3(-cx, -cy, -cz)));
 		node.setLocal(parent.worldMatrix().inverse().mul(placed));
-		const drawable = new InstancedMeshDrawable();
+		const drawable = new StaticMeshRenderer();
 		drawable.setMesh(mesh);
 		node.addComponent(drawable);
 		const index = parent.childCount();

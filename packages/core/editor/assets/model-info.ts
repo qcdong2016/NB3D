@@ -7,8 +7,7 @@ type ModelNode = {
 	name: string;
 	matrix: ConstructorParameters<typeof Matrix>;
 	children: number[];
-	part?: number;
-};
+} & ({ part?: undefined; materials?: undefined } | { part: number; materials: number[] });
 
 type MeshPart = {
 	name: string;
@@ -17,7 +16,6 @@ type MeshPart = {
 	triangles: number;
 	subMeshes: number;
 	skeleton?: number;
-	materials: number[];
 };
 
 type MaterialPart = {
@@ -99,9 +97,7 @@ export function readModelInfo(value: unknown): ModelInfo | undefined {
 		!Array.isArray(materials) || !Array.isArray(textures)) return;
 	if (parts.some(part => !isRecord(part) || typeof part.name !== "string" ||
 		!index(part.vertices) || !index(part.triangles) || !index(part.subMeshes) ||
-		(part.skeleton !== undefined && (!index(part.skeleton) || part.skeleton >= skeletons.length)) ||
-		!Array.isArray(part.materials) || part.materials.length !== part.subMeshes ||
-		part.materials.some(slot => slot !== -1 && (!index(slot) || slot >= materials.length)))) return;
+		(part.skeleton !== undefined && (!index(part.skeleton) || part.skeleton >= skeletons.length)))) return;
 	if (materials.some(material => !isRecord(material) || typeof material.name !== "string" ||
 		!Array.isArray(material.baseColor) || material.baseColor.length !== 4 ||
 		!material.baseColor.every(component => typeof component === "number" && Number.isFinite(component)) ||
@@ -115,8 +111,14 @@ export function readModelInfo(value: unknown): ModelInfo | undefined {
 	for (const node of Object.values(nodes)) {
 		if (!isRecord(node) || typeof node.name !== "string" || !Array.isArray(node.matrix) || node.matrix.length !== 16 ||
 			!node.matrix.every(value => typeof value === "number" && Number.isFinite(value)) ||
-			!indices(node.children) || !node.children.every(hasNode) ||
-			(node.part !== undefined && (!index(node.part) || node.part >= value.meshes))) return;
+			!indices(node.children) || !node.children.every(hasNode)) return;
+		if (node.part === undefined) {
+			if (node.materials !== undefined) return;
+			continue;
+		}
+		if (!index(node.part) || node.part >= parts.length || !Array.isArray(node.materials) ||
+			node.materials.length !== parts[node.part].subMeshes ||
+			node.materials.some(slot => slot !== -1 && (!index(slot) || slot >= materials.length))) return;
 	}
 	if (!value.roots.every(hasNode) || value.clips.some(clip => !isRecord(clip) || typeof clip.name !== "string" ||
 		typeof clip.duration !== "number" || !Number.isFinite(clip.duration) || clip.duration < 0 ||

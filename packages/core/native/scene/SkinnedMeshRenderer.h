@@ -1,21 +1,18 @@
 #pragma once
-#include "MeshDrawable.h"
+#include "MeshRenderer.h"
 #include "Skeleton.h"
-#include "SkinMeshDrawable.generated.h"
+#include "SkinnedMeshRenderer.generated.h"
 
 VibeClass()
-class SkinMeshDrawable : public MeshRenderer
+class SkinnedMeshRenderer : public MeshRenderer
 {
 	GENERATED_BODY()
 public:
-	VibeFunction()
 	void setMesh(Mesh* mesh = nullptr) override;
-	VibeFunction()
-	void setMaterial(int slot, Material* material = nullptr) { assignMaterial(slot, material); }
-	VibeFunction()
-	Material* material(int slot) const { return assignedMaterial(slot); }
-	VibeFunction()
-	void clearMaterials() { m_materials.clear(); refreshRenderPasses(); }
+	VibeProperty({ Name: "skeleton", Type: "Skeleton*", Get: "skeleton", Set: "setSkeleton", Optional: true });
+	VibeProperty({ Name: "joints", Type: "std::vector<Node*>", Get: "getJoints", Set: "setJointList", EditAnywhere: false });
+	std::vector<Node*> getJoints() const;
+	void setJointList(const std::vector<Node*>& joints) { setJoints(joints.data(), int(joints.size())); }
 	VibeFunction()
 	void setSkeleton(Skeleton* skeleton = nullptr) { m_skeleton = skeleton; }
 	VibeFunction()
@@ -38,6 +35,7 @@ protected:
 	void onSceneSet(Scene* scene) override;
 
 private:
+	bool compatibleSkin() const;
 	SharedPtr<Skeleton> m_skeleton;
 	std::vector<WeakPtr<Node>> m_joints;
 	float m_tint[3] = { 1.f, 1.f, 1.f };

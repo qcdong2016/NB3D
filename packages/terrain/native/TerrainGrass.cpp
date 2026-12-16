@@ -1,5 +1,5 @@
 #include "Terrain.h"
-#include "MeshDrawable.h"
+#include "StaticMeshRenderer.h"
 #include "Scene.h"
 #include "Texture2D.h"
 #include <algorithm>
@@ -219,11 +219,11 @@ bool Terrain::rebuildGrass(SDL_GPUDevice* device, Patch& p, int patchX, int patc
 			p.grassNode = makeShared<Node>();
 			p.grassNode->setEditorVisible(false);
 			p.grassNode->setName("Grass Patch");
-			p.grassNode->createComponent<InstancedMeshDrawable>()->setMaterial(0, m_grassMaterial.get());
+			p.grassNode->createComponent<StaticMeshRenderer>()->setMaterial(0, m_grassMaterial.get());
 			getNode()->addChild(p.grassNode.get());
 		}
 	}
-	if (p.grassNode) p.grassNode->getComponent<InstancedMeshDrawable>()->setMesh(mesh.get());
+	if (p.grassNode) p.grassNode->getComponent<StaticMeshRenderer>()->setMesh(mesh.get());
 	p.grassCount = clumps;
 	p.grassLod = lod;
 	p.grassTerrainLod = p.lod;
@@ -234,7 +234,7 @@ bool Terrain::rebuildGrass(SDL_GPUDevice* device, Patch& p, int patchX, int patc
 void Terrain::prepareGrass(Scene& scene, SDL_GPUDevice* device, Patch& p, int x, int z, const Matrix& world)
 {
 	const auto hide = [&] {
-		if (p.grassNode) p.grassNode->getComponent<InstancedMeshDrawable>()->setDrawable(false);
+		if (p.grassNode) p.grassNode->getComponent<StaticMeshRenderer>()->setDrawable(false);
 	};
 	if (!m_grass || p.lod < 0)
 	{
@@ -271,7 +271,7 @@ void Terrain::prepareGrass(Scene& scene, SDL_GPUDevice* device, Patch& p, int x,
 	}
 	if (p.grassCount && p.grassNode)
 	{
-		p.grassNode->getComponent<InstancedMeshDrawable>()->setDrawable(true);
+		p.grassNode->getComponent<StaticMeshRenderer>()->setDrawable(true);
 		m_visibleGrass += p.grassCount;
 	}
 }

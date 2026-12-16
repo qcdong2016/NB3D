@@ -144,7 +144,8 @@ function classView(headers: Header[], c: Klass) {
 		metaPtr: c.meta.length ? `${id}_Meta` : "nullptr",
 		metaCount: c.meta.length,
 		resource: inherits(headers, c.superName, "Resource"),
-		create: inherits(headers, c.name, "Component") || inherits(headers, c.name, "Resource"),
+		create: !c.meta.some(({ key, value }) => key === "Constructible" && value === "false") &&
+			(inherits(headers, c.name, "Component") || inherits(headers, c.name, "Resource")),
 	};
 }
 

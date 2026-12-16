@@ -23,11 +23,13 @@ target_sources(engine PRIVATE
   native/scene/DebugRenderer.cpp
   native/scene/Gizmos.cpp
   native/scene/Light.cpp
-  native/scene/MeshDrawable.cpp
   native/scene/MeshInstanceBatches.cpp
+  native/scene/MeshRenderer.cpp
   native/scene/Node.cpp
   native/scene/PipelineCache.cpp
   native/scene/Scene.cpp
+  native/scene/SkinnedMeshRenderer.cpp
+  native/scene/StaticMeshRenderer.cpp
   native/scene/Viewport.cpp
   native/backend/RenderTarget.cpp
   native/backend/UiPipeline.cpp

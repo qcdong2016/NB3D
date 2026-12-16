@@ -46,7 +46,7 @@ export function MeshViewport(props: { mesh: Mesh }) {
 
 	const model = new Node();
 	model.setLocal(previewTransform(props.mesh));
-	const drawable = new InstancedMeshDrawable();
+	const drawable = new StaticMeshRenderer();
 	drawable.setMesh(props.mesh);
 	const material = new StandardMaterial();
 	material.baseColor = new Color(0.71, 0.74, 0.79, 1);

@@ -4,7 +4,9 @@ import { text } from "../text";
 import { importScript, type scriptArtifacts } from "../scripts/import";
 import { readScriptInfo, type ScriptInfo } from "../scripts/schema";
 import { isRecord, readJson, writeJson } from "./files";
-import type { ModelInfo } from "./model-info";
+import type { IndexedModelSubasset, ModelInfo } from "./model-info";
+import type { AssetDatabase, AssetEntry } from "./database";
+import type { AssetReference } from "./reference";
 
 export interface TextureInfo {
 	kind: "texture";
@@ -36,6 +38,30 @@ export interface ImportContext {
 	scriptArtifact: ReturnType<typeof scriptArtifacts>;
 }
 
+export interface ResourceResult {
+	value?: Resource;
+	error?: string;
+}
+
+export interface AssetResource {
+	type: abstract new (...args: never[]) => Resource;
+	load(): ResourceResult;
+}
+
+type ResourceProvider = (entry: AssetEntry, reference: AssetReference, subasset: IndexedModelSubasset | undefined,
+	database: AssetDatabase) => AssetResource | undefined;
+
+const resourceProviders = new Map<string, ResourceProvider>();
+
+export function registerAssetResource(importer: string, provider: ResourceProvider) {
+	resourceProviders.set(importer, provider);
+}
+
+export function assetResource(entry: AssetEntry, reference: AssetReference, subasset: IndexedModelSubasset | undefined,
+	database: AssetDatabase) {
+	return resourceProviders.get(entry.importer)?.(entry, reference, subasset, database);
+}
+
 export interface AssetImporter {
 	name: string;
 	version: number;
@@ -44,12 +70,16 @@ export interface AssetImporter {
 	cacheKey?(context: ImportContext, guid: string, sourceHash: () => string): string;
 	run(source: string, output: string, context: ImportContext, guid: string): ImportInfo;
 	readInfo(value: unknown): ImportInfo | undefined;
+	resource?: ResourceProvider;
 }
 
 const textureImporter: AssetImporter = {
 	name: "TextureImporter",
 	version: 1,
 	extension: "png",
+	resource({ artifact }) {
+		return artifact ? { type: Texture2D, load: () => ({ value: ResourceCache.load(Texture2D, artifact) }) } : undefined;
+	},
 	run(source, output) {
 		const [width, height] = app.transcodeImagePng(source, output);
 		if (!width || !height) throw new Error(t(text.textureImportFailed));
@@ -76,6 +106,7 @@ const projectInputs: ((path: string) => boolean)[] = [];
 
 export function registerAssetImporter(extensions: readonly string[], importer: AssetImporter) {
 	for (const extension of extensions) importers.set(extension, importer);
+	if (importer.resource) registerAssetResource(importer.name, importer.resource);
 }
 
 export function registerProjectImportInput(matches: (path: string) => boolean) {

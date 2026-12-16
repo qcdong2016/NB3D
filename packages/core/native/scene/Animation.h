@@ -12,7 +12,16 @@ class AnimationPlayer : public Component
 	GENERATED_BODY()
 public:
 	~AnimationPlayer() override;
-	VibeProperty({ Name: "clip", Type: "AnimationClip*", Get: "getClip", Set: "setClip", Optional: true, AssetClear: false });
+	VibeProperty({ Name: "clip", Type: "AnimationClip*", Get: "getClip", Set: "setClip", Optional: true });
+	VibeProperty({ Name: "step", Type: "double", Get: "frameStep", Set: "setFrameStep", EditAnywhere: false });
+	VibeProperty({ Name: "hold", Type: "double", Get: "frameHold", Set: "setFrameHold", EditAnywhere: false });
+	VibeProperty({ Name: "targetNodes", Type: "std::vector<Node*>", Get: "getTargetNodes", Set: "setTargetNodes", EditAnywhere: false });
+	VibeProperty({ Name: "targetBones", Type: "std::vector<double>", Get: "getTargetBones", Set: "setTargetBones", EditAnywhere: false });
+	void setFrameHold(double hold);
+	std::vector<Node*> getTargetNodes() const;
+	void setTargetNodes(const std::vector<Node*>& nodes);
+	std::vector<double> getTargetBones() const;
+	void setTargetBones(const std::vector<double>& bones);
 	AnimationClip* getClip() const { return m_clip.get(); }
 	VibeFunction()
 	void setClip(AnimationClip* clip = nullptr);

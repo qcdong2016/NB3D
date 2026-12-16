@@ -7,7 +7,7 @@ import { copyAssetDependencies } from "./copy-dependencies";
 import { assetReference, parseAssetReference, subassetReference, type AssetReference } from "./reference";
 import { writeFileSync } from "node:fs";
 import { basename, isRecord, parentPath, readJson, writeJson } from "./files";
-import { importAsset, importDependencies, importerFor, isProjectImportInput, type ImportContext, type ImportInfo } from "./importers";
+import { assetResource, importAsset, importDependencies, importerFor, isProjectImportInput, type ImportContext, type ImportInfo, type ResourceResult } from "./importers";
 import { editorAsset } from "../runtime/paths";
 import { ensureMeta, ensureSubassetGuids, internalAssetGuid, subassetUuids, type SubassetMeta } from "./meta";
 import { defaultMaterial, isMaterialPath, readMaterial, type MaterialData } from "./materials";
@@ -16,6 +16,7 @@ import { readScriptIndex, scriptIndexKey, updateScriptIndex } from "../scripts/i
 import { ScriptReflection } from "../scripts/reflection";
 import { isScriptInput, scriptConfigFiles } from "../scripts/project";
 import { logEditor, setConsoleOpen } from "../workspace/console-log";
+import { assignable } from "../inspector/reflected-fields";
 import { scriptTemplate } from "../scripts/template";
 
 export interface AssetEntry {
@@ -92,14 +93,26 @@ export class AssetDatabase {
 		return entry?.imported?.kind === "model" ? entry.artifact : undefined;
 	}
 
-	sourcePath(reference: AssetReference) {
-		const path = this.assetPath(reference);
-		return path.startsWith(assetsDirectory + "/") ? this.root + "/" + path : "";
+	resource(reference: AssetReference) {
+		const entry = this.entry(reference);
+		return entry && assetResource(entry, reference, this.modelSubasset(reference), this);
+	}
+
+	loadResource(reference: AssetReference, type: string): ResourceResult {
+		const resource = this.resource(reference);
+		if (!resource || !assignable(VibeRegistry.find(resource.type.name), type)) return {};
+		try {
+			const result = resource.load();
+			return result.value && !(result.value instanceof resource.type) ? {} : result;
+		} catch (error) {
+			return { error: errorMessage(error) };
+		}
 	}
 
 	sourceReference(path: string) {
 		const prefix = this.root + "/";
-		const entry = this.entries.get(path.startsWith(prefix) ? path.slice(prefix.length) : path);
+		const entry = this.entries.get(path.startsWith(prefix) ? path.slice(prefix.length) : path) ??
+			[...this.entries.values()].find(entry => entry.artifact === path);
 		return entry && !entry.directory ? assetReference(entry) : undefined;
 	}
 
@@ -117,8 +130,8 @@ export class AssetDatabase {
 	}
 
 	texture(guid: AssetReference) {
-		const artifact = this.textureArtifact(guid);
-		return artifact ? ResourceCache.load(Texture2D, artifact) : undefined;
+		const { value } = this.loadResource(guid, "Texture2D");
+		return value instanceof Texture2D ? value : undefined;
 	}
 
 	textureArtifact(guid: AssetReference) {
@@ -127,11 +140,6 @@ export class AssetDatabase {
 		if (resource) return resource.kind === "texture" && entry?.imported?.kind === "model" &&
 			entry.imported.textures[resource.index] && entry.artifact ? modelTexturePath(entry.artifact, resource.index) : undefined;
 		return entry?.imported?.kind === "texture" ? entry.artifact : undefined;
-	}
-
-	audioArtifact(guid: AssetReference) {
-		const entry = this.entry(guid);
-		return entry?.imported?.kind === "audio" ? entry.artifact : undefined;
 	}
 
 	textureReference(path: string) {
@@ -148,8 +156,9 @@ export class AssetDatabase {
 
 	mesh(path: string) {
 		const entry = this.entries.get(path);
-		return entry?.imported?.kind === "mesh" && entry.artifact && entry.guid
-			? Mesh.loadImported(assetReference(entry), entry.artifact) : undefined;
+		if (!entry) return;
+		const { value } = this.loadResource(assetReference(entry), "Mesh");
+		return value instanceof Mesh ? value : undefined;
 	}
 
 	createMaterial(relative: string) {

@@ -12,7 +12,7 @@ struct SDL_GPUDevice;
 struct SDL_GPUCommandBuffer;
 struct SDL_GPURenderPass;
 
-VibeClass()
+VibeClass({ EditorHidden: true })
 class Component : public RefCounted
 {
 	GENERATED_BODY()
@@ -35,7 +35,7 @@ protected:
 	Node* m_node = nullptr;
 };
 
-VibeClass()
+VibeClass({ EditorHidden: true })
 class Drawable : public Component
 {
 	GENERATED_BODY()

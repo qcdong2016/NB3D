@@ -41,10 +41,6 @@ export const text = {
 		cn: "动画播放器",
 		en: "Animation Player",
 	},
-	animationTarget: {
-		cn: "动画目标",
-		en: "animation target",
-	},
 	apply: {
 		cn: "应用",
 		en: "Apply",
@@ -236,14 +232,6 @@ export const text = {
 	couldNotCreateTheProjectFolder: {
 		cn: "无法创建项目目录",
 		en: "Could not create the project folder",
-	},
-	couldNotLoadAnimation: {
-		cn: "无法加载动画",
-		en: "Could not load animation",
-	},
-	couldNotLoadMesh: {
-		cn: "无法加载网格",
-		en: "Could not load mesh",
 	},
 	couldNotOpenTheSystemFileManager: {
 		cn: "无法打开系统文件管理器",
@@ -541,10 +529,6 @@ export const text = {
 		cn: "检查器",
 		en: "Inspector",
 	},
-	instancedMesh: {
-		cn: "实例化网格渲染器",
-		en: "Instanced Mesh Renderer",
-	},
 	instantiatePrefab: {
 		cn: "实例化 Prefab",
 		en: "Instantiate Prefab",
@@ -560,10 +544,6 @@ export const text = {
 	intensity: {
 		cn: "强度",
 		en: "Intensity",
-	},
-	invalidAnimationReference: {
-		cn: "动画引用无效",
-		en: "Invalid animation reference",
 	},
 	invalidArrayOrArrayLength: {
 		cn: "数组格式或长度无效",
@@ -592,14 +572,6 @@ export const text = {
 	invalidMaterialFormat: {
 		cn: "材质格式无效",
 		en: "Invalid material format",
-	},
-	invalidMaterialReference: {
-		cn: "材质引用无效",
-		en: "Invalid material reference",
-	},
-	invalidMeshReference: {
-		cn: "网格引用无效",
-		en: "Invalid mesh reference",
 	},
 	invalidMetaVersionOrGuid: {
 		cn: ".meta 的版本或 GUID 无效",
@@ -668,10 +640,6 @@ export const text = {
 	invalidScriptReference: {
 		cn: "脚本引用无效",
 		en: "Invalid script reference",
-	},
-	invalidSkeletonReference: {
-		cn: "骨骼引用无效或与网格不匹配",
-		en: "Invalid or incompatible skeleton reference",
 	},
 	invalidTextValue: {
 		cn: "文本值无效",
@@ -1169,6 +1137,10 @@ export const text = {
 		cn: "旋转",
 		en: "Rotate",
 	},
+	resourceAssignmentFailed: {
+		cn: "属性 {{property}} 无法使用该资源",
+		en: "The resource could not be assigned to {{property}}",
+	},
 	rotation: {
 		cn: "旋转",
 		en: "Rotation",
@@ -1357,6 +1329,10 @@ export const text = {
 		cn: "标准材质",
 		en: "Standard Material",
 	},
+	staticMeshRenderer: {
+		cn: "静态网格渲染器",
+		en: "Static Mesh Renderer",
+	},
 	staticMenuMethodsOnly: {
 		cn: "@VibeMenu 只能注册静态方法",
 		en: "@VibeMenu can only register static methods",
@@ -1440,10 +1416,6 @@ export const text = {
 	unfavoriteProject: {
 		cn: "取消收藏",
 		en: "Remove from Favorites",
-	},
-	unindexedAnimation: {
-		cn: "动画未加入资源库",
-		en: "Animation is missing from the asset database:",
 	},
 	universalTransform: {
 		cn: "组合变换",

@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { text } from "../text";
 import { documentVersion, type NodeUid, type SavedObject } from "../scene/scene-document";
 import { serializeTransform } from "../scene/document-transform";
-import { currentMesh, meshDrawable, SceneReferences } from "../scene/scene-references";
+import { SceneReferences } from "../scene/scene-references";
 import { modelSubassetName, type IndexedModelSubasset, type ModelInfo, type ModelSubassetWithGuid } from "./model-info";
 import { subassetReference } from "./reference";
 
@@ -12,13 +12,6 @@ function nodeUid(id: number): NodeUid {
 }
 
 type IndexedMesh = Extract<ModelSubassetWithGuid, { kind: "mesh" }>;
-
-function rendererState(mesh: IndexedMesh, materials: readonly ModelSubassetWithGuid[]) {
-	return {
-		mesh: subassetReference(mesh),
-		materials: mesh.data.materials.map(index => index < 0 ? null : subassetReference(materials[index])),
-	};
-}
 
 // Link after .meta allocation so a copied model always uses its own subasset GUIDs.
 export function linkModelSubassets(info: ModelInfo, children: ModelSubassetWithGuid[]): IndexedModelSubasset[] {
@@ -39,34 +32,36 @@ export function linkModelSubassets(info: ModelInfo, children: ModelSubassetWithG
 			data.children.forEach((id, order) => pending.push({ id, parent: node, order }));
 			if (data.part === undefined) continue;
 			const mesh = meshes[data.part];
-			const state = rendererState(mesh, materials);
+			const properties = {
+				mesh: subassetReference(mesh),
+				materials: data.materials.map(index => index < 0 ? null : subassetReference(materials[index])),
+			};
 			const skin = mesh.data.skeleton;
-			if (skin === undefined) objects.push({ type: "InstancedMeshDrawable", node, state });
+			if (skin === undefined) objects.push({ type: "StaticMeshRenderer", node, properties });
 			else {
 				const skeleton = skeletons[skin];
 				const joints = Array.from({ length: skeleton.resource.jointCount() },
 					(_, index) => nodeUid(skeleton.resource.jointNode(index)));
-				objects.push({ type: "SkinMeshDrawable", node, state: { ...state, skeleton: subassetReference(skeleton), joints } });
+				objects.push({ type: "SkinnedMeshRenderer", node, properties: { ...properties, skeleton: subassetReference(skeleton), joints: joints.map(node => ({ node })) } });
 			}
 		}
 		if (clip) {
 			const targets = new Set(info.clips.flatMap(item => item.targets));
-			objects.push({ type: "AnimationPlayer", node: root, state: { clip: subassetReference(clip),
-				targets: Array.from(targets, bone => ({ node: nodeUid(bone), bone })) } });
+			objects.push({ type: "AnimationPlayer", node: root, properties: {
+				clip: subassetReference(clip), targetNodes: Array.from(targets, bone => ({ node: nodeUid(bone) })), targetBones: [...targets],
+			} });
 		}
 		return { ...child, document: { version: documentVersion, kind: "prefab", root, objects } };
 	});
 }
 
 // A mesh dragged on its own is a static instance, even when the source part has skin weights.
-export function instantiateMeshPart(item: IndexedMesh, children: readonly IndexedModelSubasset[]) {
+export function instantiateMeshPart(item: IndexedMesh) {
 	const root = new Node();
 	root.setName(modelSubassetName(item));
-	root.addComponent(new InstancedMeshDrawable());
+	root.addComponent(new StaticMeshRenderer());
 	const resources = new SceneReferences();
-	const state = rendererState(item, children.filter(child => child.kind === "material"));
-	resources.setMesh(root, 0, state.mesh);
-	resources.setMaterialSlots(root, 0, state.materials);
+	resources.setAsset(root, 0, "mesh", subassetReference(item));
 	return { root, resources };
 }
 
@@ -77,7 +72,8 @@ export function modelBounds(root: Node) {
 	for (const node of nodes) {
 		for (let i = 0; i < node.childCount(); i++) nodes.push(node.child(i)!);
 		for (let i = 0; i < node.componentCount(); i++) {
-			const mesh = currentMesh(meshDrawable(node, i));
+			const renderer = node.component(i);
+			const mesh = renderer instanceof MeshRenderer ? renderer.mesh : undefined;
 			if (!mesh) continue;
 			const box = mesh.bounds().transform(node.worldMatrix());
 			if (!box.valid()) continue;

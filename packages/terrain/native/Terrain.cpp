@@ -1,5 +1,5 @@
 #include "Terrain.h"
-#include "MeshDrawable.h"
+#include "StaticMeshRenderer.h"
 #include "Scene.h"
 #include "Texture2D.h"
 #include <SDL3_image/SDL_image.h>
@@ -703,10 +703,10 @@ void Terrain::prepareRender(Scene& scene, SDL_GPUDevice* device)
 						{
 							p.node = makeShared<Node>();
 							p.node->setEditorVisible(false);
-							p.node->createComponent<InstancedMeshDrawable>()->setMaterial(0, p.material.get());
+							p.node->createComponent<StaticMeshRenderer>()->setMaterial(0, p.material.get());
 							getNode()->addChild(p.node.get());
 						}
-						p.node->getComponent<InstancedMeshDrawable>()->setMesh(p.meshes[lod].get());
+						p.node->getComponent<StaticMeshRenderer>()->setMesh(p.meshes[lod].get());
 						p.lod = lod;
 					}
 				}

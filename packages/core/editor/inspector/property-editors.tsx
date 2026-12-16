@@ -1,6 +1,7 @@
 import { createComponent, createMemo, createSignal, For, Show, type Component as Editor } from "solid-js";
-import { draggedAssetReference, type DraggedAsset } from "../assets/drag";
-import { assetObjectType, isAssetReference } from "../assets/reference";
+import { draggedAssetReference } from "../assets/drag";
+import { isAssetReference } from "../assets/reference";
+import { projects } from "../project/store";
 import { t } from "../i18n";
 import { text } from "../text";
 import { document, hierarchyRevision, locateNode } from "../scene/editor-scene";
@@ -17,7 +18,6 @@ type EditorProps = Pick<ReflectedField, "type" | "options" | "range" | "step" | 
 	label: string;
 	alpha?: boolean;
 	clearable?: boolean;
-	acceptsAsset?: (asset: DraggedAsset) => boolean;
 	read: () => unknown;
 	write: (value: unknown) => boolean;
 };
@@ -110,8 +110,8 @@ function AssetReferenceEditor(props: EditorProps) {
 	};
 	const resource = props.resource!;
 	return <AssetDropField typeLabel={reflectedLabel(resource)} reference={reference()} accepts={entry => {
-		const type = assetObjectType(entry, entry.subasset);
-		return Boolean(type && assignable(VibeRegistry.find(type), resource) && (props.acceptsAsset?.(entry) ?? true));
+		const type = projects.resourceType(draggedAssetReference(entry));
+		return Boolean(type && assignable(VibeRegistry.find(type), resource));
 	}} onDrop={entry => props.write(draggedAssetReference(entry))}
 		onClear={props.clearable === false ? undefined : () => props.write(null)} />;
 }
@@ -175,7 +175,6 @@ export function ReflectedProperties(props: {
 	has?: (name: string) => boolean;
 	read: (name: string) => unknown;
 	write: (name: string, value: unknown) => boolean;
-	acceptsAsset?: (field: ReflectedField, asset: DraggedAsset) => boolean;
 	validate?: (name: string, value: unknown, read: (name: string) => unknown) => boolean;
 	onEdit?: () => void;
 }) {
@@ -196,7 +195,6 @@ export function ReflectedProperties(props: {
 		const alphaWhen = field.meta("AlphaWhen");
 		const label = () => propertyLabel(props.type, field);
 		const value = createMemo(() => read(field.name));
-		const acceptsAsset = (asset: DraggedAsset) => props.acceptsAsset?.(field, asset) ?? true;
 		const clearable = field.meta("AssetClear") !== "false";
 		const slots = () => {
 			const current = value();
@@ -207,7 +205,7 @@ export function ReflectedProperties(props: {
 				<For each={slots()}>
 					{slot => <PropertyRow label={label() + " " + (slot + 1)}>
 						<PropertyEditor {...field} label={label()} read={() => (value() as unknown[])?.[slot]}
-							acceptsAsset={acceptsAsset} clearable={clearable} write={item => {
+							clearable={clearable} write={item => {
 								const next = (value() as unknown[]).slice();
 								next[slot] = item;
 								return write(field.name, next);
@@ -216,7 +214,7 @@ export function ReflectedProperties(props: {
 				</For> :
 				<PropertyRow label={label()}>
 					<PropertyEditor {...field} label={label()} read={value} write={next => write(field.name, next)}
-						acceptsAsset={acceptsAsset} clearable={clearable}
+						clearable={clearable}
 						alpha={!alphaWhen || matches(alphaWhen, props.fields, read)} />
 				</PropertyRow>}
 		</Show>;

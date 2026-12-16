@@ -33,10 +33,6 @@ export const text = {
 		cn: "无法写入音频导入缓存",
 		en: "Could not write the audio import cache",
 	},
-	invalidAudioReference: {
-		cn: "音频引用无效",
-		en: "Invalid audio reference",
-	},
 	pauseAudio: {
 		cn: "暂停音频",
 		en: "Pause audio",

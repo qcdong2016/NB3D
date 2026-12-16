@@ -1,22 +1,14 @@
 #pragma once
 #include "MeshRenderer.h"
 #include "Node.h"
-#include "MeshDrawable.generated.h"
+#include "StaticMeshRenderer.generated.h"
 
 // Static meshes participate in per-frame instancing after individual scene culling.
 VibeClass()
-class InstancedMeshDrawable : public MeshRenderer
+class StaticMeshRenderer : public MeshRenderer
 {
 	GENERATED_BODY()
 public:
-	VibeFunction()
-	void setMesh(Mesh* mesh = nullptr) override;
-	VibeFunction()
-	void setMaterial(int slot, Material* material = nullptr) { assignMaterial(slot, material); }
-	VibeFunction()
-	Material* material(int slot) const { return assignedMaterial(slot); }
-	VibeFunction()
-	void clearMaterials() { m_materials.clear(); refreshRenderPasses(); }
 	void setOpacity(float v) { m_opacity = v; }
 	float Opacity() const { return m_opacity; }
 	void setInstancingEnabled(bool enabled) { m_instancing = enabled; }

@@ -146,7 +146,7 @@ export class PlayerMovement {
 
 模型的 `.meta` 在 `subassets` 下记录每项子资源的 UUID 和类型。Prefab 使用固定标识 `@source/prefab`，随源文件改名。其他子资源按名称记录，例如 `subassets.Body`。同名项会加序号，无名项使用源资源标识。保留源文件对应的 `.meta`，即可在重导入和重建缓存时复用这些 UUID。资源索引建立时，编辑器使用这些 UUID 生成只读 Prefab，无需在 `Assets/` 下另存文件。
 
-导入器写入 core 的通用 `.vmodel`，其中保存节点层级、网格、材质、贴图、骨骼和动画曲线。每份骨骼有独立的数据段，`ModelAsset.loadSkeleton(artifact, index)` 通过 `ResourceCache` 加载 C++ 的 `Skeleton` 资源。它按蒙皮索引顺序保存关节名称、源节点、父关节、静止姿势和逆绑定矩阵。`SkinMeshDrawable` 共享骨骼资源，每个实例单独绑定场景中的关节节点。场景加载和动画播放只读取内部产物。每个蒙皮支持最多 128 个关节。顶点使用最强的四个关节权重并重新归一化。当前导入范围为三角网格与节点变换动画，金属度、粗糙度、法线贴图、形态目标动画和压缩网格留待后续支持。
+导入器写入 core 的通用 `.vmodel`，其中保存节点层级、网格、材质、贴图、骨骼和动画曲线。每份骨骼有独立的数据段，`ModelAsset.loadSkeleton(artifact, index)` 通过 `ResourceCache` 加载 C++ 的 `Skeleton` 资源。它按蒙皮索引顺序保存关节名称、源节点、父关节、静止姿势和逆绑定矩阵。`SkinnedMeshRenderer` 共享骨骼资源，每个实例单独绑定场景中的关节节点。场景加载和动画播放只读取内部产物。每个蒙皮支持最多 128 个关节。顶点使用最强的四个关节权重并重新归一化。当前导入范围为三角网格与节点变换动画，金属度、粗糙度、法线贴图、形态目标动画和压缩网格留待后续支持。
 
 ## 音频
 
@@ -157,11 +157,11 @@ SDL3_mixer 负责 2D 播放。脚本用 `AudioSource.play()` 播放绑定的片�
 
 ## 场景与 Prefab 格式
 
-场景和 Prefab 使用 `version: 5` 的 JSON。顶层包含 `kind`（`"scene"` 或 `"prefab"`）、根节点 UID `root` 和平铺的 `objects`。节点用 `parent` 指向父节点，根节点省略该字段。原生组件和脚本组件用 `node` 指向所属节点。保存时按节点 UID 排序，每个节点的组件紧跟在所属节点后。记录可以前向引用。兄弟节点由 `order` 决定顺序，默认值为 0，相同顺序值按 UID 排序。同一节点上的组件依照它们在数组中出现的顺序加载。
+场景和 Prefab 使用 `version: 6` 的 JSON。顶层包含 `kind`（`"scene"` 或 `"prefab"`）、根节点 UID `root` 和平铺的 `objects`。节点用 `parent` 指向父节点，根节点省略该字段。原生组件和脚本组件用 `node` 指向所属节点。保存时按节点 UID 排序，每个节点的组件紧跟在所属节点后。记录可以前向引用。兄弟节点由 `order` 决定顺序，默认值为 0，相同顺序值按 UID 排序。同一节点上的组件依照它们在数组中出现的顺序加载。
 
 ```json
 {
-  "version": 5,
+  "version": 6,
   "kind": "prefab",
   "root": "nid://000000000001",
   "objects": [
@@ -199,10 +199,11 @@ SDL3_mixer 负责 2D 播放。脚本用 `AudioSource.play()` 播放绑定的片�
 节点 UID 使用 `nid://` 和 12 位小写十六进制字符，在文档内唯一。编辑器生成随机 UID，改名和调整层级时保留。实例化 Prefab 会给实例中的节点分配新的 UID，并保留实例内部的引用关系。
 
 - 节点的 `position`、`rotation`、`scale` 均按 XYZ 排列。旋转使用角度，矩阵按 Y、X、Z 旋转顺序组合。默认平移和旋转为零，默认缩放为 `[1, 1, 1]`。只有变换确实带剪切时才写入 `shear`，按 XY、XZ、YZ 排列。
-- 原生组件的 `properties` 仅记录偏离构造默认值的属性。资源绑定等额外配置放在可选的 `state`，网格渲染器的 `mesh` 和 `materials` 分别引用网格与材质，材质数组下标对应子网格。
+- 原生组件通过反射保存 `properties`。资源引用写入资源 UID，节点和组件引用沿用下文的节点定位格式，引用数组保留槽位顺序。普通值只记录与构造默认值不同的属性。地形高度、绘制权重等自定义数据使用可选的 `state`。
 - 脚本字段的 `{ "node": "nid://000000000002" }` 指向节点，增加 `"component": "Camera"` 后指向该节点的原生组件。脚本组件引用使用 `{ "node": "nid://000000000002", "script": "uid://…", "scriptComponent": "health" }`。重复的同类型组件可用从零开始的 `occurrence` 指定，省略时为第一个。编辑器保存的脚本资源引用一般使用稳定的 `uid://…`。
 
 ## 网格与材质格式
 
 - 网格包含顶点、索引、包围盒和子网格索引范围。OBJ 缓存格式 `VIBMESH2` 依次记录顶点数、子网格数、各子网格的起始索引和索引数量，以及顶点数据。导入器会自动重建旧缓存。
+- `StaticMeshRenderer` 和 `SkinnedMeshRenderer` 的 `materials` 按子网格顺序保存材质引用。导入的 glTF Prefab 会为各个渲染组件绑定模型原有的网格和材质。单独拖入 Mesh 子资源时，材质槽为空，渲染时使用默认材质。
 - `version: 3` 的 `.material` 使用 `shader: "standard-lit"`，通过 `baseColor` 和 `baseColorTexture` 保存颜色和贴图引用，并保存 `alphaMode`、`alphaCutoff` 和 `doubleSided`。

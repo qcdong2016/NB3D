@@ -480,21 +480,23 @@ void GltfImport::cook(std::string source, std::string output)
 		Json data = {{"name", node.name}, {"matrix", packed(localMatrix(node))}, {"children", node.children}};
 		if (node.mesh >= 0)
 		{
+			const auto& mesh = at(model.meshes, node.mesh);
 			const auto [part, fresh] = parts.try_emplace({node.mesh, node.skin}, meshes.size());
 			if (fresh)
 			{
-				const auto& mesh = at(model.meshes, node.mesh);
 				auto cooked = cookGeometry(model, node, triangleCount);
-				std::vector<int> slots;
-				for (const auto& primitive : mesh.primitives) slots.push_back(primitive.material);
 				meshInfo.push_back({{"name", mesh.name.empty() ? node.name : mesh.name},
 					{"sourceId", std::to_string(node.mesh) + "/" + std::to_string(node.skin)},
 					{"vertices", cooked["positions"].size()}, {"triangles", cooked["triangles"].size() / 3},
-					{"subMeshes", mesh.primitives.size()}, {"materials", slots}});
+					{"subMeshes", mesh.primitives.size()}});
 				if (node.skin >= 0) meshInfo.back()["skeleton"] = skeletonIndex(node.skin);
 				meshes.push_back(std::move(cooked));
 			}
+			std::vector<int> slots;
+			slots.reserve(mesh.primitives.size());
+			for (const auto& primitive : mesh.primitives) slots.push_back(primitive.material);
 			data["part"] = part->second;
+			data["materials"] = std::move(slots);
 		}
 		nodes[std::to_string(id)] = std::move(data);
 	}

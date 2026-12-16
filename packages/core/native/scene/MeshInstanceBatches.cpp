@@ -1,5 +1,5 @@
 #include "MeshInstanceBatches.h"
-#include "MeshDrawable.h"
+#include "StaticMeshRenderer.h"
 #include "Scene.h"
 #include "Light.h"
 #include <algorithm>
@@ -30,7 +30,7 @@ void MeshInstanceBatches::prepare(Scene& scene, SDL_GPUDevice* device, SDL_GPUCo
 	{
 		auto* drawable = visible[i];
 		if (!drawable->hasPass(RenderPassKind::Opaque)) continue;
-		auto* mesh = dynamic_cast<InstancedMeshDrawable*>(drawable);
+		auto* mesh = dynamic_cast<StaticMeshRenderer*>(drawable);
 		// Preserve ordering across non-batched draws and explicit order boundaries.
 		if (!mesh || !mesh->canInstance())
 		{
@@ -108,7 +108,7 @@ void MeshInstanceBatches::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pas
 			if (batch.count > 1)
 			{
 				if (batch.first != i) continue;
-				auto* mesh = static_cast<InstancedMeshDrawable*>(drawable);
+				auto* mesh = static_cast<StaticMeshRenderer*>(drawable);
 				const uint32_t draws = mesh->drawMesh(cmd, pass, viewProj, RenderPassKind::Opaque,
 					m_gpu->handle(), batch.offset, batch.count);
 				if (draws)

@@ -1,5 +1,6 @@
 import { t } from "../i18n";
 import { text } from "../text";
+import { registerAssetResource } from "./importers";
 import { isRecord } from "./files";
 import { isAssetReference, type AssetReference } from "./reference";
 
@@ -38,3 +39,25 @@ export function defaultMaterial(): MaterialData {
 	return { version: 3, shader: "standard-lit", baseColor: [1, 1, 1, 1], baseColorTexture: null,
 		alphaMode: "opaque", alphaCutoff: 0.5, doubleSided: false };
 }
+
+registerAssetResource("MaterialImporter", (entry, _reference, _subasset, database) => ({
+	type: StandardMaterial,
+	load() {
+		const data = entry.material;
+		if (!data) return { error: t(text.loadMaterialFailed) + " " + entry.path + (entry.error ? " · " + entry.error : "") };
+		const material = new StandardMaterial();
+		material.baseColor = new Color(...data.baseColor);
+		material.alphaMode = alphaModes.indexOf(data.alphaMode);
+		material.alphaCutoff = data.alphaCutoff;
+		material.setDoubleSided(data.doubleSided);
+		const texture = data.baseColorTexture;
+		if (texture) {
+			const image = database.texture(texture);
+			if (!image) return { value: material, error: t(text.materialTextureMissing, {
+				material: entry.path, texture: database.assetPath(texture) || texture,
+			}) };
+			material.setBaseColorTexture(image);
+		}
+		return { value: material };
+	},
+}));

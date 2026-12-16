@@ -34,10 +34,10 @@ export function drawSelectedGizmos(gizmos: Gizmos, context: GizmoContext) {
 }
 
 const drawMeshBounds: SelectedGizmo = (gizmos, component) => {
-	gizmos.drawWireBounds((component as InstancedMeshDrawable | SkinMeshDrawable).localBounds());
+	gizmos.drawWireBounds((component as StaticMeshRenderer | SkinnedMeshRenderer).localBounds());
 };
-onDrawGizmosSelected("InstancedMeshDrawable", drawMeshBounds);
-onDrawGizmosSelected("SkinMeshDrawable", drawMeshBounds);
+onDrawGizmosSelected("StaticMeshRenderer", drawMeshBounds);
+onDrawGizmosSelected("SkinnedMeshRenderer", drawMeshBounds);
 
 onDrawGizmosSelected("Camera", (gizmos, component, { aspect }) => {
 	const camera = component as Camera;

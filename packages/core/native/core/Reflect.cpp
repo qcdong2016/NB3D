@@ -117,6 +117,14 @@ VibeClassInfo* VibeClassInfo::propertyTypeClass(int index) const
 	return index >= 0 && index < propertyCount && properties[index].typeClass ? properties[index].typeClass() : nullptr;
 }
 
+bool VibeClassInfo::editorComponent() const
+{
+	if (!create) return false;
+	for (int i = 0; i < metaCount; ++i)
+		if (std::string_view(meta[i].key) == "EditorHidden" && std::string_view(meta[i].value) == "true") return false;
+	return true;
+}
+
 std::string VibeClassInfo::propertyMeta(int index, std::string key) const
 {
 	if (index < 0 || index >= propertyCount) return {};
