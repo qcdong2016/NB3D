@@ -36,7 +36,7 @@ if (import.meta.main) {
 	}
 	const units: string[] = [];
 	for (const h of reflect) {
-		emitHeader(h, outDir);
+		emitHeader(h, outDir, reflect);
 		const unit = emitUnit(reflect, h, outDir);
 		if (unit && engineHeaders.has(h)) units.push(unit);
 	}

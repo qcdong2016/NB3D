@@ -203,7 +203,7 @@ SharedPtr<Buffer> EditorSlang::compile(Buffer* request)
 	{
 		ComPtr<slang::IEntryPoint> point;
 		const auto status = named ? module->findEntryPointByName(name.c_str(), point.writeRef()) :
-			module->getDefinedEntryPoint(index, point.writeRef());
+			module->getDefinedEntryPoint(static_cast<SlangInt32>(index), point.writeRef());
 		check(SLANG_SUCCEEDED(status), "Could not resolve Slang entry point");
 		slang::IComponentType* parts[] = {module, point.get()};
 		ComPtr<slang::IComponentType> program, linked;

@@ -149,11 +149,15 @@ function classView(headers: Header[], c: Klass) {
 	};
 }
 
-export function emitHeader(h: Header, outDir: string) {
+export function emitHeader(h: Header, outDir: string, all: Header[]) {
 	if (!h.classes.length) return;
 	mkdirSync(outDir, { recursive: true });
 	const name = h.include.split(/[/\\]/).pop()!;
-	writeFileSync(join(outDir, name), render("header.ejs", { fileId: h.fileId, classes: h.classes }));
+	const reflected = new Set(all.flatMap((header) => header.classes.map((c) => c.name)));
+	writeFileSync(join(outDir, name), render("header.ejs", {
+		fileId: h.fileId,
+		classes: h.classes.map((c) => ({ ...c, reflectedSuper: reflected.has(c.superName) })),
+	}));
 }
 
 function renderOne(all: Header[], h: Header): string {

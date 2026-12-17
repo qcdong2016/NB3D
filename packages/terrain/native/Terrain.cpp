@@ -251,8 +251,8 @@ bool Terrain::offset(const Terrain& other, int& x, int& z) const
 	const Vector3 a = origin(), b = other.origin();
 	const float dx = (b.x - a.x) / m_spacing, dz = (b.z - a.z) / m_spacing;
 	if (!(std::abs(dx) < 1e8f && std::abs(dz) < 1e8f && std::abs(a.y - b.y) < 1e-4f)) return false;
-	x = std::lround(dx);
-	z = std::lround(dz);
+	x = static_cast<int>(std::lround(dx));
+	z = static_cast<int>(std::lround(dz));
 	return std::abs(dx - x) < 1e-3f && std::abs(dz - z) < 1e-3f;
 }
 
