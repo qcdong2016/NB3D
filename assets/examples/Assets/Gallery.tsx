@@ -25,7 +25,7 @@ const examples = [
 	},
 ] as const;
 
-@VibeComponent({ id: "gallery", label: "功能示例列表" })
+@VibeComponent({ label: "功能示例列表" })
 export class Gallery implements GameScript {
 	render({ openScene }: ScriptContext) {
 		const [selected, setSelected] = createSignal<(typeof examples)[number]>(examples[0]);

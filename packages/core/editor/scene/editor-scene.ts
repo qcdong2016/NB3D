@@ -369,12 +369,12 @@ class EditorScene {
 		batch(() => { select(item.value); markDirty(); });
 	}
 
-	addScriptComponent(item: SceneTreeItem, script: AssetReference, component: string) {
+	addScriptComponent(item: SceneTreeItem, script: AssetReference) {
 		if (!this.canEdit(item.value)) return;
 		const entry = projects.scriptAsset(script);
 		const info = entry?.imported;
-		if (!entry || info?.kind !== "script" || !info.components.some(entry => entry.id === component)) return;
-		document().resources.addScript(item.value, { script, component, values: {} });
+		if (!entry || info?.kind !== "script" || !info.component) return;
+		document().resources.addScript(item.value, { script, values: {} });
 		batch(() => {
 			select(item.value);
 			inspected()?.scripts.emit();

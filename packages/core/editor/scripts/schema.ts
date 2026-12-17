@@ -6,7 +6,6 @@ export type ScriptValue = string | number | boolean | number[];
 
 export interface ScriptType {
 	script: AssetReference;
-	component: string;
 }
 
 export interface ScriptProperty {
@@ -24,8 +23,6 @@ export interface ScriptProperty {
 }
 
 export interface ScriptComponent {
-	uuid: string;
-	id: string;
 	exportName: string;
 	label: string;
 	properties: ScriptProperty[];
@@ -33,7 +30,7 @@ export interface ScriptComponent {
 
 export interface ScriptInfo {
 	kind: "script";
-	components: ScriptComponent[];
+	component?: ScriptComponent;
 }
 
 export interface ScriptAttachment extends ScriptType {
@@ -65,19 +62,15 @@ export function equalScriptValues(left: ScriptFieldValue | undefined, right: Scr
 }
 
 export function readScriptInfo(value: unknown): ScriptInfo | undefined {
-	if (!isRecord(value) || value.kind !== "script" || !Array.isArray(value.components)) return;
-	const components: ScriptComponent[] = [];
-	const ids = new Set<string>();
-	for (const component of value.components) {
-		if (!isRecord(component) || typeof component.uuid !== "string" ||
-			!/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(component.uuid) ||
-			typeof component.id !== "string" || !component.id.trim() ||
-			typeof component.exportName !== "string" || !component.exportName ||
-			ids.has(component.id) || typeof component.label !== "string" || !component.label.trim() ||
-			!Array.isArray(component.properties)) return;
+	if (!isRecord(value) || value.kind !== "script") return;
+	let component: ScriptComponent | undefined;
+	if (value.component !== undefined) {
+		const definition = value.component;
+		if (!isRecord(definition) || typeof definition.exportName !== "string" || !definition.exportName ||
+			typeof definition.label !== "string" || !definition.label.trim() || !Array.isArray(definition.properties)) return;
 		const properties: ScriptProperty[] = [];
 		const names = new Set<string>();
-		for (const field of component.properties) {
+		for (const field of definition.properties) {
 			if (!isRecord(field) || typeof field.name !== "string" || !field.name || names.has(field.name) ||
 				typeof field.label !== "string" || !field.label.trim() || typeof field.type !== "string" || !field.type ||
 				(field.kind !== "value" && field.kind !== "native" && field.kind !== "script") ||
@@ -87,12 +80,11 @@ export function readScriptInfo(value: unknown): ScriptInfo | undefined {
 			if (field.kind === "value" && (!isValueType(field.type) ||
 				(field.default !== undefined && !matchesScriptValue(field.type, field.default)))) return;
 			if (field.kind === "script" && (!isRecord(field.scriptType) ||
-				!isAssetReference(field.scriptType.script) || typeof field.scriptType.component !== "string")) return;
+				!isAssetReference(field.scriptType.script))) return;
 			names.add(field.name);
 			properties.push(field as unknown as ScriptProperty);
 		}
-		ids.add(component.id);
-		components.push({ uuid: component.uuid, id: component.id, exportName: component.exportName, label: component.label, properties });
+		component = { exportName: definition.exportName, label: definition.label, properties };
 	}
-	return { kind: "script", components };
+	return { kind: "script", component };
 }

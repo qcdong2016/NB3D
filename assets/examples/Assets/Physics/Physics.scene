@@ -1,9 +1,9 @@
 {
-  "version": 6,
+  "version": 7,
   "root": "nid://000000000001",
   "objects": [
     {"type": "Node", "id": "nid://000000000001", "name": "刚体与碰撞器"},
-    {"type": "Script", "node": "nid://000000000001", "script": "uid://c420880150a34eb586c8c31c1a1ca02f", "component": "physics-demo", "values": {
+    {"type": "Script", "node": "nid://000000000001", "script": "uid://c420880150a34eb586c8c31c1a1ca02f", "values": {
       "ball": {"node": "nid://000000000006", "component": "Rigidbody"},
       "box": {"node": "nid://000000000008", "component": "Rigidbody"},
       "capsule": {"node": "nid://00000000000a", "component": "Rigidbody"},

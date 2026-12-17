@@ -328,7 +328,7 @@ button.console-summary:focus { border-color: #527190; }
 }
 
 .menu-backdrop { pointer-events: auto; }
-.menu-backdrop-modal { background-color: #00000085; }
+.menu-backdrop-modal { background-color: #080a0dcc; }
 
 .menu-popup {
 	position: absolute;
@@ -411,19 +411,27 @@ button.menu-item:hover, button.menu-item:focus {
 	max-width: 92%;
 	max-height: 90%;
 	min-height: 0;
+	padding: 10px;
+	gap: 8px;
 	pointer-events: auto;
-	background-color: #232425;
+	background-color: #202226;
 	border-width: 1px;
-	border-color: #494b4e;
-	border-radius: 5px;
-	box-shadow: 0 8px 18px #000000b0;
+	border-color: #454b52;
+	border-radius: 9px;
+	box-shadow: 0 12px 32px #000000b8;
 }
 
 .scene-dialog-title {
-	padding: 8px 12px;
+	flex-direction: row;
+	align-items: center;
+	min-height: 36px;
+	padding: 0 14px;
 	flex-shrink: 0;
-	background-color: #191a1b;
-	color: #ededed;
+	background-color: #282c31;
+	border-bottom-width: 1px;
+	border-color: #383e45;
+	border-radius: 8px;
+	color: #f0f3f6;
 }
 
 .scene-dialog .editor-tree-list { padding: 4px; }
@@ -497,7 +505,8 @@ button.layer-option { flex-direction: row; gap: 6px; align-items: center; justif
 
 .project-dialog { height: auto; min-height: 144px; }
 .project-dialog input { min-height: 27px; }
-.project-dialog select { min-height: 27px; }
+.project-template-control { flex-direction: row; }
+.project-template-control button.editor-dropdown-trigger { min-height: 27px; }
 .project-path-field { flex-direction: row; align-items: center; gap: 6px; }
 .project-path-field input { flex-grow: 1; flex-shrink: 1; min-width: 0; }
 .project-path-field button { flex-shrink: 0; }

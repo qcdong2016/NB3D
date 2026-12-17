@@ -45,7 +45,7 @@ function shaderPreview(entry: AssetEntry) {
 function scriptPreview(entry: AssetEntry) {
 	const info = entry.imported;
 	if (info?.kind !== "script") return defaultPreview(entry);
-	return <PreviewLayout entry={entry} type={t(text.scriptResource)}><span>{t(text.scriptComponentCount, { count: info.components.length })}</span></PreviewLayout>;
+	return <PreviewLayout entry={entry} type={t(text.scriptResource)}><span>{info.component?.label ?? t(text.scriptResource)}</span></PreviewLayout>;
 }
 
 function modelPreview(entry: AssetEntry) {

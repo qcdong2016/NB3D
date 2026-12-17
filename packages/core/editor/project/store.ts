@@ -108,9 +108,9 @@ function projectConfig() {
 
 function documentAssets(database: AssetDatabase): SceneAssets {
 	return {
-		scriptDefinition(reference, component) {
+		scriptDefinition(reference) {
 			const info = database.entry(reference)?.imported;
-			return info?.kind === "script" ? info.components.find(item => item.id === component) : undefined;
+			return info?.kind === "script" ? info.component : undefined;
 		},
 		sourceReference: path => database.sourceReference(path),
 		textureReference: path => database.textureReference(path),

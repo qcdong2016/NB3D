@@ -307,8 +307,10 @@ void PhysicsWorld::registerCharacter(CharacterController* controller) {
 	settings.mFriction = 0.5f;
 	settings.mGravityFactor = 1.f;
 	settings.mMaxSlopeAngle = JPH::DegreesToRadians(std::clamp(controller->maxSlopeAngle, 0.f, 89.f));
-	settings.mShape = new JPH::CapsuleShape(std::max(0.01f, controller->height * 0.5f - controller->radius),
-		std::max(0.01f, controller->radius));
+	const float capsuleHalfCylinder = std::max(0.01f, controller->height * 0.5f - controller->radius);
+	const float capsuleRadius = std::max(0.01f, controller->radius);
+	settings.mShape = new JPH::CapsuleShape(capsuleHalfCylinder, capsuleRadius);
+	settings.mSupportingVolume = JPH::Plane(JPH::Vec3::sAxisY(), capsuleHalfCylinder);
 	const auto position = positionOf(controller->getNode());
 	auto character = std::make_unique<JPH::Character>(&settings, position, rotationOf(controller->getNode()),
 		controller->getNode()->id(), &m_impl->system);

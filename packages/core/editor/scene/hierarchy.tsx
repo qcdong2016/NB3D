@@ -63,8 +63,8 @@ export function SceneTree(props: { node: Node }) {
 	const componentGroups = [...new Set(components.map(component => component.group).filter(Boolean))].sort();
 	const scripts = () => runtimeDocument() ? [] : assets().flatMap(entry => {
 		const info = entry.imported;
-		return info?.kind === "script"
-			? info.components.map(component => ({ ...component, reference: assetReference(entry), path: entry.path })) : [];
+		return info?.kind === "script" && info.component
+			? [{ ...info.component, reference: assetReference(entry), path: entry.path }] : [];
 	});
 	const canDrop = (source: TreeItem<Node>, target: TreeItem<Node>, placement: TreeDropPlacement) => {
 		const slot = dropSlot(target as SceneTreeItem, placement);
@@ -137,11 +137,11 @@ export function SceneTree(props: { node: Node }) {
 				...(scriptComponents.length ? [{
 					label: "Scripts",
 					icon: "\uF121",
-					children: scriptComponents.map(component => ({
-						id: "editor-add-script-component-" + component.id,
-						label: component.label,
+					children: scriptComponents.map(script => ({
+						id: "editor-add-script-component-" + script.reference,
+						label: script.label,
 						icon: "\uF121",
-						run: () => editor.addScriptComponent(menu.item, component.reference, component.id),
+						run: () => editor.addScriptComponent(menu.item, script.reference),
 					})),
 				}] : []),
 			];

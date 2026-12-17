@@ -117,8 +117,8 @@ export async function prepareScripts(projectRoot: string, root: Node, camera: Ca
 			const entry = projects.scriptAsset(attachment.script);
 			if (!entry) throw new Error(t(text.scriptAssetMissing) + " " + attachment.script);
 			const info = entry.imported;
-			const definition = info?.kind === "script" && info.components.find(item => item.id === attachment.component);
-			if (!definition) throw new Error(entry.error ?? t(text.registeredComponentMissing) + " " + entry.path + " · " + attachment.component);
+			const definition = info?.kind === "script" && info.component;
+			if (!definition) throw new Error(entry.error ?? t(text.registeredComponentMissing) + " " + entry.path);
 			// Reflected script types use UIDs, even when the scene was written with res:// paths.
 			attachment.script = assetReference(entry);
 			bindings.push({ node, attachment, definition, path: entry.path });
@@ -133,7 +133,7 @@ export async function prepareScripts(projectRoot: string, root: Node, camera: Ca
 		const scripts = new Map<ScriptAttachment, GameScript>();
 		const instances = bindings.map(({ node, attachment, definition, path }) => {
 			const Type = modules.get(path)?.[definition.exportName];
-			const source = path + " · " + definition.id;
+			const source = path;
 			if (typeof Type !== "function") throw new Error(t(text.registeredComponentMissing) + " " + source);
 			const script = new Type();
 			scripts.set(attachment, script);

@@ -39,7 +39,7 @@ declare module "vibe:script" {
 		Type extends typeof Vector2 | typeof Vector3 | typeof Vector4 | typeof Color ? InstanceType<Type> :
 		InstanceType<Type> | null;
 
-	export function VibeComponent(options?: { id?: string; label?: string }):
+	export function VibeComponent(options?: { label?: string }):
 		(value: Function, context: ClassDecoratorContext) => void;
 
 	export function VibeProperty<Type extends Constructor>(type: Type, options?: PropertyOptions):

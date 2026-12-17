@@ -17,7 +17,7 @@ export function scriptArtifacts(root: string, previous?: ScriptIndex) {
 		if (cached) return cached;
 		index ??= readScriptIndex(root);
 		if (!index) throw new Error(t(text.theScriptComponentIndexHasNotBeenBuilt));
-		const info = readScriptInfo({ kind: "script", components: index.scripts[guid] ?? [] });
+		const info = readScriptInfo({ kind: "script", component: index.scripts[guid] });
 		if (!info) throw new Error(t(text.invalidScriptComponentIndex));
 		const artifact = { info, hash: Bun.SHA256.hash(JSON.stringify(info), "hex") };
 		artifacts.set(guid, artifact);

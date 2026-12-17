@@ -1,9 +1,9 @@
 {
-  "version": 6,
+  "version": 7,
   "root": "nid://000000000001",
   "objects": [
     {"type": "Node", "id": "nid://000000000001", "name": "功能示例"},
-    {"type": "Script", "node": "nid://000000000001", "script": "uid://bfd440e4a3a441e79c40cd3fd2932861", "component": "gallery"},
+    {"type": "Script", "node": "nid://000000000001", "script": "uid://bfd440e4a3a441e79c40cd3fd2932861"},
     {"type": "Node", "id": "nid://000000000002", "parent": "nid://000000000001", "name": "相机", "position": [0, 3, -8], "rotation": [20.556, 0, 0]},
     {"type": "Camera", "node": "nid://000000000002"}
   ]

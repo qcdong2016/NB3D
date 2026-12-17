@@ -29,6 +29,7 @@ export default defineConfig({
 	ssr: { noExternal: true },
 	publicDir: false,
 	build: {
+		outDir: "Library/Scripts/Build",
 		ssr: true,
 		manifest: true,
 		rollupOptions: {

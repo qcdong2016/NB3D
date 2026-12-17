@@ -1,7 +1,7 @@
 import { VibeComponent, VibeProperty, type GameScript, type ScriptContext } from "vibe:script";
 import { Action, Back, row } from "../Common";
 
-@VibeComponent({ id: "physics-demo", label: "刚体与碰撞器演示" })
+@VibeComponent({ label: "刚体与碰撞器演示" })
 export class PhysicsDemo implements GameScript {
 	private cameraNode?: Node;
 	private cameraPose?: Matrix;

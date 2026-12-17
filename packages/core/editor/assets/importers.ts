@@ -94,7 +94,7 @@ const textureImporter: AssetImporter = {
 
 const scriptImporter: AssetImporter = {
 	name: "ScriptImporter",
-	version: 7,
+	version: 8,
 	extension: "vscript",
 	cacheKey: (context, guid) => context.scriptArtifact(guid).hash,
 	run: (_source, output, context, guid) => importScript(context.scriptArtifact(guid), output),

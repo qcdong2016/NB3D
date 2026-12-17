@@ -14,7 +14,7 @@ export interface ResourceIssue {
 }
 
 export interface SceneAssets {
-	scriptDefinition?(reference: AssetReference, component: string): ScriptComponent | undefined;
+	scriptDefinition?(reference: AssetReference): ScriptComponent | undefined;
 	sourceReference(path: string): AssetReference | undefined;
 	textureReference(path: string): AssetReference | undefined;
 	textureArtifact(reference: AssetReference): string | undefined;

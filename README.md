@@ -93,7 +93,7 @@ Slang 编译器封装位于 `packages/import_slang/native/`，编译进 `engine.
 
 - `Assets/` 保存源资源和对应的 `.meta`。两个文件一起移动、重命名或提交到版本库，GUID 会保持稳定。
 - 每个资源引用保存为一个字符串。`"uid://<GUID>"` 按 `.meta` 里的 GUID 查找，`"res://Assets/目录/文件"` 按固定项目路径查找。编辑器新建引用时默认使用 UID。引用必须包含对应的协议前缀。
-- **File → 导入资源** 支持 PNG、BMP、OBJ、GLTF、GLB、Slang、WAV、OGG 和 TypeScript。导入会复制源文件到 `Assets/` 下的目标文件夹。资源详情显示贴图预览、模型统计、音频时长、脚本组件数量或资源 GUID。
+- **File → 导入资源** 支持 PNG、BMP、OBJ、GLTF、GLB、Slang、WAV、OGG 和 TypeScript。导入会复制源文件到 `Assets/` 下的目标文件夹。资源详情显示贴图预览、模型统计、音频时长、脚本组件标签或资源 GUID。
 - Slang importer 为使用 `[shader("...")]` 标记的入口生成 Metal 和 SPIR-V，并把目标代码与反射写入 `Library/Imported/` 下的 `.vshader`。同目录和 `Assets/` 根目录下的模块可用于 `import` 和 `#include`。导入器会在项目 shader 源文件、头文件或编译器版本变化时更新缓存。资源详情会显示入口数或编译诊断。
 - 编辑器在资源树中把 `Internal/Models/` 作为与 `Assets/` 平级的只读资源目录。模型直接引用编辑器自带文件，导入结果写入当前项目的 `Library/Imported/`。
 - 在场景或 Prefab 的节点树中右键选择 **添加模型**，可使用已导入的 OBJ。导入器按 OBJ 的 `usemtl` 分组建立子网格，槽位按首次出现的顺序排列。材质属性在编辑器里绑定。
@@ -107,15 +107,24 @@ Slang 编译器封装位于 `packages/import_slang/native/`，编译进 `engine.
 新建项目会复制 `package.json`、`tsconfig.json`、`vite.config.mjs`、`solid.mjs`、`vibe-script.d.ts` 和引擎本次构建生成的 `bind.d.ts`。脚本可以直接使用声明中的引擎全局类型。编辑器自带 SolidJS 运行时和 TSX 编译器。需要代码补全或手动构建脚本时，在项目目录运行一次 `bun install`。
 
 ```ts
+// Health.ts
 import { VibeComponent, VibeProperty } from "vibe:script";
 
-@VibeComponent({ id: "health" })
+@VibeComponent({ label: "生命值" })
 export class Health {
 	@VibeProperty(Number, { label: "生命值", min: 0, max: 100 })
 	value = 100;
 }
+```
 
-@VibeComponent({ id: "player-movement", label: "角色移动" })
+每个脚本文件最多登记一个 `@VibeComponent`。需要引用其他脚本组件时，通过类导入并传给 `VibeProperty`：
+
+```ts
+// PlayerMovement.ts
+import { VibeComponent, VibeProperty } from "vibe:script";
+import { Health } from "./Health";
+
+@VibeComponent({ label: "角色移动" })
 export class PlayerMovement {
 	@VibeProperty(Number, { label: "速度", description: "每秒移动距离", min: 0, step: 0.1 })
 	speed = 5;
@@ -137,7 +146,7 @@ export class PlayerMovement {
 
 把层级树里的节点拖到引用字段，检查器会匹配所声明的类型。也可以从检查器拖动具体组件的手柄。有多个匹配项时可在字段中选择。引用限于当前文档，实例化 Prefab 时会映射到该实例的节点和组件。
 
-脚本反射索引保存在 `Library/Scripts/components.json`，源码和相关配置未变时可以在重开项目后复用。组件 UUID 仍由脚本 UID 和显式组件 ID 派生。项目的 `bun run build` 仍可用于完整类型检查和生成脚本产物。
+脚本反射索引保存在 `Library/Scripts/components.json`，源码和相关配置未变时可以在重开项目后复用。每个脚本资源最多登记一个组件，场景通过脚本资源 UID 定位它。项目的 `bun run build` 仍可用于完整类型检查和生成脚本产物。
 
 ## 示例集
 
@@ -240,7 +249,7 @@ export class SpawnMarker implements GameScript {
 ```ts
 import { VibeComponent, VibeProperty, type GameScript } from "vibe:script";
 
-@VibeComponent({ id: "player-movement", label: "玩家移动" })
+@VibeComponent({ label: "玩家移动" })
 export class PlayerMovement implements GameScript {
 	@VibeProperty(CharacterController, { label: "角色控制器" })
 	controller: CharacterController | null = null;
@@ -289,11 +298,11 @@ SDL3_mixer 负责 2D 播放。脚本用 `AudioSource.play()` 播放绑定的片�
 
 ## 场景与 Prefab 格式
 
-文档类型由文件后缀决定，场景使用 `.scene`，Prefab 使用 `.prefab`。两者共用 JSON 格式，顶层只有版本号 `version`（当前为 6）、根节点 UID `root` 和平铺的 `objects`。节点用 `parent` 指向父节点，根节点省略该字段。原生组件和脚本组件用 `node` 指向所属节点。保存时按节点 UID 排序，每个节点的组件紧跟在所属节点后。记录可以前向引用。兄弟节点由 `order` 决定顺序，默认值为 0，相同顺序值按 UID 排序。同一节点上的组件依照它们在数组中出现的顺序加载。
+文档类型由文件后缀决定，场景使用 `.scene`，Prefab 使用 `.prefab`。两者共用 JSON 格式，顶层只有版本号 `version`（当前为 7）、根节点 UID `root` 和平铺的 `objects`。节点用 `parent` 指向父节点，根节点省略该字段。原生组件和脚本组件用 `node` 指向所属节点。保存时按节点 UID 排序，每个节点的组件紧跟在所属节点后。记录可以前向引用。兄弟节点由 `order` 决定顺序，默认值为 0，相同顺序值按 UID 排序。同一节点上的组件依照它们在数组中出现的顺序加载。
 
 ```json
 {
-  "version": 6,
+  "version": 7,
   "root": "nid://000000000001",
   "objects": [
     {
@@ -317,7 +326,6 @@ SDL3_mixer 负责 2D 播放。脚本用 `AudioSource.play()` 播放绑定的片�
       "type": "Script",
       "node": "nid://000000000001",
       "script": "res://Assets/PlayerMovement.ts",
-      "component": "player-movement",
       "values": {
         "target": { "node": "nid://000000000002" },
         "camera": { "node": "nid://000000000002", "component": "Camera" }
@@ -331,7 +339,7 @@ SDL3_mixer 负责 2D 播放。脚本用 `AudioSource.play()` 播放绑定的片�
 
 - 节点的 `position`、`rotation`、`scale` 均按 XYZ 排列。旋转使用角度，矩阵按 Y、X、Z 旋转顺序组合。默认平移和旋转为零，默认缩放为 `[1, 1, 1]`。只有变换确实带剪切时才写入 `shear`，按 XY、XZ、YZ 排列。
 - 原生组件通过反射保存 `properties`。资源引用写入资源 UID，节点和组件引用沿用下文的节点定位格式，引用数组保留槽位顺序。普通值只记录与构造默认值不同的属性。地形高度、绘制权重等自定义数据使用可选的 `state`。
-- 脚本字段的 `{ "node": "nid://000000000002" }` 指向节点，增加 `"component": "Camera"` 后指向该节点的原生组件。脚本组件引用使用 `{ "node": "nid://000000000002", "script": "uid://…", "scriptComponent": "health" }`。重复的同类型组件可用从零开始的 `occurrence` 指定，省略时为第一个。编辑器保存的脚本资源引用一般使用稳定的 `uid://…`。
+- 脚本字段的 `{ "node": "nid://000000000002" }` 指向节点，增加 `"component": "Camera"` 后指向该节点的原生组件。脚本组件引用使用 `{ "node": "nid://000000000002", "script": "uid://…" }`。重复挂载的同一脚本可用从零开始的 `occurrence` 指定，省略时为第一个。编辑器保存的脚本资源引用一般使用稳定的 `uid://…`。
 
 ## 网格与材质格式
 

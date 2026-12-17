@@ -50,7 +50,7 @@ function ScriptReferenceField(props: {
 			return props.resources.scripts(node).filter(sameType).map((script, occurrence) => ({ node, script, occurrence }));
 		return matchingComponents(node, props.field.type);
 	}
-	const key = (reference: ScriptReference) => (reference.component ?? reference.script?.component) + ":" + (reference.occurrence ?? 0);
+	const key = (reference: ScriptReference) => (reference.component ?? reference.script?.script ?? "") + ":" + (reference.occurrence ?? 0);
 	const optionLabel = (reference: ScriptReference) => {
 		const name = reference.script ? label() : reference.component!;
 		return name + (reference.occurrence ? " #" + (reference.occurrence + 1) : "");
@@ -117,7 +117,7 @@ export function ScriptComponents(props: { node: Node; resources: SceneReferences
 		const entry = () => { assets(); return projects.scriptAsset(attachment.script); };
 		const component = () => {
 			const info = entry()?.imported;
-			return info?.kind === "script" ? info.components.find(item => item.id === attachment.component) : undefined;
+			return info?.kind === "script" ? info.component : undefined;
 		};
 
 		function stored(field: ScriptProperty) {
@@ -168,8 +168,8 @@ export function ScriptComponents(props: { node: Node; resources: SceneReferences
 			apply(field);
 		}
 
-		return <DetailSection title={component()?.label ?? attachment.component}
-			action={<ComponentReferenceDrag label={component()?.label ?? attachment.component} reference={() => ({ node: props.node, script: attachment })} />}>
+		return <DetailSection title={component()?.label ?? entry()?.path ?? attachment.script}
+			action={<ComponentReferenceDrag label={component()?.label ?? entry()?.path ?? attachment.script} reference={() => ({ node: props.node, script: attachment })} />}>
 			<span class="editor-hint">{entry()?.path ?? attachment.script}</span>
 			<Show when={component()} keyed fallback={<span class="editor-error" role="alert">
 				{entry()?.error ?? (entry() ? t(text.registeredComponentMissing) : t(text.scriptAssetMissing))}

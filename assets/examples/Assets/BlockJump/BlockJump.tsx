@@ -19,7 +19,7 @@ function findNode(root: Node, path: string): Node | undefined {
 }
 const [score, setScore] = createSignal(0);
 
-@VibeComponent({ id: "block-player", label: "方块角色控制" })
+@VibeComponent({ label: "方块角色控制" })
 export class BlockPlayer implements GameScript {
 	@VibeProperty(CharacterController, { label: "角色控制器" })
 	controller: CharacterController | null = null;
@@ -119,18 +119,5 @@ export class BlockPlayer implements GameScript {
 				落下去会回到起点；跳跃途中也可以控制方向。
 			</div>
 		</div>;
-	}
-}
-
-@VibeComponent({ id: "star-coin", label: "旋转星币" })
-export class StarCoin implements GameScript {
-	@VibeProperty(Number, { label: "旋转速度", min: 0, step: 0.1 })
-	speed = 2.7;
-
-	private angle = 0;
-
-	onFixedUpdate(deltaTime: number, { node }: ScriptContext) {
-		this.angle += deltaTime * this.speed;
-		node.euler = new Vector3(0, this.angle, 0);
 	}
 }

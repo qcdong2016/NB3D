@@ -184,16 +184,24 @@ export const text = {
 		en: "component",
 	},
 	componentLabelRequired: {
-		cn: "@VibeComponent 需要有效的组件名或 ID",
-		en: "@VibeComponent requires a valid component label and ID",
+		cn: "@VibeComponent 需要有效的标签",
+		en: "@VibeComponent requires a valid label",
+	},
+	invalidComponentOptions: {
+		cn: "@VibeComponent 只接受可选的 label；每个脚本只能登记一个组件",
+		en: "@VibeComponent only accepts an optional label; each script can register one component",
+	},
+	singleComponentPerScript: {
+		cn: "一个脚本只能登记一个组件，请将其他组件拆分到独立脚本",
+		en: "A script can register only one component; move each additional component to its own script",
 	},
 	componentProperties: {
 		cn: "组件属性",
 		en: "component properties",
 	},
 	componentRegisteredTwice: {
-		cn: "同一个类不能重复登记组件",
-		en: "A class cannot register the same component twice:",
+		cn: "一个类只能使用一次 @VibeComponent",
+		en: "A class can use @VibeComponent only once",
 	},
 	cone: {
 		cn: "圆锥",
@@ -419,10 +427,6 @@ export const text = {
 		cn: "节点 ID 重复",
 		en: "Duplicate node ID",
 	},
-	duplicateScriptComponentId: {
-		cn: "同一个脚本的组件 ID 必须唯一",
-		en: "Component IDs must be unique within a script:",
-	},
 	editColor: {
 		cn: "编辑{{label}}",
 		en: "Edit {{label}}",
@@ -638,10 +642,6 @@ export const text = {
 	invalidScriptClassName: {
 		cn: "脚本文件名必须是有效的 TypeScript 类名，例如 PlayerMovement.ts",
 		en: "The script filename must be a valid TypeScript class name, such as PlayerMovement.ts",
-	},
-	invalidScriptComponentId: {
-		cn: "脚本组件 ID 无效",
-		en: "Invalid script component ID",
 	},
 	invalidScriptComponentIndex: {
 		cn: "脚本组件索引无效",
@@ -1234,10 +1234,6 @@ export const text = {
 	scriptComponent: {
 		cn: "脚本组件",
 		en: "script component",
-	},
-	scriptComponentCount: {
-		cn: "{{count}} 个脚本组件",
-		en: "Script components: {{count}}",
 	},
 	scriptComponentProperties: {
 		cn: "脚本组件属性",

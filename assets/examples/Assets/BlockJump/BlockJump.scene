@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "root": "nid://000000000001",
   "objects": [
     {
@@ -90,7 +90,6 @@
       "type": "Script",
       "node": "nid://000000000005",
       "script": "uid://33b11d7b8ff34300a65e0139c4c25bf1",
-      "component": "block-player",
       "values": {
         "controller": {
           "node": "nid://000000000005",
@@ -2230,8 +2229,7 @@
     {
       "type": "Script",
       "node": "nid://00000000005b",
-      "script": "uid://33b11d7b8ff34300a65e0139c4c25bf1",
-      "component": "star-coin",
+      "script": "uid://f4d32ee52c08cf7dd0b63c49ef9e1d22",
       "values": {
         "speed": 3.0
       }
@@ -2279,8 +2277,7 @@
     {
       "type": "Script",
       "node": "nid://00000000005c",
-      "script": "uid://33b11d7b8ff34300a65e0139c4c25bf1",
-      "component": "star-coin",
+      "script": "uid://f4d32ee52c08cf7dd0b63c49ef9e1d22",
       "values": {
         "speed": 3.3000000000000003
       }
@@ -2328,8 +2325,7 @@
     {
       "type": "Script",
       "node": "nid://00000000005d",
-      "script": "uid://33b11d7b8ff34300a65e0139c4c25bf1",
-      "component": "star-coin",
+      "script": "uid://f4d32ee52c08cf7dd0b63c49ef9e1d22",
       "values": {
         "speed": 2.7
       }
@@ -2377,8 +2373,7 @@
     {
       "type": "Script",
       "node": "nid://00000000005e",
-      "script": "uid://33b11d7b8ff34300a65e0139c4c25bf1",
-      "component": "star-coin",
+      "script": "uid://f4d32ee52c08cf7dd0b63c49ef9e1d22",
       "values": {
         "speed": 3.0
       }
@@ -2426,8 +2421,7 @@
     {
       "type": "Script",
       "node": "nid://00000000005f",
-      "script": "uid://33b11d7b8ff34300a65e0139c4c25bf1",
-      "component": "star-coin",
+      "script": "uid://f4d32ee52c08cf7dd0b63c49ef9e1d22",
       "values": {
         "speed": 3.3000000000000003
       }
@@ -2475,8 +2469,7 @@
     {
       "type": "Script",
       "node": "nid://000000000060",
-      "script": "uid://33b11d7b8ff34300a65e0139c4c25bf1",
-      "component": "star-coin",
+      "script": "uid://f4d32ee52c08cf7dd0b63c49ef9e1d22",
       "values": {
         "speed": 2.7
       }

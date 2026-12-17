@@ -17,7 +17,8 @@ export interface ScriptSource {
 	guid?: string;
 }
 
-interface ComponentDeclaration extends ScriptType {
+interface ComponentDeclaration {
+	script: ScriptType["script"];
 	className: string;
 	exportName: string;
 	label: string;
@@ -102,7 +103,6 @@ export class ScriptReflection {
 		const root = this.root;
 		const canonicalRoot = realpathSync(root);
 		const fromPath = (path: string, base = root) => this.modules.get(relative(base, path).replaceAll("\\", "/"));
-		const componentIds = new Set<string>();
 		const native = nativeTypes();
 
 		const findModule = (module: ScriptModule, specifier: string) => {
@@ -195,22 +195,24 @@ export class ScriptReflection {
 		}
 
 		for (const module of this.modules.values()) {
+			let registered = false;
 			for (const declaration of module.classes.values()) {
 				if (!module.guid) continue;
 				const decorators = declaration.decorators.filter(item => decoratorIs(module, item.name, "VibeComponent"));
 				if (!decorators.length) continue;
 				const [call] = decorators;
 				if (decorators.length > 1) fail(module, call.token, t(text.componentRegisteredTwice));
+				if (registered) fail(module, call.token, t(text.singleComponentPerScript));
+				registered = true;
 				const exported = [...module.exports].find(([, local]) => local === declaration.name);
 				if (!exported) fail(module, declaration.token, t(text.registrationExportRequired));
 				const config = options(module, call.arguments[0], call.token);
-				const id = label(module, config.get("id"), declaration.name, call.token, true);
+				if ([...config.keys()].some(key => key !== "label"))
+					fail(module, call.token, t(text.invalidComponentOptions));
+				const componentLabel = label(module, config.get("label"), declaration.name, call.token, true);
 				const uid = `uid://${module.guid}` as const;
-				const key = uid + ":" + id;
-				if (componentIds.has(key)) fail(module, call.token, t(text.duplicateScriptComponentId) + " " + id);
-				componentIds.add(key);
-				classes.set(declaration, { className: declaration.name, exportName: exported[0], script: uid, component: id,
-					label: label(module, config.get("label"), id, call.token, true) });
+				classes.set(declaration, { className: declaration.name, exportName: exported[0], script: uid,
+					label: componentLabel });
 			}
 		}
 
@@ -222,7 +224,7 @@ export class ScriptReflection {
 			if (binding && binding.kind === "class") {
 				const script = classes.get(binding.declaration);
 				if (script) return { kind: "script" as const, type: script.className,
-					scriptType: { script: script.script, component: script.component } };
+					scriptType: { script: script.script } };
 			}
 			if (binding && binding.kind === "global") {
 				const type = binding.name;

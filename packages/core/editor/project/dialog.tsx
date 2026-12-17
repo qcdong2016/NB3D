@@ -5,6 +5,7 @@ import { assetDirectories } from "../assets/database";
 import { MenuOverlay } from "../menu";
 import { project, selectAsset, updateProject } from "./state";
 import { projects } from "./store";
+import { Dropdown } from "../ui/dropdown";
 
 export type ProjectDialogKind = "create" | "open" | "settings" | "import" | "folder";
 
@@ -26,6 +27,10 @@ export function ProjectDialog(props: {
 	const [path, setPath] = createSignal(props.kind === "folder" && props.initialFolder ? props.initialFolder + "/" : "");
 	const [destination, setDestination] = createSignal(props.initialFolder ?? assetDirectories[0]);
 	const [template, setTemplate] = createSignal<"blank" | "example">("blank");
+	const templates = [
+		{ value: "blank", label: t(text.blankProject) },
+		{ value: "example", label: t(text.exampleProject) },
+	] as const;
 	const [error, setError] = createSignal("");
 	const needName = props.kind === "create" || props.kind === "settings";
 	const browseProject = props.kind === "create" || props.kind === "open";
@@ -74,12 +79,9 @@ export function ProjectDialog(props: {
 							onInput={e => setName(e.target.value)} onChange={submitProject} />
 					</Show>
 					<Show when={props.kind === "create"}>
-						<label for="project-template">{t(text.projectTemplate)}</label>
-						<select id="project-template" aria-label={t(text.projectTemplate)} value={template()}
-							onChange={event => setTemplate(event.currentTarget.value as "blank" | "example")}>
-							<option value="blank">{t(text.blankProject)}</option>
-							<option value="example">{t(text.exampleProject)}</option>
-						</select>
+						<span>{t(text.projectTemplate)}</span>
+						<div class="project-template-control"><Dropdown label={t(text.projectTemplate)} value={template()}
+							options={templates} onChange={setTemplate} /></div>
 					</Show>
 					<Show when={props.kind !== "settings"} fallback={<span class="project-path">{project()?.root}</span>}>
 						<span>{pathLabel()}</span>

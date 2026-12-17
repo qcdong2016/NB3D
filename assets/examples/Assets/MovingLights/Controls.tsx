@@ -3,7 +3,7 @@ import { VibeComponent, type GameScript, type ScriptContext } from "vibe:script"
 import { Action, Back, row } from "../Common";
 import { setTimeScale, timeScale } from "./LightMotion";
 
-@VibeComponent({ id: "light-controls", label: "多灯光控制" })
+@VibeComponent({ label: "多灯光控制" })
 export class Controls implements GameScript {
 	render({ openScene }: ScriptContext) {
 		return <div id="light-controls" style={{ ...row, "justify-content": "space-between", "overflow-x": "auto", gap: "6px", padding: "8px" }}>

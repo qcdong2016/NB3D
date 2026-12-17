@@ -41,7 +41,7 @@ export function referencedComponent(reference: ScriptReference) {
 }
 
 export function sameScriptType(left: ScriptType, right: ScriptType) {
-	return left.script === right.script && left.component === right.component;
+	return left.script === right.script;
 }
 
 function runtimeValue(type: string, value: ScriptValue) {
