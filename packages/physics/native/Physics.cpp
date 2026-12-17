@@ -166,7 +166,7 @@ struct PhysicsWorld::Impl {
 		std::max(1, static_cast<int>(std::thread::hardware_concurrency()) - 1)};
 	std::unordered_map<Rigidbody*, JPH::BodyID> bodies;
 	std::unordered_map<Collider*, JPH::BodyID> staticBodies;
-	std::unordered_map<CharacterController*, JPH::Character*> characters;
+	std::unordered_map<CharacterController*, JPH::CharacterVirtual*> characters;
 	float accumulator{};
 
 	Impl() {
@@ -194,8 +194,7 @@ PhysicsWorld::~PhysicsWorld() {
 		}
 	}
 	for (auto& [collider, _] : m_impl->staticBodies) collider->m_world = nullptr;
-	for (auto& [controller, character] : m_impl->characters) {
-		if (character) character->RemoveFromPhysicsSystem();
+	for (auto& [controller, _] : m_impl->characters) {
 		controller->m_world = nullptr;
 		controller->m_character.reset();
 	}
@@ -302,19 +301,19 @@ void PhysicsWorld::unregisterCollider(Collider* collider) {
 void PhysicsWorld::registerCharacter(CharacterController* controller) {
 	if (!controller || !controller->getNode() || m_impl->characters.contains(controller)) return;
 	controller->m_world = this;
-	JPH::CharacterSettings settings;
-	settings.mLayer = objectLayer(true, controller->collisionLayer());
-	settings.mFriction = 0.5f;
-	settings.mGravityFactor = 1.f;
+	JPH::CharacterVirtualSettings settings;
+	settings.mInnerBodyLayer = objectLayer(true, controller->collisionLayer());
+	settings.mMaxCollisionIterations = static_cast<JPH::uint>(std::clamp(controller->maxSlideIterations, 1, 10));
+	settings.mCharacterPadding = std::clamp(controller->safeMargin, 0.f, 0.2f);
 	settings.mMaxSlopeAngle = JPH::DegreesToRadians(std::clamp(controller->maxSlopeAngle, 0.f, 89.f));
 	const float capsuleHalfCylinder = std::max(0.01f, controller->height * 0.5f - controller->radius);
 	const float capsuleRadius = std::max(0.01f, controller->radius);
 	settings.mShape = new JPH::CapsuleShape(capsuleHalfCylinder, capsuleRadius);
+	settings.mInnerBodyShape = settings.mShape;
 	settings.mSupportingVolume = JPH::Plane(JPH::Vec3::sAxisY(), capsuleHalfCylinder);
 	const auto position = positionOf(controller->getNode());
-	auto character = std::make_unique<JPH::Character>(&settings, position, rotationOf(controller->getNode()),
+	auto character = std::make_unique<JPH::CharacterVirtual>(&settings, position, rotationOf(controller->getNode()),
 		controller->getNode()->id(), &m_impl->system);
-	character->AddToPhysicsSystem(JPH::EActivation::Activate);
 	controller->m_character = std::move(character);
 	m_impl->characters.emplace(controller, controller->m_character.get());
 }
@@ -322,7 +321,6 @@ void PhysicsWorld::registerCharacter(CharacterController* controller) {
 void PhysicsWorld::unregisterCharacter(CharacterController* controller) {
 	if (!controller) return;
 	if (controller->m_character) {
-		controller->m_character->RemoveFromPhysicsSystem();
 		m_impl->characters.erase(controller);
 		controller->m_character.reset();
 	}
@@ -351,8 +349,6 @@ void PhysicsWorld::stepFixed() {
 	m_impl->listener.beginStep();
 	m_impl->system.Update(fixedStep, 1, &m_impl->allocator, &m_impl->jobs);
 	m_impl->listener.finishStep();
-	for (const auto& [_, character] : m_impl->characters)
-		if (character) character->PostSimulation(0.05f);
 	for (const auto& [body, id] : m_impl->bodies) {
 		if (!body || body->isKinematic || !body->getNode()) continue;
 		JPH::RVec3 position;
@@ -365,9 +361,55 @@ void PhysicsWorld::stepFixed() {
 	}
 	for (const auto& [controller, character] : m_impl->characters) {
 		if (!controller || !character || !controller->getNode()) continue;
-		JPH::RVec3 position;
-		JPH::Quat rotation;
-		character->GetPositionAndRotation(position, rotation);
+		JPH::Vec3 up(controller->upDirection.x, controller->upDirection.y, controller->upDirection.z);
+		if (up.LengthSq() < 1.0e-6f) up = JPH::Vec3::sAxisY();
+		else up = up.Normalized();
+		character->SetUp(up);
+		const JPH::Vec3 pending(controller->m_pendingDisplacement.x, controller->m_pendingDisplacement.y,
+			controller->m_pendingDisplacement.z);
+		controller->m_pendingDisplacement = {};
+		const JPH::Vec3 requestedVelocity = pending / fixedStep;
+		const JPH::Vec3 requestedVertical = up * requestedVelocity.Dot(up);
+		JPH::Vec3 velocity = character->GetLinearVelocity();
+		const JPH::Vec3 requestedHorizontal = controller->m_hasMoveRequest
+			? requestedVelocity - requestedVertical : velocity - up * velocity.Dot(up);
+		controller->m_hasMoveRequest = false;
+		float verticalSpeed = velocity.Dot(up);
+		const bool onGround = character->GetGroundState() == JPH::CharacterBase::EGroundState::OnGround;
+		const JPH::Vec3 gravity = m_impl->system.GetGravity();
+		const float gravityScale = std::clamp(controller->gravityScale, 0.f, 5.f);
+		if (onGround && verticalSpeed <= 0.f && requestedVertical.Dot(up) <= 0.f) {
+			verticalSpeed = 0.f;
+		} else {
+			verticalSpeed += requestedVertical.Dot(up) + gravity.Dot(up) * gravityScale * fixedStep;
+		}
+		const JPH::Vec3 groundVelocity = onGround ? character->GetGroundVelocity() : JPH::Vec3::sZero();
+		velocity = requestedHorizontal + groundVelocity + up * verticalSpeed;
+		if (!onGround) velocity += (gravity - up * gravity.Dot(up)) * gravityScale * fixedStep;
+		character->SetLinearVelocity(velocity);
+		character->SetMaxSlopeAngle(JPH::DegreesToRadians(std::clamp(controller->maxSlopeAngle, 0.f, 89.f)));
+		character->SetSupportingVolume(JPH::Plane(JPH::Vec3::sAxisY(),
+			std::max(0.01f, controller->height * 0.5f - controller->radius)));
+		JPH::CharacterVirtual::ExtendedUpdateSettings updateSettings;
+		const float snapLength = std::clamp(controller->floorSnapLength, 0.f, 1.f);
+		updateSettings.mStickToFloorStepDown = -up * snapLength;
+		updateSettings.mWalkStairsStepUp = up * std::clamp(controller->stepOffset, 0.f, 2.f);
+		updateSettings.mWalkStairsStepDownExtra = -up * snapLength;
+		const auto layer = objectLayer(true, controller->collisionLayer());
+		const auto broadPhaseFilter = m_impl->system.GetDefaultBroadPhaseLayerFilter(layer);
+		const auto objectLayerFilter = m_impl->system.GetDefaultLayerFilter(layer);
+		JPH::BodyFilter bodyFilter;
+		JPH::ShapeFilter shapeFilter;
+		character->ExtendedUpdate(fixedStep,
+			gravity * gravityScale, updateSettings,
+			broadPhaseFilter, objectLayerFilter, bodyFilter, shapeFilter, m_impl->allocator);
+		if (controller->floorStopOnSlope && character->GetGroundState() == JPH::CharacterBase::EGroundState::OnGround &&
+			requestedHorizontal.LengthSq() < 1.0e-6f) {
+			const auto normal = character->GetGroundNormal();
+			if (normal.Dot(up) < 0.9999f) character->SetLinearVelocity(character->GetGroundVelocity());
+		}
+		const auto position = character->GetPosition();
+		const auto rotation = character->GetRotation();
 		const auto euler = rotation.GetEulerAngles();
 		controller->getNode()->setPosition({static_cast<float>(position.GetX()), static_cast<float>(position.GetY()), static_cast<float>(position.GetZ())});
 		controller->getNode()->setEuler({euler.GetX(), euler.GetY(), euler.GetZ()});
@@ -476,6 +518,31 @@ bool CharacterController::isGrounded() const {
 	return m_character && m_character->GetGroundState() == JPH::CharacterBase::EGroundState::OnGround;
 }
 
+bool CharacterController::isOnWall() const {
+	if (!m_character) return false;
+	JPH::Vec3 up(upDirection.x, upDirection.y, upDirection.z);
+	if (up.LengthSq() < 1.0e-6f) up = JPH::Vec3::sAxisY();
+	else up = up.Normalized();
+	const float floorCosine = std::cos(JPH::DegreesToRadians(std::clamp(maxSlopeAngle, 0.f, 89.f)));
+	for (const auto& contact : m_character->GetActiveContacts()) {
+		if (!contact.mHadCollision) continue;
+		const float upDot = contact.mContactNormal.Dot(up);
+		if (upDot < floorCosine && upDot > -floorCosine) return true;
+	}
+	return false;
+}
+
+bool CharacterController::isOnCeiling() const {
+	if (!m_character) return false;
+	JPH::Vec3 up(upDirection.x, upDirection.y, upDirection.z);
+	if (up.LengthSq() < 1.0e-6f) up = JPH::Vec3::sAxisY();
+	else up = up.Normalized();
+	const float floorCosine = std::cos(JPH::DegreesToRadians(std::clamp(maxSlopeAngle, 0.f, 89.f)));
+	for (const auto& contact : m_character->GetActiveContacts())
+		if (contact.mHadCollision && contact.mContactNormal.Dot(up) <= -floorCosine) return true;
+	return false;
+}
+
 Vector3 CharacterController::velocity() const {
 	if (!m_character) return {};
 	const auto v = m_character->GetLinearVelocity();
@@ -488,21 +555,25 @@ void CharacterController::setVelocity(const Vector3& value) {
 
 void CharacterController::move(const Vector3& value) {
 	if (!m_character) return;
-	const auto current = m_character->GetLinearVelocity();
-	const float vertical = m_character->GetGroundState() == JPH::CharacterBase::EGroundState::OnGround
-		? std::max(0.f, current.GetY()) : current.GetY();
-	constexpr float fixedStep = 1.f / 60.f;
-	m_character->SetLinearVelocity(JPH::Vec3(value.x / fixedStep, vertical, value.z / fixedStep));
+	m_pendingDisplacement.x += value.x;
+	m_pendingDisplacement.y += value.y;
+	m_pendingDisplacement.z += value.z;
+	m_hasMoveRequest = true;
 }
 
 void CharacterController::jump(float speed) {
-	if (!m_character || !m_character->IsSupported()) return;
+	if (!m_character || m_character->GetGroundState() != JPH::CharacterBase::EGroundState::OnGround) return;
 	const auto current = m_character->GetLinearVelocity();
-	m_character->SetLinearVelocity(JPH::Vec3(current.GetX(), std::max(0.f, speed), current.GetZ()));
+	JPH::Vec3 up(upDirection.x, upDirection.y, upDirection.z);
+	if (up.LengthSq() < 1.0e-6f) up = JPH::Vec3::sAxisY();
+	else up = up.Normalized();
+	m_character->SetLinearVelocity(current - up * current.Dot(up) + up * std::max(0.f, speed));
 }
 
 void CharacterController::teleport(const Vector3& position) {
 	if (!m_character) return;
 	m_character->SetPosition(JPH::RVec3(position.x, position.y, position.z));
 	m_character->SetLinearVelocity(JPH::Vec3::sZero());
+	m_pendingDisplacement = {};
+	m_hasMoveRequest = false;
 }

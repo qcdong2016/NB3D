@@ -6,7 +6,7 @@
 #include <Jolt/Physics/Body/BodyID.h>
 #include <Jolt/Physics/Collision/Shape/Shape.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
-#include <Jolt/Physics/Character/Character.h>
+#include <Jolt/Physics/Character/CharacterVirtual.h>
 #include <memory>
 #include "Physics.generated.h"
 
@@ -89,11 +89,29 @@ public:
 	float height = 1.8f;
 	VibeProperty({ Range: [0, 89], Step: 1 })
 	float maxSlopeAngle = 50.f;
+	VibeProperty({})
+	Vector3 upDirection{0.f, 1.f, 0.f};
+	VibeProperty({ Range: [0, 2], Step: 0.05 })
+	float stepOffset = 0.3f;
+	VibeProperty({ Range: [0, 1], Step: 0.01 })
+	float floorSnapLength = 0.1f;
+	VibeProperty({ Range: [0, 0.2], Step: 0.001 })
+	float safeMargin = 0.02f;
+	VibeProperty({ Range: [0, 5], Step: 0.1 })
+	float gravityScale = 1.f;
+	VibeProperty({ Range: [1, 10], Step: 1 })
+	int maxSlideIterations = 6;
+	VibeProperty({})
+	bool floorStopOnSlope = true;
 	VibeProperty({ Name: "collisionLayer", Type: "int", Get: "collisionLayer", Set: "setCollisionLayer", Range: [0, 15], Step: 1 });
 	int collisionLayer() const { return m_collisionLayer; }
 	void setCollisionLayer(int value);
 	VibeProperty({ Name: "isGrounded", Type: "bool", Get: "isGrounded", EditAnywhere: false });
 	bool isGrounded() const;
+	VibeProperty({ Name: "isOnWall", Type: "bool", Get: "isOnWall", EditAnywhere: false });
+	bool isOnWall() const;
+	VibeProperty({ Name: "isOnCeiling", Type: "bool", Get: "isOnCeiling", EditAnywhere: false });
+	bool isOnCeiling() const;
 	VibeProperty({ Name: "velocity", Type: "Vector3", Get: "velocity", Set: "setVelocity", EditAnywhere: false });
 	Vector3 velocity() const;
 	void setVelocity(const Vector3& value);
@@ -106,7 +124,9 @@ public:
 protected:
 	friend class PhysicsWorld;
 	void onSceneSet(Scene* scene) override;
-	std::unique_ptr<JPH::Character> m_character;
+	std::unique_ptr<JPH::CharacterVirtual> m_character;
+	Vector3 m_pendingDisplacement{};
+	bool m_hasMoveRequest{};
 	PhysicsWorld* m_world{};
 	int m_collisionLayer{};
 };
