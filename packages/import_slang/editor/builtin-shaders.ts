@@ -11,11 +11,11 @@ const variants = {
 	"debug-vertex": ["debug", "vertexMain", "vertex", []],
 	"debug-fragment": ["debug", "fragmentMain", "fragment", []],
 	"lit-vertex": ["mesh", "vertexMain", "vertex", lit],
-	"lit-fragment": ["mesh", "fragmentMain", "fragment", lit],
+	"lit-fragment": ["mesh", "fragmentMain", "fragment", [...lit, "MESH_FRAGMENT=1"]],
 	"instance-vertex": ["mesh", "vertexMain", "vertex", ["INSTANCED=1", ...lit]],
-	"instance-fragment": ["mesh", "fragmentMain", "fragment", ["INSTANCED=1", ...lit, "INSTANCE_FRAGMENT=1"]],
+	"instance-fragment": ["mesh", "fragmentMain", "fragment", ["INSTANCED=1", ...lit, "MESH_FRAGMENT=1"]],
 	"skin-vertex": ["mesh", "vertexMain", "vertex", skin],
-	"skin-fragment": ["mesh", "fragmentMain", "fragment", skin],
+	"skin-fragment": ["mesh", "fragmentMain", "fragment", [...skin, "MESH_FRAGMENT=1"]],
 	"water-vertex": ["water", "vertexMain", "vertex", []],
 	"water-fragment": ["water", "fragmentMain", "fragment", []],
 } satisfies Record<string, [string, string, string, string[]]>;
@@ -53,13 +53,18 @@ export function compileBuiltins(engine: EngineIO, slang: SlangCompiler, sourceRo
 
 	const formats: SlangTarget[] = ["spirv"];
 	if (platform === "darwin") formats.push("metal");
-	if (platform === "win32") formats.push("dxil");
+	// Shader::load picks the first supported format. Keep DXBC for Shader Model 5.1 devices.
+	if (platform === "win32") formats.push("dxil", "dxbc");
 	const shaders = new engine.Buffer();
 	const entries = Object.entries(variants);
 	shaders.writeVarint(entries.length * formats.length);
 	for (const format of formats) {
 		for (const [id, [file, entry, stage, macros]] of entries) {
-			const defines = id.startsWith("instance-") ? [...macros, "INSTANCE_HLSL=" + Number(format === "dxil")] : macros;
+			// Metal maps b0 and t0 to the same buffer index, so gFrame occupies buffer(0).
+			// D3D12 has a separate SRV range and SDL expects the first vertex buffer SRV at t0.
+			const defines = id === "instance-vertex"
+				? [...macros, "INSTANCE_BUFFER=" + (format === "metal" ? "t1" : "t0")]
+				: macros;
 			const [compiled] = slang.compile({
 				sources, path: root + "/" + file + ".slang", searchPaths: [root], entry, formats: [format],
 				macros: defines.map(define => {

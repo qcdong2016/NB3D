@@ -120,7 +120,21 @@ void WindowRuntime::start(const char* title, int width, int height, unsigned fra
 	state->window.reset(SDL_CreateWindow(title, width, height,
 		SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (borderless ? SDL_WINDOW_BORDERLESS : 0)));
 	if (!state->window) fail("Could not create application window");
+#ifdef _WIN32
+	const auto props = SDL_CreateProperties();
+	if (!props) fail("Could not create GPU properties");
+	// Tier 1 permits up to eight storage resources across all shader stages.
+	const bool configured =
+		SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, false) &&
+		SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN, formats & SDL_GPU_SHADERFORMAT_SPIRV) &&
+		SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXIL_BOOLEAN, formats & SDL_GPU_SHADERFORMAT_DXIL) &&
+		SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_DXBC_BOOLEAN, formats & SDL_GPU_SHADERFORMAT_DXBC) &&
+		SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_D3D12_ALLOW_FEWER_RESOURCE_SLOTS_BOOLEAN, true);
+	if (configured) state->device.reset(SDL_CreateGPUDeviceWithProperties(props));
+	SDL_DestroyProperties(props);
+#else
 	state->device.reset(SDL_CreateGPUDevice(formats, false, nullptr));
+#endif
 	auto* device = state->device.get();
 	auto* window = state->window.get();
 	if (!device || !SDL_ClaimWindowForGPUDevice(device, window)) fail("Could not initialize application GPU");

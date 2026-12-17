@@ -1,7 +1,3 @@
-#ifndef INSTANCE_HLSL
-#define INSTANCE_HLSL 0
-#endif
-
 struct ObjectLight {
     float4 pos;
     float4 color;
@@ -30,29 +26,25 @@ struct PalCB {
 };
 #endif
 
-#if defined(INSTANCE_FRAGMENT)
+// SDL binds uniform slot 0 in set/space 1 for vertices and 3 for fragments.
+// Keep both bindings explicit so Slang does not have to infer Vulkan slots from D3D registers.
+#if defined(MESH_FRAGMENT)
 [[vk::binding(0, 3)]]
 ConstantBuffer<FrameCB> gFrame : register(b0, space3);
-#elif defined(INSTANCED) && INSTANCE_HLSL
-[[vk::binding(0, 1)]]
-ConstantBuffer<FrameCB> gFrame : register(b0, space1);
 #else
 [[vk::binding(0, 1)]]
-ConstantBuffer<FrameCB> gFrame;
+ConstantBuffer<FrameCB> gFrame : register(b0, space1);
 #endif
 
 #if defined(SKINNED)
 [[vk::binding(1, 1)]]
-ConstantBuffer<PalCB> gPal;
+ConstantBuffer<PalCB> gPal : register(b1, space1);
 #endif
 
-#if defined(INSTANCED) && INSTANCE_HLSL
-Texture2D<float4> gTex : register(t0, space2);
-SamplerState gSampler : register(s0, space2);
-#else
+// Slang splits Sampler2D into matching texture and sampler registers for HLSL.
+// Without vk::binding the combined sampler lands in set 0, but SDL expects set 2.
 [[vk::binding(0, 2)]]
-Sampler2D gTex;
-#endif
+Sampler2D gTex : register(t0, space2) : register(s0, space2);
 
 #if defined(INSTANCED)
 struct InstanceData {
@@ -60,16 +52,13 @@ struct InstanceData {
     column_major float4x4 nrm;
     ObjectLight lights[4];
 };
-#if defined(INSTANCE_FRAGMENT)
+// SDL places fragment storage buffers after sampled textures, so gTex takes slot 0.
+#if defined(MESH_FRAGMENT)
 [[vk::binding(1, 2)]]
 StructuredBuffer<InstanceData> gInstances : register(t1, space2);
 #else
 [[vk::binding(0, 0)]]
-#if INSTANCE_HLSL
-StructuredBuffer<InstanceData> gInstances : register(t0, space0);
-#else
-StructuredBuffer<InstanceData> gInstances;
-#endif
+StructuredBuffer<InstanceData> gInstances : register(INSTANCE_BUFFER, space0);
 #endif
 #endif
 
@@ -115,7 +104,8 @@ VsOut vertexMain(VsIn vi) {
     float3 y = 0;
     float3 z = 0;
     float3 translation = 0;
-    [unroll]
+    // Expand fixed loops in Slang before FXC compiles the Shader Model 5.1 variant.
+    [ForceUnroll]
     for (int k = 0; k < 4; k++) {
         uint offset = vi.bones[k] * 4;
         float weight = vi.w[k];
@@ -164,7 +154,8 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
         float3 N = normalize(i.nrm);
         float3 L = normalize(-gFrame.lightDir.xyz);
         float3 acc = gFrame.ambient.xyz + gFrame.lightColor.xyz * saturate(dot(N, L));
-        [unroll]
+        // FXC fails to unroll the generated light loop with continue (X3511).
+        [ForceUnroll]
         for (int li = 0; li < 4; li++) {
 #if defined(INSTANCED)
             ObjectLight light = gInstances[i.instance].lights[li];
@@ -192,11 +183,7 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
         }
         shade = acc * i.col;
     }
-#if defined(INSTANCED) && INSTANCE_HLSL
-    float4 c = gTex.Sample(gSampler, i.uv);
-#else
     float4 c = gTex.Sample(i.uv);
-#endif
     c.rgb *= gFrame.baseColor.xyz;
     if (c.a < i.alphaRef)
         discard;

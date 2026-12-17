@@ -1,7 +1,7 @@
 import { t } from "../../core/editor/i18n";
 import { text } from "./text";
 export const editorShaderTargets = ["spirv", "metal"] as const;
-export type SlangTarget = typeof editorShaderTargets[number] | "dxil";
+export type SlangTarget = typeof editorShaderTargets[number] | "dxil" | "dxbc";
 
 interface ShaderParameter {
 	stage?: string;

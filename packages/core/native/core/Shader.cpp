@@ -20,6 +20,7 @@ SDL_GPUShaderFormat shaderFormat(std::string_view name)
 	if (name == "spirv") return SDL_GPU_SHADERFORMAT_SPIRV;
 	if (name == "metal") return SDL_GPU_SHADERFORMAT_MSL;
 	if (name == "dxil") return SDL_GPU_SHADERFORMAT_DXIL;
+	if (name == "dxbc") return SDL_GPU_SHADERFORMAT_DXBC;
 	return SDL_GPU_SHADERFORMAT_INVALID;
 }
 

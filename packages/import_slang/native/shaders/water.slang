@@ -7,12 +7,14 @@ struct FrameCB {
 };
 
 [[vk::binding(0, 1)]]
-ConstantBuffer<FrameCB> gFrame;
+ConstantBuffer<FrameCB> gFrame : register(b0, space1);
 
+// Each SDL texture slot maps to one Vulkan combined sampler in set 2
+// and a matching pair of HLSL texture and sampler registers in space2.
 [[vk::binding(0, 2)]]
-Sampler2D tex0;
+Sampler2D tex0 : register(t0, space2) : register(s0, space2);
 [[vk::binding(1, 2)]]
-Sampler2D tex1;
+Sampler2D tex1 : register(t1, space2) : register(s1, space2);
 
 struct VsIn {
     float3 pos : TEXCOORD0;

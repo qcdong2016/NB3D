@@ -1,5 +1,7 @@
+// SDL expects fragment images in set 2. Slang cannot infer that set from
+// the separate HLSL texture and sampler registers of a combined Sampler2D.
 [[vk::binding(0, 2)]]
-Sampler2D image;
+Sampler2D image : register(t0, space2) : register(s0, space2);
 
 struct Fragment {
     float4 position : SV_Position;
@@ -19,7 +21,7 @@ struct Frame {
 };
 
 [[vk::binding(0, 1)]]
-ConstantBuffer<Frame> frame;
+ConstantBuffer<Frame> frame : register(b0, space1);
 
 struct InstanceIn {
     float2 corner : TEXCOORD0;

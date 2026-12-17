@@ -142,6 +142,11 @@ SharedPtr<Buffer> EditorSlang::compile(Buffer* request)
 			target.profile = global.findProfile("spirv_1_3");
 		}
 		else if (format == "metal") target.format = SLANG_METAL;
+		else if (format == "dxbc")
+		{
+			target.format = SLANG_DXBC;
+			target.profile = global.findProfile("sm_5_1");
+		}
 		else if (format == "dxil")
 		{
 			target.format = SLANG_DXIL;
