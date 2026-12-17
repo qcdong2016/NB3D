@@ -111,14 +111,6 @@ export const text = {
 		cn: "音频源数据",
 		en: "audio source data",
 	},
-	backToAddComponent: {
-		cn: "‹ 添加组件",
-		en: "‹ Add Component",
-	},
-	backToAddMesh: {
-		cn: "‹ 添加模型",
-		en: "‹ Add Mesh",
-	},
 	baseColor: {
 		cn: "基础颜色",
 		en: "Base color",
@@ -1246,10 +1238,6 @@ export const text = {
 	scriptComponentCount: {
 		cn: "{{count}} 个脚本组件",
 		en: "Script components: {{count}}",
-	},
-	scriptComponentLabel: {
-		cn: "{{name}} · 脚本",
-		en: "{{name}} · Script",
 	},
 	scriptComponentProperties: {
 		cn: "脚本组件属性",

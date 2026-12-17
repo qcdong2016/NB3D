@@ -35,7 +35,7 @@ protected:
 	PhysicsWorld* m_world{};
 };
 
-VibeClass()
+VibeClass({ Group: "Physics" })
 class Rigidbody : public Component
 {
 	GENERATED_BODY()

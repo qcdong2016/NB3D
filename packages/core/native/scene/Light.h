@@ -2,7 +2,7 @@
 #include "Component.h"
 #include "Light.generated.h"
 
-VibeClass()
+VibeClass({ Group: "Lighting" })
 class DirectionalLight : public Component
 {
 	GENERATED_BODY()
@@ -17,7 +17,7 @@ protected:
 	void onSceneSet(Scene* scene) override;
 };
 
-VibeClass()
+VibeClass({ Group: "Lighting" })
 class PointLight : public Drawable
 {
 	GENERATED_BODY()
@@ -38,7 +38,7 @@ protected:
 	void onSceneSet(Scene* scene) override;
 };
 
-VibeClass()
+VibeClass({ Group: "Lighting" })
 class SpotLight : public Drawable
 {
 	GENERATED_BODY()
@@ -65,7 +65,7 @@ protected:
 	void onSceneSet(Scene* scene) override;
 };
 
-VibeClass()
+VibeClass({ Group: "Lighting" })
 class AmbientLight : public Component
 {
 	GENERATED_BODY()

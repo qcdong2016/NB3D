@@ -332,66 +332,69 @@ button.console-summary:focus { border-color: #527190; }
 
 .menu-popup {
 	position: absolute;
-	width: 208px;
+	width: 256px;
 	max-width: 96%;
-	padding: 4px;
+	padding: 5px;
 	pointer-events: auto;
-	background-color: #262728;
-	border-radius: 4px;
+	background-color: #29292be0;
+	border-radius: 9px;
 	border-width: 1px;
-	border-color: #47494b;
-	box-shadow: 0 4px 12px #000000a0;
+	border-color: #ffffff30;
+	box-shadow: 0 8px 28px #000000b0;
 }
 .editor-node-menu, .editor-resource-menu { overflow-y: auto; }
 .editor-node-menu .menu-item, .editor-resource-menu .menu-item { flex-shrink: 0; }
 .editor-resource-menu .menu-item { justify-content: space-between; }
-.resource-menu-separator { height: 1px; flex-shrink: 0; margin: 3px 4px; background-color: #494b52; }
+.menu-separator { height: 1px; flex-shrink: 0; margin: 4px 7px; background-color: #ffffff36; }
 
 button.menu-item {
-	min-height: 28px;
+	min-height: 30px;
 	flex-direction: row;
 	align-items: center;
 	gap: 9px;
-	padding: 3px 7px;
-	background-color: #262728;
-	border-radius: 3px;
-	border-color: #262728;
+	padding: 3px 8px;
+	background-color: #00000000;
+	border-radius: 5px;
+	border-color: #00000000;
 }
 
 button.menu-item:hover, button.menu-item:focus {
-	background-color: #274b6c;
-	border-color: #3a6d99;
+	background-color: #ffffff20;
+	border-color: #ffffff08;
 }
 
-.menu-item-icon { width: 16px; font-family: icons; color: #a8b8c8; }
+.menu-item-icon { width: 19px; flex-shrink: 0; font-family: icons; color: #ededf0; text-align: center; }
+.menu-item-label { flex-grow: 1; flex-shrink: 1; color: #f2f2f4; white-space: nowrap; }
+.menu-shortcut { margin-left: auto; flex-shrink: 0; color: #a4a4a8; font-size: 12px; }
+.menu-submenu-arrow { width: 12px; margin-left: auto; flex-shrink: 0; font-family: icons; text-align: right; color: #eeeeef; }
 
 .editor-menu-popup {
-	width: 228px;
+	width: 256px;
 	max-height: 96%;
-	padding: 6px;
-	gap: 3px;
+	padding: 7px;
+	gap: 2px;
 	overflow-y: auto;
 }
 
 .editor-menu-popup button.menu-item {
-	min-height: 32px;
+	min-height: 30px;
 	flex-shrink: 0;
-	padding: 6px;
-	gap: 10px;
-	border-radius: 4px;
+	padding: 4px 7px;
+	gap: 9px;
+	border-radius: 5px;
 	border-color: #00000000;
 	background-color: #00000000;
 }
 
 .editor-menu-popup button.menu-item:hover, .editor-menu-popup button.menu-item:focus {
-	background-color: #274b6c;
-	border-color: #3a6d99;
+	background-color: #ffffff20;
+	border-color: #ffffff08;
 }
 
 .editor-menu-popup button.menu-item:disabled { background-color: #00000000; border-color: #00000000; color: #858b93; }
 .editor-menu-popup button.menu-item:disabled .menu-item-icon { color: #717983; }
 .editor-menu-popup .menu-item-icon { width: 20px; flex-shrink: 0; }
-.editor-menu-popup .menu-item-label { flex-shrink: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.editor-menu-popup .menu-item-label { flex-grow: 1; flex-shrink: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 .scene-dialog-frame {
 	position: absolute;

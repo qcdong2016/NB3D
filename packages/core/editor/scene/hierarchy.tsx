@@ -2,11 +2,10 @@ import { t, type Message } from "../i18n";
 import { text } from "../text";
 import { DragData } from "../ui/drag";
 import { scriptReferenceFormat } from "../scripts/reference-drag";
-import { reflectedLabel } from "../inspector/reflected-fields";
 import { assetDragFormat } from "../assets/drag";
 import { assetReference } from "../assets/reference";
-import { createMemo, createSignal, For, Show } from "solid-js";
-import { MenuOverlay } from "../menu";
+import { createMemo, createSignal, Show } from "solid-js";
+import { MenuList, MenuOverlay, type MenuEntry } from "../menu";
 import { assets } from "../project/state";
 import { TreeView, type TreeViewState, type TreeDropPlacement, type TreeItem } from "../ui/tree-view";
 import { editor, hierarchy, nodeReveal, runtimeDocument, select, selection, setSceneError } from "./editor-scene";
@@ -57,9 +56,11 @@ export function SceneTree(props: { node: Node }) {
 	const items = hierarchy().items;
 	const [expandRequest, setExpandRequest] = createSignal<{ key: string }>();
 	const [context, setContext] = createSignal<{ item: SceneTreeItem; x: number; y: number }>();
-	const [submenu, setSubmenu] = createSignal<"component" | "model">();
-	const close = () => { setContext(undefined); setSubmenu(undefined); };
-	const components = Object.entries(componentTypes()).map(([name, ctor]) => ({ name, ctor }));
+	const close = () => setContext(undefined);
+	const components = Object.entries(componentTypes()).map(([name, ctor]) => ({
+		name, ctor, group: VibeRegistry.find(name)?.classMeta("Group") ?? "",
+	}));
+	const componentGroups = [...new Set(components.map(component => component.group).filter(Boolean))].sort();
 	const scripts = () => runtimeDocument() ? [] : assets().flatMap(entry => {
 		const info = entry.imported;
 		return info?.kind === "script"
@@ -112,53 +113,66 @@ export function SceneTree(props: { node: Node }) {
 					aria-hidden="true">{icon().glyph}</span>;
 			}} />
 		<Show when={context()} keyed fallback={<div />}>{menu => {
-			const frame = globalThis.__vibeUI.document.body.getBoundingClientRect();
+			const frame = globalThis.__vibeUI.document.getElementById("editor-overlays")?.getBoundingClientRect() ??
+				globalThis.__vibeUI.document.body.getBoundingClientRect();
 			const models = createMemo(modelLibrary);
-			const rows = () => submenu() === "component" ? components.length + scripts().length + 1 : submenu() === "model" ? models().length + 1 : 4;
-			const height = () => Math.min(frame.height, rows() * 28 + 10);
+			const scriptComponents = scripts();
+			const componentItems: MenuEntry[] = [
+				...componentGroups.map(group => ({
+					label: group,
+					icon: group === "Lighting" ? "\uF0EB" : "\uF1B2",
+					children: components.filter(component => component.group === group).map(component => ({
+						id: "editor-add-component-" + component.name,
+						label: component.name,
+						icon: group === "Lighting" ? "\uF0EB" : "\uF1B2",
+						run: () => editor.addComponent(menu.item, component.ctor),
+					})),
+				})),
+				...components.filter(component => !component.group).map(component => ({
+					id: "editor-add-component-" + component.name,
+					label: component.name,
+					icon: "\uF12E",
+					run: () => editor.addComponent(menu.item, component.ctor),
+				})),
+				...(scriptComponents.length ? [{
+					label: "Scripts",
+					icon: "\uF121",
+					children: scriptComponents.map(component => ({
+						id: "editor-add-script-component-" + component.id,
+						label: component.label,
+						icon: "\uF121",
+						run: () => editor.addScriptComponent(menu.item, component.reference, component.id),
+					})),
+				}] : []),
+			];
+			const items: MenuEntry[] = [
+				{ id: "editor-node-add", label: t(text.addChildNode), icon: "\uF067", run: () => {
+					editor.addNode(menu.item.value);
+					setExpandRequest({ key: menu.item.key });
+				} },
+				{ id: "editor-node-add-model", label: t(text.addMesh), icon: "\uF1B2", disabled: !models().length,
+					separatorBefore: true,
+					children: models().map(model => ({
+						id: "editor-add-model-" + model.path,
+						label: model.label,
+						icon: "\uF1B2",
+						run: () => {
+							setSceneError(editor.addModel(menu.item.value, model.path, model.label) ? "" : t(text.couldNotAdd, { name: model.label }));
+							setExpandRequest({ key: menu.item.key });
+						},
+					})) },
+				{ id: "editor-node-add-component", label: t(text.addComponent), icon: "\uF12E", disabled: !componentItems.length,
+					children: componentItems },
+				{ id: "editor-node-delete", label: t(text.deleteNode), icon: "\uF1F8", disabled: !editor.canMoveOrDelete(menu.item),
+					separatorBefore: true,
+					run: () => editor.deleteNode(menu.item) },
+			];
+			const left = Math.max(0, Math.min(menu.x - frame.left, frame.width - 256));
+			const top = Math.max(0, Math.min(menu.y - frame.top, frame.height - 36));
 			return (
 				<MenuOverlay dismiss={close} initialFocus="editor-node-add">
-					<div id="editor-node-menu" class="menu-popup editor-node-menu" role="menu"
-						style={{ left: Math.max(0, Math.min(menu.x, frame.width - 208)) + "px",
-							top: Math.max(0, Math.min(menu.y, frame.height - height())) + "px",
-							"max-height": height() + "px" }}>
-						<Show when={submenu() === "component"} fallback={
-							<Show when={submenu() === "model"} fallback={<>
-								<button id="editor-node-add" class="menu-item" role="menuitem" onClick={() => {
-										editor.addNode(menu.item.value);
-										setExpandRequest({ key: menu.item.key });
-										close();
-									}}>{t(text.addChildNode)}</button>
-								<button id="editor-node-add-model" class="menu-item" role="menuitem"
-									disabled={!models().length} onClick={() => setSubmenu("model")}>{t(text.addMesh)}</button>
-								<button id="editor-node-add-component" class="menu-item" role="menuitem"
-									disabled={!components.length && !scripts().length} onClick={() => setSubmenu("component")}>{t(text.addComponent)}</button>
-								<button id="editor-node-delete" class="menu-item" role="menuitem"
-									disabled={!editor.canMoveOrDelete(menu.item)} onClick={() => { editor.deleteNode(menu.item); close(); }}>{t(text.deleteNode)}</button>
-							</>}>
-								<button class="menu-item" onClick={() => setSubmenu(undefined)}>{t(text.backToAddMesh)}</button>
-								<For each={models()}>{model => (
-									<button class="menu-item" role="menuitem" id={"editor-add-model-" + model.path}
-										onClick={() => {
-											setSceneError(editor.addModel(menu.item.value, model.path, model.label) ? "" : t(text.couldNotAdd, { name: model.label }));
-											setExpandRequest({ key: menu.item.key });
-											close();
-										}}>{model.label}</button>
-								)}</For>
-							</Show>
-						}>
-							<button class="menu-item" onClick={() => setSubmenu(undefined)}>{t(text.backToAddComponent)}</button>
-							<For each={components}>{component => (
-								<button class="menu-item" role="menuitem" id={"editor-add-component-" + component.name}
-									onClick={() => { editor.addComponent(menu.item, component.ctor); close(); }}>{reflectedLabel(component.name)}</button>
-							)}</For>
-						<For each={scripts()}>{component => (
-							<button class="menu-item" role="menuitem" title={component.path}
-								onClick={() => { editor.addScriptComponent(menu.item, component.reference, component.id); close(); }}>
-								{t(text.scriptComponentLabel, { name: component.label })}</button>
-						)}</For>
-						</Show>
-					</div>
+					<MenuList id="editor-node-menu" ariaLabel={t(text.hierarchy)} class="editor-node-menu"
+						items={items} left={left} top={top} maxHeight={Math.max(0, frame.height - 8)} select={close} />
 				</MenuOverlay>
 			);
 		}}</Show>

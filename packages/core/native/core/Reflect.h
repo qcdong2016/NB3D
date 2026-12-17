@@ -123,6 +123,8 @@ public:
 	VibeClassInfo* propertyTypeClass(int index) const;
 	VibeFunction()
 	std::string propertyMeta(int index, std::string key) const;
+	VibeFunction()
+	std::string classMeta(std::string key) const;
 
 	template<class T>
 	bool isReflectedType() const

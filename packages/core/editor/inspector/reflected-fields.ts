@@ -58,19 +58,8 @@ export function reflectedFields(type: string, include: (meta: ReflectedField["me
 }
 
 const labels: Readonly<Partial<Record<string, Message>>> = {
-	"Terrain": text.terrain,
-	"DebugRenderer": text.debugRenderer,
-	"Camera": text.camera,
-	"AudioSource": text.audioSource,
-	"StaticMeshRenderer": text.staticMeshRenderer,
-	"SkinnedMeshRenderer": text.skinnedMesh,
-	"AnimationPlayer": text.animationPlayer,
 	"AnimationPlayer.clip": text.modelAnimationClip,
 	"AnimationClip": text.modelAnimationClip,
-	"AmbientLight": text.ambientLight,
-	"DirectionalLight": text.directionalLight,
-	"PointLight": text.pointLight,
-	"SpotLight": text.spotLight,
 	"Texture2D": text.texture,
 	"AudioClip": text.audioClip,
 	"Mesh": text.mesh,

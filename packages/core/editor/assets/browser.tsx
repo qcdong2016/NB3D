@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { text } from "../text";
-import { createMemo, createSignal, For, Show } from "solid-js";
-import { MenuOverlay } from "../menu";
+import { createMemo, createSignal, Show } from "solid-js";
+import { MenuList, MenuOverlay, type MenuEntry } from "../menu";
 import { assetError, assetReveal, project, refreshAssets, selectAsset, selectedAsset, selectedModelSubasset, setAssetError } from "../project/state";
 import { projects } from "../project/store";
 import { editorAsset } from "../runtime/paths";
@@ -27,13 +27,12 @@ export function AssetBrowser(props: {
 	onAssetChange: (operation: AssetOperation, source: string, target?: string) => void;
 }) {
 	const [assetRoot, internalRoot] = assetDirectories;
-	type Action = { id: string; label: string; run: () => void; group?: string; disabled?: boolean };
+	type Action = { id: string; label: string; run: () => void; group?: string; icon?: string; shortcut?: string; disabled?: boolean };
 	const [looseFile, setLooseFile] = createSignal<ResourceTreeEntry>();
 	const [clipboard, setClipboard] = createSignal<{ root: string; path: string; operation: "copy" | "move" }>();
 	const [deletion, setDeletion] = createSignal<string>();
-	const [creating, setCreating] = createSignal(false);
 	const [context, setContext] = createSignal<{ actions: Action[]; creation: Action[]; x: number; y: number }>();
-	const closeContext = () => { setCreating(false); setContext(undefined); };
+	const closeContext = () => setContext(undefined);
 	const open = (entry: ResourceTreeEntry) => props.openDocument(entry.path);
 	const selectedKey = () => {
 		const subasset = selectedModelSubasset();
@@ -74,46 +73,46 @@ export function AssetBrowser(props: {
 		if (active && managedAsset && !props.readOnly) {
 			const folder = entry.directory ? entry.path : parentPath(entry.path);
 			if (!entry.directory && isDocumentPath(entry.path))
-				actions.push({ id: "open", label: t(text.open), run: () => open(entry) });
+				actions.push({ id: "open", label: t(text.open), icon: "\uF06E", run: () => open(entry) });
 			creation.push(
-				{ id: "create-scene", label: t(text.newScene), run: () => props.createAsset("scene", folder) },
-				{ id: "create-prefab", label: t(text.newPrefabDialog), run: () => props.createAsset("prefab", folder) },
-				{ id: "create-material", label: t(text.newMaterialDialog), run: () => props.createAsset("material", folder) },
-				{ id: "create-script", label: t(text.newScriptDialog), run: () => props.createAsset("script", folder) },
-				{ id: "create-ui", label: t(text.newUIScript), run: () => props.createAsset("ui", folder) },
-				{ id: "create-folder", label: t(text.newFolderDialog), run: () => props.createFolder(folder) },
+				{ id: "create-scene", label: t(text.newScene), icon: "\uF15B", run: () => props.createAsset("scene", folder) },
+				{ id: "create-prefab", label: t(text.newPrefabDialog), icon: "\uF12E", run: () => props.createAsset("prefab", folder) },
+				{ id: "create-material", label: t(text.newMaterialDialog), icon: "\uF1FC", run: () => props.createAsset("material", folder) },
+				{ id: "create-script", label: t(text.newScriptDialog), icon: "\uF121", run: () => props.createAsset("script", folder) },
+				{ id: "create-ui", label: t(text.newUIScript), icon: "\uF2D0", run: () => props.createAsset("ui", folder) },
+				{ id: "create-folder", label: t(text.newFolderDialog), icon: "\uF07B", run: () => props.createFolder(folder) },
 			);
 			actions.push(
-				{ id: "new", label: t(text.new), group: "create", run: () => setCreating(true) },
-				{ id: "import", label: t(text.importAssetsDialog), group: "create", run: () => props.importResource(folder) },
+				{ id: "new", label: t(text.new), icon: "\uF067", group: "create", run: () => {} },
+				{ id: "import", label: t(text.importAssetsDialog), icon: "\uF093", group: "create", run: () => props.importResource(folder) },
 			);
 			if (entry.path !== assetRoot) actions.push(
-				{ id: "cut", label: t(text.cut), group: "edit", run: () => setClipboard({ root: active.root, path: entry.path, operation: "move" }) },
-				{ id: "copy", label: t(text.copy), group: "edit", run: () => setClipboard({ root: active.root, path: entry.path, operation: "copy" }) },
+				{ id: "cut", label: t(text.cut), icon: "\uF0C4", group: "edit", run: () => setClipboard({ root: active.root, path: entry.path, operation: "move" }) },
+				{ id: "copy", label: t(text.copy), icon: "\uF0C5", group: "edit", run: () => setClipboard({ root: active.root, path: entry.path, operation: "copy" }) },
 			);
 			const copied = clipboard();
 			const canPaste = copied?.root === active.root && (copied.operation === "move"
 				? canMove(copied.path, folder)
 				: folder !== copied.path && !folder.startsWith(copied.path + "/"));
-			actions.push({ id: "paste", label: t(text.paste), group: "edit", disabled: !canPaste, run: () => {
+			actions.push({ id: "paste", label: t(text.paste), icon: "\uF0EA", group: "edit", disabled: !canPaste, run: () => {
 				if (copied) change(copied.operation, copied.path, folder);
 			} });
 			if (entry.path !== assetRoot)
-				actions.push({ id: "delete", label: t(text.deleteDialog), group: "edit", run: () => setDeletion(entry.path) });
+				actions.push({ id: "delete", label: t(text.deleteDialog), icon: "\uF1F8", group: "edit", run: () => setDeletion(entry.path) });
 		}
 		if (path) {
 			actions.push(
-				{ id: "reveal", label: t(text.showInFileManager), group: "system", run: () => {
+				{ id: "reveal", label: t(text.showInFileManager), icon: "\uF07C", group: "system", run: () => {
 					void revealFile(path, entry.directory).catch(error => {
 						if (project()?.root === active?.root) setAssetError(errorMessage(error));
 					});
 				} },
-				{ id: "copy-path", label: t(text.copyAbsolutePath), group: "system", run: () => {
+				{ id: "copy-path", label: t(text.copyAbsolutePath), icon: "\uF0C5", group: "system", run: () => {
 					if (!app.setClipboardText(systemFilePath(path))) setAssetError(t(text.couldNotCopyPath));
 				} },
 			);
 		}
-		if (active && !props.readOnly) actions.push({ id: "refresh", label: t(text.refreshAssetDatabase), group: "refresh", run: props.refresh });
+		if (active && !props.readOnly) actions.push({ id: "refresh", label: t(text.refreshAssetDatabase), icon: "\uF021", group: "refresh", run: props.refresh });
 		if (actions.length) setContext({ actions, creation, x: event.clientX, y: event.clientY });
 	}
 
@@ -130,40 +129,25 @@ export function AssetBrowser(props: {
 					openContext({ path: assetRoot, name: assetRoot, directory: true }, event)} />
 			</Show>
 			<Show when={context()} keyed>{menu => {
-				const bounds = globalThis.__vibeUI.document.body.getBoundingClientRect();
-				const height = Math.min(bounds.height, menu.actions.length * 28 + 30);
-				const left = Math.max(0, Math.min(menu.x, bounds.width - 208));
-				const top = Math.max(0, Math.min(menu.y, bounds.height - height));
-				const newIndex = menu.actions.findIndex(action => action.id === "new");
+				const bounds = globalThis.__vibeUI.document.getElementById("editor-overlays")?.getBoundingClientRect() ??
+					globalThis.__vibeUI.document.body.getBoundingClientRect();
+				const items: MenuEntry[] = menu.actions.map((action, index) => ({
+					id: "editor-asset-" + action.id,
+					label: action.label,
+					icon: action.icon,
+					shortcut: action.shortcut,
+					disabled: action.disabled,
+					separatorBefore: index > 0 && menu.actions[index - 1].group !== action.group,
+					children: action.id === "new" ? menu.creation.map(child => ({
+						id: "editor-asset-" + child.id, label: child.label, icon: child.icon, run: child.run,
+					})) : undefined,
+					run: action.run,
+				}));
 				return <MenuOverlay dismiss={closeContext} initialFocus={"editor-asset-" + menu.actions[0].id}>
-					<div class="menu-popup editor-resource-menu" role="menu" aria-label={t(text.assetActions)}
-						style={{ left: Math.max(0, Math.min(menu.x, bounds.width - 208)) + "px",
-							top: Math.max(0, Math.min(menu.y, bounds.height - height)) + "px",
-							"max-height": height + "px" }}>
-							<For each={menu.actions}>{(action, index) => (<>
-								<Show when={index() > 0 && menu.actions[index() - 1].group !== action.group}>
-									<div class="resource-menu-separator" role="separator" />
-								</Show>
-								<button id={"editor-asset-" + action.id} class="menu-item" role="menuitem" disabled={action.disabled}
-									aria-haspopup={action.id === "new" ? "menu" : undefined}
-									aria-expanded={action.id === "new" ? creating() : undefined}
-									onMouseEnter={() => setCreating(action.id === "new")} onClick={() => {
-									if (action.id !== "new") closeContext();
-								action.run();
-								}}><span>{action.label}</span><Show when={action.id === "new"}><span aria-hidden="true">▸</span></Show></button>
-							</>)}</For>
-					</div>
-						<Show when={creating()}>
-							<div class="menu-popup editor-resource-menu" role="menu" aria-label={t(text.new)} style={{
-								left: (left + 416 <= bounds.width ? left + 208 : Math.max(0, left - 208)) + "px",
-								top: Math.min(top + newIndex * 28, Math.max(0, bounds.height - (menu.creation.length * 28 + 10))) + "px",
-							}}>
-								<For each={menu.creation}>{action => (
-									<button id={"editor-asset-" + action.id} class="menu-item" role="menuitem"
-										onClick={() => { closeContext(); action.run(); }}>{action.label}</button>
-								)}</For>
-							</div>
-						</Show>
+					<MenuList ariaLabel={t(text.assetActions)} class="editor-resource-menu" items={items}
+					left={Math.max(0, Math.min(menu.x - bounds.left, bounds.width - 256))}
+						top={Math.max(0, Math.min(menu.y - bounds.top, bounds.height - 36))}
+						maxHeight={Math.max(0, bounds.height - 8)} select={closeContext} />
 				</MenuOverlay>;
 			}}</Show>
 				<Show when={deletion()} keyed>{path => (

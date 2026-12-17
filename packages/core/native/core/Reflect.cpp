@@ -134,6 +134,13 @@ std::string VibeClassInfo::propertyMeta(int index, std::string key) const
 	return {};
 }
 
+std::string VibeClassInfo::classMeta(std::string key) const
+{
+	for (int i = 0; i < metaCount; ++i)
+		if (key == meta[i].key) return meta[i].value;
+	return {};
+}
+
 VibeClassInfo* VibeRegistry::find(std::string name)
 {
 	return find(name.c_str());

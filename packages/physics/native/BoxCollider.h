@@ -2,7 +2,7 @@
 #include "Physics.h"
 #include "BoxCollider.generated.h"
 
-VibeClass()
+VibeClass({ Group: "Physics" })
 class BoxCollider : public Collider
 {
 	GENERATED_BODY()

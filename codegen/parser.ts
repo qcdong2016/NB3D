@@ -36,6 +36,15 @@ export interface VibeFunctionSpec {
 	Keys?: string;
 }
 
+/** VibeClass({ ... }) */
+export interface VibeClassSpec {
+	Constructible?: boolean;
+	EditorHidden?: boolean;
+	Group?: string;
+	Singleton?: boolean;
+	Value?: boolean;
+}
+
 /** VibeProperty({ ... }) */
 export interface VibePropertySpec {
 	EditAnywhere?: boolean;
@@ -283,7 +292,7 @@ function VibeProperty(spec?: VibePropertySpec): SpecBag {
 	return applySpec(spec);
 }
 
-function VibeClass(spec?: object): SpecBag {
+function VibeClass(spec?: VibeClassSpec): SpecBag {
 	return applySpec(spec);
 }
 

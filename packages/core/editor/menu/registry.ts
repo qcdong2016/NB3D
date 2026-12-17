@@ -4,8 +4,11 @@ export interface MenuItem {
 	id: string;
 	label: Message;
 	icon?: string;
+	shortcut?: string;
+	separatorBefore?: boolean;
 	run: () => void;
 	disabled?: () => boolean;
+	children?: readonly MenuItem[];
 }
 
 export interface MenuGroup {
@@ -16,6 +19,8 @@ export interface MenuGroup {
 
 export interface MenuOptions {
 	icon?: string;
+	shortcut?: string;
+	separatorBefore?: boolean;
 	disabled?: () => boolean;
 }
 
@@ -38,6 +43,8 @@ export function createMenuRegistry() {
 					label,
 					run: () => method.call(this),
 					icon: options?.icon,
+					shortcut: options?.shortcut,
+					separatorBefore: options?.separatorBefore,
 					disabled: options?.disabled,
 				});
 			});
