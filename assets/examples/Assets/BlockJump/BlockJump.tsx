@@ -102,9 +102,8 @@ export class BlockPlayer implements GameScript {
 			"justify-content": "space-between", color: "#f2f6ff",
 		}}>
 			<div style={{ ...row, "justify-content": "space-between", "align-items": "flex-start" }}>
-				<div style={{ ...row, padding: "9px", gap: "12px", "border-radius": "10px", "background-color": "#101a2bdd" }}>
-					<span style={{ color: "#ffe07a", "font-size": "19px" }}>★ {score()} / {totalStars}</span>
-					<span style={{ color: "#c6d3e5", "font-size": "13px" }}>WASD 移动 · Space 跳跃</span>
+				<div style={{ "flex-shrink": 0, padding: "9px", "border-radius": "10px", "background-color": "#101a2bdd" }}>
+					<span style={{ color: "#ffe07a", "font-size": "19px", "white-space": "nowrap" }}>{`★ ${score()} / ${totalStars}`}</span>
 				</div>
 				<Back openScene={openScene} />
 			</div>
@@ -115,8 +114,12 @@ export class BlockPlayer implements GameScript {
 					<Action id="block-jump-restart" label="再玩一次" active click={() => openScene(scene)} />
 				</div>
 			</Show>
-			<div style={{ "align-self": "center", "padding": "8px 12px", "border-radius": "8px", "background-color": "#101a2dcc", color: "#c6d3e5", "font-size": "13px" }}>
-				落下去会回到起点；跳跃途中也可以控制方向。
+			<div style={{
+				"align-self": "center", "align-items": "center", "max-width": "100%", gap: "4px",
+				padding: "10px", "border-radius": "8px", "background-color": "#101a2ddd",
+			}}>
+				<span style={{ color: "#f2f6ff", "font-size": "14px" }}>WASD 移动 · Space 跳跃</span>
+				<span style={{ color: "#c6d3e5", "font-size": "13px", "white-space": "normal" }}>空中可转向，落下后回到起点。</span>
 			</div>
 		</div>;
 	}
