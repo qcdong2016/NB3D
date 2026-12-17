@@ -4,6 +4,18 @@ if(APPLE)
   set_property(TARGET engine PROPERTY INSTALL_RPATH "@loader_path")
 endif()
 
+if(MSVC)
+  set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
+  set(CMAKE_INSTALL_SYSTEM_RUNTIME_COMPONENT Editor)
+  include(InstallRequiredSystemLibraries)
+  # CPack resolves dependencies before the redistributable DLLs are installed.
+  foreach(runtime IN LISTS CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS)
+    cmake_path(GET runtime PARENT_PATH runtime_dir)
+    list(APPEND editor_runtime_dirs "${runtime_dir}")
+  endforeach()
+  list(REMOVE_DUPLICATES editor_runtime_dirs)
+endif()
+
 install(TARGETS engine RUNTIME_DEPENDENCY_SET editor_dependencies
   LIBRARY DESTINATION . COMPONENT Editor
   RUNTIME DESTINATION . COMPONENT Editor
@@ -11,6 +23,7 @@ install(TARGETS engine RUNTIME_DEPENDENCY_SET editor_dependencies
 install(RUNTIME_DEPENDENCY_SET editor_dependencies
   DIRECTORIES "$<TARGET_FILE_DIR:slang::slang>" "$<TARGET_FILE_DIR:SDL3::SDL3>"
     "$<TARGET_FILE_DIR:SDL3_image::SDL3_image>" "$<TARGET_FILE_DIR:${VIBE_SDL_MIXER}>"
+    ${editor_runtime_dirs}
   PRE_EXCLUDE_REGEXES "^[Nn][Oo][Dd][Ee]\\.exe$" "^(api-ms-|ext-ms-)"
   POST_EXCLUDE_REGEXES "^(/System/Library/|/usr/lib/)" "[/\\\\][Ss]ystem32[/\\\\]"
   LIBRARY DESTINATION . COMPONENT Editor
@@ -23,20 +36,12 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets" "${CMAKE_CURRENT_SOURCE_D
 install(FILES "${VIBE_PROJECT_TEMPLATE}/bind.d.ts" DESTINATION assets/project-template COMPONENT Editor)
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/solid-js/LICENSE"
   DESTINATION licenses/solid-js COMPONENT Editor)
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/@solid-primitives/i18n/LICENSE"
-  DESTINATION licenses/solid-primitives-i18n COMPONENT Editor)
 if(WIN32)
   install(FILES ${VIBE_DXC_LIBRARIES} DESTINATION . COMPONENT Editor)
 endif()
 if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
   install(DIRECTORY "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/"
     DESTINATION licenses COMPONENT Editor FILES_MATCHING PATTERN copyright)
-endif()
-
-if(MSVC)
-  set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
-  set(CMAKE_INSTALL_SYSTEM_RUNTIME_COMPONENT Editor)
-  include(InstallRequiredSystemLibraries)
 endif()
 
 if(APPLE)

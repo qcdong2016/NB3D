@@ -49,15 +49,6 @@ struct NopBox : Box
 	void release() override {}
 };
 
-
-struct BindLife
-{
-	const std::type_info& type;
-	Box* (*wrap)(void*);
-};
-
-static const BindLife kBindExtra[] = {};
-
 Box* bindWrap(void* ptr, const std::type_info& type)
 {
 	if (ptr)
@@ -67,12 +58,6 @@ Box* bindWrap(void* ptr, const std::type_info& type)
 			if (kBindClasses[i].type != type)
 				continue;
 			return kBindClasses[i].wrap(ptr);
-		}
-		for (const BindLife& e : kBindExtra)
-		{
-			if (e.type != type)
-				continue;
-			return e.wrap(ptr);
 		}
 	}
 	(void)type;
