@@ -1,3 +1,4 @@
+import type { NativeAsset } from "../assets/native-assets";
 import { cpSync, rmSync } from "node:fs";
 import { t } from "../i18n";
 import { text } from "../text";
@@ -278,6 +279,12 @@ export const projects = {
 	importedMesh(path: string) {
 		return active?.database.mesh(path);
 	},
+	createNativeAsset(path: string) {
+		return requireProject().database.createNativeAsset(path);
+	},
+	saveNativeAsset(reference: AssetReference, value: NativeAsset, hash: string) {
+		return requireProject().database.saveNativeAsset(reference, value, hash);
+	},
 	createMaterial(path: string) {
 		return requireProject().database.createMaterial(path);
 	},
@@ -308,6 +315,10 @@ export const projects = {
 		const assets = documentAssets(database);
 		const snapshot = serializeDocument(edited.root, assets, edited.resources, false);
 		const resources = new SceneReferences();
+		for (const [key, edit] of edited.resources.edits) {
+			const value = edit.read();
+			resources.edits.set(key, { hash: edit.hash, read: () => value });
+		}
 		const root = deserializeDocument(snapshot, resources);
 		return { root, path: edited.path, resources, issues: resources.apply(root, assets) };
 	},
@@ -346,6 +357,9 @@ export const projects = {
 			throw new Error(hash ? t(text.theDocumentHasChangedOnDisk) + " " + path : t(text.fileOrMetaExists) + " " + path);
 
 		const value = serializeDocument(root, documentAssets(database), resources);
+		for (const [key, edit] of resources?.edits ?? []) {
+			edit.hash = database.saveNativeAsset(key, edit.read(), edit.hash);
+		}
 		if (!writeJson(absolute, value)) throw new Error(t(text.couldNotSaveDocument) + " " + path);
 		if (!hash) {
 			try { database.registerDocument(path); }
@@ -354,6 +368,7 @@ export const projects = {
 				throw error;
 			}
 		}
+		resources?.edits.clear();
 		return { path, hash: Filesystem.contentHash(absolute) };
 	},
 	importResource(path: string, destination: string) {

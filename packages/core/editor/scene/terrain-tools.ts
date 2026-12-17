@@ -4,7 +4,7 @@ interface TerrainTools {
 	editable(terrain: Component): boolean;
 	focus(node: Node, terrain: Component): { center: Vector3; distance: number } | undefined;
 	hit(terrain: Component, origin: Vector3, direction: Vector3): Vector3 | undefined;
-	apply(terrain: Component, x: number, z: number): boolean;
+	apply(terrain: Component, x: number, z: number, shift: boolean): boolean;
 	load(terrain: Component): boolean;
 	reset(): void;
 }

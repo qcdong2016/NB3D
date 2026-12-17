@@ -9,6 +9,21 @@
 #include <tracy/Tracy.hpp>
 
 namespace {
+struct InstanceKey
+{
+	Mesh* mesh;
+	Material* material;
+	bool operator==(const InstanceKey&) const = default;
+};
+
+struct InstanceHash
+{
+	size_t operator()(const InstanceKey& key) const
+	{
+		return std::hash<Mesh*>{}(key.mesh) ^ (std::hash<Material*>{}(key.material) << 1);
+	}
+};
+
 constexpr size_t noIndex = std::numeric_limits<size_t>::max();
 }
 
@@ -25,7 +40,7 @@ void MeshInstanceBatches::prepare(Scene& scene, SDL_GPUDevice* device, SDL_GPUCo
 	m_batches.clear();
 	m_group.assign(visible.size(), noIndex);
 	m_next.assign(visible.size(), noIndex);
-	std::unordered_map<Mesh*, size_t> groups;
+	std::unordered_map<InstanceKey, size_t, InstanceHash> groups;
 	for (size_t i = 0; i < visible.size(); ++i)
 	{
 		auto* drawable = visible[i];
@@ -39,7 +54,7 @@ void MeshInstanceBatches::prepare(Scene& scene, SDL_GPUDevice* device, SDL_GPUCo
 		}
 		if (i && (drawable->pass() != visible[i - 1]->pass() || drawable->Order() != visible[i - 1]->Order()))
 			groups.clear();
-		auto [group, inserted] = groups.try_emplace(mesh->GetMesh(), m_batches.size());
+		auto [group, inserted] = groups.try_emplace(InstanceKey{mesh->GetMesh(), mesh->material(0)}, m_batches.size());
 		m_group[i] = group->second;
 		if (inserted)
 			m_batches.push_back({i, i});

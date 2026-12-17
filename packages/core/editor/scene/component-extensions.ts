@@ -20,6 +20,7 @@ export interface ComponentExtension {
 		assets: SceneAssets;
 		resources: SceneReferences;
 		issues: ResourceIssue[];
+		defer(callback: () => void): void;
 	}): (node: Node, index: number) => void;
 }
 

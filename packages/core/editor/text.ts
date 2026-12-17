@@ -1404,8 +1404,8 @@ export const text = {
 		en: "Terrain",
 	},
 	terrainBrushHint: {
-		cn: "左键使用笔刷 · Ctrl + 拖动旋转视角 · 滚轮缩放",
-		en: "Left-click to paint · Ctrl + drag to orbit · Scroll to zoom",
+		cn: "左键绘制 · Shift 降低或擦除植被 · Ctrl + 拖动旋转视角 · 滚轮缩放",
+		en: "Paint with left click · Shift to lower or erase vegetation · Ctrl + drag to orbit · Scroll to zoom",
 	},
 	texture: {
 		cn: "贴图",

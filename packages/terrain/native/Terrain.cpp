@@ -2,7 +2,6 @@
 #include "StaticMeshRenderer.h"
 #include "Scene.h"
 #include "Texture2D.h"
-#include <SDL3_image/SDL_image.h>
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -63,76 +62,50 @@ template <class Emit> void terrainTriangles(int size, int lod, Emit emit)
 
 }
 
-bool TerrainLayer::configure(const Color& tint, std::string texture, float repeat)
+void Terrain::clearData()
 {
-	if (!std::isfinite(repeat) || repeat < 0.001f ||
-		!std::isfinite(tint.r) || !std::isfinite(tint.g) || !std::isfinite(tint.b)) return false;
-	int width = 0, height = 0;
-	std::vector<uint8_t> pixels;
-	if (!texture.empty())
+	while (!m_neighbors.empty())
 	{
-		SDL_Surface* original = IMG_Load(texture.c_str());
-		if (!original) return false;
-		SDL_Surface* surface = SDL_ConvertSurface(original, SDL_PIXELFORMAT_RGBA32);
-		SDL_DestroySurface(original);
-		if (!surface) return false;
-		width = surface->w;
-		height = surface->h;
-		if (width > 4096 || height > 4096 || width < 1 || height < 1)
-		{
-			SDL_DestroySurface(surface);
-			return false;
-		}
-		pixels.resize(size_t(width) * height * 4);
-		for (int row = 0; row < height; ++row)
-			std::memcpy(pixels.data() + size_t(row) * width * 4,
-				static_cast<const uint8_t*>(surface->pixels) + size_t(row) * surface->pitch, size_t(width) * 4);
-		SDL_DestroySurface(surface);
+		if (auto* neighbor = m_neighbors.back().get()) disconnect(neighbor);
+		else m_neighbors.pop_back();
 	}
-	m_tint = tint;
-	m_repeat = repeat;
-	m_texture = std::move(texture);
-	m_width = width;
-	m_height = height;
-	m_pixels = std::move(pixels);
-	++m_revision;
-	return true;
-}
-
-Vector3 TerrainLayer::sample(float worldX, float worldZ) const
-{
-	if (m_pixels.empty()) return {m_tint.r, m_tint.g, m_tint.b};
-	const auto pixel = [&](float coordinate, int size) {
-		if (!std::isfinite(coordinate)) return 0;
-		const double uv = double(coordinate) / m_repeat;
-		return std::min(int((uv - std::floor(uv)) * size), size - 1);
-	};
-	const size_t i = (size_t(pixel(worldZ, m_height)) * m_width + pixel(worldX, m_width)) * 4;
-	return {m_tint.r * m_pixels[i] / 255.f, m_tint.g * m_pixels[i + 1] / 255.f, m_tint.b * m_pixels[i + 2] / 255.f};
+	clearPatches();
+	m_patches.clear();
+	m_data = nullptr;
+	m_layers = {};
+	m_cellsX = m_cellsZ = m_patchSize = m_columns = m_rows = 0;
 }
 
 bool Terrain::configure(int cellsX, int cellsZ, float spacing, int patchSize)
 {
-	if (cellsX < 1 || cellsZ < 1 || cellsX > 1024 || cellsZ > 1024 ||
-		patchSize < 4 || patchSize > 64 || !std::has_single_bit(unsigned(patchSize)) ||
-		cellsX % patchSize || cellsZ % patchSize || !std::isfinite(spacing) || spacing < 0.001f ||
-		spacing > 1e4f || group().size() != 1) return false;
+	auto data = makeShared<TerrainData>();
+	return data->resize(cellsX, cellsZ, spacing, patchSize) && setData(data.get());
+}
+
+bool Terrain::setData(TerrainData* data)
+{
+	if (!data || group().size() != 1) return false;
 	clearPatches();
-	m_cellsX = cellsX;
-	m_cellsZ = cellsZ;
-	m_spacing = spacing;
-	m_patchSize = patchSize;
-	m_columns = cellsX / patchSize;
-	m_rows = cellsZ / patchSize;
-	m_lodLevels = std::bit_width(unsigned(patchSize));
-	m_lodDistance = spacing * patchSize * 2.f;
-	const size_t samples = size_t(cellsX + 1) * (cellsZ + 1);
-	m_heights.assign(samples, 0.f);
-	m_weights.assign(samples, Weights{1.f, 0.f, 0.f, 0.f});
-	m_grassDensity.assign(m_grass ? samples : 0, 0.f);
+	// Each tile has an editable native working copy, isolated from the asset cache and play mode.
+	m_data = data->clone();
+	m_layers = {};
+	m_cellsX = data->cellsX();
+	m_cellsZ = data->cellsZ();
+	m_spacing = data->spacing();
+	m_patchSize = data->patchSize();
+	m_columns = m_cellsX / m_patchSize;
+	m_rows = m_cellsZ / m_patchSize;
+	m_lodLevels = std::bit_width(unsigned(m_patchSize));
+	m_lodDistance = m_spacing * m_patchSize * 2.f;
 	m_patches.clear();
-	m_patches.resize(size_t(m_columns) * m_rows);
+	m_patches.resize(data->m_plants.size());
+	m_prototypes.resize(data->prototypeCount());
 	return true;
+}
+
+SharedPtr<TerrainData> Terrain::snapshotData() const
+{
+	return m_data ? m_data->clone() : nullptr;
 }
 
 bool Terrain::setLod(int levels, float distance)
@@ -159,13 +132,12 @@ void Terrain::onSceneSet(Scene* scene)
 
 void Terrain::clearPatches()
 {
+	clearVegetation();
 	for (auto& p : m_patches)
 	{
 		if (p.node) p.node->removeFromParent();
-		if (p.grassNode) p.grassNode->removeFromParent();
 		p = Patch{};
 	}
-	m_visibleGrass = 0;
 }
 
 bool Terrain::validSample(int x, int z) const
@@ -191,12 +163,12 @@ int Terrain::patchLod(int x, int z) const
 
 float Terrain::height(int x, int z) const
 {
-	return validSample(x, z) ? m_heights[index(x, z)] : 0.f;
+	return validSample(x, z) ? m_data->m_heights[index(x, z)] : 0.f;
 }
 
 float Terrain::layerWeight(int x, int z, int layer) const
 {
-	return validSample(x, z) && layer >= 0 && layer < layerCount ? m_weights[index(x, z)][layer] : 0.f;
+	return validSample(x, z) && layer >= 0 && layer < layerCount ? m_data->m_weights[index(x, z)][layer] : 0.f;
 }
 
 void Terrain::invalidate(int x, int z, Edit edit)
@@ -212,13 +184,12 @@ void Terrain::invalidate(int x, int z, Edit edit)
 			auto& p = *patch(px, pz);
 			if (edit == Edit::Height) p.geometryDirty = true;
 			if (edit == Edit::Surface) p.paintDirty = true;
-			if (edit != Edit::Surface || (m_grass && m_grass->m_layer >= 0)) p.grassDirty = true;
 		}
 }
 
 void Terrain::writeHeight(int x, int z, float value)
 {
-	auto& sample = m_heights[index(x, z)];
+	auto& sample = m_data->m_heights[index(x, z)];
 	if (sample == value) return;
 	sample = value;
 	invalidate(x, z, Edit::Height);
@@ -226,7 +197,7 @@ void Terrain::writeHeight(int x, int z, float value)
 
 void Terrain::writeWeights(int x, int z, const Weights& value)
 {
-	auto& sample = m_weights[index(x, z)];
+	auto& sample = m_data->m_weights[index(x, z)];
 	if (sample == value) return;
 	sample = value;
 	invalidate(x, z, Edit::Surface);
@@ -294,7 +265,7 @@ std::vector<Terrain*> Terrain::group()
 
 bool Terrain::connect(Terrain* other)
 {
-	if (!other || !adjacent(*other) || m_grass.get() != other->m_grass.get()) return false;
+	if (!other || !adjacent(*other)) return false;
 	for (int i = 0; i < layerCount; ++i)
 		if (m_layers[i].get() != other->m_layers[i].get()) return false;
 
@@ -344,8 +315,7 @@ void Terrain::copyBorders()
 			for (int x = x0; x <= x1; ++x)
 			{
 				tile->writeHeight(x - dx, z - dz, height(x, z));
-				tile->writeWeights(x - dx, z - dz, m_weights[index(x, z)]);
-				tile->writeGrass(x - dx, z - dz, grassDensity(x, z));
+				tile->writeWeights(x - dx, z - dz, m_data->m_weights[index(x, z)]);
 				tile->invalidate(x - dx, z - dz, Edit::Height);
 			}
 	}
@@ -367,9 +337,9 @@ bool Terrain::setHeight(int x, int z, float value)
 
 bool Terrain::setHeights(const std::vector<double>& heights)
 {
-	if (!m_patchSize || heights.size() != m_heights.size() ||
+	if (!m_patchSize || heights.size() != m_data->m_heights.size() ||
 		!std::all_of(heights.begin(), heights.end(), validHeight)) return false;
-	std::copy(heights.begin(), heights.end(), m_heights.begin());
+	std::copy(heights.begin(), heights.end(), m_data->m_heights.begin());
 	for (auto& p : m_patches) p.geometryDirty = true;
 	copyBorders();
 	return true;
@@ -378,31 +348,21 @@ bool Terrain::setHeights(const std::vector<double>& heights)
 std::vector<double> Terrain::weights() const
 {
 	std::vector<double> values;
-	values.reserve(m_weights.size() * layerCount);
-	for (const auto& sample : m_weights)
+	if (!m_data) return values;
+	values.reserve(m_data->m_weights.size() * layerCount);
+	for (const auto& sample : m_data->m_weights)
 		values.insert(values.end(), sample.begin(), sample.end());
 	return values;
 }
 
 bool Terrain::setWeights(const std::vector<double>& values)
 {
-	if (!m_patchSize || values.size() != m_weights.size() * layerCount ||
+	if (!m_patchSize || values.size() != m_data->m_weights.size() * layerCount ||
 		!std::all_of(values.begin(), values.end(), [](double v) { return v >= 0. && v <= 1.; }))
 		return false;
-	for (size_t i = 0; i < m_weights.size(); ++i)
-		std::copy_n(values.begin() + i * layerCount, layerCount, m_weights[i].begin());
+	for (size_t i = 0; i < m_data->m_weights.size(); ++i)
+		std::copy_n(values.begin() + i * layerCount, layerCount, m_data->m_weights[i].begin());
 	for (auto& p : m_patches) p.paintDirty = true;
-	copyBorders();
-	return true;
-}
-
-bool Terrain::setGrassDensities(const std::vector<double>& values)
-{
-	if (!m_patchSize || (values.empty() ? bool(m_grass) : values.size() != m_heights.size()) ||
-		!std::all_of(values.begin(), values.end(), [](double v) { return v >= 0. && v <= 1.; }))
-		return false;
-	m_grassDensity.assign(values.begin(), values.end());
-	for (auto& p : m_patches) p.grassDirty = true;
 	copyBorders();
 	return true;
 }
@@ -415,7 +375,7 @@ Node* Terrain::neighborNode(int index) const
 
 bool Terrain::setLayer(int slot, TerrainLayer* layer)
 {
-	if (slot < 0 || slot >= layerCount || !layer) return false;
+	if (slot < 0 || slot >= layerCount) return false;
 	for (auto* tile : group())
 	{
 		tile->m_layers[slot] = layer;
@@ -427,6 +387,17 @@ bool Terrain::setLayer(int slot, TerrainLayer* layer)
 bool Terrain::sculpt(float x, float z, float radius, float delta)
 {
 	return brush(x, z, radius, delta, Edit::Height);
+}
+
+bool Terrain::smooth(float x, float z, float radius, float strength)
+{
+	return strength > 0 && strength <= 1 && brush(x, z, radius, strength, Edit::Smooth);
+}
+
+bool Terrain::flatten(float x, float z, float radius, float strength, float target)
+{
+	return validHeight(target) && strength > 0 && strength <= 1 &&
+		brush(x, z, radius, strength, Edit::Flatten, 0, target);
 }
 
 bool Terrain::paint(float x, float z, float radius, int layer, float strength)
@@ -482,10 +453,13 @@ std::vector<double> Terrain::raycast(const Vector3& rayOrigin, const Vector3& di
 	return {rayOrigin.x + ray.x * hit, rayOrigin.y + ray.y * hit, rayOrigin.z + ray.z * hit};
 }
 
-bool Terrain::brush(float x, float z, float radius, float amount, Edit edit, int layer)
+bool Terrain::brush(float x, float z, float radius, float amount, Edit edit, int layer, float target)
 {
 	if (!brushEditable() ||
 		!std::isfinite(x) || !std::isfinite(z) || !std::isfinite(radius) || radius <= 0.f || !validHeight(amount)) return false;
+	// Queue smoothing so every sample, including shared edges, reads the same surface.
+	struct Sample { Terrain* tile; int x, z; float value; };
+	std::vector<Sample> smoothed;
 	bool changed = false;
 	const auto base = origin();
 	for (auto* tile : group())
@@ -509,7 +483,7 @@ bool Terrain::brush(float x, float z, float radius, float amount, Edit edit, int
 				if (distance >= radius) continue;
 				if (!tile->validSample(sx, sz))
 				{
-					if (edit == Edit::Height) tile->invalidate(sx, sz, Edit::Height);
+					if (edit != Edit::Surface) tile->invalidate(sx, sz, Edit::Height);
 					continue;
 				}
 				const float weight = float(1.0 - distance / radius) * amount;
@@ -518,18 +492,26 @@ bool Terrain::brush(float x, float z, float radius, float amount, Edit edit, int
 					const float value = std::clamp(tile->height(sx, sz) + weight, -1e6f, 1e6f);
 					tile->writeHeight(sx, sz, value);
 				}
-				else if (edit == Edit::Surface)
+				else if (edit == Edit::Smooth)
 				{
-					Weights weights = tile->m_weights[tile->index(sx, sz)];
+					const float center = tile->height(sx, sz);
+					const float average = (tile->readNeighbor(sx - 1, sz, center) + tile->readNeighbor(sx + 1, sz, center) +
+						tile->readNeighbor(sx, sz - 1, center) + tile->readNeighbor(sx, sz + 1, center)) * 0.25f;
+					smoothed.push_back({tile, sx, sz, std::lerp(center, average, weight)});
+				}
+				else if (edit == Edit::Flatten)
+					tile->writeHeight(sx, sz, std::lerp(tile->height(sx, sz), target, weight));
+				else
+				{
+					Weights weights = tile->m_data->m_weights[tile->index(sx, sz)];
 					for (float& entry : weights) entry *= 1.f - weight;
 					weights[layer] += weight;
 					tile->writeWeights(sx, sz, weights);
 				}
-				else
-					tile->writeGrass(sx, sz, std::clamp(tile->grassDensity(sx, sz) + weight, 0.f, 1.f));
 				changed = true;
 			}
 	}
+	for (const auto& sample : smoothed) sample.tile->writeHeight(sample.x, sample.z, sample.value);
 	return changed;
 }
 
@@ -561,7 +543,6 @@ void Terrain::patchBounds(Patch& p, int x, int z)
 		{(baseX + m_patchSize) * m_spacing, maxY, (baseZ + m_patchSize) * m_spacing});
 	p.meshes.clear();
 	p.lod = -1;
-	p.grassDirty = true;
 	p.geometryDirty = false;
 }
 
@@ -579,10 +560,10 @@ bool Terrain::bake(SDL_GPUDevice* device, Patch& p, int x, int z)
 			const float worldX = translation.x + (baseX + column * 0.5f) * m_spacing;
 			const float worldZ = translation.z + (baseZ + row * 0.5f) * m_spacing;
 			Vector3 rgb(0, 0, 0);
-			const auto& a = m_weights[index(sx, sz)];
-			const auto& b = m_weights[index(nx, sz)];
-			const auto& c = m_weights[index(sx, nz)];
-			const auto& d = m_weights[index(nx, nz)];
+			const auto& a = m_data->m_weights[index(sx, sz)];
+			const auto& b = m_data->m_weights[index(nx, sz)];
+			const auto& c = m_data->m_weights[index(sx, nz)];
+			const auto& d = m_data->m_weights[index(nx, nz)];
 			for (int layer = 0; layer < layerCount; ++layer)
 			{
 				const float weight = (a[layer] + b[layer] + c[layer] + d[layer]) * 0.25f;
@@ -656,7 +637,6 @@ SharedPtr<Mesh> Terrain::buildMesh(SDL_GPUDevice* device, const Patch& p, int x,
 
 void Terrain::prepareRender(Scene& scene, SDL_GPUDevice* device)
 {
-	m_visibleGrass = 0;
 	if (!m_patchSize || !getNode()) return;
 	if (!m_neighbors.empty()) group();
 	const Matrix world = getNode()->worldMatrix();
@@ -673,17 +653,16 @@ void Terrain::prepareRender(Scene& scene, SDL_GPUDevice* device)
 	}
 	if (needsBake)
 		for (auto& p : m_patches) p.paintDirty = true;
-	if (m_grass && (moved || m_grassRevision != m_grass->m_revision))
-	{
-		m_grassRevision = m_grass->m_revision;
-		for (auto& p : m_patches) p.grassDirty = true;
-	}
 
 	for (int z = 0; z < m_rows; ++z)
 		for (int x = 0; x < m_columns; ++x)
 		{
 			auto& p = *patch(x, z);
-			if (p.geometryDirty) patchBounds(p, x, z);
+			if (p.geometryDirty)
+			{
+				p.plantLod = -1;
+				patchBounds(p, x, z);
+			}
 			const AABB bounds = p.bounds.transform(world);
 			if (scene.sees(bounds) && (!p.paintDirty || bake(device, p, x, z)))
 			{
@@ -711,8 +690,7 @@ void Terrain::prepareRender(Scene& scene, SDL_GPUDevice* device)
 					}
 				}
 			}
-			if (m_grass || p.grassNode) prepareGrass(scene, device, p, x, z, world);
+			if (!m_data->m_plants[z * m_columns + x].empty()) preparePlants(p, x, z);
 			if (p.node) p.node->setLayer(getNode()->layer());
-			if (p.grassNode) p.grassNode->setLayer(getNode()->layer());
 		}
 }

@@ -1,3 +1,4 @@
+import { nativeAssetType } from "../assets/native-assets";
 import { t } from "../i18n";
 import { text } from "../text";
 import { assetReference, type AssetReference } from "../assets/reference";
@@ -30,6 +31,7 @@ const propertySources: ReadonlyMap<string, AssetPropertySource> = new Map([
 
 export function AssetInspector(props: { entry: AssetEntry; onSaved: () => void }) {
 	const [error, setError] = createSignal("");
+	const custom = nativeAssetType(props.entry.path);
 	const source = propertySources.get(props.entry.importer);
 	const fields = source ? reflectedFields(source.type, meta => meta("EditAnywhere") === "true") : [];
 	const values = () => source?.read(props.entry);
@@ -51,12 +53,25 @@ export function AssetInspector(props: { entry: AssetEntry; onSaved: () => void }
 	}
 	return <DetailSection title={basename(props.entry.path)}>
 		<Show when={props.entry.error}><span class="editor-error" role="alert">{props.entry.error}</span></Show>
-		<Show when={values()} fallback={<Show when={!props.entry.error}>
+		<Show when={custom && props.entry.nativeAsset} fallback={<Show when={values()} fallback={<Show when={!props.entry.error}>
 			<span class="editor-hint">{t(text.thisAssetHasNoEditableProperties)}</span>
 		</Show>}>{data =>
 			<ReflectedProperties type={source!.type} fields={fields} has={name => Object.hasOwn(data(), name)}
 				read={name => data()[name]} write={save} />
-		}</Show>
+		}</Show>}>
+			{custom && custom.inspect({ get entry() { return props.entry; }, save(value) {
+				try {
+					projects.saveNativeAsset(assetReference(props.entry), value, props.entry.nativeHash!);
+					setError("");
+					updateProject();
+					props.onSaved();
+					return true;
+				} catch (error) {
+					setError(errorMessage(error));
+					return false;
+				}
+			} })}
+		</Show>
 		<Show when={error()}><span class="editor-error" role="alert">{error()}</span></Show>
 	</DetailSection>;
 }

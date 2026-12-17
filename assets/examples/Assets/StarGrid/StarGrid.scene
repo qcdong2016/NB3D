@@ -1,5 +1,5 @@
 {
-  "version": 7,
+  "version": 8,
   "root": "nid://000000000001",
   "objects": [
     {"type": "Node", "id": "nid://000000000001", "name": "SolidJS 网格交互"},

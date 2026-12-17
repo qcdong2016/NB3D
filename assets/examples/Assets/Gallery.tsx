@@ -1,65 +1,113 @@
 import { createSignal, For } from "solid-js";
 import { VibeComponent, type GameScript, type ScriptContext } from "vibe:script";
-import { Action, row, screen } from "./Common";
+import { row, screen } from "./Common";
 
 const examples = [
 	{
-		id: "lights", number: "01", title: "多灯光运动", category: "3D 场景",
-		description: "查看多盏方向光、点光源和聚光灯以不同速度旋转、移动和变亮。",
+		id: "lights", title: "多灯光运动", category: "实时光照", color: "#ffce77",
+		icon: ["00100", "10101", "01110", "10101", "00100"],
+		description: "六盏灯在雕塑周围移动。观察方向光、点光源和聚光灯如何改变物体表面的色彩与明暗。",
+		controls: "切换播放速度，或点「静止」定格光影。",
 		scene: "res://Assets/MovingLights/LightStage.scene",
 	},
 	{
-		id: "grid", number: "02", title: "SolidJS 网格交互", category: "SolidJS UI",
-		description: "体验 SolidJS 编写的网格点击交互、关卡切换和步数统计。",
+		id: "grid", title: "SolidJS 网格交互", category: "解谜游戏", color: "#80e8d3",
+		icon: ["10101", "00000", "10101", "00000", "10101"],
+		description: "用尽量少的步数点亮九宫格。每次翻转都会影响相邻方格，四关各有不同的初始布局。",
+		controls: "点击方格，同时翻转它和上下左右的邻格。",
 		scene: "res://Assets/StarGrid/StarGrid.scene",
 	},
 	{
-		id: "physics", number: "03", title: "刚体与碰撞器", category: "Jolt Physics",
-		description: "调整相机视角并沿当前视线发射球体，观察它们与平台物体的碰撞。",
+		id: "physics", title: "刚体与碰撞器", category: "Jolt Physics", color: "#91baff",
+		icon: ["01100", "11110", "01100", "00001", "11111"],
+		description: "向平台上的球体、方块和胶囊发射小球，观察不同形状的刚体碰撞、滚动和倾倒。",
+		controls: "用 WASD 或方向键瞄准，点击「发射球体」。",
 		scene: "res://Assets/Physics/Physics.scene",
 	},
 	{
-		id: "block-jump", number: "04", title: "方块跳跃寻星", category: "平台跳跃",
-		description: "操控方块角色跳过圆角地砖平台，收集金币与星星，看看能不能抵达终点。",
+		id: "block-jump", title: "方块跳跃寻星", category: "平台跳跃", color: "#ffab93",
+		icon: ["00100", "11111", "01110", "01010", "10001"],
+		description: "在草地、泥土和石材平台之间跳跃，收集沿途的金色星币。掉下平台会回到起点。",
+		controls: "用 WASD 或方向键移动，按空格键跳跃。",
 		scene: "res://Assets/BlockJump/BlockJump.scene",
 	},
+	{
+		id: "terrain", title: "地形 · 林间小径", category: "地形与植被", color: "#abe58d",
+		icon: ["00100", "01110", "00100", "11111", "00100"],
+		description: "沿着草地间的小径，观察泥土和草地两种地形图层的过渡，以及随地势起伏分布的树木和草丛。",
+		controls: "切换全景、林间和俯视视角，查看地形细节。",
+		scene: "res://Assets/Terrain/Clearing.scene",
+	},
 ] as const;
+
+type Example = (typeof examples)[number];
+
+function ExampleRow(props: { item: Example; active: boolean; select: () => void }) {
+	const [hover, setHover] = createSignal(false);
+	const item = props.item;
+	return <button id={`select-${item.id}`} aria-pressed={props.active} onClick={props.select}
+		onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+		style={{
+			...row, width: "100%", "min-height": "52px", padding: "12px", gap: "12px",
+			"border-width": "1px", "border-radius": "9px",
+			"background-color": props.active ? item.color + "19" : hover() ? "#1c293d" : "#101929",
+			"border-color": props.active ? item.color : hover() ? "#354862" : "#101929",
+		}}>
+		<div aria-hidden="true" style={{ gap: "1px" }}>
+			<For each={item.icon}>{line => <div style={{ ...row, gap: "1px" }}>
+				<For each={line.split("")}>{pixel =>
+					<div style={{ width: "3px", height: "3px", "background-color": pixel === "1" ? item.color : "#00000000" }} />
+				}</For>
+			</div>}</For>
+		</div>
+		<span style={{ "flex-shrink": 1, "white-space": "normal", "font-size": "15px",
+			color: props.active ? item.color : "#d5dfef" }}>{item.title}</span>
+	</button>;
+}
 
 @VibeComponent({ label: "功能示例列表" })
 export class Gallery implements GameScript {
 	render({ openScene }: ScriptContext) {
-		const [selected, setSelected] = createSignal<(typeof examples)[number]>(examples[0]);
-		return <div id="gallery" style={screen}>
+		const [index, setIndex] = createSignal(0);
+		const selected = () => examples[index()];
+		const [hover, setHover] = createSignal(false);
+		return <div id="gallery" style={{ ...screen, "background-color": "#090f1b" }}>
 			<div style={{ "flex-grow": 1 }} />
-			<div style={{ width: "92%", "max-width": "720px", padding: "16px", gap: "18px" }}>
-				<span style={{ "font-size": "13px", color: "#80e8d3" }}>VIBE  /  EXAMPLES</span>
-				<span style={{ "font-size": "32px" }}>功能示例</span>
-				<div style={{ gap: "8px" }} aria-label="示例列表">
-					<For each={examples}>{example => {
-						const active = () => selected().id === example.id;
-						return <button id={`select-${example.id}`} aria-pressed={active()}
-							onClick={() => setSelected(example)}
-							style={{
-								...row, width: "100%", padding: "13px", "border-radius": "9px",
-								"background-color": active() ? "#20344a" : "#131e33",
-								"border-color": active() ? "#80e8d3" : "#2a3c58",
-								"justify-content": "space-between",
-							}}>
-							<span style={{ color: "#80e8d3", "font-size": "13px" }}>{example.number}</span>
-							<span style={{ "flex-grow": 1, "text-align": "left", "font-size": "17px" }}>{example.title}</span>
-							<span style={{ color: "#91a8c5", "font-size": "13px" }}>{example.category}</span>
-						</button>;
-					}}</For>
+			<div style={{ width: "94%", "max-width": "880px", gap: "18px", padding: "12px" }}>
+				<div style={{ ...row, gap: "14px" }}>
+					<span style={{ "font-size": "26px" }}>功能示例</span>
+					<div style={{ "flex-grow": 1, height: "1px", "background-color": "#28354b" }} />
+					<span style={{ "font-size": "12px", color: "#899bb6" }}>VIBE  /  EXAMPLES</span>
 				</div>
-				<div id="example-description" style={{
-					"flex-direction": "column", gap: "8px", padding: "16px", "border-radius": "10px",
-					"background-color": "#101a2b", "border-color": "#263752",
-				}}>
-					<span style={{ color: "#91a8c5", "font-size": "13px" }}>{selected().category}</span>
-					<span style={{ "font-size": "21px" }}>{selected().title}</span>
-					<span style={{ color: "#bdcbe0", "font-size": "14px" }}>{selected().description}</span>
-					<div style={{ ...row, "justify-content": "flex-end", "margin-top": "6px" }}>
-						<Action id="start-example" label="开始" active click={() => openScene(selected().scene)} />
+				<div style={{ ...row, "align-items": "stretch", gap: "12px" }}>
+					<div aria-label="示例列表" style={{ width: "36%", gap: "5px", padding: "8px",
+						"border-radius": "14px", "background-color": "#101929" }}>
+						<For each={examples}>{(item, i) =>
+							<ExampleRow item={item} active={index() === i()} select={() => setIndex(i())} />
+						}</For>
+					</div>
+					<div id="example-description" style={{
+						width: "0px", "flex-grow": 1, padding: "22px", gap: "12px", "border-radius": "14px",
+						"background-color": "#142035", "border-color": "#263650", "border-width": "1px",
+					}}>
+						<div style={{ ...row, "justify-content": "space-between" }}>
+							<span style={{ color: selected().color, "font-size": "13px" }}>{selected().category}</span>
+							<span style={{ color: "#91a4be", "font-size": "12px" }}>
+								{`${String(index() + 1).padStart(2, "0")}  /  ${String(examples.length).padStart(2, "0")}`}
+							</span>
+						</div>
+						<span style={{ "font-size": "25px", "white-space": "normal" }}>{selected().title}</span>
+						<span style={{ color: "#c3d0e3", "font-size": "15px", "white-space": "normal" }}>{selected().description}</span>
+						<div style={{ "flex-grow": 1 }} />
+						<div style={{ gap: "5px" }}>
+							<span style={{ color: "#8fa4c1", "font-size": "12px" }}>操作方式</span>
+							<span style={{ color: "#e2ebf8", "font-size": "14px", "white-space": "normal" }}>{selected().controls}</span>
+						</div>
+						<button id="start-example" onClick={() => openScene(selected().scene)}
+							onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+							style={{ ...row, "justify-content": "center", height: "42px", "border-radius": "8px",
+								"border-width": "0px", "background-color": hover() ? "#f1f6ff" : selected().color,
+								"font-size": "16px", color: "#0b1725" }}>开始</button>
 					</div>
 				</div>
 			</div>

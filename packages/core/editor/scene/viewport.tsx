@@ -78,9 +78,10 @@ export function SceneViewport() {
 			drag.last = undefined;
 			return;
 		}
+		const shift = Input.isKeyDown(KeyCode.LeftShift) || Input.isKeyDown(KeyCode.RightShift);
 		const last = drag.last;
 		if (!last) {
-			if (terrainTools.apply(terrain, point.x, point.z)) markDirty();
+			if (terrainTools.apply(terrain, point.x, point.z, shift)) markDirty();
 			drag.last = point;
 			return;
 		}
@@ -89,7 +90,7 @@ export function SceneViewport() {
 		const count = Math.min(32, Math.floor(Math.hypot(dx, dz) / step));
 		if (count < 1) return;
 		for (let i = 1; i <= count; i++)
-			if (terrainTools.apply(terrain, last.x + dx * i / count, last.z + dz * i / count)) markDirty();
+			if (terrainTools.apply(terrain, last.x + dx * i / count, last.z + dz * i / count, shift)) markDirty();
 		drag.last = point;
 	}
 

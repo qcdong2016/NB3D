@@ -63,7 +63,8 @@ export function openCreateAssetDialog(kind: CreatableAssetKind, folder: string) 
 
 function createAsset(kind: CreatableAssetKind, path: string) {
 	try {
-		if (kind === "material") projects.createMaterial(path);
+		if (typeof kind === "object") projects.createNativeAsset(path);
+		else if (kind === "material") projects.createMaterial(path);
 		else if (kind === "script" || kind === "ui") projects.createScript(path);
 		else {
 			const created = createDocument(kind);
@@ -148,7 +149,7 @@ export function EditorDialogs() {
 				</MenuOverlay>
 			)}</Show>
 			<Show when={assetCreation()} keyed>{request => {
-				const config = newAssets[request.kind];
+				const config = typeof request.kind === "object" ? request.kind : newAssets[request.kind];
 				const { name, suffix } = config;
 				return <SaveDocumentDialog title={config.title} initialName={name + suffix}
 					initialFolder={request.folder} suffix={suffix} error={assetCreationError()}

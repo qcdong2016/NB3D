@@ -48,7 +48,7 @@ export function AssetDropField(props: FieldProps & {
 	return <DropField typeLabel={props.typeLabel} value={label()} title={props.reference ?? undefined}
 		onLocate={entry() ? locate : undefined}
 		onClear={props.onClear} register={(node, feedback) => registerDropTarget(node, assetDragFormat, {
-			resolve: entry => (entry.imported || entry.material) && props.accepts(entry)
+			resolve: entry => !entry.directory && props.accepts(entry)
 				? { action: "link", run: () => props.onDrop(entry) } : undefined,
 			feedback,
 		})} />;

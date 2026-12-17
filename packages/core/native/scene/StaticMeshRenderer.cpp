@@ -32,8 +32,12 @@ void StaticMeshRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass
 
 bool StaticMeshRenderer::canInstance() const
 {
-	return m_instancing && getNode() && m_mesh && m_mesh->vb && m_mesh->ib &&
-		m_materials.empty() && m_opacity >= 0.999f;
+	if (!m_instancing || !getNode() || !m_mesh || !m_mesh->vb || !m_mesh->ib || m_opacity < 0.999f) return false;
+	if (m_materials.empty()) return true;
+	// A batch uses one pipeline and material for every instance.
+	const auto* assigned = material(0);
+	return m_mesh->subMeshCount() == 1 && assigned && assigned->kind == MaterialKind::Lit &&
+		assigned->depthWrite && renderPass(assigned) == RenderPassKind::Opaque;
 }
 
 uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj,
@@ -53,7 +57,7 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 	SDL_GPUGraphicsPipeline* instancePipeline = nullptr;
 	if (instances)
 	{
-		instancePipeline = pipelines->get(fallback, layout, kLit, 4, false, true, true);
+		instancePipeline = pipelines->get(effectiveMaterial(0, fallback), layout, kLit, 4, false, true, true);
 		if (!instancePipeline) return 0;
 		memcpy(frame, viewProj.v, sizeof(viewProj.v));
 	}

@@ -18,18 +18,6 @@ export const text = {
 		cn: "无法加载地形贴图",
 		en: "Could not load terrain texture",
 	},
-	couldNotSetGrass: {
-		cn: "无法设置草地",
-		en: "Could not set grass",
-	},
-	couldNotSetTerrainLayer: {
-		cn: "无法设置地形层",
-		en: "Could not set terrain layer",
-	},
-	dirt: {
-		cn: "泥土",
-		en: "Dirt",
-	},
 	disconnect: {
 		cn: "解除连接",
 		en: "Disconnect",
@@ -42,22 +30,14 @@ export const text = {
 		cn: "聚焦地形",
 		en: "Frame Terrain",
 	},
-	grass: {
-		cn: "草地",
-		en: "Grass",
-	},
-	grassConfiguration: {
-		cn: "草地配置",
-		en: "grass configuration",
-	},
 	intensity: shared.intensity,
 	invalidGrassConfiguration: {
-		cn: "草地配置无效",
-		en: "Invalid grass configuration",
+		cn: "植被配置无效",
+		en: "Invalid vegetation configuration",
 	},
 	invalidGrassSamples: {
-		cn: "草地采样无效",
-		en: "Invalid grass samples",
+		cn: "植被采样无效",
+		en: "Invalid vegetation samples",
 	},
 	invalidTerrainConfiguration: {
 		cn: "地形配置无效",
@@ -71,21 +51,13 @@ export const text = {
 		cn: "地形层配置无效",
 		en: "Invalid terrain layer configuration",
 	},
-	invalidTerrainSamples: {
-		cn: "地形采样无效",
-		en: "Invalid terrain samples",
-	},
-	invalidTerrainTextureReference: {
-		cn: "地形贴图引用无效",
-		en: "Invalid terrain texture reference",
-	},
 	layer: {
 		cn: "图层",
 		en: "Layer",
 	},
 	loadDefaultTerrain: {
-		cn: "加载默认地形",
-		en: "Load Default Terrain",
+		cn: "创建地形数据",
+		en: "Create Terrain Data",
 	},
 	lower: {
 		cn: "降低",
@@ -112,14 +84,6 @@ export const text = {
 		cn: "抬高",
 		en: "Raise",
 	},
-	rock: {
-		cn: "岩石",
-		en: "Rock",
-	},
-	sand: {
-		cn: "沙地",
-		en: "Sand",
-	},
 	selectAnAdjacentTerrainToConnect: {
 		cn: "请选择要连接的相邻地形",
 		en: "Select an adjacent terrain to connect",
@@ -142,8 +106,8 @@ export const text = {
 		en: "Terrain connected",
 	},
 	terrainConnectionFailed: {
-		cn: "连接失败。请对齐完整边缘并使用相同间距和图层。",
-		en: "Could not connect terrain. Align the entire edge and use matching spacing and layers.",
+		cn: "连接失败。请使用独立地形数据、相同间距和图层，并对齐边缘。",
+		en: "Could not connect terrain. Use separate data with aligned edges, matching spacing and layers.",
 	},
 	terrainData: {
 		cn: "地形数据",
@@ -161,8 +125,29 @@ export const text = {
 		cn: "{{count}} 个区块",
 		en: "Patches: {{count}}",
 	},
-	unindexedTerrainTexture: {
-		cn: "地形贴图未加入资源库",
-		en: "Terrain texture is missing from the asset database:",
-	},
+	sculpt: { cn: "雕刻", en: "Sculpt" },
+	tool: { cn: "雕刻工具", en: "Sculpt tool" },
+	smooth: { cn: "平滑", en: "Smooth" },
+	flatten: { cn: "设定高度", en: "Set height" },
+	height: { cn: "目标高度", en: "Target height" },
+	newLayer: { cn: "新建地形层", en: "New Terrain Layer" },
+	newData: { cn: "新建地形数据", en: "New Terrain Data" },
+	texture: { cn: "贴图", en: "Texture" },
+	tint: { cn: "颜色", en: "Tint" },
+	repeat: { cn: "平铺尺寸", en: "Tile size" },
+	spacing: { cn: "网格间距", en: "Cell spacing" },
+	painted: { cn: "已绘制，尺寸锁定", en: "Painted terrain, size locked" },
+	editOnTerrain: { cn: "在地形组件中绘制高度、图层和植被。", en: "Paint heights, layers and vegetation on a Terrain component." },
+	tree: { cn: "种树", en: "Paint trees" },
+	eraseTree: { cn: "擦树", en: "Erase trees" },
+	addPrefab: { cn: "添加预制体", en: "Add prefab" },
+	separation: { cn: "最小间距", en: "Minimum spacing" },
+	minScale: { cn: "最小缩放", en: "Minimum scale" },
+	maxScale: { cn: "最大缩放", en: "Maximum scale" },
+	missingPrefab: { cn: "需要含静态网格的预制体", en: "Expected a prefab with static meshes" },
+	pending: { cn: "请先保存场景中的地形修改。", en: "Save pending terrain changes first." },
+	remove: { cn: "移除", en: "Remove" },
+	removeAll: { cn: "确认移除原型及其实例", en: "Remove prototype and instances" },
+	noLayer: { cn: "请先拖入地形层。", en: "Drop a terrain layer first." },
+	noData: { cn: "找不到地形数据", en: "Missing terrain data" },
 } satisfies Record<string, Message>;

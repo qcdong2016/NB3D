@@ -11,7 +11,7 @@ import { composeTransform, serializeTransform, type DocumentTransform } from "./
 
 export const documentSuffix = { scene: ".scene", prefab: ".prefab" } as const;
 export type DocumentKind = keyof typeof documentSuffix;
-export const documentVersion = 7;
+export const documentVersion = 8;
 export type NodeUid = `nid://${string}`;
 
 function isNodeUid(value: unknown): value is NodeUid {

@@ -1,3 +1,4 @@
+import { nativeAssetType, type NativeAsset } from "./native-assets";
 import { t } from "../i18n";
 import { text } from "../text";
 import { linkModelSubassets } from "./model";
@@ -27,6 +28,8 @@ export interface AssetEntry {
 	error?: string;
 	artifact?: string;
 	imported?: ImportInfo;
+	nativeAsset?: NativeAsset;
+	nativeHash?: string;
 	material?: MaterialData;
 	materialHash?: string;
 	subassets?: readonly IndexedModelSubasset[];
@@ -163,6 +166,40 @@ export class AssetDatabase {
 		return value instanceof Mesh ? value : undefined;
 	}
 
+	createNativeAsset(relative: string) {
+		const type = nativeAssetType(relative);
+		if (!type) throw new Error(t(text.invalidDocumentName));
+		const path = this.documentPath(relative);
+		if (Filesystem.pathKind(path) !== "missing" || Filesystem.pathKind(path + ".meta") !== "missing")
+			throw new Error(t(text.fileOrMetaExists) + " " + relative);
+		const nativeAsset = new type.resource();
+		if (!nativeAsset.save(path)) throw new Error(t(text.couldNotSaveDocument) + " " + relative);
+		try {
+			const guid = ensureMeta(path, type.importer, this.pathsByGuid);
+			this.entries.set(relative, { path: relative, directory: false, importer: type.importer, guid,
+				nativeAsset, nativeHash: Filesystem.contentHash(path) });
+			this.pathsByGuid.set(guid, relative);
+			return assetReference({ guid, path: relative });
+		} catch (error) {
+			Filesystem.remove(path);
+			throw error;
+		}
+	}
+
+	saveNativeAsset(reference: AssetReference, value: NativeAsset, hash: string) {
+		const entry = this.entry(reference);
+		const type = entry && nativeAssetType(entry.path);
+		if (!entry || !type || !hash || entry.nativeHash !== hash ||
+			Filesystem.contentHash(this.documentPath(entry.path)) !== hash)
+			throw new Error(t(text.theDocumentHasChangedOnDisk) + " " + (entry?.path ?? reference));
+		if (!(value instanceof type.resource)) throw new Error(t(text.invalidDocumentName));
+		const path = this.documentPath(entry.path);
+		if (!value.save(path)) throw new Error(t(text.couldNotSaveDocument) + " " + entry.path);
+		const nativeHash = Filesystem.contentHash(path);
+		this.entries.set(entry.path, { ...entry, nativeAsset: value, nativeHash });
+		return nativeHash;
+	}
+
 	createMaterial(relative: string) {
 		if (!isMaterialPath(relative)) throw new Error(t(text.expectedAMaterialFile));
 		const path = this.documentPath(relative);
@@ -233,7 +270,7 @@ export class AssetDatabase {
 	private indexSource(file: Source, paths: Map<string, string>) {
 		const importer = file.directory ? undefined : importerFor(file.path);
 		const material = !file.directory && isMaterialPath(file.path);
-		const name = importer?.name ?? (material ? "MaterialImporter" : file.directory ? "FolderImporter" : "DefaultImporter");
+		const name = importer?.name ?? (!file.directory ? nativeAssetType(file.path)?.importer : undefined) ?? (material ? "MaterialImporter" : file.directory ? "FolderImporter" : "DefaultImporter");
 		const entry: AssetEntry = { path: file.path, directory: file.directory, importer: name };
 		try {
 			const guid = file.internal ? internalAssetGuid(file.path) : ensureMeta(file.source, name, paths);
@@ -269,6 +306,13 @@ export class AssetDatabase {
 					for (const child of entry.subassets) index.subassets.set(child.guid, child);
 				}
 				Object.assign(entry, result);
+			}
+			const type = nativeAssetType(file.path);
+			if (type) {
+				entry.nativeHash = Filesystem.contentHash(file.source);
+				const asset = new type.resource();
+				if (!asset.load(file.source)) throw new Error(t(text.couldNotReadDocument) + " " + file.path);
+				entry.nativeAsset = asset;
 			}
 			if (isMaterialPath(file.path)) {
 				entry.materialHash = Filesystem.contentHash(file.source);

@@ -1,3 +1,4 @@
+import type { NativeAsset } from "../assets/native-assets";
 import { sceneComponentExtensions } from "./component-extensions";
 import type { ResourceResult } from "../assets/importers";
 import type { NodeUid } from "./scene-document";
@@ -34,6 +35,7 @@ type NodeReferences = {
 };
 
 export class SceneReferences {
+	readonly edits = new Map<AssetReference, { hash: string; read(): NativeAsset }>();
 	readonly documentIds = new Map<number, NodeUid>();
 	private readonly entries = new Map<number, NodeReferences>();
 
@@ -101,8 +103,9 @@ export class SceneReferences {
 
 	apply(root: Node, assets: SceneAssets) {
 		const issues: ResourceIssue[] = [];
+		const deferred: (() => void)[] = [];
 		const extensions = new Map([...sceneComponentExtensions()].map(([type, extension]) =>
-			[type, extension.apply?.({ assets, resources: this, issues })] as const));
+			[type, extension.apply?.({ assets, resources: this, issues, defer: callback => deferred.push(callback) })] as const));
 		const loaded = new Map<string, ResourceResult>();
 		const propertiesByType = new Map<string, ReflectedField[]>();
 		const applyAssets = (node: Node, index: number, type: string) => {
@@ -147,6 +150,7 @@ export class SceneReferences {
 			}
 		};
 		visit(root);
+		for (const resolve of deferred) resolve();
 		for (const id of this.entries.keys()) if (!liveNodes.has(id)) this.entries.delete(id);
 		for (const id of this.documentIds.keys()) if (!liveNodes.has(id)) this.documentIds.delete(id);
 		return issues;

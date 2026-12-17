@@ -1,3 +1,4 @@
+import { nativeAssetTypes, type NativeAssetType } from "./native-assets";
 import { t } from "../i18n";
 import { text } from "../text";
 import { createMemo, createSignal, Show } from "solid-js";
@@ -14,7 +15,7 @@ import type { AssetOperation } from "./operations";
 import { ResourceTree, canMove, type ResourceTreeEntry } from "./resource-tree";
 import { revealFile, systemFilePath } from "./reveal-file";
 
-export type CreatableAssetKind = DocumentKind | "material" | "script" | "ui";
+export type CreatableAssetKind = NativeAssetType | DocumentKind | "material" | "script" | "ui";
 
 export function AssetBrowser(props: {
 	readOnly?: boolean;
@@ -78,6 +79,8 @@ export function AssetBrowser(props: {
 				{ id: "create-scene", label: t(text.newScene), icon: "\uF15B", run: () => props.createAsset("scene", folder) },
 				{ id: "create-prefab", label: t(text.newPrefabDialog), icon: "\uF12E", run: () => props.createAsset("prefab", folder) },
 				{ id: "create-material", label: t(text.newMaterialDialog), icon: "\uF1FC", run: () => props.createAsset("material", folder) },
+				...nativeAssetTypes.map(type => ({ id: "create-" + type.name, label: type.title, icon: "\uF1BB",
+					run: () => props.createAsset(type, folder) })),
 				{ id: "create-script", label: t(text.newScriptDialog), icon: "\uF121", run: () => props.createAsset("script", folder) },
 				{ id: "create-ui", label: t(text.newUIScript), icon: "\uF2D0", run: () => props.createAsset("ui", folder) },
 				{ id: "create-folder", label: t(text.newFolderDialog), icon: "\uF07B", run: () => props.createFolder(folder) },

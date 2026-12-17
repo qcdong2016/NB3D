@@ -357,8 +357,8 @@ class EditorScene {
 
 	addComponent(item: SceneTreeItem, constructor: new () => Component) {
 		if (!this.canEdit(item.value)) return;
-		const registration = [...sceneComponentExtensions()].find(([, extension]) => extension.constructor === constructor);
-		const [type, extension] = registration ?? [];
+		const type = constructor.name;
+		const extension = sceneComponentExtensions().get(type);
 		if (extension?.single) {
 			for (let i = 0; i < item.value.componentCount(); i++)
 				if (item.value.componentType(i) === type) return;
