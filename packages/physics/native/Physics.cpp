@@ -8,6 +8,7 @@
 #include <Jolt/Core/JobSystemThreadPool.h>
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/ContactListener.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
@@ -15,26 +16,37 @@
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
 #include <algorithm>
+#include <array>
 #include <mutex>
 #include <thread>
 #include <unordered_map>
+#include <vector>
 
 namespace {
-constexpr JPH::ObjectLayer nonMoving = 0;
-constexpr JPH::ObjectLayer moving = 1;
+constexpr JPH::ObjectLayer movingBase = 16;
 constexpr JPH::uint maxBodies = 65536;
 constexpr JPH::uint maxBodyPairs = 65536;
 constexpr JPH::uint maxContactConstraints = 10240;
+std::array<std::array<bool, 16>, 16> layerCollisions = [] {
+	std::array<std::array<bool, 16>, 16> value{};
+	for (auto& row : value) row.fill(true);
+	return value;
+}();
+
+JPH::ObjectLayer objectLayer(bool moving, int category) {
+	const auto layer = static_cast<JPH::ObjectLayer>(std::clamp(category, 0, 15));
+	return moving ? static_cast<JPH::ObjectLayer>(movingBase + layer) : layer;
+}
 
 class BroadPhaseLayers final : public JPH::BroadPhaseLayerInterface {
 public:
 	JPH::uint GetNumBroadPhaseLayers() const override { return 2; }
 	JPH::BroadPhaseLayer GetBroadPhaseLayer(JPH::ObjectLayer layer) const override {
-		return JPH::BroadPhaseLayer(layer);
+		return JPH::BroadPhaseLayer(layer >= movingBase ? 1 : 0);
 	}
 #if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
 	const char* GetBroadPhaseLayerName(JPH::BroadPhaseLayer layer) const override {
-		return layer == JPH::BroadPhaseLayer(nonMoving) ? "NonMoving" : "Moving";
+		return layer == JPH::BroadPhaseLayer(0) ? "NonMoving" : "Moving";
 	}
 #endif
 };
@@ -42,14 +54,17 @@ public:
 class ObjectVsBroadPhase final : public JPH::ObjectVsBroadPhaseLayerFilter {
 public:
 	bool ShouldCollide(JPH::ObjectLayer layer, JPH::BroadPhaseLayer broad) const override {
-		return layer == moving || broad != JPH::BroadPhaseLayer(moving);
+		return layer >= movingBase || broad != JPH::BroadPhaseLayer(1);
 	}
 };
 
 class ObjectLayerPairs final : public JPH::ObjectLayerPairFilter {
 public:
 	bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override {
-		return a == moving || b == moving;
+		if (a < movingBase && b < movingBase) return false;
+		const auto categoryA = static_cast<size_t>(a % movingBase);
+		const auto categoryB = static_cast<size_t>(b % movingBase);
+		return layerCollisions[categoryA][categoryB] && layerCollisions[categoryB][categoryA];
 	}
 };
 
@@ -88,17 +103,76 @@ JPH::RefConst<JPH::Shape> withCenter(JPH::RefConst<JPH::Shape> shape, Vector3 ce
 }
 
 struct PhysicsWorld::Impl {
+	struct ContactKey {
+		uint32_t a{};
+		uint32_t b{};
+		bool operator==(const ContactKey&) const = default;
+	};
+	struct ContactHash {
+		size_t operator()(ContactKey key) const { return (static_cast<size_t>(key.a) << 32) ^ key.b; }
+	};
+	struct Contact {
+		uint64_t nodeA{};
+		uint64_t nodeB{};
+		bool trigger{};
+	};
+	struct Listener final : JPH::ContactListener {
+		std::mutex mutex;
+		std::unordered_map<ContactKey, Contact, ContactHash> active;
+		std::unordered_map<ContactKey, Contact, ContactHash> seen;
+		std::vector<double> events;
+		static ContactKey key(const JPH::Body& a, const JPH::Body& b) {
+			auto first = a.GetID().GetIndexAndSequenceNumber();
+			auto second = b.GetID().GetIndexAndSequenceNumber();
+			if (first > second) std::swap(first, second);
+			return {first, second};
+		}
+		static Contact contact(const JPH::Body& a, const JPH::Body& b) {
+			return {a.GetUserData(), b.GetUserData(), a.IsSensor() || b.IsSensor()};
+		}
+		void beginStep() {
+			std::lock_guard lock(mutex);
+			seen.clear();
+		}
+		void OnContactAdded(const JPH::Body& a, const JPH::Body& b,
+			const JPH::ContactManifold&, JPH::ContactSettings&) override {
+			std::lock_guard lock(mutex);
+			seen[key(a, b)] = contact(a, b);
+		}
+		void OnContactPersisted(const JPH::Body& a, const JPH::Body& b,
+			const JPH::ContactManifold&, JPH::ContactSettings&) override {
+			std::lock_guard lock(mutex);
+			seen[key(a, b)] = contact(a, b);
+		}
+		void finishStep() {
+			std::lock_guard lock(mutex);
+			for (const auto& [pair, contact] : seen) {
+				if (active.contains(pair)) continue;
+				events.insert(events.end(), {contact.trigger ? 2.0 : 0.0,
+					static_cast<double>(contact.nodeA), static_cast<double>(contact.nodeB)});
+			}
+			for (const auto& [pair, contact] : active) {
+				if (seen.contains(pair)) continue;
+				events.insert(events.end(), {contact.trigger ? 3.0 : 1.0,
+					static_cast<double>(contact.nodeA), static_cast<double>(contact.nodeB)});
+			}
+			active = seen;
+		}
+	};
 	JPH::PhysicsSystem system;
+	Listener listener;
 	JPH::TempAllocatorImpl allocator{10 * 1024 * 1024};
 	JPH::JobSystemThreadPool jobs{JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers,
 		std::max(1, static_cast<int>(std::thread::hardware_concurrency()) - 1)};
 	std::unordered_map<Rigidbody*, JPH::BodyID> bodies;
 	std::unordered_map<Collider*, JPH::BodyID> staticBodies;
+	std::unordered_map<CharacterController*, JPH::Character*> characters;
 	float accumulator{};
 
 	Impl() {
 		system.Init(maxBodies, 0, maxBodyPairs, maxContactConstraints, broadLayers, objectVsBroadPhase, objectPairs);
 		system.SetGravity(JPH::Vec3(0, -9.81f, 0));
+		system.SetContactListener(&listener);
 	}
 };
 
@@ -120,6 +194,11 @@ PhysicsWorld::~PhysicsWorld() {
 		}
 	}
 	for (auto& [collider, _] : m_impl->staticBodies) collider->m_world = nullptr;
+	for (auto& [controller, character] : m_impl->characters) {
+		if (character) character->RemoveFromPhysicsSystem();
+		controller->m_world = nullptr;
+		controller->m_character.reset();
+	}
 	for (const auto& [_, id] : m_impl->staticBodies) {
 		m_impl->system.GetBodyInterface().RemoveBody(id);
 		m_impl->system.GetBodyInterface().DestroyBody(id);
@@ -160,11 +239,12 @@ void PhysicsWorld::registerBody(Rigidbody* body) {
 	auto shape = collider->createShape();
 	if (!shape) return;
 	const auto type = body->isKinematic ? JPH::EMotionType::Kinematic : JPH::EMotionType::Dynamic;
-	const auto layer = body->isKinematic ? nonMoving : moving;
+	const auto layer = objectLayer(!body->isKinematic, collider->collisionLayer());
 	JPH::BodyCreationSettings settings(shape, positionOf(node), rotationOf(node), type, layer);
 	settings.mFriction = collider->friction;
 	settings.mRestitution = collider->restitution;
-	settings.mIsSensor = collider->isTrigger;
+	settings.mIsSensor = collider->isTrigger();
+	settings.mUserData = node->id();
 	settings.mLinearDamping = body->linearDamping;
 	settings.mAngularDamping = body->angularDamping;
 	settings.mGravityFactor = body->useGravity ? 1.f : 0.f;
@@ -201,8 +281,10 @@ void PhysicsWorld::registerCollider(Collider* collider) {
 	Node* node = collider->getNode();
 	auto shape = collider->createShape();
 	if (!shape) return;
-	JPH::BodyCreationSettings settings(shape, positionOf(node), rotationOf(node), JPH::EMotionType::Static, nonMoving);
-	settings.mIsSensor = collider->isTrigger;
+	JPH::BodyCreationSettings settings(shape, positionOf(node), rotationOf(node), JPH::EMotionType::Static,
+		objectLayer(false, collider->collisionLayer()));
+	settings.mIsSensor = collider->isTrigger();
+	settings.mUserData = node->id();
 	settings.mFriction = collider->friction;
 	settings.mRestitution = collider->restitution;
 	const auto id = bodies().CreateAndAddBody(settings, JPH::EActivation::DontActivate);
@@ -217,14 +299,58 @@ void PhysicsWorld::unregisterCollider(Collider* collider) {
 	m_impl->staticBodies.erase(it);
 }
 
+void PhysicsWorld::registerCharacter(CharacterController* controller) {
+	if (!controller || !controller->getNode() || m_impl->characters.contains(controller)) return;
+	controller->m_world = this;
+	JPH::CharacterSettings settings;
+	settings.mLayer = objectLayer(true, controller->collisionLayer());
+	settings.mFriction = 0.5f;
+	settings.mGravityFactor = 1.f;
+	settings.mMaxSlopeAngle = JPH::DegreesToRadians(std::clamp(controller->maxSlopeAngle, 0.f, 89.f));
+	settings.mShape = new JPH::CapsuleShape(std::max(0.01f, controller->height * 0.5f - controller->radius),
+		std::max(0.01f, controller->radius));
+	const auto position = positionOf(controller->getNode());
+	auto character = std::make_unique<JPH::Character>(&settings, position, rotationOf(controller->getNode()),
+		controller->getNode()->id(), &m_impl->system);
+	character->AddToPhysicsSystem(JPH::EActivation::Activate);
+	controller->m_character = std::move(character);
+	m_impl->characters.emplace(controller, controller->m_character.get());
+}
+
+void PhysicsWorld::unregisterCharacter(CharacterController* controller) {
+	if (!controller) return;
+	if (controller->m_character) {
+		controller->m_character->RemoveFromPhysicsSystem();
+		m_impl->characters.erase(controller);
+		controller->m_character.reset();
+	}
+	controller->m_world = nullptr;
+}
+
+std::vector<double> PhysicsWorld::drainEvents() {
+	std::lock_guard lock(m_impl->listener.mutex);
+	auto result = std::move(m_impl->listener.events);
+	m_impl->listener.events.clear();
+	return result;
+}
+
 void PhysicsWorld::step(float deltaTime) {
 	if (!(deltaTime > 0.f)) return;
 	constexpr float fixedStep = 1.f / 60.f;
 	m_impl->accumulator = std::min(m_impl->accumulator + std::min(deltaTime, 0.25f), fixedStep * 5);
 	while (m_impl->accumulator >= fixedStep) {
-		m_impl->system.Update(fixedStep, 1, &m_impl->allocator, &m_impl->jobs);
+		stepFixed();
 		m_impl->accumulator -= fixedStep;
 	}
+}
+
+void PhysicsWorld::stepFixed() {
+	constexpr float fixedStep = 1.f / 60.f;
+	m_impl->listener.beginStep();
+	m_impl->system.Update(fixedStep, 1, &m_impl->allocator, &m_impl->jobs);
+	m_impl->listener.finishStep();
+	for (const auto& [_, character] : m_impl->characters)
+		if (character) character->PostSimulation(0.05f);
 	for (const auto& [body, id] : m_impl->bodies) {
 		if (!body || body->isKinematic || !body->getNode()) continue;
 		JPH::RVec3 position;
@@ -235,6 +361,21 @@ void PhysicsWorld::step(float deltaTime) {
 		node->setPosition({static_cast<float>(position.GetX()), static_cast<float>(position.GetY()), static_cast<float>(position.GetZ())});
 		node->setEuler({euler.GetX(), euler.GetY(), euler.GetZ()});
 	}
+	for (const auto& [controller, character] : m_impl->characters) {
+		if (!controller || !character || !controller->getNode()) continue;
+		JPH::RVec3 position;
+		JPH::Quat rotation;
+		character->GetPositionAndRotation(position, rotation);
+		const auto euler = rotation.GetEulerAngles();
+		controller->getNode()->setPosition({static_cast<float>(position.GetX()), static_cast<float>(position.GetY()), static_cast<float>(position.GetZ())});
+		controller->getNode()->setEuler({euler.GetX(), euler.GetY(), euler.GetZ()});
+	}
+}
+
+void PhysicsWorld::setLayerCollision(int layerA, int layerB, bool enabled) {
+	if (layerA < 0 || layerA >= 16 || layerB < 0 || layerB >= 16) return;
+	layerCollisions[static_cast<size_t>(layerA)][static_cast<size_t>(layerB)] = enabled;
+	layerCollisions[static_cast<size_t>(layerB)][static_cast<size_t>(layerA)] = enabled;
 }
 
 JPH::RefConst<JPH::Shape> Collider::createShape() const {
@@ -254,6 +395,19 @@ void Collider::onNodeSet(Node*) { if (m_world) m_world->rebuild(this); }
 void Collider::onSceneSet(Scene* scene) {
 	if (scene) { auto world = PhysicsWorld::forScene(getNode()); m_world = world.get(); m_world->rebuild(this); }
 	else if (m_world) { m_world->unregisterCollider(this); m_world = nullptr; }
+}
+
+void Collider::setTrigger(bool value) {
+	if (m_isTrigger == value) return;
+	m_isTrigger = value;
+	if (m_world) m_world->rebuild(this);
+}
+
+void Collider::setCollisionLayer(int value) {
+	value = std::clamp(value, 0, 15);
+	if (m_collisionLayer == value) return;
+	m_collisionLayer = value;
+	if (m_world) m_world->rebuild(this);
 }
 void Rigidbody::onNodeSet(Node*) { if (m_world) { m_world->unregisterBody(this); m_world->registerBody(this); } }
 void Rigidbody::onSceneSet(Scene* scene) {
@@ -296,4 +450,57 @@ void Rigidbody::addForce(const Vector3& force) {
 void Rigidbody::addImpulse(const Vector3& impulse) {
 	if (m_world && !m_body.IsInvalid())
 		m_world->bodies().AddImpulse(m_body, JPH::Vec3(impulse.x, impulse.y, impulse.z));
+}
+
+void CharacterController::onSceneSet(Scene* scene) {
+	if (scene) {
+		auto world = PhysicsWorld::forScene(getNode());
+		m_world = world.get();
+		if (m_world) m_world->registerCharacter(this);
+	} else if (m_world) m_world->unregisterCharacter(this);
+}
+
+void CharacterController::setCollisionLayer(int value) {
+	value = std::clamp(value, 0, 15);
+	if (m_collisionLayer == value) return;
+	m_collisionLayer = value;
+	if (!m_world) return;
+	PhysicsWorld* world = m_world;
+	world->unregisterCharacter(this);
+	world->registerCharacter(this);
+}
+
+bool CharacterController::isGrounded() const {
+	return m_character && m_character->GetGroundState() == JPH::CharacterBase::EGroundState::OnGround;
+}
+
+Vector3 CharacterController::velocity() const {
+	if (!m_character) return {};
+	const auto v = m_character->GetLinearVelocity();
+	return {v.GetX(), v.GetY(), v.GetZ()};
+}
+
+void CharacterController::setVelocity(const Vector3& value) {
+	if (m_character) m_character->SetLinearVelocity(JPH::Vec3(value.x, value.y, value.z));
+}
+
+void CharacterController::move(const Vector3& value) {
+	if (!m_character) return;
+	const auto current = m_character->GetLinearVelocity();
+	const float vertical = m_character->GetGroundState() == JPH::CharacterBase::EGroundState::OnGround
+		? std::max(0.f, current.GetY()) : current.GetY();
+	constexpr float fixedStep = 1.f / 60.f;
+	m_character->SetLinearVelocity(JPH::Vec3(value.x / fixedStep, vertical, value.z / fixedStep));
+}
+
+void CharacterController::jump(float speed) {
+	if (!m_character || !m_character->IsSupported()) return;
+	const auto current = m_character->GetLinearVelocity();
+	m_character->SetLinearVelocity(JPH::Vec3(current.GetX(), std::max(0.f, speed), current.GetZ()));
+}
+
+void CharacterController::teleport(const Vector3& position) {
+	if (!m_character) return;
+	m_character->SetPosition(JPH::RVec3(position.x, position.y, position.z));
+	m_character->SetLinearVelocity(JPH::Vec3::sZero());
 }

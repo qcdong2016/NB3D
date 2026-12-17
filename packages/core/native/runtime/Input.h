@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
+#include "math_types.hpp"
 #include "Input.generated.h"
 
 VibeEnum()
@@ -21,6 +23,12 @@ enum class KeyCode : uint16_t
 	LeftControl = 224, LeftShift, LeftAlt, LeftMeta, RightControl, RightShift, RightAlt, RightMeta,
 };
 
+VibeEnum()
+enum class MouseButton : uint8_t
+{
+	Left = 1, Middle, Right, X1, X2,
+};
+
 VibeClass({ EditorHidden: true })
 class Input
 {
@@ -28,5 +36,34 @@ class Input
 public:
 	VibeFunction()
 	static bool isKeyDown(KeyCode key);
+	VibeFunction()
+	static bool isKeyPressed(KeyCode key);
+	VibeFunction()
+	static bool isKeyReleased(KeyCode key);
+	VibeFunction()
+	static bool isMouseButtonDown(MouseButton button);
+	VibeFunction()
+	static bool isMouseButtonPressed(MouseButton button);
+	VibeFunction()
+	static bool isMouseButtonReleased(MouseButton button);
+	VibeFunction()
+	static Vector2 mouseDelta();
+	VibeFunction()
+	static bool hasFocus();
+	VibeFunction()
+	static float getAxis(const std::string& name);
+	VibeFunction()
+	static bool getButton(const std::string& name);
+	VibeFunction()
+	static bool getButtonDown(const std::string& name);
+	VibeFunction()
+	static bool getButtonUp(const std::string& name);
 	static void setActive(bool active);
+	static void beginFrame();
+	VibeFunction()
+	static void endFixedStep();
+	static void keyEvent(uint16_t key, bool down);
+	static void mouseButtonEvent(uint8_t button, bool down);
+	static void mouseMotion(float x, float y);
+	static void setFocus(bool focused);
 };

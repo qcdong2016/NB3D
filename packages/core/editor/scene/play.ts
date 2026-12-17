@@ -38,6 +38,8 @@ class PlaySession {
 	readonly scriptFor = (attachment: ScriptAttachment) => this.active.get(attachment)?.script;
 	private readonly pausedAudio: { source: AudioSource; resumeClip: boolean }[] = [];
 	private lastUpdate = 0;
+	private fixedAccumulator = 0;
+	private readonly fixedDeltaTime = 1 / 60;
 
 	constructor(readonly root: Node, readonly camera: Camera) {
 		[this.views, this.setViews] = createSignal<ScriptInstance[]>([]);
@@ -93,13 +95,54 @@ class PlaySession {
 	update() {
 		if (this.uiError) throw this.uiError;
 		const now = performance.now();
-		const deltaTime = (now - this.lastUpdate) / 1000;
+		const deltaTime = Math.min((now - this.lastUpdate) / 1000, 0.25);
 		this.lastUpdate = now;
-		PhysicsWorld.forScene(this.scene)?.step(deltaTime);
+		const physics = PhysicsWorld.forScene(this.scene);
+		this.fixedAccumulator = Math.min(this.fixedAccumulator + deltaTime, this.fixedDeltaTime * 5);
+		while (this.fixedAccumulator >= this.fixedDeltaTime) {
+			for (const instance of this.active.values()) {
+				if (this.root.contains(instance.context.node)) this.invoke(instance, "onFixedUpdate", this.fixedDeltaTime);
+			}
+			Input.endFixedStep();
+			physics?.stepFixed();
+			this.dispatchPhysicsEvents(physics?.drainEvents() ?? []);
+			this.fixedAccumulator -= this.fixedDeltaTime;
+		}
 		for (const instance of this.active.values()) {
 			if (this.root.contains(instance.context.node)) this.invoke(instance, "onUpdate", deltaTime);
 		}
 		this.checkScene();
+	}
+
+	private dispatchPhysicsEvents(events: number[]) {
+		if (!events.length) return;
+		const nodes = new Map<number, Node>();
+		const visit = (node: Node) => {
+			nodes.set(node.id(), node);
+			for (let index = 0; index < node.childCount(); index++) {
+				const child = node.child(index);
+				if (child) visit(child);
+			}
+		};
+		visit(this.root);
+		for (let i = 0; i + 2 < events.length; i += 3) {
+			const type = events[i];
+			const a = nodes.get(events[i + 1]);
+			const b = nodes.get(events[i + 2]);
+			if (!a || !b) continue;
+			const callback = type === 0 ? "onCollisionEnter" : type === 1 ? "onCollisionExit"
+				: type === 2 ? "onTriggerEnter" : "onTriggerExit";
+			this.notifyPhysicsNode(a, b, callback);
+			this.notifyPhysicsNode(b, a, callback);
+		}
+	}
+
+	private notifyPhysicsNode(node: Node, other: Node, callback: "onCollisionEnter" | "onCollisionExit" | "onTriggerEnter" | "onTriggerExit") {
+		for (const instance of [...this.active.values()]) {
+			if (instance.context.node.id() !== node.id() || !this.root.contains(node)) continue;
+			try { instance.script[callback]?.(other, instance.context); }
+			catch (error) { throw new Error(instance.source + "." + callback, { cause: error }); }
+		}
 	}
 
 	private checkScene() {
@@ -110,10 +153,11 @@ class PlaySession {
 		}
 	}
 
-	private invoke(instance: ScriptInstance, method: "onStart" | "onUpdate", deltaTime = 0) {
+	private invoke(instance: ScriptInstance, method: "onStart" | "onUpdate" | "onFixedUpdate", deltaTime = 0) {
 		const { script, context, source } = instance;
 		try {
 			if (method === "onStart") script.onStart?.(context);
+			else if (method === "onFixedUpdate") script.onFixedUpdate?.(deltaTime, context);
 			else script.onUpdate?.(deltaTime, context);
 		} catch (error) {
 			throw new Error(source + "." + method, { cause: error });

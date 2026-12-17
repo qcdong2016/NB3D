@@ -13,6 +13,12 @@ declare module "vibe:script" {
 		render?(context: ScriptContext): import("solid-js").JSX.Element;
 		/** Elapsed seconds since the last update, excluding time spent paused. */
 		onUpdate?(deltaTime: number, context: ScriptContext): void;
+		/** Called at a fixed 60 Hz before each physics simulation step. */
+		onFixedUpdate?(fixedDeltaTime: number, context: ScriptContext): void;
+		onCollisionEnter?(other: Node, context: ScriptContext): void;
+		onCollisionExit?(other: Node, context: ScriptContext): void;
+		onTriggerEnter?(other: Node, context: ScriptContext): void;
+		onTriggerExit?(other: Node, context: ScriptContext): void;
 		onExit?(context: ScriptContext): void;
 	}
 

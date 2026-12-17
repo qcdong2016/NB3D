@@ -233,6 +233,38 @@ export class SpawnMarker implements GameScript {
 
 `ScriptContext` 提供挂载节点 `node`、当前场景根节点 `root`、游戏相机 `camera` 和场景切换方法 `openScene`。游戏脚本中的 `app.mainViewport()` 返回试玩视口。脚本构建或回调出错时，可在控制台查看诊断。
 
+`onFixedUpdate` 以 60Hz 在物理模拟前调用，适合读取跳跃按键并驱动 `CharacterController`。控制器节点上添加此组件后，可用 `move(displacement)` 提交本个固定步的水平位移，`isGrounded` 查询落地状态，`jump(speed)` 起跳，`velocity` 读取或设置速度。输入提供 Unity 风格的 `getAxis("Horizontal" | "Vertical")`、`getButton("Jump" | "Submit" | "Cancel" | "Fire1")` 及 `getButtonDown/Up`；默认方向键与 WASD 对应水平/垂直轴，Space 跳跃，Enter 确认，Escape 取消，鼠标左键为 Fire1。也可用 `isKeyPressed` / `isKeyReleased` 和 `isMouseButtonDown/Pressed/Released` 查询原始输入，`mouseDelta()` 返回本帧相对位移；窗口失焦时游戏输入会停用。
+
+```ts
+import { VibeComponent, VibeProperty, type GameScript } from "vibe:script";
+
+@VibeComponent({ id: "player-movement", label: "玩家移动" })
+export class PlayerMovement implements GameScript {
+	@VibeProperty(CharacterController, { label: "角色控制器" })
+	controller: CharacterController | null = null;
+
+	@VibeProperty(Number, { label: "移动速度", min: 0, step: 0.1 })
+	speed = 6;
+
+	@VibeProperty(Number, { label: "跳跃速度", min: 0, step: 0.1 })
+	jumpSpeed = 6;
+
+	onFixedUpdate(fixedDeltaTime: number) {
+		const x = Input.getAxis("Horizontal");
+		const z = Input.getAxis("Vertical");
+		const length = Math.hypot(x, z) || 1;
+		this.controller?.move(new Vector3(x / length * this.speed * fixedDeltaTime, 0, z / length * this.speed * fixedDeltaTime));
+		if (Input.getButtonDown("Jump")) this.controller?.jump(this.jumpSpeed);
+	}
+
+	onTriggerEnter(other: Node) {
+		console.log("触发器进入：", other.name());
+	}
+}
+```
+
+碰撞节点上的脚本可实现 `onCollisionEnter/Exit(other, context)` 和 `onTriggerEnter/Exit(other, context)` 接收另一节点。`PhysicsWorld.setLayerCollision(a, b, enabled)` 设置 0–15 层之间的物理碰撞矩阵；它与相机的渲染剔除层相互独立。
+
 ## glTF 模型与骨骼动画
 
 1. 在 **File → 导入资源** 选择 `.gltf` 或 `.glb`。外部缓冲和贴图文件须位于模型目录或其子目录。导入会复制这些文件并保留相对路径，资源刷新会纳入依赖文件的变更。

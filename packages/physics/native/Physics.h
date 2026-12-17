@@ -6,10 +6,14 @@
 #include <Jolt/Physics/Body/BodyID.h>
 #include <Jolt/Physics/Collision/Shape/Shape.h>
 #include <Jolt/Physics/Body/BodyInterface.h>
+#include <Jolt/Physics/Character/Character.h>
 #include <memory>
 #include "Physics.generated.h"
 
 class PhysicsWorld;
+
+VibeEnum()
+enum class PhysicsEventType : uint8_t { CollisionEnter, CollisionExit, TriggerEnter, TriggerExit };
 
 VibeClass({ EditorHidden: true })
 class Collider : public Component
@@ -20,8 +24,12 @@ public:
 	Vector3 center{};
 	VibeProperty({ Range: [0.001, 1000], Step: 0.1 })
 	Vector3 size{1.f, 1.f, 1.f};
-	VibeProperty({})
-	bool isTrigger = false;
+	VibeProperty({ Name: "isTrigger", Type: "bool", Get: "isTrigger", Set: "setTrigger" });
+	bool isTrigger() const { return m_isTrigger; }
+	void setTrigger(bool value);
+	VibeProperty({ Name: "collisionLayer", Type: "int", Get: "collisionLayer", Set: "setCollisionLayer", Range: [0, 15], Step: 1 });
+	int collisionLayer() const { return m_collisionLayer; }
+	void setCollisionLayer(int value);
 	VibeProperty({ Range: [0, 1], Step: 0.05 })
 	float friction = 0.5f;
 	VibeProperty({ Range: [0, 1], Step: 0.05 })
@@ -33,6 +41,8 @@ protected:
 	void onSceneSet(Scene* scene) override;
 	virtual JPH::RefConst<JPH::Shape> createShape() const;
 	PhysicsWorld* m_world{};
+	bool m_isTrigger{};
+	int m_collisionLayer{};
 };
 
 VibeClass({ Group: "Physics" })
@@ -68,6 +78,39 @@ protected:
 	PhysicsWorld* m_world{};
 };
 
+VibeClass({ Group: "Physics" })
+class CharacterController : public Component
+{
+	GENERATED_BODY()
+public:
+	VibeProperty({ Range: [0.05, 5], Step: 0.05 })
+	float radius = 0.4f;
+	VibeProperty({ Range: [0.2, 5], Step: 0.05 })
+	float height = 1.8f;
+	VibeProperty({ Range: [0, 89], Step: 1 })
+	float maxSlopeAngle = 50.f;
+	VibeProperty({ Name: "collisionLayer", Type: "int", Get: "collisionLayer", Set: "setCollisionLayer", Range: [0, 15], Step: 1 });
+	int collisionLayer() const { return m_collisionLayer; }
+	void setCollisionLayer(int value);
+	VibeProperty({ Name: "isGrounded", Type: "bool", Get: "isGrounded", EditAnywhere: false });
+	bool isGrounded() const;
+	VibeProperty({ Name: "velocity", Type: "Vector3", Get: "velocity", Set: "setVelocity", EditAnywhere: false });
+	Vector3 velocity() const;
+	void setVelocity(const Vector3& value);
+	VibeFunction()
+	void move(const Vector3& displacement);
+	VibeFunction()
+	void jump(float speed = 6.f);
+	VibeFunction()
+	void teleport(const Vector3& position);
+protected:
+	friend class PhysicsWorld;
+	void onSceneSet(Scene* scene) override;
+	std::unique_ptr<JPH::Character> m_character;
+	PhysicsWorld* m_world{};
+	int m_collisionLayer{};
+};
+
 VibeClass({ EditorHidden: true })
 class PhysicsWorld : public RefCounted
 {
@@ -81,11 +124,19 @@ public:
 	~PhysicsWorld() override;
 	VibeFunction()
 	void step(float deltaTime);
+	VibeFunction()
+	void stepFixed();
+	VibeFunction()
+	static void setLayerCollision(int layerA, int layerB, bool enabled);
+	VibeFunction()
+	std::vector<double> drainEvents();
 	void registerBody(Rigidbody* body);
 	void unregisterBody(Rigidbody* body);
 	void rebuild(Collider* collider);
 	void registerCollider(Collider* collider);
 	void unregisterCollider(Collider* collider);
+	void registerCharacter(CharacterController* controller);
+	void unregisterCharacter(CharacterController* controller);
 	JPH::BodyInterface& bodies();
 	private:
 	struct Impl;

@@ -33,9 +33,24 @@ SDL_HitTestResult resizeHit(SDL_Window* window, const SDL_Point& point)
 bool handleEvents(VibeUI::Ui& ui, const WindowRuntime::HandleEscape& handleEscape,
 	const WindowRuntime::CanClose& canClose, bool inputBlocked)
 {
+	Input::beginFrame();
 	SDL_Event event;
 	while (SDL_PollEvent(&event))
 	{
+		if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) Input::setFocus(false);
+		else if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) Input::setFocus(true);
+		if (!inputBlocked) {
+			if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
+				Input::keyEvent(static_cast<uint16_t>(event.key.scancode), true);
+			else if (event.type == SDL_EVENT_KEY_UP)
+				Input::keyEvent(static_cast<uint16_t>(event.key.scancode), false);
+			else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
+				Input::mouseButtonEvent(event.button.button, true);
+			else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP)
+				Input::mouseButtonEvent(event.button.button, false);
+			else if (event.type == SDL_EVENT_MOUSE_MOTION)
+				Input::mouseMotion(event.motion.xrel, event.motion.yrel);
+		}
 		if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
 		{
 			if (!inputBlocked && (!canClose || canClose())) return false;
