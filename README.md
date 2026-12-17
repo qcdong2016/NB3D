@@ -7,45 +7,45 @@
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/qcdong2016/Vibe?style=flat-square"></a>
 </p>
 
-<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
+<p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 
-**Vibe 是一款完全由 AI 开发的 3D 游戏引擎，主打简单好用的编辑器。** 在同一个窗口里搭建场景、绘制地形、调整组件，按下 ▶ 就能试玩。
+**Vibe is a 3D game engine developed entirely by AI, with a focus on an easy-to-use editor.** Build scenes, paint terrain, and tune components in one window. Press ▶ to play.
 
-## 编辑器截图
+## Screenshots
 
-[![方块跳跃寻星示例，场景视图和游戏视图并排显示，检查器显示所选平台的 Transform 和 BoxCollider](docs/screenshots/block-jump.jpg)](docs/screenshots/block-jump.jpg)
+[![Block Jump running alongside the Scene view, with Transform and BoxCollider settings for the selected platform](docs/screenshots/block-jump.jpg)](docs/screenshots/block-jump.jpg)
 
-**方块跳跃寻星** · 左边看关卡布局，右边看玩家视角。暂停试玩后，可以选中平台，调整位置和碰撞范围。
+**Block Jump** · See the level layout and the player’s view side by side. Pause the game to move a platform or adjust its collider.
 
-| 地形编辑 · 林间小径 | 项目管理 |
+| Terrain editing · Woodland Trail | Project manager |
 | :---: | :---: |
-| [![绘制林间小径的地形笔刷和草木预制体](docs/screenshots/terrain.jpg)](docs/screenshots/terrain.jpg) | [![项目列表、搜索框和所选项目的详情](docs/screenshots/projects.jpg)](docs/screenshots/projects.jpg) |
-| 雕刻起伏，画出小径，沿路种下草木。 | 搜索、收藏和打开项目，也可以直接导入已有项目。 |
+| [![Terrain brushes and vegetation prefabs for a woodland trail](docs/screenshots/terrain.jpg)](docs/screenshots/terrain.jpg) | [![Project search, recent projects, and details for the selected project](docs/screenshots/projects.jpg)](docs/screenshots/projects.jpg) |
+| Sculpt hills, paint a trail, and plant grass and trees along the path. | Search recent projects, mark favorites, or import an existing project. |
 
-## 特色
+## Features
 
-- **组件式开发** — 在场景节点上组合内置组件和自定义脚本。以图中的平台为例，`Transform` 控制位置、旋转和缩放，`BoxCollider` 定义碰撞范围。
-- **边玩边调** — 自由停靠场景、游戏、检查器和控制台面板。暂停时仍能调整运行中的物体，停止后回到原来的编辑场景。
-- **用笔刷搭建地形** — 抬高、降低、平滑或设定高度，混合地表图层，用预制体种草、种树。点击边缘的空位就能扩展相邻地块。
-- **用 TypeScript 写玩法** — 把脚本挂到场景节点上，用 `@VibeProperty` 将参数暴露给检查器，调节跳跃力度等数值时无需改代码。
-- **用 SolidJS 写游戏界面** — 用 TSX 和响应式状态制作计分板、菜单或完整的解谜游戏。编辑器和游戏 UI 共用一套原生界面系统。
-- **复用场景资源** — 导入 OBJ 和 glTF 模型，预览网格、材质和音频。将节点保存为预制体，在多个场景中复用。
+- **Component-based development** — Combine built-in components and custom scripts on scene nodes. On the platform shown above, `Transform` controls position, rotation, and scale, while `BoxCollider` defines the collision bounds.
+- **Tune a running game** — Dock the Scene, Game, Inspector, and Console panels where you want them. Pause to adjust objects, then stop to return to the original scene.
+- **Shape terrain with brushes** — Raise, lower, smooth, or set the height of the ground. Blend surface layers, paint grass and tree prefabs, and click an empty space at the edge to add a neighboring tile.
+- **Write gameplay in TypeScript** — Attach scripts to scene nodes and expose fields with `@VibeProperty`. Adjust values like jump strength in the Inspector without editing code.
+- **Build game UI with SolidJS** — Use TSX and reactive state for a score display, a menu, or an entire puzzle game. The editor and games share the same native UI system.
+- **Reuse assets across scenes** — Import OBJ and glTF models, preview meshes, materials, and audio, and save nodes as reusable prefabs.
 
-## 技术选型
+## Technology
 
-| 模块 | 技术 | 用途 |
+| Module | Stack | Role |
 | --- | --- | --- |
-| [引擎核心](packages/core/native/) | C++20、Node-API | 场景、组件和资源管理，向 TypeScript 暴露原生接口 |
-| [编辑器](packages/core/editor/) | TypeScript、SolidJS、Bun、Vite | 编辑器面板、交互和脚本运行 |
-| [原生界面](packages/core/native/ui/) | Yoga、FreeType、SDL3 GPU | 布局、文字和界面绘制 |
-| [图形与着色器](packages/import_slang/) | SDL3 GPU、Slang | 渲染与着色器编译 |
-| [物理](packages/physics/) | Jolt Physics | 刚体、碰撞检测和角色移动 |
-| [音频](packages/audio/) | SDL3_mixer | 声音播放与资源预览 |
-| [构建](CMakePresets.json) | CMake、vcpkg | 原生模块构建与依赖管理 |
+| [Engine](packages/core/native/) | C++20, Node-API | Scenes, components, resources, and native bindings for TypeScript |
+| [Editor](packages/core/editor/) | TypeScript, SolidJS, Bun, Vite | Editor panels, interaction, and script execution |
+| [Native UI](packages/core/native/ui/) | Yoga, FreeType, SDL3 GPU | Layout, text, and UI rendering |
+| [Graphics and shaders](packages/import_slang/) | SDL3 GPU, Slang | Rendering and shader compilation |
+| [Physics](packages/physics/) | Jolt Physics | Rigid bodies, collision detection, and character movement |
+| [Audio](packages/audio/) | SDL3_mixer | Playback and asset previews |
+| [Build](CMakePresets.json) | CMake, vcpkg | Native builds and dependency management |
 
-## 运行示例
+## Run the examples
 
-在 macOS 上安装 Xcode、CMake 3.25+、Bun 1.4.3+ 和 vcpkg，将 `VCPKG_ROOT` 指向 vcpkg 安装目录。在仓库根目录运行以下命令。
+On macOS, install Xcode, CMake 3.25+, Bun 1.4.3+, and vcpkg. Set `VCPKG_ROOT` to your vcpkg installation directory, then run these commands from the repository root.
 
 ```sh
 bun install
@@ -54,6 +54,6 @@ cmake --build --preset xcode
 bun run editor --project assets/examples
 ```
 
-点击 **试玩**，在左侧选择示例，再点击 **开始**。想试试地形笔刷，可以打开 [Clearing.scene](assets/examples/Assets/Terrain/Clearing.scene)，选中「地形」节点。
+Click **Play**, choose an example on the left, and click **开始** (Start). To try the terrain brushes, open [Clearing.scene](assets/examples/Assets/Terrain/Clearing.scene) and select the **地形** (Terrain) node.
 
-[示例源码](assets/examples/Assets/) · [反馈问题](https://github.com/qcdong2016/Vibe/issues) · [MIT 许可证](LICENSE)
+[Example source](assets/examples/Assets/) · [Report an issue](https://github.com/qcdong2016/Vibe/issues) · [MIT license](LICENSE)
