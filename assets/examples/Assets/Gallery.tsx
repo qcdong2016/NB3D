@@ -18,6 +18,11 @@ const examples = [
 		description: "调整相机视角并沿当前视线发射球体，观察它们与平台物体的碰撞。",
 		scene: "res://Assets/Physics/Physics.scene",
 	},
+	{
+		id: "block-jump", number: "04", title: "方块跳跃寻星", category: "平台跳跃",
+		description: "操控方块角色跳过圆角地砖平台，收集金币与星星，看看能不能抵达终点。",
+		scene: "res://Assets/BlockJump/BlockJump.scene",
+	},
 ] as const;
 
 @VibeComponent({ id: "gallery", label: "功能示例列表" })
