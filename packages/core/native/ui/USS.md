@@ -9,6 +9,7 @@
 | `color` | `#RRGGBB`、`#RRGGBBAA`。空值 `#ebeff8` |
 | `font-size` | 数字，限制 8–128。空值 `16` |
 | `background-color` | `#RRGGBB`、`#RRGGBBAA` |
+| `background-gradient` | 矩形背景渐变，方向 `horizontal`（向右）或 `vertical`（向下），后接至少两个等距色标，如 `horizontal #FFFFFF #FF0000`。支持八位颜色，圆角时回退到背景色。 |
 | `border-color` | `#RRGGBB`、`#RRGGBBAA` |
 | `border-width` | 数字，四边相同，不小于 0 |
 | `border-radius` | 单个非负长度，四角共用，上限为短边的一半 |

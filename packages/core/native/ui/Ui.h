@@ -65,6 +65,8 @@ struct Node {
 	std::unique_ptr<TextField> input;
 	float inputScroll{};
 	ScrollBox scroll;
+	std::vector<SDL_Color> gradient;
+	bool verticalGradient{};
 		SDL_Color color{235, 239, 248, 255}, background{}, border{}, shadow{};
 		float borderWidth{}, radius{}, shadowX{}, shadowY{}, shadowSize{};
 		std::unique_ptr<DrawCache> draw;

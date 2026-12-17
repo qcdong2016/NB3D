@@ -14,7 +14,6 @@ const percent = (n: number) => n * 100 + "%";
 const byte = (n: number) => Math.round(unit(n) * 255);
 const hexByte = (n: number) => byte(n).toString(16).padStart(2, "0").toUpperCase();
 const hex = (color: RGBA, alpha = false) => "#" + color.slice(0, alpha ? 4 : 3).map(hexByte).join("");
-const strips = Array.from({ length: 36 }, (_, index) => index);
 
 function toRgb([h, s, v, a]: HSVA): RGBA {
 	const channel = (offset: number) => {
@@ -131,27 +130,18 @@ function ColorDialog(props: {
 			<div class="scene-dialog-title">{props.label}</div>
 			<div class="color-dialog-content">
 				<ColorSurface label={t(text.saturationAndValue)} kind="plane" pick={(s, y) => update([draft()[0], s, 1 - y, draft()[3]])}>
-					<div class="color-plane-base" style={{ "background-color": hex(toRgb([draft()[0], 1, 1, 1])) }} />
-					<div class="color-strips color-strips-horizontal">
-						<For each={strips}>{i => <div style={{ "background-color": "#FFFFFF" + hexByte(1 - i / (strips.length - 1)) }} />}</For>
-					</div>
-					<div class="color-strips color-strips-vertical">
-						<For each={strips}>{i => <div style={{ "background-color": "#000000" + hexByte(i / (strips.length - 1)) }} />}</For>
-					</div>
+					<div class="color-gradient" style={{ "background-gradient": "horizontal #FFFFFF " + hex(toRgb([draft()[0], 1, 1, 1])) }} />
+					<div class="color-gradient color-value-gradient" />
 					<div class="color-plane-marker" style={{ left: percent(draft()[1]), top: percent(1 - draft()[2]) }} />
 				</ColorSurface>
 				<ColorSurface label={t(text.hue)} kind="hue" pick={h => update([h, draft()[1], draft()[2], draft()[3]])}>
-					<div class="color-strips color-strips-horizontal">
-						<For each={strips}>{i => <div style={{ "background-color": hex(toRgb([i / strips.length, 1, 1, 1])) }} />}</For>
-					</div>
+					<div class="color-gradient color-hue-gradient" />
 					<div class="color-track-marker" style={{ left: percent(draft()[0]) }} />
 				</ColorSurface>
 				<Show when={props.alpha}>
 					<ColorSurface label={t(text.opacity)} kind="alpha" pick={a => update([draft()[0], draft()[1], draft()[2], a])}>
 						<Checker />
-						<div class="color-strips color-strips-horizontal">
-							<For each={strips}>{i => <div style={{ "background-color": hex(rgb()) + hexByte(i / (strips.length - 1)) }} />}</For>
-						</div>
+						<div class="color-gradient" style={{ "background-gradient": "horizontal " + hex(rgb()) + "00 " + hex(rgb()) }} />
 						<div class="color-track-marker" style={{ left: percent(draft()[3]) }} />
 					</ColorSurface>
 				</Show>

@@ -8,9 +8,9 @@ namespace VibeUI {
 namespace {
 
 using View = std::string_view;
-constexpr std::array<View, 34> properties{
+constexpr std::array<View, 35> properties{
 	"color", "font-size", "font-family", "scrollbar-color", "white-space", "overflow-wrap",
-	"background-color", "border-color", "border-width",
+	"background-color", "background-gradient", "border-color", "border-width",
 	"width", "height", "max-width", "min-height", "padding", "margin", "gap",
 	"flex-grow", "flex-shrink", "flex-direction", "align-items", "align-self",
 	"justify-content", "display", "pointer-events", "overflow-x", "overflow-y", "scrollbar-width",

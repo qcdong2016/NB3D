@@ -60,6 +60,9 @@ declare global {
 
 declare module "solid-js" {
 	namespace JSX {
+		interface CSSProperties {
+			"background-gradient"?: string;
+		}
 		interface IntrinsicElements {
 			"ui-canvas": IntrinsicElements["div"];
 		}

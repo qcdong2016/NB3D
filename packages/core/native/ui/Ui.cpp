@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <sstream>
 
 namespace VibeUI {
 namespace {
@@ -511,6 +512,27 @@ void Node::set(std::string_view name, std::string_view value)
 			background = parseColor(value);
 			if (draw) draw->shape = true;
 		}
+		else if (name == "background-gradient")
+		{
+			gradient.clear();
+			std::istringstream stream{std::string(value)};
+			std::string direction, stop;
+			stream >> direction;
+			verticalGradient = direction == "vertical";
+			if (verticalGradient || direction == "horizontal")
+			{
+				while (stream >> stop)
+				{
+					if (!isHexColor(stop))
+					{
+						gradient.clear();
+						break;
+					}
+					gradient.push_back(parseColor(stop));
+				}
+			}
+			if (draw) draw->shape = true;
+		}
 		else if (name == "border-color")
 		{
 			border = parseColor(value);
@@ -928,7 +950,7 @@ void Ui::rebuildShape(Node& node)
 	}
 	const float radius = std::min(node.radius, std::min(w, h) * 0.5f);
 	const bool shadow = hasShadow(node);
-	if (radius <= 0.f && !shadow)
+	if (radius <= 0.f && !shadow && node.gradient.size() < 2)
 	{
 		release();
 		const float edge = std::min({node.borderWidth, w * 0.5f, h * 0.5f});
@@ -975,6 +997,21 @@ void Ui::rebuildShape(Node& node)
 			radius + fringe, 0, 0, w, h, radius, clear, edgeColor, detail);
 	}
 	fillRounded(verts, 0, 0, w, h, radius, node.background, detail);
+	if (radius <= 0.f && node.gradient.size() >= 2)
+	{
+		const float length = node.verticalGradient ? h : w;
+		float start = 0.f;
+		for (size_t i = 1; i < node.gradient.size(); ++i)
+		{
+			const float end = length * float(i) / float(node.gradient.size() - 1);
+			const auto a = node.gradient[i - 1], b = node.gradient[i];
+			if (node.verticalGradient)
+				addBand(verts, 0, start, w, start, w, end, 0, end, a, a, b, b);
+			else
+				addBand(verts, start, 0, end, 0, end, h, start, h, a, b, b, a);
+			start = end;
+		}
+	}
 	if (edge > 0.f && node.border.a)
 	{
 		if (w - 2.f * edge <= 0.f || h - 2.f * edge <= 0.f)
