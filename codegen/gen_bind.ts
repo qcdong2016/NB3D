@@ -153,7 +153,7 @@ function flatten(classes: ClassDef[]): Item[] {
 					...base,
 					kind: "get",
 					ret: ty,
-					name: p.name,
+					name: metaOf(p.meta, "Name") ?? p.name,
 					params: [],
 					member: p.get,
 					call: p.getCall,
@@ -168,7 +168,7 @@ function flatten(classes: ClassDef[]): Item[] {
 					...base,
 					kind: "set",
 					ret: { cpp: "void", optional: false },
-					name: p.name,
+					name: metaOf(p.meta, "Name") ?? p.name,
 					params: [{ type: { cpp: ty.cpp, optional: ty.optional && ty.cpp.endsWith("*") }, name: "value" }],
 					member: p.set,
 					call: p.setCall,
@@ -457,8 +457,8 @@ function pushClass(c: Klass, modules: ModuleDef[], enums: Set<string>, stem: str
 			if (field && (p.count > 1 || (!enumName && !okType(raw)))) return [];
 			return [
 				{
-					name: p.name,
-					type: (enumName ? "int" : raw) + (!enumName && metaOf(p.meta, "Optional") === "true" ? "?" : ""),
+					name: metaOf(p.meta, "Name") ?? p.name,
+					type: raw + (!enumName && metaOf(p.meta, "Optional") === "true" ? "?" : ""),
 					get,
 					set,
 					getCall,
@@ -491,7 +491,8 @@ function tablesOf(classes: ClassDef[], items: Item[]) {
 
 export function emitJsBind(outDir: string, headers: Header[], typesOnly = false) {
 	mkdirSync(outDir, { recursive: true });
-	const enums = new Set(headers.flatMap((h) => h.enums.map((e) => e.name)));
+	const enumDefs = headers.flatMap((h) => h.enums);
+	const enums = new Set(enumDefs.map((e) => e.name));
 	const modules: ModuleDef[] = [];
 	const classes = headers.flatMap((h) => h.classes.map((c) => pushClass(c, modules, enums, stemOf(h.path))));
 	const known = new Set(classes.map((c) => c.cpp));
@@ -515,7 +516,7 @@ export function emitJsBind(outDir: string, headers: Header[], typesOnly = false)
 	fillTypes(items);
 	for (const c of classes) if (c.super && !known.has(c.super)) c.super = undefined;
 	if (typesOnly) {
-		emitDts(classes, modules, join(outDir, "bind.d.ts"));
+		emitDts(classes, modules, enumDefs, join(outDir, "bind.d.ts"));
 		return;
 	}
 	const singletons = bound.flatMap((b, i) => {
@@ -548,8 +549,9 @@ export function emitJsBind(outDir: string, headers: Header[], typesOnly = false)
 			classes: bound,
 			singletons,
 			namespaces: classes.filter((c) => c.free && c.cpp !== "global").map((c) => ({ name: c.class, fnAcc: `${pascal(idOf(c))}Fns` })),
+			enums: enumDefs,
 			exports: modules.flatMap((m) => m.exports.map((x) => ({ module: m.module, name: x.name, kind: x.kind }))),
 		}),
 	);
-	emitDts(classes, modules, join(outDir, "bind.d.ts"));
+	emitDts(classes, modules, enumDefs, join(outDir, "bind.d.ts"));
 }

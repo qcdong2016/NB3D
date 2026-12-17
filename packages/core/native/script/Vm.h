@@ -311,6 +311,13 @@ public:
 				bindFail("bad arg");
 			return static_cast<unsigned>(f64(i));
 		}
+		else if constexpr (std::is_enum_v<T>)
+		{
+			if (n() <= i || vm->argKind(i) != ArgKind::Num)
+				bindFail("bad arg");
+			using Underlying = std::underlying_type_t<T>;
+			return static_cast<T>(static_cast<Underlying>(f64(i)));
+		}
 		else if constexpr (std::is_same_v<T, std::string>)
 		{
 			if (n() <= i || vm->argKind(i) != ArgKind::Str)

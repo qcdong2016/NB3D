@@ -1,77 +1,61 @@
-import { createSignal, For, type JSX } from "solid-js";
+import { createSignal, For } from "solid-js";
 import { VibeComponent, type GameScript, type ScriptContext } from "vibe:script";
-import { row, screen } from "./Common";
+import { Action, row, screen } from "./Common";
 
-function Orbits() {
-	return <div style={{ position: "relative", width: "148px", height: "148px" }}>
-		<For each={[144, 108, 70]}>{size =>
-			<div style={{
-				position: "absolute", left: (148 - size) / 2 + "px", top: (148 - size) / 2 + "px",
-				width: size + "px", height: size + "px", "border-radius": "80px",
-				"border-width": "1px", "border-color": "#46658b",
-			}} />
-		}</For>
-		<For each={[[74, 74, 42, "#87dfff"], [17, 30, 16, "#ff649c"], [125, 91, 20, "#ffbd72"], [48, 98, 10, "#6bf5d5"]] as const}>
-			{([x, y, size, color]) => <div style={{
-				position: "absolute", left: x - size / 2 + "px", top: y - size / 2 + "px",
-				width: size + "px", height: size + "px", "border-radius": "24px", "background-color": color,
-				"box-shadow": "0px 0px 20px " + color + "80",
-			}} />}
-		</For>
-	</div>;
-}
+const examples = [
+	{
+		id: "lights", number: "01", title: "多灯光运动", category: "3D 场景",
+		description: "查看多盏方向光、点光源和聚光灯以不同速度旋转、移动和变亮。",
+		scene: "res://Assets/MovingLights/LightStage.scene",
+	},
+	{
+		id: "grid", number: "02", title: "SolidJS 网格交互", category: "SolidJS UI",
+		description: "体验 SolidJS 编写的网格点击交互、关卡切换和步数统计。",
+		scene: "res://Assets/StarGrid/StarGrid.scene",
+	},
+	{
+		id: "physics", number: "03", title: "刚体与碰撞器", category: "Jolt Physics",
+		description: "调整相机视角并沿当前视线发射球体，观察它们与平台物体的碰撞。",
+		scene: "res://Assets/Physics/Physics.scene",
+	},
+] as const;
 
-function Grid() {
-	return <div style={{ gap: "7px" }}>
-		<For each={["010", "111", "010"]}>{line =>
-			<div style={{ ...row, gap: "7px" }}>
-				<For each={[...line]}>{lit => <div style={{
-					width: "35px", height: "35px", "border-radius": "8px",
-					"background-color": lit === "1" ? "#80e8d3" : "#264151",
-				}} />}</For>
-			</div>
-		}</For>
-	</div>;
-}
-
-function Example(props: {
-	id: string; number: string; title: string; description: string; accent: string;
-	children: JSX.Element; enter: () => void;
-}) {
-	const [hover, setHover] = createSignal(false);
-	return <button id={props.id} onClick={props.enter}
-		onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-		style={{
-			width: "48%", "flex-direction": "column", "align-items": "stretch",
-			padding: "12px", gap: "10px", "border-radius": "16px",
-			"background-color": hover() ? "#1a2944" : "#131e33",
-			"border-color": hover() ? props.accent : "#2a3c58",
-		}}>
-		<span style={{ color: props.accent, "font-size": "12px" }}>{props.number}</span>
-		<div style={{ height: "166px", "align-items": "center", "justify-content": "center" }}>{props.children}</div>
-		<span style={{ "font-size": "24px", color: "#f2f6ff" }}>{props.title}</span>
-		<span style={{ color: "#a7bbd6", "font-size": "14px" }}>{props.description}</span>
-		<span style={{ color: props.accent, "font-size": "15px" }}>进入示例  ›</span>
-	</button>;
-}
-
-@VibeComponent({ id: "gallery", label: "示例选择" })
+@VibeComponent({ id: "gallery", label: "功能示例列表" })
 export class Gallery implements GameScript {
 	render({ openScene }: ScriptContext) {
+		const [selected, setSelected] = createSignal<(typeof examples)[number]>(examples[0]);
 		return <div id="gallery" style={screen}>
 			<div style={{ "flex-grow": 1 }} />
-			<div style={{ width: "96%", "max-width": "800px", padding: "12px", gap: "14px" }}>
-				<span style={{ "font-size": "14px", color: "#80e8d3" }}>VIBE   /   EXAMPLES</span>
-				<span style={{ "font-size": "34px" }}>示例集</span>
-				<div style={{ ...row, "align-items": "stretch", "justify-content": "space-between" }}>
-					<Example id="enter-lights" number="01    /    3D" title="光轨" accent="#89d9ff"
-						description="调节六盏灯的节奏" enter={() => openScene("res://Assets/MovingLights/LightStage.scene")}>
-						<Orbits />
-					</Example>
-					<Example id="enter-grid" number="02    /    SOLIDJS" title="星阵" accent="#80e8d3"
-						description="翻转方格点亮星阵" enter={() => openScene("res://Assets/StarGrid/StarGrid.scene")}>
-						<Grid />
-					</Example>
+			<div style={{ width: "92%", "max-width": "720px", padding: "16px", gap: "18px" }}>
+				<span style={{ "font-size": "13px", color: "#80e8d3" }}>VIBE  /  EXAMPLES</span>
+				<span style={{ "font-size": "32px" }}>功能示例</span>
+				<div style={{ gap: "8px" }} aria-label="示例列表">
+					<For each={examples}>{example => {
+						const active = () => selected().id === example.id;
+						return <button id={`select-${example.id}`} aria-pressed={active()}
+							onClick={() => setSelected(example)}
+							style={{
+								...row, width: "100%", padding: "13px", "border-radius": "9px",
+								"background-color": active() ? "#20344a" : "#131e33",
+								"border-color": active() ? "#80e8d3" : "#2a3c58",
+								"justify-content": "space-between",
+							}}>
+							<span style={{ color: "#80e8d3", "font-size": "13px" }}>{example.number}</span>
+							<span style={{ "flex-grow": 1, "text-align": "left", "font-size": "17px" }}>{example.title}</span>
+							<span style={{ color: "#91a8c5", "font-size": "13px" }}>{example.category}</span>
+						</button>;
+					}}</For>
+				</div>
+				<div id="example-description" style={{
+					"flex-direction": "column", gap: "8px", padding: "16px", "border-radius": "10px",
+					"background-color": "#101a2b", "border-color": "#263752",
+				}}>
+					<span style={{ color: "#91a8c5", "font-size": "13px" }}>{selected().category}</span>
+					<span style={{ "font-size": "21px" }}>{selected().title}</span>
+					<span style={{ color: "#bdcbe0", "font-size": "14px" }}>{selected().description}</span>
+					<div style={{ ...row, "justify-content": "flex-end", "margin-top": "6px" }}>
+						<Action id="start-example" label="开始" active click={() => openScene(selected().scene)} />
+					</div>
 				</div>
 			</div>
 			<div style={{ "flex-grow": 1 }} />

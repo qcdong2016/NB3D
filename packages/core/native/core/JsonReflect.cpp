@@ -30,6 +30,21 @@ nlohmann::json VibeJson::properties(const void* obj, const VibeClassInfo* cls)
 			json[p.name] = *static_cast<const int*>(addr);
 		else if (std::strcmp(p.type, "bool") == 0)
 			json[p.name] = *static_cast<const bool*>(addr);
+		else if (type == "Vector2")
+		{
+			const auto& value = *static_cast<const Vector2*>(addr);
+			json[p.name] = {value.x, value.y};
+		}
+		else if (type == "Vector3")
+		{
+			const auto& value = *static_cast<const Vector3*>(addr);
+			json[p.name] = {value.x, value.y, value.z};
+		}
+		else if (type == "Vector4")
+		{
+			const auto& value = *static_cast<const Vector4*>(addr);
+			json[p.name] = {value.x, value.y, value.z, value.w};
+		}
 		else if (std::strcmp(p.type, "Color") == 0)
 		{
 			const auto& color = *static_cast<const Color*>(addr);

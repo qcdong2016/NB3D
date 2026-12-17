@@ -61,6 +61,7 @@ add_custom_target(vibe-codegen DEPENDS "${VIBE_GENERATED}/reflect.cpp" "${VIBE_G
 add_library(engine MODULE)
 add_dependencies(engine vibe-codegen)
 add_subdirectory(packages/core)
+add_subdirectory(packages/physics)
 add_subdirectory(packages/terrain)
 add_subdirectory(packages/import_slang)
 add_subdirectory(packages/audio)

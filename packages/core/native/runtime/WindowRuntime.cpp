@@ -6,6 +6,7 @@
 #include "RenderStats.h"
 #include "Ui.h"
 #include "UiPipeline.h"
+#include "Input.h"
 #include <SDL3/SDL.h>
 #include <memory>
 #include <stdexcept>
@@ -48,6 +49,7 @@ bool handleEvents(VibeUI::Ui& ui, const WindowRuntime::HandleEscape& handleEscap
 			continue;
 		ui.handle(event);
 	}
+	Input::setActive(!inputBlocked && !ui.textFocused());
 	return true;
 }
 

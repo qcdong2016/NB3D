@@ -95,6 +95,7 @@ class PlaySession {
 		const now = performance.now();
 		const deltaTime = (now - this.lastUpdate) / 1000;
 		this.lastUpdate = now;
+		PhysicsWorld.forScene(this.scene)?.step(deltaTime);
 		for (const instance of this.active.values()) {
 			if (this.root.contains(instance.context.node)) this.invoke(instance, "onUpdate", deltaTime);
 		}
@@ -155,6 +156,7 @@ class PlaySession {
 		for (const instance of [...this.active.values()].reverse()) this.exit(instance);
 		this.viewport.setCamera();
 		for (let i = this.scene.childCount() - 1; i >= 0; i--) this.scene.child(i)?.removeFromParent();
+		PhysicsWorld.releaseScene(this.scene);
 	}
 }
 

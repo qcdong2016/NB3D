@@ -15,6 +15,7 @@
     "stb",
     "tinyobjloader",
     "tinygltf",
+    "joltphysics",
     { "name": "sdl3-image", "default-features": false, "features": ["png"] }
   ]
 }

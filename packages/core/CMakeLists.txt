@@ -42,6 +42,7 @@ target_sources(engine PRIVATE
   native/ui/TextLayout.cpp
   native/ui/Ui.cpp
   native/runtime/App.cpp
+  native/runtime/Input.cpp
   native/runtime/WindowCompositor.cpp
   native/runtime/WindowRuntime.cpp
   native/ui/UiJs.cpp

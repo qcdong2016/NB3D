@@ -14,7 +14,7 @@ function toggle(board: number, cell: number) {
 	return (board ^ mask) & full;
 }
 
-@VibeComponent({ id: "star-grid", label: "星阵游戏" })
+@VibeComponent({ id: "star-grid", label: "SolidJS 网格交互" })
 export class StarGrid implements GameScript {
 	render({ openScene }: ScriptContext) {
 		const [level, setLevel] = createSignal(0);
@@ -37,7 +37,7 @@ export class StarGrid implements GameScript {
 		return <div id="star-grid" style={screen}>
 			<div style={{ ...row, "align-self": "stretch", padding: "10px", "justify-content": "space-between" }}>
 				<Back openScene={openScene} />
-				<span style={{ "font-size": "22px" }}>星阵</span>
+					<span style={{ "font-size": "22px" }}>SolidJS 网格交互</span>
 			</div>
 			<div style={{ "flex-grow": 1 }} />
 			<div style={{ gap: "9px", "align-items": "center", padding: "8px" }}>

@@ -326,6 +326,14 @@ void addMethod(napi_env env, napi_value target, const FnDef& method)
 void bind(napi_env env, napi_value exports)
 {
 	auto& state = addon(env);
+	for (int i = 0; i < kBindEnumCount; ++i)
+	{
+		const auto& enumeration = kBindEnums[i];
+		napi_value value = Napi::object(env);
+		for (int j = 0; j < enumeration.count; ++j)
+			Napi::set(env, value, enumeration.values[j].name, Napi::number(env, enumeration.values[j].value));
+		Napi::set(env, exports, enumeration.name, value);
+	}
 	for (int i = 0; i < kBindClassCount; ++i)
 	{
 		const auto& cls = kBindClasses[i];

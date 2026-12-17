@@ -2,7 +2,7 @@
   "version": 6,
   "root": "nid://000000000001",
   "objects": [
-    {"type": "Node", "id": "nid://000000000001", "name": "光轨"},
+    {"type": "Node", "id": "nid://000000000001", "name": "多灯光运动"},
     {"type": "Script", "node": "nid://000000000001", "script": "uid://b7398231609a454d853a03c2ff3a5b53", "component": "light-controls"},
     {"type": "Node", "id": "nid://000000000002", "parent": "nid://000000000001", "name": "相机", "position": [0, 4.1, -13.9], "rotation": [9.4, 0, 0]},
     {"type": "Camera", "node": "nid://000000000002", "properties": {"fov": 0.69, "cullingMask": 2147483391}},

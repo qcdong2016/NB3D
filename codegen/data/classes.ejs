@@ -67,6 +67,35 @@ struct BindClass {
 	Box* (*wrap)(void*);
 };
 
+struct BindEnumValue {
+	const char* name;
+	int value;
+};
+
+struct BindEnum {
+	const char* name;
+	const BindEnumValue* values;
+	int count;
+};
+
+<% for (const e of enums) { -%>
+inline constexpr BindEnumValue kBindEnumValues_<%= e.name %>[] = {
+<% for (const value of e.values) { -%>
+	{"<%= value.name %>", <%= value.value %>},
+<% } -%>
+};
+<% } -%>
+<% if (enums.length) { -%>
+inline const BindEnum kBindEnums[] = {
+<% for (const e of enums) { -%>
+	{"<%= e.name %>", kBindEnumValues_<%= e.name %>, <%= e.values.length %>},
+<% } -%>
+};
+<% } else { -%>
+inline const BindEnum* kBindEnums = nullptr;
+<% } -%>
+inline constexpr int kBindEnumCount = <%= enums.length %>;
+
 <% for (const c of classes) { -%>
 inline Box* BindWrap_<%= c.name %>(void* p)
 {
