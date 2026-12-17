@@ -1,12 +1,12 @@
 import { errorMessage } from "../../core/editor/assets/database";
 import { draggedAssetReference, type DraggedAsset } from "../../core/editor/assets/drag";
 import { isAssetReference, subassetReference, type AssetReference } from "../../core/editor/assets/reference";
-import { projects } from "../../core/editor/project/store";
 import { updateProject } from "../../core/editor/project/state";
 import { document, editor, setDocumentError } from "../../core/editor/scene/editor-scene";
 import { documentKind } from "../../core/editor/scene/scene-document";
 import { AssetDropField } from "../../core/editor/ui/asset-drop-field";
 import { LayerFields, reference as assetKey } from "./assets";
+import { addressMode, createTerrainAsset, fillNeighbors, setAddressMode, setFillNeighbors } from "./neighbors";
 import { connected, currentTile, painted, snapshot, stage } from "./runtime";
 import { t, type Message } from "../../core/editor/i18n";
 import { text } from "./text";
@@ -14,9 +14,9 @@ import { batch, createSignal, For, Show } from "solid-js";
 import { Dropdown } from "../../core/editor/ui/dropdown";
 import { Checkbox, NumberInput, PropertyRow } from "../../core/editor/ui/property-fields";
 
-const tabs = ["view", "sculpt", "layer", "grass", "tree"] as const;
+const tabs = ["view", "neighbors", "sculpt", "layer", "grass", "tree"] as const;
 type Tab = typeof tabs[number];
-const tabLabels = { view: text.navigate, sculpt: text.sculpt, layer: text.paintLayer, grass: text.paintGrass, tree: text.tree };
+const tabLabels = { view: text.navigate, neighbors: text.neighbors, sculpt: text.sculpt, layer: text.paintLayer, grass: text.paintGrass, tree: text.tree };
 const tools = ["raise", "lower", "smooth", "flatten"] as const;
 type SculptTool = typeof tools[number];
 const [tab, setTab] = createSignal<Tab>("view");
@@ -48,10 +48,7 @@ export function loadDefaultTerrain(terrain: Terrain) {
 	const node = terrain.getNode();
 	if (!node) return false;
 	try {
-		let suffix = 0;
-		let path = "Assets/TerrainData.terraindata";
-		while (projects.assetEntryAtPath(path)) path = "Assets/TerrainData" + ++suffix + ".terraindata";
-		const key = projects.createNativeAsset(path);
+		const key = createTerrainAsset();
 		document().resources.setAsset(node, terrain.nodeIndex(), "data", key);
 		updateProject();
 		editor.resourceEdited();
@@ -218,7 +215,9 @@ export function TerrainInspector(props: {
 							class={tab() === page ? "on" : ""} aria-selected={tab() === page ? "true" : "false"}
 							onClick={() => {
 								if (tab() !== page) setErase(false);
+								const frame = tab() === "neighbors" || page === "neighbors";
 								setTab(page);
+								if (frame) props.focus();
 							}}>{t(tabLabels[page])}</button>}</For>
 					</div>
 					<Show when={tab() === "view"}>
@@ -238,7 +237,19 @@ export function TerrainInspector(props: {
 							<button onClick={() => { source().terrain.disconnect(props.terrain); props.onEdit(); setLinkMessage(text.terrainDisconnected); }}>{t(text.disconnect)}</button>
 						</div>}</Show>
 					</Show>
-					<Show when={tab() !== "view"}>
+					<Show when={tab() === "neighbors"}>
+						<span class="editor-hint">{t(text.neighborHelp)}</span>
+						<PropertyRow label={t(text.fillNeighbors)}>
+							<Checkbox label={t(text.fillNeighbors)} checked={fillNeighbors()} onChange={setFillNeighbors} />
+						</PropertyRow>
+						<Show when={fillNeighbors()}>
+							<PropertyRow label={t(text.addressMode)}>
+								<Dropdown label={t(text.addressMode)} value={addressMode()} onChange={setAddressMode}
+									options={[{ value: "clamp", label: t(text.clamp) }, { value: "mirror", label: t(text.mirror) }]} />
+							</PropertyRow>
+						</Show>
+					</Show>
+					<Show when={tab() !== "view" && tab() !== "neighbors"}>
 						<Show when={tab() === "sculpt"}>
 							<PropertyRow label={t(text.tool)}>
 								<Dropdown label={t(text.tool)} value={tool()} onChange={setTool}

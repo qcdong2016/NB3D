@@ -6,6 +6,7 @@ import { registerTerrainTools, terrainTools } from "../../core/editor/scene/terr
 import { editor } from "../../core/editor/scene/editor-scene";
 import type { SceneReferences } from "../../core/editor/scene/scene-references";
 import { applyTerrainBrush, loadDefaultTerrain, resetTerrainTools, terrainBrush } from "./terrain";
+import { activateNeighbor, drawNeighbors, hitNeighbor } from "./neighbors";
 import { terrainLoader } from "./runtime";
 import { text } from "./text";
 
@@ -67,6 +68,13 @@ registerSceneComponent("Terrain", {
 
 registerTerrainTools({
 	brush: terrainBrush,
+	placement: {
+		active: () => terrainBrush.mode() === "neighbors",
+		hint: () => t(text.neighborHint),
+		draw: drawNeighbors,
+		hit: hitNeighbor,
+		activate: activateNeighbor,
+	},
 	apply: (component, x, z, shift) => applyTerrainBrush(component as Terrain, x, z, shift),
 	load: component => loadDefaultTerrain(component as Terrain),
 	reset: resetTerrainTools,
@@ -79,6 +87,10 @@ registerTerrainTools({
 		const terrain = component as Terrain;
 		const x = Math.floor(terrain.cellsX() * 0.5), z = Math.floor(terrain.cellsZ() * 0.5);
 		const spacing = terrain.spacing();
+		if (terrainBrush.mode() === "neighbors") return {
+			center: node.worldMatrix().transformPoint(new Vector3(x * spacing, 0, z * spacing)),
+			distance: 3.6 * Math.max(x, z) * spacing,
+		};
 		return {
 			center: node.worldMatrix().transformPoint(new Vector3(x * spacing, terrain.height(x, z), z * spacing)),
 			distance: Math.max(8, Math.hypot(x, z) * spacing * 1.65),

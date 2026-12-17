@@ -186,7 +186,11 @@ class EditorScene {
 			const rect = globalThis.__vibeUI.document.getElementById(viewportId)?.getBoundingClientRect();
 			if (rect) this.transformGizmo(rect.width, rect.height)?.draw(gizmos, viewportInteraction.highlightedHandle);
 		}
-		if (brushPoint) {
+		const placement = terrainTools.placement;
+		if (placement?.active()) {
+			const terrain = this.brushing();
+			if (terrain) placement.draw(gizmos, terrain, brushPoint);
+		} else if (brushPoint) {
 			gizmos.matrix = Matrix.identity();
 			gizmos.depthTest = false;
 			gizmos.color = new Color(0.35, 0.85, 1);
@@ -396,12 +400,21 @@ class EditorScene {
 		this.yaw = Math.PI / 4;
 		this.pitch = 0.65;
 		this.distance = focus.distance;
+		if (terrainTools.placement?.active() && this.lens) {
+			const rect = globalThis.__vibeUI.document.getElementById(viewportId)?.getBoundingClientRect();
+			const aspect = rect && rect.height > 0 ? rect.width / rect.height : 1;
+			this.yaw = Math.PI;
+			this.pitch = 1.25;
+			this.distance = focus.distance / (Math.tan(this.lens.fov / 2) * Math.max(0.1, Math.min(1, aspect)));
+			this.lens.farClip = Math.max(this.lens.farClip, this.distance * 2);
+		}
 		this.aim();
 	}
 
 	brushing() {
 		inspected()?.transform.track();
 		const terrain = selectedTerrain();
+		if (terrainTools.placement?.active() && (runtimeDocument() || !this.helpersVisible())) return;
 		return terrainTools.brush.mode() !== "view" && terrain && terrainTools.editable(terrain) ? terrain : undefined;
 	}
 
@@ -424,7 +437,9 @@ class EditorScene {
 		const eye = new Vector3(world._41, world._42, world._43);
 		const vertical = Math.tan(this.lens.fov * 0.5);
 		const point = world.transformPoint(new Vector3(nx * aspect * vertical, ny * vertical, 1));
-		return terrainTools.hit(terrain, eye, new Vector3(point.x - eye.x, point.y - eye.y, point.z - eye.z));
+		const direction = new Vector3(point.x - eye.x, point.y - eye.y, point.z - eye.z);
+		const placement = terrainTools.placement;
+		return placement?.active() ? placement.hit(terrain, eye, direction) : terrainTools.hit(terrain, eye, direction);
 	}
 
 	deleteNode(item: SceneTreeItem) {
@@ -580,7 +595,8 @@ class EditorScene {
 	}
 
 	zoom(delta: number) {
-		this.distance = Math.max(3, Math.min(500, this.distance * Math.exp(delta * 0.004)));
+		const limit = Math.max(500, (this.lens?.farClip ?? 1000) * 0.5);
+		this.distance = Math.max(3, Math.min(limit, this.distance * Math.exp(delta * 0.004)));
 		this.aim();
 	}
 

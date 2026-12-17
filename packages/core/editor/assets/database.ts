@@ -166,13 +166,14 @@ export class AssetDatabase {
 		return value instanceof Mesh ? value : undefined;
 	}
 
-	createNativeAsset(relative: string) {
+	createNativeAsset(relative: string, initial?: NativeAsset) {
 		const type = nativeAssetType(relative);
 		if (!type) throw new Error(t(text.invalidDocumentName));
 		const path = this.documentPath(relative);
 		if (Filesystem.pathKind(path) !== "missing" || Filesystem.pathKind(path + ".meta") !== "missing")
 			throw new Error(t(text.fileOrMetaExists) + " " + relative);
-		const nativeAsset = new type.resource();
+		const nativeAsset = initial ?? new type.resource();
+		if (!(nativeAsset instanceof type.resource)) throw new Error(t(text.invalidDocumentName));
 		if (!nativeAsset.save(path)) throw new Error(t(text.couldNotSaveDocument) + " " + relative);
 		try {
 			const guid = ensureMeta(path, type.importer, this.pathsByGuid);

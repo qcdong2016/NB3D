@@ -18,6 +18,10 @@ const scenes = new WeakMap<SceneReferences, Map<number, Tile>>();
 const [revision, refresh] = createSignal(0);
 const loading = new Set<AssetReference>();
 
+export function terrainTiles() {
+	return scenes.get(document().resources)?.values() ?? [];
+}
+
 export function currentTile(node: Node) {
 	revision();
 	return scenes.get(document().resources)?.get(node.id());

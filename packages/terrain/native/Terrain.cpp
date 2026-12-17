@@ -274,7 +274,8 @@ bool Terrain::connect(Terrain* other)
 	if (existing != m_neighbors.end()) return true;
 
 	// Overlapping tiles make a shared sample and its normal ambiguous.
-	if (std::find(first.begin(), first.end(), other) == first.end())
+	const bool joining = std::find(first.begin(), first.end(), other) == first.end();
+	if (joining)
 	{
 		for (auto* a : first)
 			for (auto* b : second)
@@ -287,10 +288,63 @@ bool Terrain::connect(Terrain* other)
 	}
 	m_neighbors.emplace_back(other);
 	other->m_neighbors.emplace_back(this);
-	for (auto* tile : first) tile->copyBorders();
+	if (joining)
+		for (auto* from : first)
+			for (auto* to : second) from->copyBorderTo(*to);
 	for (auto* tile : group())
 		for (auto& p : tile->m_patches) p.geometryDirty = true;
 	return true;
+}
+
+bool Terrain::initializeNeighbor(Terrain* source)
+{
+	if (!source || !source->m_data || m_data || !getNode() || !source->brushEditable()) return false;
+	if (!configure(source->m_cellsX, source->m_cellsZ, source->m_spacing, source->m_patchSize)) return false;
+	m_data->m_layers = source->m_data->m_layers;
+	m_data->m_prototypes = source->m_data->m_prototypes;
+	m_layers = source->m_layers;
+	m_prototypes = source->m_prototypes;
+	if (source->connect(this)) return true;
+	clearData();
+	return false;
+}
+
+void Terrain::fillFromNeighbors(bool mirror)
+{
+	struct Edge { Terrain* tile; int x, z; };
+	std::vector<Edge> edges;
+	for (const auto& neighbor : m_neighbors)
+	{
+		auto* tile = neighbor.get();
+		int x, z;
+		if (tile && adjacent(*tile) && offset(*tile, x, z)) edges.push_back({tile, x, z});
+	}
+	if (edges.empty()) return;
+
+	// Shared edges keep the exact samples copied by connect. Blend the interior
+	// by inverse squared distance, reading either the edge or its reflection.
+	for (int z = 0; z <= m_cellsZ; ++z)
+		for (int x = 0; x <= m_cellsX; ++x)
+		{
+			double sum = 0, total = 0;
+			bool shared = false;
+			for (const auto& edge : edges)
+			{
+				const int distance = edge.x < 0 ? x : edge.x > 0 ? m_cellsX - x :
+					edge.z < 0 ? z : m_cellsZ - z;
+				if (!distance) { shared = true; break; }
+				const int inset = mirror ? distance : 0;
+				const int sx = edge.x < 0 ? edge.tile->m_cellsX - inset : edge.x > 0 ? inset : x;
+				const int sz = edge.z < 0 ? edge.tile->m_cellsZ - inset : edge.z > 0 ? inset : z;
+				const double weight = 1.0 / (distance * distance);
+				sum += weight * edge.tile->height(std::clamp(sx, 0, edge.tile->m_cellsX), std::clamp(sz, 0, edge.tile->m_cellsZ));
+				total += weight;
+			}
+			if (!shared) writeHeight(x, z, float(sum / total));
+		}
+	// A diagonal tile may own a corner without sharing a full edge.
+	for (auto* tile : group())
+		if (tile != this) tile->copyBorderTo(*this);
 }
 
 void Terrain::disconnect(Terrain* other)
@@ -302,23 +356,25 @@ void Terrain::disconnect(Terrain* other)
 		for (auto& p : tile->m_patches) p.geometryDirty = true;
 }
 
+void Terrain::copyBorderTo(Terrain& target)
+{
+	int dx, dz;
+	if (!offset(target, dx, dz)) return;
+	const int x0 = std::max(0, dx), x1 = std::min(m_cellsX, dx + target.m_cellsX);
+	const int z0 = std::max(0, dz), z1 = std::min(m_cellsZ, dz + target.m_cellsZ);
+	for (int z = z0; z <= z1; ++z)
+		for (int x = x0; x <= x1; ++x)
+		{
+			target.writeHeight(x - dx, z - dz, height(x, z));
+			target.writeWeights(x - dx, z - dz, m_data->m_weights[index(x, z)]);
+			target.invalidate(x - dx, z - dz, Edit::Height);
+		}
+}
+
 void Terrain::copyBorders()
 {
 	for (auto* tile : group())
-	{
-		if (tile == this) continue;
-		int dx, dz;
-		if (!offset(*tile, dx, dz)) continue;
-		const int x0 = std::max(0, dx), x1 = std::min(m_cellsX, dx + tile->m_cellsX);
-		const int z0 = std::max(0, dz), z1 = std::min(m_cellsZ, dz + tile->m_cellsZ);
-		for (int z = z0; z <= z1; ++z)
-			for (int x = x0; x <= x1; ++x)
-			{
-				tile->writeHeight(x - dx, z - dz, height(x, z));
-				tile->writeWeights(x - dx, z - dz, m_data->m_weights[index(x, z)]);
-				tile->invalidate(x - dx, z - dz, Edit::Height);
-			}
-	}
+		if (tile != this) copyBorderTo(*tile);
 }
 
 bool Terrain::setHeight(int x, int z, float value)
@@ -411,7 +467,7 @@ bool Terrain::brushEditable() const
 	return m_patchSize && getNode() && translated(getNode()->worldMatrix());
 }
 
-std::vector<double> Terrain::raycast(const Vector3& rayOrigin, const Vector3& direction)
+std::vector<double> Terrain::raycast(const Vector3& rayOrigin, const Vector3& direction, bool includeNeighbors)
 {
 	if (!brushEditable()) return {};
 	for (int i = 0; i < 3; ++i)
@@ -420,7 +476,7 @@ std::vector<double> Terrain::raycast(const Vector3& rayOrigin, const Vector3& di
 	if (!(length > 0.f && std::isfinite(length))) return {};
 	Vector3 ray{direction.x / length, direction.y / length, direction.z / length};
 	float hit = 1e30f;
-	for (auto* tile : group())
+	for (auto* tile : includeNeighbors ? group() : std::vector<Terrain*>{this})
 	{
 		const auto offset = tile->origin();
 		Vector3 eye{rayOrigin.x - offset.x, rayOrigin.y - offset.y, rayOrigin.z - offset.z};

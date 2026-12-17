@@ -279,8 +279,8 @@ export const projects = {
 	importedMesh(path: string) {
 		return active?.database.mesh(path);
 	},
-	createNativeAsset(path: string) {
-		return requireProject().database.createNativeAsset(path);
+	createNativeAsset(path: string, initial?: NativeAsset) {
+		return requireProject().database.createNativeAsset(path, initial);
 	},
 	saveNativeAsset(reference: AssetReference, value: NativeAsset, hash: string) {
 		return requireProject().database.saveNativeAsset(reference, value, hash);

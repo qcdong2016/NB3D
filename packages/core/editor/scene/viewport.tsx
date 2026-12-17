@@ -43,6 +43,7 @@ export function SceneViewport() {
 	type Transform = { node: Node; drag: TransformDrag; changed: boolean };
 	let drag: { x: number; y: number; pan: boolean; terrain?: Component; last?: Vector3; transform?: Transform } | undefined;
 	const brushTerrain = () => editor.brushing();
+	const terrainHint = () => terrainTools.placement?.active() ? terrainTools.placement.hint() : t(text.terrainBrushHint);
 	const endDrag = (committed: boolean) => {
 		const completed = drag;
 		drag = undefined;
@@ -62,7 +63,7 @@ export function SceneViewport() {
 		return { rect, pointer: { x: event.clientX - rect.x, y: event.clientY - rect.y } };
 	}
 
-	function hit(event: PointerEvent, terrain: Component) {
+	function hitTerrain(event: PointerEvent, terrain: Component) {
 		const rect = viewport.getBoundingClientRect();
 		if (rect.width <= 0 || rect.height <= 0 || event.clientX < rect.left || event.clientX >= rect.right ||
 			event.clientY < rect.top || event.clientY >= rect.bottom) return;
@@ -71,7 +72,8 @@ export function SceneViewport() {
 	}
 
 	function brushAt(event: PointerEvent, terrain: Component) {
-		const point = hit(event, terrain);
+		const target = hitTerrain(event, terrain);
+		const point = target instanceof Node ? undefined : target;
 		setBrushPreview(point ? { terrain, point } : undefined);
 		if (!drag || drag.terrain !== terrain) return;
 		if (!point) {
@@ -163,6 +165,19 @@ export function SceneViewport() {
 					}
 					if (event.button !== 0 || pointerDragActive()) return;
 					const terrain = event.ctrlKey ? undefined : brushTerrain();
+					const placement = terrainTools.placement;
+					if (terrain && placement?.active()) {
+						const target = hitTerrain(event, terrain);
+						if (target) startPointerDrag(event, viewport, {
+							move: () => {},
+							finish: (committed, moved) => {
+								if (!committed || moved || !placement.active() || terrain !== brushTerrain()) return;
+								setBrushPreview(undefined);
+								placement.activate(terrain, target);
+							},
+						});
+						return;
+					}
 					const pan = !event.ctrlKey && transformTool() === "view";
 					const { rect, pointer } = gizmoPointer(event);
 					const gizmo = !terrain && !event.ctrlKey ? editor.transformGizmo(rect.width, rect.height) : undefined;
@@ -205,7 +220,7 @@ export function SceneViewport() {
 					event.preventDefault();
 				}} />
 			<ViewportToolbar />
-			<Show when={documentError() || sceneError() || (brushTerrain() ? t(text.terrainBrushHint) : undefined)} fallback={<div />}>
+			<Show when={documentError() || sceneError() || (brushTerrain() ? terrainHint() : undefined)} fallback={<div />}>
 				{status => <div class="viewport-status">
 					<span class={documentError() || sceneError() ? "editor-error" : ""}>{status()}</span>
 				</div>}

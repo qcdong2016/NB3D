@@ -59,9 +59,9 @@ public:
 	Node* neighborNode(int index) const;
 	VibeFunction()
 	bool brushEditable() const;
-	// The closest hit on this terrain or a connected tile, as world XYZ. Empty on a miss.
+	// The closest hit on this terrain and optionally its connected tiles, as world XYZ. Empty on a miss.
 	VibeFunction()
-	std::vector<double> raycast(const Vector3& rayOrigin, const Vector3& direction);
+	std::vector<double> raycast(const Vector3& rayOrigin, const Vector3& direction, bool includeNeighbors = true);
 	VibeFunction()
 	bool setLayer(int index, TerrainLayer* layer = nullptr);
 	VibeFunction()
@@ -70,6 +70,10 @@ public:
 	// Linked tiles have equal spacing and meet along a complete world-space edge.
 	VibeFunction()
 	bool connect(Terrain* other);
+	VibeFunction()
+	bool initializeNeighbor(Terrain* source);
+	VibeFunction()
+	void fillFromNeighbors(bool mirror);
 	VibeFunction()
 	void disconnect(Terrain* other);
 	VibeFunction()
@@ -121,6 +125,7 @@ private:
 	void invalidate(int x, int z, Edit edit);
 	void writeHeight(int x, int z, float value);
 	void writeWeights(int x, int z, const Weights& value);
+	void copyBorderTo(Terrain& target);
 	void copyBorders();
 	bool validSample(int x, int z) const;
 	size_t index(int x, int z) const;
