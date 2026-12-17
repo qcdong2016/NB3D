@@ -494,6 +494,7 @@ button.layer-option { flex-direction: row; gap: 6px; align-items: center; justif
 
 .project-dialog { height: auto; min-height: 144px; }
 .project-dialog input { min-height: 27px; }
+.project-dialog select { min-height: 27px; }
 .project-path-field { flex-direction: row; align-items: center; gap: 6px; }
 .project-path-field input { flex-grow: 1; flex-shrink: 1; min-width: 0; }
 .project-path-field button { flex-shrink: 0; }

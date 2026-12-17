@@ -25,6 +25,7 @@ export function ProjectDialog(props: {
 	const [name, setName] = createSignal(props.kind === "settings" ? project()?.name ?? "" : "");
 	const [path, setPath] = createSignal(props.kind === "folder" && props.initialFolder ? props.initialFolder + "/" : "");
 	const [destination, setDestination] = createSignal(props.initialFolder ?? assetDirectories[0]);
+	const [template, setTemplate] = createSignal<"blank" | "example">("blank");
 	const [error, setError] = createSignal("");
 	const needName = props.kind === "create" || props.kind === "settings";
 	const browseProject = props.kind === "create" || props.kind === "open";
@@ -41,7 +42,7 @@ export function ProjectDialog(props: {
 		let message = "";
 		let imported = "";
 		switch (props.kind) {
-			case "create": message = projects.createProject(input, name().trim()); break;
+			case "create": message = projects.createProject(input, name().trim(), template()); break;
 			case "open": message = projects.openProject(input); break;
 			case "settings": message = projects.renameProject(name().trim()); break;
 			case "folder": message = projects.createAssetFolder(input); break;
@@ -71,6 +72,14 @@ export function ProjectDialog(props: {
 						<span>{t(text.projectName)}</span>
 						<input id="project-name" aria-label={t(text.projectName)} value={name()}
 							onInput={e => setName(e.target.value)} onChange={submitProject} />
+					</Show>
+					<Show when={props.kind === "create"}>
+						<label for="project-template">{t(text.projectTemplate)}</label>
+						<select id="project-template" aria-label={t(text.projectTemplate)} value={template()}
+							onChange={event => setTemplate(event.currentTarget.value as "blank" | "example")}>
+							<option value="blank">{t(text.blankProject)}</option>
+							<option value="example">{t(text.exampleProject)}</option>
+						</select>
 					</Show>
 					<Show when={props.kind !== "settings"} fallback={<span class="project-path">{project()?.root}</span>}>
 						<span>{pathLabel()}</span>

@@ -1,3 +1,4 @@
+import { cpSync, rmSync } from "node:fs";
 import { t } from "../i18n";
 import { text } from "../text";
 import { assetDirectories, AssetDatabase, errorMessage } from "../assets/database";
@@ -8,6 +9,7 @@ import type { MaterialData } from "../assets/materials";
 import { isAssetReference, parseAssetReference, type AssetReference } from "../assets/reference";
 import { changeAsset, type AssetOperation } from "../assets/operations";
 import { scriptProjectFiles, scriptTemplateFile } from "../scripts/project";
+import { editorAsset } from "../runtime/paths";
 
 const projectFile = "vibe.project.json";
 const unmanagedRoot = Filesystem.currentDirectory();
@@ -142,7 +144,7 @@ export const projects = {
 		if (basename(root) === projectFile || Filesystem.pathKind(root + "/" + projectFile) === "file") open(root);
 		else changeDirectory(root);
 	},
-	createProject(parentDirectory: string, name: string) {
+	createProject(parentDirectory: string, name: string, template: "blank" | "example" = "blank") {
 		return result(() => {
 			name = name.trim();
 			if (!validName(name) || /[\\/:*?"<>|\x00-\x1f]|\.$/.test(name))
@@ -152,6 +154,24 @@ export const projects = {
 				throw new Error(t(text.selectAnExistingParentFolder));
 			const root = parent.replace(/\/$/, "") + "/" + name;
 			if (Filesystem.pathKind(root) !== "missing") throw new Error(t(text.projectFolderNameConflict));
+			if (template === "example") {
+				try {
+					cpSync(editorAsset("examples"), root, {
+						recursive: true,
+						filter: path => !/(?:^|[\\/])(?:Library|dist|\.git|\.DS_Store)(?:[\\/]|$)/.test(path),
+					});
+					for (const file of scriptProjectFiles) {
+						if (!Filesystem.copyFile(scriptTemplateFile(file), root + "/" + file))
+							throw new Error(t(text.writeProjectTemplateFailed, { path: file }));
+					}
+				} catch (error) {
+					rmSync(root, { recursive: true, force: true });
+					throw error;
+				}
+				open(root);
+				return;
+			}
+			if (template !== "blank") throw new Error(t(text.selectAProjectTemplate));
 			if (!Filesystem.createDirectory(root, false)) throw new Error(t(text.couldNotCreateTheProjectFolder));
 
 			const assets = root + "/Assets";

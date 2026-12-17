@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "tsc --project tsconfig.json --noEmit && bun --bun vite build --config ../project-template/vite.config.mjs"
+  }
+}

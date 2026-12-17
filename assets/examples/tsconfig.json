@@ -1,0 +1,4 @@
+{
+  "extends": "../project-template/tsconfig.json",
+  "include": ["Assets/**/*.ts", "Assets/**/*.tsx", "../project-template/vibe-script.d.ts", "../../build/types/bind.d.ts"]
+}

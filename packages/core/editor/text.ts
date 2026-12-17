@@ -75,6 +75,10 @@ export const text = {
 		cn: "资源缓存目录不可用",
 		en: "Asset cache directory unavailable",
 	},
+	blankProject: {
+		cn: "空白项目",
+		en: "Blank project",
+	},
 	assetFilePath: {
 		cn: "资源文件路径",
 		en: "Asset file path",
@@ -959,6 +963,10 @@ export const text = {
 		cn: "未选择项目",
 		en: "No project selected",
 	},
+	exampleProject: {
+		cn: "示例项目",
+		en: "Example project",
+	},
 	noProjectsYet: {
 		cn: "还没有项目",
 		en: "No projects yet",
@@ -1066,6 +1074,10 @@ export const text = {
 	projectName: {
 		cn: "项目名称",
 		en: "Project name",
+	},
+	projectTemplate: {
+		cn: "项目模板",
+		en: "Project template",
 	},
 	projectPath: {
 		cn: "项目路径",
@@ -1282,6 +1294,10 @@ export const text = {
 	selectAnOption: {
 		cn: "请选择",
 		en: "Select an option",
+	},
+	selectAProjectTemplate: {
+		cn: "请选择项目模板",
+		en: "Select a project template",
 	},
 	selectAPngBmpObjSlangWavOggOrTsFile: {
 		cn: "请选择 PNG、BMP、OBJ、GLTF、GLB、Slang、WAV、OGG 或 TS 文件",
