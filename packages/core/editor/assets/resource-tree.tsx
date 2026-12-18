@@ -21,11 +21,15 @@ const fileIcons: Record<string, string> = {
 	csv: "csv tsv",
 	font: "ttf otf ttc woff woff2",
 	image: "png jpg jpeg gif bmp tga webp svg ico dds",
-	json: "json jsonc scene prefab material gltf",
+	json: "json jsonc gltf",
 	log: "log",
 	markdown: "md markdown",
+	material: "material",
+	prefab: "prefab",
+	scene: "scene",
 	shaderslang: "slang",
 	text: "txt",
+	typescript: "ts tsx",
 	video: "mp4 mov avi webm",
 	xml: "xml",
 	yaml: "yaml yml",
@@ -41,8 +45,9 @@ const folderTheme = new Map([
 
 function iconPath(entry: ResourceTreeEntry, expanded: boolean) {
 	if (!entry.directory) {
-		const ext = entry.name.slice(entry.name.lastIndexOf(".") + 1).toLowerCase();
-		const icon = entry.name.includes(".") ? iconByExtension.get(ext) : undefined;
+		const dot = entry.name.lastIndexOf(".");
+		const ext = entry.subasset?.kind ?? (dot < 0 ? "" : entry.name.slice(dot + 1).toLowerCase());
+		const icon = iconByExtension.get(ext);
 		return editorAsset("editor-icons/" + (icon ?? "default_file") + ".svg");
 	}
 	const theme = folderTheme.get(entry.name.toLowerCase());
@@ -151,8 +156,8 @@ export function ResourceTree(props: {
 		} : undefined}
 		renderIcon={(item, expanded) => {
 			const kind = item.value.subasset?.kind;
-			const icons = { prefab: "\uF1B3", skeleton: "\uF5D7", mesh: "\uF1B2", material: "\uF53F", texture: "\uF03E", clip: "\uF008" };
-			return kind ? <span class="editor-tree-icon editor-node-icon" aria-hidden="true">{icons[kind]}</span>
+			const icons = { skeleton: "\uF5D7", mesh: "\uF1B2", texture: "\uF03E", clip: "\uF008" };
+			return kind && kind !== "prefab" && kind !== "material" ? <span class="editor-tree-icon editor-node-icon" aria-hidden="true">{icons[kind]}</span>
 				: <img class="editor-tree-icon" src={iconPath(item.value, expanded)} alt="" />;
 		}} />;
 }
