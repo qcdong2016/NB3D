@@ -25,7 +25,8 @@ public:
 	const MeshInstanceStats& stats() const { return m_stats; }
 
 private:
-	struct alignas(16) Instance
+	// Matrix requires 32-byte alignment on AVX builds and 16 bytes elsewhere.
+	struct Instance
 	{
 		Matrix world;
 		Matrix normal;
