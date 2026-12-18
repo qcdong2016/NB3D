@@ -75,6 +75,7 @@ export function SceneTree(props: { node: Node }) {
 	return (
 		<>
 		<TreeView state={state} items={items} label={t(text.hierarchy)} selectedKey={selection()?.id().toString()} onSelect={item => select(item.value)}
+			onDoubleClick={item => editor.focusNode(item.value)}
 			expandRequest={expandRequest()} revealRequest={nodeReveal()}
 			onContextMenu={(item, event) => {
 				select(item.value);

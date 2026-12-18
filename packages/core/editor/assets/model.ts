@@ -71,17 +71,21 @@ export function instantiateMeshPart(item: IndexedMesh) {
 	return { root, resources };
 }
 
-export function modelBounds(root: Node) {
+export function modelBounds(root: Node, visibleOnly = false) {
 	const minimum = [Infinity, Infinity, Infinity];
 	const maximum = [-Infinity, -Infinity, -Infinity];
 	const nodes = [root];
 	for (const node of nodes) {
-		for (let i = 0; i < node.childCount(); i++) nodes.push(node.child(i)!);
+		for (let i = 0; i < node.childCount(); i++) {
+			const child = node.child(i);
+			if (child && (!visibleOnly || child.editorVisible())) nodes.push(child);
+		}
 		for (let i = 0; i < node.componentCount(); i++) {
 			const renderer = node.component(i);
-			const mesh = renderer instanceof MeshRenderer ? renderer.mesh : undefined;
-			if (!mesh) continue;
-			const box = mesh.bounds().transform(node.worldMatrix());
+			if (!(renderer instanceof StaticMeshRenderer || renderer instanceof SkinnedMeshRenderer)) continue;
+			const local = renderer.localBounds();
+			if (!local.valid()) continue;
+			const box = local.transform(node.worldMatrix());
 			if (!box.valid()) continue;
 			const low = box.min(), high = box.max();
 			[low.x, low.y, low.z].forEach((value, axis) => minimum[axis] = Math.min(minimum[axis], value));
@@ -91,6 +95,6 @@ export function modelBounds(root: Node) {
 	const valid = Number.isFinite(minimum[0]) && Number.isFinite(maximum[0]);
 	const center = valid ? new Vector3((minimum[0] + maximum[0]) / 2, (minimum[1] + maximum[1]) / 2,
 		(minimum[2] + maximum[2]) / 2) : new Vector3();
-	const extent = valid ? Math.max(...maximum.map((value, axis) => value - minimum[axis])) : 0;
-	return { center, extent };
+	const size = valid ? maximum.map((value, axis) => value - minimum[axis]) : [0, 0, 0];
+	return { center, extent: Math.max(...size), radius: Math.hypot(...size) / 2 };
 }

@@ -394,6 +394,29 @@ class EditorScene {
 		return loaded;
 	}
 
+	focusNode(node: Node) {
+		if (!this.lens || !document().root.contains(node)) return;
+		activateDockTab("editor-scene");
+		setBrushPreview(undefined);
+		const terrain = terrainTools.find(node);
+		if (terrain && terrainTools.editable(terrain)) return this.focusTerrain(node, terrain);
+
+		const { center, radius } = modelBounds(node, true);
+		if (radius > 0) {
+			const rect = globalThis.__vibeUI.document.getElementById(viewportId)?.getBoundingClientRect();
+			const aspect = rect && rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 1;
+			// Fit the bounding sphere inside the narrower axis with a little space around it.
+			const halfAngle = Math.atan(Math.tan(this.lens.fov / 2) * Math.min(1, aspect));
+			this.center = center;
+			this.distance = Math.max(radius + this.lens.nearClip, 1.1 * radius / Math.sin(halfAngle));
+		} else {
+			this.center = node.worldMatrix().transformPoint(new Vector3());
+			this.distance = Math.max(5, this.lens.nearClip * 2);
+		}
+		this.lens.farClip = Math.max(this.lens.farClip, this.distance * 2);
+		this.aim();
+	}
+
 	focusTerrain(node: Node, terrain: Component) {
 		const focus = terrainTools.focus(node, terrain);
 		if (!focus) return;
@@ -407,8 +430,8 @@ class EditorScene {
 			this.yaw = Math.PI;
 			this.pitch = 1.25;
 			this.distance = focus.distance / (Math.tan(this.lens.fov / 2) * Math.max(0.1, Math.min(1, aspect)));
-			this.lens.farClip = Math.max(this.lens.farClip, this.distance * 2);
 		}
+		if (this.lens) this.lens.farClip = Math.max(this.lens.farClip, this.distance * 2);
 		this.aim();
 	}
 
@@ -602,7 +625,8 @@ class EditorScene {
 
 	zoom(delta: number) {
 		const limit = Math.max(500, (this.lens?.farClip ?? 1000) * 0.5);
-		this.distance = Math.max(3, Math.min(limit, this.distance * Math.exp(delta * 0.004)));
+		const minimum = Math.max(0.01, (this.lens?.nearClip ?? 0.1) * 1.1);
+		this.distance = Math.max(minimum, Math.min(limit, this.distance * Math.exp(delta * 0.004)));
 		this.aim();
 	}
 
