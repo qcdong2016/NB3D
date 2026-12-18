@@ -1,5 +1,8 @@
 #include "Shader.h"
 #include "Buffer.h"
+#include "MeshShader.h"
+#include "Filesystem.h"
+#include "ResourceCache.h"
 #include <limits>
 #include <string_view>
 
@@ -13,7 +16,7 @@ struct CompiledShader
 	SDL_GPUShaderCreateInfo info{};
 };
 
-std::vector<CompiledShader> shaders;
+std::vector<CompiledShader> uiShaders;
 
 SDL_GPUShaderFormat shaderFormat(std::string_view name)
 {
@@ -47,14 +50,14 @@ SharedPtr<Shader> Shader::create(SDL_GPUDevice* device, const SDL_GPUShaderCreat
 	return SharedPtr<Shader>(new Shader(device, shader));
 }
 
-bool Shader::setCompiledShaders(Buffer* data)
+static bool readShaders(Buffer* data, std::vector<CompiledShader>& target)
 {
-	if (!data) return SDL_SetError("Missing built-in shaders");
+	if (!data) return SDL_SetError("Missing shaders");
 	Buffer input;
 	input.buf = data->buf;
 	const auto count = input.readVarint();
 	if (input.err || !count || count > input.size())
-		return SDL_SetError("Invalid built-in shader count");
+		return SDL_SetError("Invalid shader count");
 
 	std::vector<CompiledShader> loaded;
 	for (uint64_t index = 0; index < count; ++index)
@@ -67,7 +70,7 @@ bool Shader::setCompiledShaders(Buffer* data)
 		shader.code = input.readBytes();
 		if (shader.name.empty() || shader.entry.empty() || !shader.code->size() || !shader.info.format ||
 			(stage != "vertex" && stage != "fragment"))
-			return SDL_SetError("Invalid built-in shader %s", shader.name.c_str());
+			return SDL_SetError("Invalid shader %s", shader.name.c_str());
 		shader.info.stage = stage == "vertex" ? SDL_GPU_SHADERSTAGE_VERTEX : SDL_GPU_SHADERSTAGE_FRAGMENT;
 		for (auto* field : {&shader.info.num_samplers, &shader.info.num_storage_textures,
 			&shader.info.num_storage_buffers, &shader.info.num_uniform_buffers})
@@ -79,39 +82,94 @@ bool Shader::setCompiledShaders(Buffer* data)
 		}
 		loaded.push_back(std::move(shader));
 	}
-	if (input.pos != input.size()) return SDL_SetError("Trailing data in built-in shaders");
-	shaders = std::move(loaded);
+	if (input.pos != input.size()) return SDL_SetError("Trailing data in shaders");
+	target = std::move(loaded);
 	return true;
 }
 
-void Shader::clearBuiltins()
+bool Shader::setUiShaders(Buffer* data)
 {
-	shaders.clear();
+	return readShaders(data, uiShaders);
+}
+
+void Shader::clearUiShaders()
+{
+	uiShaders.clear();
 }
 
 SDL_GPUShaderFormat Shader::formats()
 {
 	SDL_GPUShaderFormat formats = 0;
-	for (const auto& shader : shaders)
+	for (const auto& shader : uiShaders)
 		formats |= shader.info.format;
 	return formats;
 }
 
-SharedPtr<Shader> Shader::load(SDL_GPUDevice* device, std::string_view name)
+static SharedPtr<Shader> loadStage(SDL_GPUDevice* device, const std::vector<CompiledShader>& stages, std::string_view name)
 {
 	if (!device) return nullptr;
 	const auto supported = SDL_GetGPUShaderFormats(device);
-	for (const auto& shader : shaders)
+	for (const auto& shader : stages)
 	{
 		if (shader.name != name || !(shader.info.format & supported)) continue;
 		auto info = shader.info;
 		info.entrypoint = shader.entry.c_str();
 		info.code = shader.code->buf.data();
 		info.code_size = shader.code->buf.size();
-		return create(device, info);
+		return Shader::create(device, info);
 	}
 
 	SDL_SetError("No compiled shader for %.*s and GPU formats 0x%x",
 		static_cast<int>(name.size()), name.data(), static_cast<unsigned>(supported));
 	return nullptr;
+}
+
+SharedPtr<Shader> Shader::loadUi(SDL_GPUDevice* device, std::string_view name)
+{
+	return loadStage(device, uiShaders, name);
+}
+
+bool MeshShader::load(const std::string& path)
+{
+	auto* device = ResourceCache::get().device();
+	std::vector<CompiledShader> stages;
+	if (!device || !readShaders(Filesystem::readBytes(path).get(), stages)) return false;
+	textureCount = 0;
+	for (const auto& stage : stages)
+	{
+		const auto& info = stage.info;
+		const bool vertex = info.stage == SDL_GPU_SHADERSTAGE_VERTEX;
+		if (!stage.name.ends_with(vertex ? "-vertex" : "-fragment") ||
+			info.num_samplers > (vertex ? 0u : 5u) || info.num_storage_textures ||
+			info.num_storage_buffers > (stage.name.starts_with("instance-") ? 1u : 0u) ||
+			info.num_uniform_buffers > (stage.name.starts_with("skin-") ? 2u : 1u))
+			return SDL_SetError("Unsupported mesh shader bindings in %s", stage.name.c_str());
+		if (!vertex && info.num_samplers > 0)
+		{
+			if (textureCount && textureCount != info.num_samplers)
+				return SDL_SetError("Inconsistent mesh shader texture bindings");
+			textureCount = info.num_samplers;
+		}
+	}
+	auto loadPair = [&](MeshShaderStages& pair, const std::string& name) {
+		pair.vs = loadStage(device, stages, name + "-vertex");
+		pair.fs = loadStage(device, stages, name + "-fragment");
+		return pair.vs && pair.fs;
+	};
+	if (!loadPair(lit, "lit") || !loadPair(instanced, "instance") || !loadPair(skin, "skin")) return false;
+	pipelines.clear();
+	path_ = path;
+	return true;
+}
+
+bool PassShader::load(const std::string& path)
+{
+	auto* device = ResourceCache::get().device();
+	std::vector<CompiledShader> stagesData;
+	if (!device || !readShaders(Filesystem::readBytes(path).get(), stagesData)) return false;
+	stages.vs = loadStage(device, stagesData, "vertex");
+	stages.fs = loadStage(device, stagesData, "fragment");
+	if (!stages.vs || !stages.fs) return false;
+	path_ = path;
+	return true;
 }

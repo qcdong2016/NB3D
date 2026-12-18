@@ -13,10 +13,10 @@ class Shader : public GpuObject
 public:
 	static SharedPtr<Shader> create(SDL_GPUDevice* device, const SDL_GPUShaderCreateInfo& info);
 	VibeFunction()
-	static bool setCompiledShaders(Buffer* data);
-	static void clearBuiltins();
+	static bool setUiShaders(Buffer* data);
+	static void clearUiShaders();
 	static SDL_GPUShaderFormat formats();
-	static SharedPtr<Shader> load(SDL_GPUDevice* device, std::string_view name);
+	static SharedPtr<Shader> loadUi(SDL_GPUDevice* device, std::string_view name);
 	~Shader() override;
 	SDL_GPUShader* handle() const { return shader_; }
 

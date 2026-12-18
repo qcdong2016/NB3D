@@ -11,7 +11,6 @@ enum class MaterialKind : uint8_t
 	Water,
 	Debug,
 	Layered,
-	River,
 };
 
 VibeEnum()

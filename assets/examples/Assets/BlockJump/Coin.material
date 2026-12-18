@@ -1,6 +1,6 @@
 {
-  "version": 3,
-  "shader": "standard-lit",
+  "version": 4,
+  "shader": null,
   "baseColor": [
     1,
     0.68,

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Viewport.h"
+#include "StandardMaterial.h"
 #include "App.generated.h"
 #include <string>
 #include <vector>
@@ -26,6 +27,10 @@ public:
 	void setWindowViewport(Viewport* viewport = nullptr);
 	VibeFunction()
 	void clearResourceCache();
+	VibeFunction()
+	void setDefaultMaterial(StandardMaterial* material);
+	VibeFunction()
+	void setPassShader(MaterialKind kind, PassShader* shader);
 	VibeFunction()
 	std::vector<double> transcodeImagePng(std::string source, std::string destination);
 	VibeFunction()

@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { text } from "../text";
 import { cpSync, lstatSync, mkdirSync, renameSync, rmSync } from "node:fs";
-import { assetDirectories } from "./database";
+import { assetDirectories, internalAssetPath } from "./database";
 import { basename, parentPath } from "./files";
 
 export type AssetOperation = "move" | "copy" | "delete";
@@ -23,10 +23,11 @@ export function changeAsset(root: string, operation: AssetOperation, source: str
 
 	const kind = (path: string) => lstatSync(path, { throwIfNoEntry: false });
 	if (source === assets) throw new Error(t(text.assetsRootOperation));
-	const from = resolve(source);
+	const shared = operation === "copy" && internalAssetPath(source);
+	const from = shared || resolve(source);
 	const info = kind(from);
-	if (!info?.isFile() && !info?.isDirectory()) throw new Error(t(text.theAssetNoLongerExists));
-	const sidecar = kind(from + ".meta");
+	if (!info?.isFile() && (shared || !info?.isDirectory())) throw new Error(t(text.theAssetNoLongerExists));
+	const sidecar = !shared && kind(from + ".meta");
 	if (sidecar && !sidecar.isFile()) throw new Error(t(text.metaIsNotARegularFile));
 
 	function movePair(target: string) {

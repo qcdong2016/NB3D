@@ -1,3 +1,4 @@
+import { standardMaterial } from "./materials";
 import { t } from "../i18n";
 import { text } from "../text";
 import { documentVersion, type NodeUid, type SavedObject } from "../scene/scene-document";
@@ -34,7 +35,11 @@ export function linkModelSubassets(info: ModelInfo, children: ModelSubassetWithG
 			const mesh = meshes[data.part];
 			const properties = {
 				mesh: subassetReference(mesh),
-				materials: data.materials.map(index => index < 0 ? null : subassetReference(materials[index])),
+				materials: data.materials.map(index => {
+					if (index < 0) return standardMaterial;
+					const material = materials[index];
+					return "reference" in material.data ? material.data.reference : subassetReference(material);
+				}),
 			};
 			const skin = mesh.data.skeleton;
 			if (skin === undefined) objects.push({ type: "StaticMeshRenderer", node, properties });
@@ -62,6 +67,7 @@ export function instantiateMeshPart(item: IndexedMesh) {
 	root.addComponent(new StaticMeshRenderer());
 	const resources = new SceneReferences();
 	resources.setAsset(root, 0, "mesh", subassetReference(item));
+	resources.setAsset(root, 0, "materials", Array<typeof standardMaterial>(item.data.subMeshes).fill(standardMaterial));
 	return { root, resources };
 }
 

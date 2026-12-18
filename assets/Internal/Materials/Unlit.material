@@ -1,0 +1,14 @@
+{
+  "version": 4,
+  "shader": "res://Internal/Shaders/Unlit.slang",
+  "baseColor": [
+    1,
+    1,
+    1,
+    1
+  ],
+  "baseColorTexture": null,
+  "alphaMode": "opaque",
+  "alphaCutoff": 0.5,
+  "doubleSided": false
+}

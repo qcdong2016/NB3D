@@ -95,7 +95,7 @@ struct WindowRuntime::State
 		device.reset();
 		window.reset();
 		if (initialized) SDL_Quit();
-		Shader::clearBuiltins();
+		Shader::clearUiShaders();
 	}
 };
 

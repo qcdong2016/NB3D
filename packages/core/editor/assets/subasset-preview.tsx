@@ -2,6 +2,7 @@ import { createMemo, Show } from "solid-js";
 import { t } from "../i18n";
 import { text } from "../text";
 import type { AssetEntry } from "./database";
+import { projects } from "../project/store";
 import { MeshViewport } from "./mesh-preview";
 import { modelSubassetName, type IndexedModelSubasset, type ModelSubasset } from "./model-info";
 import { modelTexturePath } from "./model-info";
@@ -27,17 +28,22 @@ export function ModelSubassetDetails(props: { item: ModelSubasset }) {
 		triangles: item.data.triangles, vertices: item.data.vertices, submeshes: item.data.subMeshes,
 	})}</span>;
 	case "clip": return <span>{t(text.modelClipStats, { duration: item.data.duration.toFixed(2), targets: item.data.targets.length })}</span>;
-	case "material": return <span>{t(text.modelBaseColor, {
-		rgba: item.data.baseColor.map(value => value.toFixed(2)).join(", "),
-	})}</span>;
+	case "material":
+		if ("reference" in item.data) return <span>{item.data.reference}</span>;
+		return <span>{t(text.modelBaseColor, {
+			rgba: item.data.baseColor.map(value => value.toFixed(2)).join(", "),
+		})}</span>;
 	case "texture": return <span>{item.data.width} × {item.data.height} · RGBA8</span>;
 	}
 }
 
 export function ModelSubassetPreview(props: { entry: AssetEntry; item: IndexedModelSubasset }) {
 	const item = props.item;
-	const mesh = createMemo(() => item.kind === "mesh" && props.entry.artifact
-		? ModelAsset.loadMesh(props.entry.artifact, item.index, true) : undefined);
+	const mesh = createMemo(() => {
+		if (item.kind !== "mesh" || !props.entry.artifact) return;
+		if (props.entry.imported?.kind === "mesh") return projects.importedMesh(props.entry.path);
+		return ModelAsset.loadMesh(props.entry.artifact, item.index, true);
+	});
 	const image = createMemo(() => {
 		const index = item.kind === "texture" ? item.index : undefined;
 		const info = props.entry.imported;

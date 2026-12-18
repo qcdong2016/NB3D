@@ -34,7 +34,7 @@ void MeshInstanceBatches::prepare(Scene& scene, SDL_GPUDevice* device, SDL_GPUCo
 	m_ready = false;
 	m_stats = {};
 	const auto* pipeline = scene.getPipelineCache();
-	if (!pipeline || !pipeline->ready(MaterialKind::Lit, false, true)) return;
+	if (!pipeline || !pipeline->ready()) return;
 
 	m_data.clear();
 	m_batches.clear();

@@ -1,3 +1,4 @@
+import type { AssetReference } from "./reference";
 import type { SavedDocument } from "../scene/scene-document";
 import { t } from "../i18n";
 import { text } from "../text";
@@ -18,7 +19,7 @@ type MeshPart = {
 	skeleton?: number;
 };
 
-type MaterialPart = {
+type MaterialPart = { name: string; reference: AssetReference; sourceId?: string } | {
 	name: string;
 	sourceId?: string;
 	baseColor: [number, number, number, number];

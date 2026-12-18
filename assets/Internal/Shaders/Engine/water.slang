@@ -1,3 +1,4 @@
+// @pass Water
 struct FrameCB {
     column_major float4x4 mvp;
     float time;

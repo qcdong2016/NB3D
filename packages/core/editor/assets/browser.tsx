@@ -5,10 +5,9 @@ import { createMemo, createSignal, Show } from "solid-js";
 import { MenuList, MenuOverlay, type MenuEntry } from "../menu";
 import { assetError, assetReveal, project, refreshAssets, selectAsset, selectedAsset, selectedModelSubasset, setAssetError } from "../project/state";
 import { projects } from "../project/store";
-import { editorAsset } from "../runtime/paths";
 import type { PointerEvent } from "../runtime/vibe-ui";
 import { isDocumentPath, type DocumentKind } from "../scene/scene-document";
-import { assetDirectories, errorMessage } from "./database";
+import { assetDirectories, errorMessage, internalAssetPath } from "./database";
 import { modelSubassetKey } from "./model-info";
 import { parentPath } from "./files";
 import type { AssetOperation } from "./operations";
@@ -27,7 +26,7 @@ export function AssetBrowser(props: {
 	inspectAsset: () => void;
 	onAssetChange: (operation: AssetOperation, source: string, target?: string) => void;
 }) {
-	const [assetRoot, internalRoot] = assetDirectories;
+	const [assetRoot] = assetDirectories;
 	type Action = { id: string; label: string; run: () => void; group?: string; icon?: string; shortcut?: string; disabled?: boolean };
 	const [looseFile, setLooseFile] = createSignal<ResourceTreeEntry>();
 	const [clipboard, setClipboard] = createSignal<{ root: string; path: string; operation: "copy" | "move" }>();
@@ -63,12 +62,11 @@ export function AssetBrowser(props: {
 	function openContext(entry: ResourceTreeEntry, event: PointerEvent) {
 		const active = project();
 		const managedAsset = Boolean(active && (entry.path === assetRoot || entry.path.startsWith(assetRoot + "/")));
-		const models = internalRoot + "/Models";
+		const shared = active && internalAssetPath(entry.path);
 		let path = "";
 		if (!active) path = Filesystem.absolutePath(entry.path);
 		else if (managedAsset) path = active.root + "/" + entry.path;
-		else if (entry.path === models || entry.path.startsWith(models + "/"))
-			path = editorAsset(entry.path.slice(internalRoot.length + 1));
+		else if (shared) path = shared;
 		const actions: Action[] = [];
 		const creation: Action[] = [];
 		if (active && managedAsset && !props.readOnly) {
@@ -103,6 +101,9 @@ export function AssetBrowser(props: {
 			if (entry.path !== assetRoot)
 				actions.push({ id: "delete", label: t(text.deleteDialog), icon: "\uF1F8", group: "edit", run: () => setDeletion(entry.path) });
 		}
+		if (active && shared && !entry.directory && !props.readOnly)
+			actions.push({ id: "copy", label: t(text.copy), icon: "\uF0C5", group: "edit",
+				run: () => setClipboard({ root: active.root, path: entry.path, operation: "copy" }) });
 		if (path) {
 			actions.push(
 				{ id: "reveal", label: t(text.showInFileManager), icon: "\uF07C", group: "system", run: () => {

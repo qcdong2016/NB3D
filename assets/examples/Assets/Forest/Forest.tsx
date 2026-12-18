@@ -10,9 +10,6 @@ export class Forest implements GameScript {
 	@VibeProperty(Terrain, { label: "地形" })
 	terrain: Terrain | null = null;
 
-	@VibeProperty(StaticMeshRenderer, { label: "溪流" })
-	river: StaticMeshRenderer | null = null;
-
 	@VibeProperty(LODGroup, { label: "溪石" })
 	cobble: LODGroup | null = null;
 
@@ -23,7 +20,6 @@ export class Forest implements GameScript {
 	fescue: LODGroup | null = null;
 
 	private understory?: Understory;
-	private previousShader?: MaterialKind;
 	private readonly fps = createSignal("—");
 	private sampleStart = 0;
 	private frames = 0;
@@ -36,11 +32,6 @@ export class Forest implements GameScript {
 	private distance = 5.6;
 
 	onStart({ node, camera, root }: ScriptContext) {
-		const surface = this.river?.material(0);
-		if (surface) {
-			this.previousShader = surface.kind;
-			surface.kind = MaterialKind.River;
-		}
 		// Keep the channel banks at full resolution around the player.
 		this.terrain?.setLod(2, 520);
 		if (this.terrain && this.fescue && this.cobble && this.crag) {
@@ -133,8 +124,6 @@ export class Forest implements GameScript {
 	}
 
 	onExit() {
-		const surface = this.river?.material(0);
-		if (surface && this.previousShader !== undefined) surface.kind = this.previousShader;
 		this.understory?.clear();
 	}
 

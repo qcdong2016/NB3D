@@ -1,5 +1,25 @@
 {
   "version": 1,
   "guid": "f2266fccc739448c843e08f2cf19224c",
-  "importer": "MeshImporter"
+  "importer": "MeshImporter",
+  "subassets": {
+    "@source/prefab": {
+      "sourceId": "prefab",
+      "type": "Prefab",
+      "occurrence": 0,
+      "uuid": "f7c5b6645f0449e181680e84b2fd20c1"
+    },
+    "Mesh": {
+      "name": "Mesh",
+      "type": "Mesh",
+      "occurrence": 0,
+      "uuid": "4f4d93acb9be42a7ad01218f2d4a28b5"
+    },
+    "Standard": {
+      "name": "Standard",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "24f7c6a9282744b0a706536058274905"
+    }
+  }
 }

@@ -1,3 +1,4 @@
+// @pass Debug
 struct FrameCB {
     column_major float4x4 mvp;
 };

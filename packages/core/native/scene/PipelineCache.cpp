@@ -1,4 +1,5 @@
 #include "PipelineCache.h"
+#include "StandardMaterial.h"
 #include "Log.h"
 #include "Texture2D.h"
 #include <algorithm>
@@ -18,72 +19,38 @@ bool PipelineCache::init(SDL_GPUDevice* device, SDL_GPUTextureFormat color)
 	shutdown();
 	m_device = device;
 	m_format = color;
-	const uint8_t white[] = {255, 255, 255, 255};
-	m_defaultMaterial = makeShared<Material>();
-	m_defaultMaterial->map = Texture2D::uploadRGBA(device, white, 1, 1);
-	m_defaultMaterial->sampler = GpuSampler::linearRepeat(device);
-	if (!m_defaultMaterial->map || !m_defaultMaterial->sampler)
-	{
-		shutdown();
-		return false;
-	}
-	m_lit.vs = Shader::load(device, "lit-vertex");
-	m_lit.fs = Shader::load(device, "lit-fragment");
-	m_layered = {m_lit.vs, Shader::load(device, "layered-fragment")};
-	m_river = {m_lit.vs, Shader::load(device, "river-fragment")};
-	m_instanced.vs = Shader::load(device, "instance-vertex");
-	m_instanced.fs = Shader::load(device, "instance-fragment");
-	m_skin.vs = Shader::load(device, "skin-vertex");
-	m_skin.fs = Shader::load(device, "skin-fragment");
-	m_water.vs = Shader::load(device, "water-vertex");
-	m_water.fs = Shader::load(device, "water-fragment");
 	m_ready = true;
-	return ready(MaterialKind::Lit);
+	return true;
+}
+
+void PipelineCache::setDefaultMaterial(StandardMaterial* material)
+{
+	if (!material || !material->shader) return;
+	const uint8_t white[] = {255, 255, 255, 255};
+	material->map = Texture2D::uploadRGBA(m_device, white, 1, 1);
+	material->sampler = GpuSampler::linearRepeat(m_device);
+	if (material->map && material->sampler) m_defaultMaterial = material;
+}
+
+void PipelineCache::setPassShader(MaterialKind kind, PassShader* shader)
+{
+	m_cache.clear();
+	m_passes[kind] = shader;
+}
+
+const MeshShaderStages* PipelineCache::pass(MaterialKind kind) const
+{
+	auto it = m_passes.find(kind);
+	return it != m_passes.end() && it->second ? &it->second->stages : nullptr;
 }
 
 void PipelineCache::shutdown()
 {
 	m_cache.clear();
 	m_defaultMaterial = nullptr;
-	m_lit = {};
-	m_skin = {};
-	m_instanced = {};
-	m_water = {};
-	m_layered = {};
-	m_river = {};
+	m_passes.clear();
 	m_device = nullptr;
 	m_ready = false;
-}
-
-const PipelineCache::Stage* PipelineCache::Slot(MaterialKind kind, bool skinned, bool instanced) const
-{
-	if (instanced)
-		return kind == MaterialKind::Lit && !skinned ? &m_instanced : nullptr;
-	if (kind == MaterialKind::Layered) return skinned ? nullptr : &m_layered;
-	if (kind == MaterialKind::River) return skinned ? nullptr : &m_river;
-	if (kind == MaterialKind::Water)
-		return &m_water;
-	if (kind == MaterialKind::Debug)
-		return nullptr;
-	return skinned ? &m_skin : &m_lit;
-}
-
-bool PipelineCache::ready(MaterialKind kind, bool skinned, bool instanced) const
-{
-	const Stage* s = Slot(kind, skinned, instanced);
-	return s && s->vs && s->fs;
-}
-
-Shader* PipelineCache::vertex(MaterialKind kind, bool skinned) const
-{
-	const Stage* s = Slot(kind, skinned);
-	return s && s->vs ? s->vs.get() : nullptr;
-}
-
-Shader* PipelineCache::fragment(MaterialKind kind, bool skinned) const
-{
-	const Stage* s = Slot(kind, skinned);
-	return s && s->fs ? s->fs.get() : nullptr;
 }
 
 static uint32_t pipelineHash(const Material& m, bool skinned, bool alpha, bool depthWrite)
@@ -109,7 +76,7 @@ static uint32_t pipelineHash(const Material& m, bool skinned, bool alpha, bool d
 SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const MeshVertexBufferLayout& layout,
 	const VertexBind* attrs, uint32_t nattr, bool blend, bool depthWrite, bool instanced)
 {
-	if (!m_ready || !layout.stride || !attrs || !nattr || nattr > 8)
+	if (!ready() || !layout.stride || !attrs || !nattr || nattr > 8)
 		return nullptr;
 	// Static draws may use a mesh with skin data while binding only the static vertex attributes.
 	const bool useSkin = std::any_of(attrs, attrs + nattr, [](const VertexBind& binding) {
@@ -126,10 +93,16 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 	bool test = (hash & (1u << 13)) == 0;
 	bool line = (hash & (1u << 14)) != 0;
 	MaterialKind kind = (MaterialKind)(hash & 0xffu);
-	if (!ready(kind, useSkin, instanced))
-		return nullptr;
-		auto it = m_cache.find(key);
-	if (it != m_cache.end())
+	const auto* standard = dynamic_cast<const StandardMaterial*>(&material);
+	auto* shader = standard ? standard->getShader() : nullptr;
+	if (!shader && kind == MaterialKind::Lit) shader = m_defaultMaterial->getShader();
+	const auto* stage = shader ? (useSkin ? &shader->skin : instanced ? &shader->instanced : &shader->lit)
+		: pass(kind);
+	if (!stage || !stage->vs || !stage->fs || stage->vs->Device() != m_device) return nullptr;
+	auto& cache = shader ? shader->pipelines : m_cache;
+	key = key * 0x100000001b3ull ^ m_format;
+	auto it = cache.find(key);
+	if (it != cache.end())
 		return it->second->handle();
 
 	SDL_GPUColorTargetDescription color{};
@@ -157,14 +130,13 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 		color.blend_state = b;
 	}
 
-	const Stage* stage = Slot(kind, useSkin, instanced);
 	SDL_GPUVertexAttribute gpuAttrs[8]{};
-	if (!stage || !layout.write(attrs, nattr, gpuAttrs))
+	if (!layout.write(attrs, nattr, gpuAttrs))
 		return nullptr;
-		SDL_GPUVertexBufferDescription vbd{};
-		vbd.slot = 0;
-		vbd.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
-		vbd.pitch = layout.stride;
+	SDL_GPUVertexBufferDescription vbd{};
+	vbd.slot = 0;
+	vbd.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
+	vbd.pitch = layout.stride;
 
 	SDL_GPUGraphicsPipelineCreateInfo pi{};
 	pi.vertex_shader = stage->vs->handle();
@@ -198,6 +170,6 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 		return nullptr;
 	}
 	SDL_GPUGraphicsPipeline* handle = pipe->handle();
-		m_cache.emplace(key, pipe);
+	cache.emplace(key, pipe);
 	return handle;
 }

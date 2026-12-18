@@ -22,9 +22,16 @@ export interface MeshInfo {
 	subMeshes: number;
 }
 
+export interface SurfaceParameter {
+	name: string;
+	defaultValue: number | null;
+}
+
 interface ShaderInfo {
 	kind: "shader";
 	entries: number;
+	pass?: string;
+	parameters?: SurfaceParameter[];
 }
 
 interface AudioInfo {
@@ -70,6 +77,7 @@ export interface AssetImporter {
 	cacheKey?(context: ImportContext, guid: string, sourceHash: () => string): string;
 	run(source: string, output: string, context: ImportContext, guid: string): ImportInfo;
 	readInfo(value: unknown): ImportInfo | undefined;
+	model?(info: ImportInfo, name: string): ModelInfo | undefined;
 	resource?: ResourceProvider;
 }
 

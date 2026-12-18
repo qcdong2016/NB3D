@@ -97,6 +97,7 @@ void SkinnedMeshRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pas
 	auto* pipelines = scene ? scene->getPipelineCache() : nullptr;
 	if (!node || !pipelines || !m_mesh || !m_mesh->vb || !m_mesh->ib) return;
 	ZoneScopedN("Skin");
+	if (!pipelines->ready()) return;
 	const auto& fallback = pipelines->defaultMaterial();
 	Matrix palette[Skeleton::maxJoints];
 	if (!compatibleSkin()) return;
@@ -107,7 +108,7 @@ void SkinnedMeshRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pas
 		palette[i] = joint->worldMatrix() * m_skeleton->inverseBind(i);
 	}
 
-	float frame[132]{};
+	MeshDraw::Frame frame{};
 	memcpy(frame + 36, scene->gpuLight(), 12 * sizeof(float));
 	const Matrix world = Matrix::identity();
 	MeshDraw::frameBasis(viewProj, world, frame);
@@ -135,11 +136,10 @@ void SkinnedMeshRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pas
 		frame[33] = m_tint[0];
 		frame[34] = m_tint[1];
 		frame[35] = m_tint[2];
-		SDL_PushGPUVertexUniformData(cmd, 0, frame, sizeof(frame));
-		SDL_PushGPUFragmentUniformData(cmd, 0, frame, sizeof(frame));
+		MeshDraw::pushFrame(cmd, frame, material, standard, scene->Eye());
 		auto* sampler = (material.sampler ? material.sampler : fallback.sampler)->handle();
-		const SDL_GPUTextureSamplerBinding texture{ MeshDraw::colorTexture(material, standard, fallback), sampler };
-		SDL_BindGPUFragmentSamplers(pass, 0, &texture, 1);
+		SDL_GPUTextureSamplerBinding textures[5]{{ MeshDraw::colorTexture(material, standard, fallback), sampler }};
+		SDL_BindGPUFragmentSamplers(pass, 0, textures, MeshDraw::bindSurfaceTextures(textures, standard, fallback));
 		SDL_DrawGPUIndexedPrimitives(pass, subMesh.count, 1, subMesh.first, 0, 0);
 		MeshDraw::recordDraw(bucket, subMesh, material, 1);
 	}

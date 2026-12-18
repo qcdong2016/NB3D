@@ -1,0 +1,14 @@
+{
+  "version": 4,
+  "shader": "res://Internal/Shaders/Standard.slang",
+  "baseColor": [
+    0.71,
+    0.74,
+    0.79,
+    1
+  ],
+  "baseColorTexture": null,
+  "alphaMode": "opaque",
+  "alphaCutoff": 0.5,
+  "doubleSided": true
+}

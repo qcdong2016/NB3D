@@ -1,6 +1,7 @@
 {
-  "version": 3,
-  "shader": "standard-lit",
+  "version": 4,
+  "shader": "uid://cf1a1b53a2aa4db687731233ffc3216f",
+  "parameters": { "speed": 1, "foam": 0.42 },
   "baseColor": [
     0.082,
     0.296,

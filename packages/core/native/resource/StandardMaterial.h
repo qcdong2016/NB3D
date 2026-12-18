@@ -1,5 +1,7 @@
 #pragma once
 #include "Material.h"
+#include "MeshShader.h"
+#include <array>
 #include "Texture2D.h"
 #include "StandardMaterial.generated.h"
 
@@ -8,6 +10,25 @@ class StandardMaterial : public Material
 {
 	GENERATED_BODY()
 public:
+	VibeProperty({ EditAnywhere: true })
+	SharedPtr<MeshShader> shader;
+	VibeFunction()
+	void setShader(MeshShader* value = nullptr) { shader = value; }
+	VibeFunction()
+	MeshShader* getShader() const { return shader.get(); }
+	std::array<SharedPtr<Texture2D>, 4> textures;
+	VibeFunction()
+	void setParameterTexture(int index, Texture2D* texture = nullptr)
+	{
+		if (index >= 0 && index < static_cast<int>(textures.size())) textures[index] = texture;
+	}
+	std::array<float, 16> parameters{};
+	VibeFunction()
+	void setParameter(int index, float value)
+	{
+		if (index >= 0 && index < static_cast<int>(parameters.size())) parameters[index] = value;
+	}
+
 	VibeProperty({ EditAnywhere: true, AlphaWhen: "alphaMode=Blend" })
 	Color baseColor{ 1.f, 1.f, 1.f, 1.f };
 	VibeProperty({ EditAnywhere: true })

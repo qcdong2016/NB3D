@@ -1,26 +1,15 @@
 import { type SlangCompiler, type SlangTarget } from "./slang-compiler";
 
-type EngineIO = { Buffer: typeof Buffer; Filesystem: typeof Filesystem };
-
-const lit = ["VERTEX_NORMALS=1", "VERTEX_UVS=1", "VERTEX_COLORS=1"];
-const skin = ["SKINNED=1", "VERTEX_NORMALS=1", "VERTEX_UVS=1"];
-const variants = {
-	"ui-vertex": ["vibe_ui", "vertexMain", "vertex", []],
-	"ui-mesh": ["vibe_ui", "vertexMesh", "vertex", []],
-	"ui-fragment": ["vibe_ui", "fragmentMain", "fragment", ["UI_FRAGMENT=1"]],
-	"debug-vertex": ["debug", "vertexMain", "vertex", []],
-	"debug-fragment": ["debug", "fragmentMain", "fragment", []],
-	"lit-vertex": ["mesh", "vertexMain", "vertex", lit],
-	"layered-fragment": ["mesh", "fragmentMain", "fragment", [...lit, "MESH_FRAGMENT=1", "LAYERED=1"]],
-	"river-fragment": ["mesh", "fragmentMain", "fragment", [...lit, "MESH_FRAGMENT=1", "RIVER=1"]],
-	"lit-fragment": ["mesh", "fragmentMain", "fragment", [...lit, "MESH_FRAGMENT=1"]],
-	"instance-vertex": ["mesh", "vertexMain", "vertex", ["INSTANCED=1", ...lit]],
-	"instance-fragment": ["mesh", "fragmentMain", "fragment", ["INSTANCED=1", ...lit, "MESH_FRAGMENT=1"]],
+const skin = ["SKINNED=1"];
+type Variants = Record<string, [string, string, string, string[]]>;
+const meshVariants: Variants = {
+	"lit-vertex": ["mesh", "vertexMain", "vertex", []],
+	"lit-fragment": ["mesh", "fragmentMain", "fragment", ["MESH_FRAGMENT=1"]],
+	"instance-vertex": ["mesh", "vertexMain", "vertex", ["INSTANCED=1"]],
+	"instance-fragment": ["mesh", "fragmentMain", "fragment", ["INSTANCED=1", "MESH_FRAGMENT=1"]],
 	"skin-vertex": ["mesh", "vertexMain", "vertex", skin],
 	"skin-fragment": ["mesh", "fragmentMain", "fragment", [...skin, "MESH_FRAGMENT=1"]],
-	"water-vertex": ["water", "vertexMain", "vertex", []],
-	"water-fragment": ["water", "fragmentMain", "fragment", []],
-} satisfies Record<string, [string, string, string, string[]]>;
+};
 
 // Keep the SDL resource counts used by the renderer for each stage.
 function bindings(reflection: ReturnType<SlangCompiler["compile"]>[number]["outputs"][number]["reflection"], stage: string) {
@@ -42,33 +31,45 @@ function bindings(reflection: ReturnType<SlangCompiler["compile"]>[number]["outp
 	return [Math.max(textures, samplers), storageTextures, storageBuffers, uniforms];
 }
 
-export function compileBuiltins(engine: EngineIO, slang: SlangCompiler, sourceRoot: string, platform: string) {
-	const root = "/shaders";
-	const sources: { path: string; text: string }[] = [];
-	const directories = [sourceRoot];
-	for (let directory = directories.pop(); directory; directory = directories.pop()) {
-		for (const path of engine.Filesystem.list(directory, true)) {
-			if (path.endsWith("/")) directories.push(path.slice(0, -1));
-			else sources.push({ path: root + path.slice(sourceRoot.length), text: engine.Filesystem.readText(path) });
-		}
-	}
+export function compilePass(buffer: typeof Buffer, slang: SlangCompiler, platform: string,
+	sources: { path: string; text: string }[], searchPaths: string[], file: string) {
+	return compileVariants(buffer, slang, platform, sources, {
+		vertex: [file, "vertexMain", "vertex", []],
+		fragment: [file, "fragmentMain", "fragment", ["MESH_FRAGMENT=1"]],
+	}, searchPaths, []);
+}
 
+export function compileSurface(buffer: typeof Buffer, slang: SlangCompiler, platform: string,
+	sources: { path: string; text: string }[], searchPaths: string[], textureCount: number, deform: boolean) {
+	const macros = ["PROJECT_SURFACE=1"];
+	if (deform) macros.push("PROJECT_VERTEX=1");
+	const binary = compileVariants(buffer, slang, platform, sources, meshVariants, searchPaths, macros, textureCount);
+	return { binary, entries: Object.keys(meshVariants).length };
+}
+
+export function compileVariants(buffer: typeof Buffer, slang: SlangCompiler, platform: string,
+	sources: { path: string; text: string }[], variants: Variants, searchPaths: string[], extra: string[], textureCount = 0) {
 	const formats: SlangTarget[] = ["spirv"];
 	if (platform === "darwin") formats.push("metal");
-	// Shader::load picks the first supported format. Keep DXBC for Shader Model 5.1 devices.
+	// The GPU loader picks the first supported format. Keep DXBC for Shader Model 5.1 devices.
 	if (platform === "win32") formats.push("dxil", "dxbc");
-	const shaders = new engine.Buffer();
+	const shaders = new buffer();
 	const entries = Object.entries(variants);
 	shaders.writeVarint(entries.length * formats.length);
 	for (const format of formats) {
 		for (const [id, [file, entry, stage, macros]] of entries) {
 			// Metal maps b0 and t0 to the same buffer index, so gFrame occupies buffer(0).
 			// D3D12 has a separate SRV range and SDL expects the first vertex buffer SRV at t0.
-			const defines = id === "instance-vertex"
-				? [...macros, "INSTANCE_BUFFER=" + (format === "metal" ? "t1" : "t0")]
-				: macros;
+			const defines = [...macros, ...extra];
+			if (id === "instance-vertex")
+				defines.push("INSTANCE_BUFFER=" + (format === "metal" ? "t1" : "t0"));
+			if (id === "instance-fragment") {
+				// Vulkan and D3D place the SRV after textures. Metal has a separate texture index space.
+				defines.push("INSTANCE_SLOT=" + (textureCount + 1),
+					"INSTANCE_REGISTER=t" + (format === "metal" ? 1 : textureCount + 1));
+			}
 			const [compiled] = slang.compile({
-				sources, path: root + "/" + file + ".slang", searchPaths: [root], entry, formats: [format],
+				sources, path: searchPaths[0] + "/" + file + ".slang", searchPaths, entry, formats: [format],
 				macros: defines.map(define => {
 					const [name, value] = define.split("=");
 					return { name, value };

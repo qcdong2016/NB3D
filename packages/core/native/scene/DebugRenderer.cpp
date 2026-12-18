@@ -102,8 +102,10 @@ bool DebugRenderer::init(SDL_GPUDevice* device, SDL_GPUTextureFormat color)
 	shutdown();
 	m_device = device;
 	m_format = color;
-	m_vs = Shader::load(device, "debug-vertex");
-	m_fs = Shader::load(device, "debug-fragment");
+	const auto* stages = PipelineCache::get().pass(MaterialKind::Debug);
+	if (!stages) return false;
+	m_vs = stages->vs;
+	m_fs = stages->fs;
 	if (!m_vs || !m_fs)
 	{
 		LOG_ERROR("debug shader: {}", SDL_GetError());

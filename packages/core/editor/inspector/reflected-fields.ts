@@ -64,6 +64,8 @@ const labels: Readonly<Partial<Record<string, Message>>> = {
 	"AudioClip": text.audioClip,
 	"Mesh": text.mesh,
 	"Material": text.material,
+	"MeshShader": text.shaderResource,
+	"StandardMaterial.shader": text.shaderResource,
 	"StandardMaterial": text.standardMaterial,
 	"Node.position": text.position,
 	"Node.euler": text.rotation,

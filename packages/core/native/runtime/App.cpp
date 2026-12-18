@@ -94,3 +94,13 @@ bool App::requestWindowClose()
 	event.window.windowID = SDL_GetWindowID(window_);
 	return SDL_PushEvent(&event);
 }
+
+void App::setDefaultMaterial(StandardMaterial* material)
+{
+	PipelineCache::get().setDefaultMaterial(material);
+}
+
+void App::setPassShader(MaterialKind kind, PassShader* shader)
+{
+	PipelineCache::get().setPassShader(kind, shader);
+}

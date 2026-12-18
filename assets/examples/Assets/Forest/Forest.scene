@@ -112,10 +112,6 @@
         "fescue": {
           "node": "nid://000000000066",
           "component": "LODGroup"
-        },
-        "river": {
-          "node": "nid://000000000067",
-          "component": "StaticMeshRenderer"
         }
       }
     },

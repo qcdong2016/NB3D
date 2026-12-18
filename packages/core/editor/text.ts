@@ -135,6 +135,10 @@ export const text = {
 		cn: "浏览…",
 		en: "Browse…",
 	},
+	builtInAssetReadOnly: {
+		cn: "内置资源只读。可右键复制，粘贴到 Assets 后编辑。",
+		en: "Built-in assets are read-only. Copy this file and paste it into Assets to edit it.",
+	},
 	builtInAssetGuidConflict: {
 		cn: "内置资源 GUID 冲突",
 		en: "Built-in asset GUID conflict",
@@ -698,6 +702,10 @@ export const text = {
 	materialSlots: {
 		cn: "材质槽",
 		en: "Material slots",
+	},
+	materialShaderMissing: {
+		cn: "材质 {{material}} 无法加载着色器 {{shader}}",
+		en: "Material {{material}} could not load shader {{shader}}",
 	},
 	materialTextureMissing: {
 		cn: "材质 {{material}} 缺少贴图 {{texture}}",

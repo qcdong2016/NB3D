@@ -9,9 +9,9 @@ export const text = {
 		cn: "无法打开编辑器资源目录",
 		en: "Could not open the editor asset directory",
 	},
-	registerBuiltinShadersFailed: {
-		cn: "无法提交编译后的内置 shader",
-		en: "Could not register the compiled built-in shaders",
+	registerUiShadersFailed: {
+		cn: "无法提交编译后的UI 着色器",
+		en: "Could not register the compiled UI shaders",
 	},
 	resolveProjectPathFailed: {
 		cn: "无法解析项目路径",

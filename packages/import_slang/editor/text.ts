@@ -1,6 +1,10 @@
 import type { Message } from "../../core/editor/i18n";
 
 export const text = {
+	invalidParameter: {
+		cn: "参数声明无效，最多支持 16 个浮点参数和 4 张贴图，名称必须唯一",
+		en: "Invalid parameter declaration, expected up to 16 floats and 4 textures with unique names",
+	},
 	couldNotWriteTheShaderImportCache: {
 		cn: "无法写入 shader 导入缓存",
 		en: "Could not write the shader import cache",

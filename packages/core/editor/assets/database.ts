@@ -11,7 +11,7 @@ import { basename, isRecord, parentPath, readJson, writeJson } from "./files";
 import { assetResource, importAsset, importDependencies, importerFor, isProjectImportInput, type ImportContext, type ImportInfo, type ResourceResult } from "./importers";
 import { editorAsset } from "../runtime/paths";
 import { ensureMeta, ensureSubassetGuids, internalAssetGuid, subassetUuids, type SubassetMeta } from "./meta";
-import { defaultMaterial, isMaterialPath, readMaterial, type MaterialData } from "./materials";
+import { standardMaterial, isMaterialPath, readMaterial, type MaterialData } from "./materials";
 import { scriptArtifacts } from "../scripts/import";
 import { readScriptIndex, scriptIndexKey, updateScriptIndex } from "../scripts/index";
 import { ScriptReflection } from "../scripts/reflection";
@@ -41,6 +41,13 @@ type Source = { path: string; source: string; directory: boolean; internal: bool
 const assetsDirectory = "Assets";
 const internalDirectory = "Internal";
 export const assetDirectories = [assetsDirectory, internalDirectory] as const;
+
+export function internalAssetPath(path: string) {
+	if (!path.startsWith(internalDirectory + "/") ||
+		path.split("/").some(part => !part || part.startsWith(".") || /[\\:\x00-\x1f]/.test(part))) return;
+	return editorAsset(path);
+}
+
 const isHidden = (name: string) => name.startsWith(".") || name.endsWith(".meta") || name.includes(".meta.tmp-");
 
 export function errorMessage(error: unknown) {
@@ -56,7 +63,30 @@ export class AssetDatabase {
 
 	get scriptsReady() { return !this.scriptReflectionFailed; }
 
-	constructor(private readonly root: string) {}
+	private sharedSources: Source[] = [];
+	private sharedResources = new Map<string, Resource>();
+
+	constructor(private readonly root: string, private readonly shared?: AssetDatabase) {}
+
+	initializeShared() {
+		this.refresh();
+		for (const entry of this.entries.values()) {
+			const info = entry.imported;
+			const pass = info?.kind === "shader" ? info.pass : undefined;
+			if (entry.error) throw new Error(entry.path + " · " + entry.error);
+			if (!pass && !entry.material) continue;
+			const result = this.loadResource(assetReference(entry), pass ? "PassShader" : "StandardMaterial");
+			if (!result.value || result.error) throw new Error(entry.path + " · " + (result.error || t(text.assetImportFailed)));
+			if (result.value instanceof PassShader && pass) {
+				const kind = MaterialKind[pass as keyof typeof MaterialKind];
+				if (typeof kind !== "number") throw new Error(entry.path + " · " + pass);
+				app.setPassShader(kind, result.value);
+			}
+		}
+		const standard = this.loadResource(standardMaterial, "StandardMaterial").value;
+		if (!(standard instanceof StandardMaterial) || !standard.getShader()) throw new Error(t(text.loadMaterialFailed));
+		app.setDefaultMaterial(standard);
+	}
 
 	assets(): readonly AssetEntry[] {
 		return [...this.entries.values()];
@@ -104,10 +134,16 @@ export class AssetDatabase {
 	}
 
 	loadResource(reference: AssetReference, type: string): ResourceResult {
+		const path = this.assetPath(reference);
+		if (this.shared && path.startsWith(internalDirectory + "/")) return this.shared.loadResource(reference, type);
 		const resource = this.resource(reference);
 		if (!resource || !assignable(VibeRegistry.find(resource.type.name), type)) return {};
 		try {
+			const key = this.modelSubasset(reference)?.guid ?? path;
+			const cached = this.sharedResources.get(key);
+			if (cached) return { value: cached };
 			const result = resource.load();
+			if (!this.shared && result.value instanceof resource.type && !result.error) this.sharedResources.set(key, result.value);
 			return result.value && !(result.value instanceof resource.type) ? {} : result;
 		} catch (error) {
 			return { error: errorMessage(error) };
@@ -206,7 +242,9 @@ export class AssetDatabase {
 		const path = this.documentPath(relative);
 		if (Filesystem.pathKind(path) !== "missing" || Filesystem.pathKind(path + ".meta") !== "missing")
 			throw new Error(t(text.fileOrMetaExists) + " " + relative);
-		const material = defaultMaterial();
+		const template = this.entry(standardMaterial);
+		if (!template?.material) throw new Error(template?.error || t(text.loadMaterialFailed));
+		const material = readMaterial(template.material);
 		if (!writeJson(path, material)) throw new Error(t(text.couldNotCreateMaterial) + " " + relative);
 		try {
 			const guid = ensureMeta(path, "MaterialImporter", this.pathsByGuid);
@@ -223,7 +261,7 @@ export class AssetDatabase {
 
 	saveMaterial(reference: AssetReference, data: MaterialData) {
 		const entry = this.entry(reference);
-		if (!entry?.material) throw new Error(t(text.materialCannotBeEdited) + " " + reference);
+		if (!entry?.material || internalAssetPath(entry.path)) throw new Error(t(text.materialCannotBeEdited) + " " + reference);
 		const path = this.documentPath(entry.path);
 		if (Filesystem.pathKind(path) !== "file" || Filesystem.contentHash(path) !== entry.materialHash)
 			throw new Error(t(text.materialChangedOnDisk));
@@ -234,16 +272,10 @@ export class AssetDatabase {
 
 	private collect() {
 		const entries: Source[] = [];
-		const assets = this.root + "/" + assetsDirectory;
-		const pending: Source[] = Filesystem.pathKind(assets) === "directory" ? [{
-			path: assetsDirectory, source: this.root + "/" + assetsDirectory, directory: true, internal: false,
-		}] : [];
-		const bundled = editorAsset("models");
-		if (Filesystem.pathKind(bundled) === "directory") {
-			const models = { path: internalDirectory + "/Models", source: bundled, directory: true, internal: true };
-			entries.push(models);
-			pending.push(models);
-		}
+		const path = this.shared ? assetsDirectory : internalDirectory;
+		const source = this.shared ? this.root + "/" + path : editorAsset(path);
+		if (Filesystem.pathKind(source) !== "directory") return entries;
+		const pending: Source[] = [{ path, source, directory: true, internal: !this.shared }];
 		for (let folder = pending.pop(); folder; folder = pending.pop()) {
 			for (const source of Filesystem.list(folder.source)) {
 				const name = basename(source);
@@ -274,7 +306,7 @@ export class AssetDatabase {
 		const name = importer?.name ?? (!file.directory ? nativeAssetType(file.path)?.importer : undefined) ?? (material ? "MaterialImporter" : file.directory ? "FolderImporter" : "DefaultImporter");
 		const entry: AssetEntry = { path: file.path, directory: file.directory, importer: name };
 		try {
-			const guid = file.internal ? internalAssetGuid(file.path) : ensureMeta(file.source, name, paths);
+			const guid = file.internal ? internalAssetGuid(file.path, file.source) : ensureMeta(file.source, name, paths);
 			if (paths.has(guid)) throw new Error(t(text.builtInAssetGuidConflict));
 			entry.guid = guid;
 			paths.set(guid, file.path);
@@ -297,12 +329,14 @@ export class AssetDatabase {
 				const inputs = importDependencies(importer, file.source);
 				for (const input of inputs) index.dependencies.add(join(parentPath(file.path), input).replaceAll("\\", "/"));
 				const result = importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, context, guid, inputs);
-				if (result.imported.kind === "model") {
-					const fileName = basename(file.path);
-					const items = modelSubassets(result.imported, fileName.slice(0, fileName.lastIndexOf(".")), result.artifact);
+				const fileName = basename(file.path);
+				const name = fileName.slice(0, fileName.lastIndexOf("."));
+				const model = result.imported.kind === "model" ? result.imported : importer.model?.(result.imported, name);
+				if (model) {
+					const items = modelSubassets(model, name, result.artifact);
 					const { metadata, indexed } = ensureSubassetGuids(file.source, items, index.paths);
 					entry.subassetMeta = metadata;
-					entry.subassets = linkModelSubassets(result.imported, indexed);
+					entry.subassets = linkModelSubassets(model, indexed);
 					for (const id of subassetUuids(metadata)) index.paths.set(id, file.path);
 					for (const child of entry.subassets) index.subassets.set(child.guid, child);
 				}
@@ -351,19 +385,18 @@ export class AssetDatabase {
 	refresh() {
 		this.validateCache();
 		const files = this.collect().sort((a, b) =>
-			Number(a.internal) - Number(b.internal) ||
 			Number(this.entries.has(b.path)) - Number(this.entries.has(a.path)) || a.path.localeCompare(b.path));
-		const entries = new Map<string, AssetEntry>();
-		const paths = new Map<string, string>();
-		const sources = files.filter(file => !file.internal && !file.directory).sort((a, b) => a.path.localeCompare(b.path));
-		// Assign script UIDs before generating the component index.
+		const entries = new Map(this.shared?.entries);
+		const paths = new Map(this.shared?.pathsByGuid);
+		const sources = files.filter(file => !file.directory).sort((a, b) => a.path.localeCompare(b.path));
+		if (!this.shared) this.sharedSources = sources;
 		for (const file of files) entries.set(file.path, this.indexSource(file, paths));
-		const scriptIndex = this.reflectScripts(sources, entries);
+		const scriptIndex = this.shared ? this.reflectScripts(sources, entries) : undefined;
 		const context = {
-			sources,
+			sources: this.shared ? [...sources, ...this.shared.sharedSources] : sources,
 			scriptArtifact: scriptArtifacts(this.root, scriptIndex),
 		};
-		const index = { paths, subassets: new Map<string, IndexedModelSubasset>(), dependencies: new Set<string>() };
+		const index = { paths, subassets: new Map(this.shared?.subassetsByGuid), dependencies: new Set<string>() };
 		for (const file of files) this.importSource(file, entries.get(file.path)!, context, index);
 		this.importDependencies = index.dependencies;
 		this.subassetsByGuid = index.subassets;

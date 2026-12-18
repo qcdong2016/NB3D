@@ -1,3 +1,4 @@
+import { homedir } from "node:os";
 import type { NativeAsset } from "../assets/native-assets";
 import { cpSync, rmSync } from "node:fs";
 import { t } from "../i18n";
@@ -23,6 +24,7 @@ interface OpenProject {
 }
 
 let active: OpenProject | undefined;
+const shared = new AssetDatabase(homedir().replaceAll("\\", "/") + "/.vibe/Shared");
 const registryFile = parentPath(unmanagedRoot) + "/.vibe/projects.json";
 
 interface RegisteredProject {
@@ -84,7 +86,7 @@ function open(directory: string) {
 	if (!name) throw new Error(t(text.missingOrInvalid) + " " + projectFile);
 	if (Filesystem.pathKind(root + "/" + assetDirectories[0]) !== "directory")
 		throw new Error(t(text.theProjectIsMissingItsAssetsFolder));
-	const database = new AssetDatabase(root);
+	const database = new AssetDatabase(root, shared);
 	database.refresh();
 	changeDirectory(root);
 	active = { name, root, file, database };
@@ -140,6 +142,7 @@ export const projects = {
 		return result(() => writeRegistry(readRegistry().filter(item => item.root !== root)));
 	},
 	initialize(path: string) {
+		shared.initializeShared();
 		if (!path) return;
 		const root = Filesystem.absolutePath(path);
 		if (basename(root) === projectFile || Filesystem.pathKind(root + "/" + projectFile) === "file") open(root);

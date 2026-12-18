@@ -48,9 +48,8 @@ export function MeshViewport(props: { mesh: Mesh }) {
 	model.setLocal(previewTransform(props.mesh));
 	const drawable = new StaticMeshRenderer();
 	drawable.setMesh(props.mesh);
-	const material = new StandardMaterial();
-	material.baseColor = new Color(0.71, 0.74, 0.79, 1);
-	material.setDoubleSided(true);
+	const { value: material, error } = projects.loadMaterial("res://Internal/Materials/MeshPreview.material");
+	if (!material || error) return <span class="editor-error" role="alert">{error || t(text.meshPreviewUnavailable)}</span>;
 	for (let slot = 0; slot < props.mesh.subMeshCount(); slot++) drawable.setMaterial(slot, material);
 	model.addComponent(drawable);
 	scene.addChild(model);

@@ -52,10 +52,11 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 	if (!node || !pipelines || !mesh || !mesh->vb || !mesh->ib) return 0;
 	ZoneScopedN("Static");
 
+	if (!pipelines->ready()) return 0;
 	const auto& fallback = pipelines->defaultMaterial();
 	const auto& layout = mesh->layout();
 	Matrix world;
-	float frame[132]{};
+	MeshDraw::Frame frame{};
 	memcpy(frame + 36, scene->gpuLight(), 12 * sizeof(float));
 	SDL_GPUGraphicsPipeline* instancePipeline = nullptr;
 	if (instances)
@@ -113,9 +114,7 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 			frame[32] = MeshDraw::alphaReference(material, standard, m_opacity < 0.999f);
 			frame[33] = m_opacity * frame[51];
 			memcpy(frame + 34, &offset, sizeof(offset));
-			if (material.kind == MaterialKind::River) frame[35] = float(SDL_GetTicks() % 1000000) * 0.001f;
-			SDL_PushGPUVertexUniformData(cmd, 0, frame, sizeof(frame));
-			SDL_PushGPUFragmentUniformData(cmd, 0, frame, sizeof(frame));
+			MeshDraw::pushFrame(cmd, frame, material, standard, scene->Eye());
 			SDL_GPUTextureSamplerBinding textures[5]{{MeshDraw::colorTexture(material, standard, fallback), sampler}};
 			if (material.kind == MaterialKind::Layered)
 			{
@@ -128,7 +127,8 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 				}
 				SDL_PushGPUFragmentUniformData(cmd, 1, layers->tintScale.data(), sizeof(layers->tintScale));
 			}
-			SDL_BindGPUFragmentSamplers(pass, 0, textures, material.kind == MaterialKind::Layered ? 5 : 1);
+			SDL_BindGPUFragmentSamplers(pass, 0, textures, material.kind == MaterialKind::Layered ? 5 :
+				MeshDraw::bindSurfaceTextures(textures, standard, fallback));
 		}
 		SDL_DrawGPUIndexedPrimitives(pass, subMesh.count, count, subMesh.first, 0, 0);
 		MeshDraw::recordDraw(bucket, subMesh, material, count);

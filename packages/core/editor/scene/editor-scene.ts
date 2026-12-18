@@ -1,3 +1,4 @@
+import { standardMaterial } from "../assets/materials";
 import { cancelPointerDrag } from "../ui/drag";
 import type { DraggedAsset } from "../assets/drag";
 import { t } from "../i18n";
@@ -124,7 +125,7 @@ export function findCamera(node: Node): { node: Node; camera: Camera } | undefin
 }
 
 function modelDropItem(entry: DraggedAsset) {
-	if (entry.imported?.kind !== "model" || !entry.artifact) return;
+	if (!entry.subassets || !entry.artifact) return;
 	const item = entry.subasset ?? entry.subassets?.find(child => child.kind === "prefab");
 	if (item?.kind === "prefab" || item?.kind === "mesh") return item;
 }
@@ -546,6 +547,11 @@ class EditorScene {
 		node.setLocal(parent.worldMatrix().inverse().mul(placed));
 		const drawable = new StaticMeshRenderer();
 		drawable.setMesh(mesh);
+		const shared = projects.loadMaterial(standardMaterial).value;
+		if (!shared) return false;
+		const slots = Array<typeof standardMaterial>(mesh.subMeshCount()).fill(standardMaterial);
+		slots.forEach((_, slot) => drawable.setMaterial(slot, shared));
+		document().resources.setAsset(node, 0, "materials", slots);
 		node.addComponent(drawable);
 		parent.addChild(node);
 		batch(() => { select(node); markDirty(); });

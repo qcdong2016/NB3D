@@ -1,3 +1,4 @@
+// @pass Layered
 struct ObjectLight {
     float4 pos;
     float4 color;
@@ -18,6 +19,11 @@ struct FrameCB {
     float4 baseColor;
     column_major float4x4 world;
     ObjectLight lights[4];
+#if defined(PROJECT_SURFACE)
+    float3 eye;
+    float time;
+    float4 parameters[4];
+#endif
 };
 
 #if defined(SKINNED)
@@ -46,7 +52,7 @@ ConstantBuffer<PalCB> gPal : register(b1, space1);
 [[vk::binding(0, 2)]]
 Sampler2D gTex : register(t0, space2) : register(s0, space2);
 
-#if defined(LAYERED)
+#if !defined(PROJECT_SURFACE)
 struct LayerCB {
     float4 tintScale[4];
 };
@@ -70,8 +76,8 @@ struct InstanceData {
 };
 // SDL places fragment storage buffers after sampled textures, so gTex takes slot 0.
 #if defined(MESH_FRAGMENT)
-[[vk::binding(1, 2)]]
-StructuredBuffer<InstanceData> gInstances : register(t1, space2);
+[[vk::binding(INSTANCE_SLOT, 2)]]
+StructuredBuffer<InstanceData> gInstances : register(INSTANCE_REGISTER, space2);
 #else
 [[vk::binding(0, 0)]]
 StructuredBuffer<InstanceData> gInstances : register(INSTANCE_BUFFER, space0);
@@ -83,16 +89,12 @@ struct VsIn {
 #if defined(INSTANCED)
     uint instance : SV_InstanceID;
 #endif
-#if defined(VERTEX_NORMALS)
     float3 nrm : TEXCOORD1;
-#endif
-#if defined(VERTEX_UVS)
     float2 uv : TEXCOORD2;
-#endif
 #if defined(SKINNED)
     float4 w : TEXCOORD3;
     uint4 bones : TEXCOORD4;
-#elif defined(VERTEX_COLORS)
+#else
     float3 col : TEXCOORD3;
 #endif
 };
@@ -107,14 +109,19 @@ struct VsOut {
 #if defined(INSTANCED)
     nointerpolation uint instance : TEXCOORD6;
 #endif
-#if !defined(SKINNED)
     float opacity : TEXCOORD4;
-#endif
 };
+
+#if defined(PROJECT_SURFACE)
+#include "vibe-surface.slangh"
+#endif
 
 [shader("vertex")]
 VsOut vertexMain(VsIn vi) {
     VsOut o;
+#if defined(PROJECT_VERTEX)
+    deform(vi, surfaceParams());
+#endif
 #if defined(SKINNED)
     float3 x = 0;
     float3 y = 0;
@@ -140,6 +147,7 @@ VsOut vertexMain(VsIn vi) {
     o.clip = mul(gFrame.mvp, float4(p, 1.0));
     o.uv = vi.uv;
     o.nrm = mul(gFrame.nrm, float4(n, 0.0)).xyz;
+    o.opacity = gFrame.baseColor.a;
     o.col = float3(gFrame.pad0, gFrame.pad1, gFrame.pad2);
     o.alphaRef = gFrame.alphaRef;
     o.wpos = mul(gFrame.world, float4(p, 1.0)).xyz;
@@ -199,7 +207,7 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
         }
         shade = acc * i.col;
     }
-#if defined(LAYERED)
+#if !defined(PROJECT_SURFACE)
     float4 weights = gTex.Sample(i.uv);
     float2 p = i.wpos.xz;
     float3 ground = layer0.Sample(p * layers.tintScale[0].w).rgb * layers.tintScale[0].rgb * weights.x
@@ -207,29 +215,10 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
                   + layer2.Sample(p * layers.tintScale[2].w).rgb * layers.tintScale[2].rgb * weights.z
                   + layer3.Sample(p * layers.tintScale[3].w).rgb * layers.tintScale[3].rgb * weights.w;
     return float4(saturate(ground * shade), 1.0);
-#elif defined(RIVER)
-    // U spans the channel, V follows the current in metres. Two flow speeds
-    // break up the repeating ripples as the stream winds around bends.
-    float time = gFrame.pad2;
-    float2 st = i.uv * float2(3.0, 0.16);
-    float2 ripple = gTex.Sample(st - float2(0.013, 0.23) * time).rg - 0.5;
-    float2 detail = gTex.Sample(st * float2(2.7, 3.1) + ripple * 0.24 + float2(0.025, -0.49) * time).rg - 0.5;
-    float2 waves = ripple + 0.48 * detail;
-    float bank = smoothstep(0.46, 0.84, abs(i.uv.x * 2.0 - 1.0) + waves.x * 0.16);
-    float crest = smoothstep(0.12, 0.41, waves.x + waves.y * 0.6);
-    float3 deep = gFrame.baseColor.rgb;
-    float3 water = lerp(deep, float3(0.27, 0.47, 0.41), bank);
-    water += float3(0.14, 0.24, 0.30) * (0.4 + waves.y) + crest * (0.19 + bank * 0.42);
-    return float4(saturate(water * (0.75 + shade * 0.25)), i.opacity * (1.0 - 0.34 * bank));
 #else
-    float4 c = gTex.Sample(i.uv);
-    c.rgb *= gFrame.baseColor.xyz;
+    float4 c = surface(i, shade, surfaceParams());
     if (c.a < i.alphaRef)
         discard;
-#if defined(SKINNED)
-    return float4(saturate(c.rgb * shade), c.a * gFrame.baseColor.w);
-#else
-    return float4(saturate(c.rgb * shade), c.a * i.opacity);
-#endif
+    return float4(c.rgb, c.a * i.opacity);
 #endif
 }

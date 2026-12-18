@@ -4,14 +4,16 @@ import { registerAssetResource } from "./importers";
 import { isRecord } from "./files";
 import { isAssetReference, type AssetReference } from "./reference";
 
+export const standardMaterial = "res://Internal/Materials/Standard.material";
 export const materialSuffix = ".material";
 export const isMaterialPath = (path: string) => path.toLowerCase().endsWith(materialSuffix);
 
 export const alphaModes = ["opaque", "mask", "blend"] as const;
 
 export interface MaterialData {
-	version: 3;
-	shader: "standard-lit";
+	version: 4;
+	shader: AssetReference | null;
+	parameters?: Record<string, number | AssetReference | null>;
 	baseColor: [number, number, number, number];
 	baseColorTexture: AssetReference | null;
 	alphaMode: typeof alphaModes[number];
@@ -20,7 +22,11 @@ export interface MaterialData {
 }
 
 export function readMaterial(value: unknown): MaterialData {
-	if (!isRecord(value) || value.version !== 3 || value.shader !== "standard-lit" ||
+	if (!isRecord(value) || value.version !== 4 ||
+		(value.shader !== null && !isAssetReference(value.shader)) ||
+		(value.parameters !== undefined && (!isRecord(value.parameters) ||
+			!Object.values(value.parameters).every(n => n === null || isAssetReference(n) ||
+				(typeof n === "number" && Number.isFinite(Math.fround(n)))))) ||
 		!Array.isArray(value.baseColor) || value.baseColor.length !== 4 ||
 		!value.baseColor.every(channel => typeof channel === "number" && channel >= 0 && channel <= 1) ||
 		(value.baseColorTexture !== null && !isAssetReference(value.baseColorTexture)) ||
@@ -29,15 +35,11 @@ export function readMaterial(value: unknown): MaterialData {
 		typeof value.doubleSided !== "boolean")
 		throw new Error(t(text.invalidMaterialFormat));
 	return {
-		version: 3, shader: "standard-lit", baseColor: value.baseColor as MaterialData["baseColor"],
+		version: 4, shader: value.shader, parameters: value.parameters as MaterialData["parameters"],
+		baseColor: value.baseColor as MaterialData["baseColor"],
 		baseColorTexture: value.baseColorTexture, alphaMode: value.alphaMode, alphaCutoff: value.alphaCutoff,
 		doubleSided: value.doubleSided,
 	};
-}
-
-export function defaultMaterial(): MaterialData {
-	return { version: 3, shader: "standard-lit", baseColor: [1, 1, 1, 1], baseColorTexture: null,
-		alphaMode: "opaque", alphaCutoff: 0.5, doubleSided: false };
 }
 
 registerAssetResource("MaterialImporter", (entry, _reference, _subasset, database) => ({
@@ -50,6 +52,33 @@ registerAssetResource("MaterialImporter", (entry, _reference, _subasset, databas
 		material.alphaMode = alphaModes.indexOf(data.alphaMode);
 		material.alphaCutoff = data.alphaCutoff;
 		material.setDoubleSided(data.doubleSided);
+		const reference = data.shader ?? database.entry(standardMaterial)?.material?.shader;
+		if (reference) {
+			const shader = database.entry(reference);
+			const result = database.loadResource(reference, "MeshShader");
+			const info = shader?.imported;
+			if (!(result.value instanceof MeshShader) || info?.kind !== "shader" || !info.parameters)
+				return { value: material, error: shader?.error || result.error || t(text.materialShaderMissing, {
+					material: entry.path, shader: shader?.path || reference,
+				}) };
+			material.setShader(result.value);
+			let scalar = 0, texture = 0;
+			for (const { name, defaultValue } of info.parameters) {
+				const value = data.parameters?.[name];
+				if (defaultValue !== null) {
+					material.setParameter(scalar++, typeof value === "number" ? value : defaultValue);
+					continue;
+				}
+				if (isAssetReference(value)) {
+					const image = database.texture(value);
+					if (!image) return { value: material, error: t(text.materialTextureMissing, {
+						material: entry.path, texture: database.assetPath(value) || value,
+					}) };
+					material.setParameterTexture(texture, image);
+				}
+				texture++;
+			}
+		}
 		const texture = data.baseColorTexture;
 		if (texture) {
 			const image = database.texture(texture);

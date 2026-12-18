@@ -25,7 +25,7 @@ function MaterialSphere(props: { material: StandardMaterial }) {
 	cameraNode.addComponent(camera);
 	scene.addChild(cameraNode);
 	viewport.setCamera(camera);
-	viewport.setUpdateOnDemand(true);
+	createEffect(() => viewport.setUpdateOnDemand(!props.material.getShader()));
 
 	// The grid and lighting stay fixed while the material turns with the sphere.
 	const key = new Node();

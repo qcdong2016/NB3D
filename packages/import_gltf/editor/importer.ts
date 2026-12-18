@@ -1,3 +1,4 @@
+import { standardMaterial } from "../../core/editor/assets/materials";
 import { t } from "../../core/editor/i18n";
 import { text } from "./text";
 import { modelTexturePath, readModelInfo } from "../../core/editor/assets/model-info";
@@ -12,13 +13,19 @@ export const gltfImporter: AssetImporter = {
 	version: 7,
 	extension: "vmodel",
 	dependencies: gltfDependencies,
-	resource(entry, _reference, subasset) {
+	resource(entry, _reference, subasset, database) {
 		const { artifact } = entry;
 		if (!artifact || !subasset || subasset.kind === "prefab") return;
 		const { index } = subasset;
 		const resources = {
 			mesh: { type: Mesh, read: () => ModelAsset.loadMesh(artifact, index) },
-			material: { type: StandardMaterial, read: () => ModelAsset.loadMaterial(artifact, index) },
+			material: { type: StandardMaterial, read: () => {
+				const shared = database.loadResource(standardMaterial, "StandardMaterial").value;
+				if (!(shared instanceof StandardMaterial)) return;
+				const material = ModelAsset.loadMaterial(artifact, index);
+				material?.setShader(shared.getShader());
+				return material;
+			} },
 			texture: { type: Texture2D, read: () => {
 				const path = modelTexturePath(artifact, index);
 				return path ? ResourceCache.load(Texture2D, path) : undefined;

@@ -17,3 +17,5 @@ registerAssetImporter(["slang"], slangImporter);
 registerProjectImportInput(isShaderSource);
 
 export * from "../../core/editor/main";
+
+export { configureSlang } from "../../import_slang/editor/slang";

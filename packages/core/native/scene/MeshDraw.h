@@ -4,6 +4,7 @@
 #include "Mesh.h"
 #include "RenderStats.h"
 #include "StandardMaterial.h"
+#include <SDL3/SDL_timer.h>
 #include <cglm/cglm.h>
 #include <cstring>
 
@@ -36,7 +37,7 @@ inline void bindGeometry(SDL_GPURenderPass* pass, const Mesh& mesh)
 inline float alphaReference(const Material& material, const StandardMaterial* standard, bool fade = false)
 {
 	if (standard && standard->alphaMode == AlphaMode::Mask) return standard->alphaCutoff;
-	if (standard && standard->alphaMode == AlphaMode::Opaque) return 0.f;
+	if (standard && (standard->shader || standard->alphaMode == AlphaMode::Opaque)) return 0.f;
 	return fade ? (10.f / 255.f) : material.alphaRef;
 }
 
@@ -44,6 +45,41 @@ inline SDL_GPUTexture* colorTexture(const Material& material, const StandardMate
 {
 	if (standard && standard->baseColorTexture) return standard->baseColorTexture->handle();
 	return (material.map ? material.map : fallback.map)->handle();
+}
+
+inline Uint32 bindSurfaceTextures(SDL_GPUTextureSamplerBinding* bindings, const StandardMaterial* standard,
+	const Material& fallback)
+{
+	if (!standard || !standard->shader) return 1;
+	const auto count = standard->shader->textureCount;
+	for (Uint32 i = 1; i < count; ++i)
+	{
+		const auto& texture = standard->textures[i - 1];
+		bindings[i] = { texture ? texture->handle() : fallback.map->handle(), bindings[0].sampler };
+	}
+	return count;
+}
+
+// FrameCB has a common lighting block followed by optional project surface uniforms.
+constexpr size_t LightingFloats = 132;
+using Frame = float[LightingFloats + 4 + 16];
+
+inline void pushFrame(SDL_GPUCommandBuffer* cmd, Frame& frame, const Material& material, const StandardMaterial* standard, const Vector3& eye)
+{
+	Uint32 bytes = LightingFloats * sizeof(float);
+	if (material.kind == MaterialKind::Lit)
+	{
+		bytes = sizeof(frame);
+		auto* surface = frame + LightingFloats;
+		surface[0] = eye.x;
+		surface[1] = eye.y;
+		surface[2] = eye.z;
+		surface[3] = float(SDL_GetTicks()) * 0.001f;
+		if (standard) memcpy(surface + 4, standard->parameters.data(), sizeof(standard->parameters));
+		else memset(surface + 4, 0, 16 * sizeof(float));
+	}
+	SDL_PushGPUVertexUniformData(cmd, 0, frame, bytes);
+	SDL_PushGPUFragmentUniformData(cmd, 0, frame, bytes);
 }
 
 inline void setColor(float* frame, const Material& material, const StandardMaterial* standard)
