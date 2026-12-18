@@ -1,0 +1,26 @@
+{
+  "version": 8,
+  "root": "nid://000000000001",
+  "objects": [
+    {
+      "type": "Node",
+      "id": "nid://000000000001",
+      "name": "断岩"
+    },
+    {
+      "type": "LODGroup",
+      "node": "nid://000000000001",
+      "properties": {
+        "mesh": "uid://8c33ee1460b441c8bde3546b72d6eda2",
+        "lod1": "uid://654a04b9391447a69257f2c3208fc2c3",
+        "lod2": "uid://39ff372e5a4144fa808dd10b1306907a",
+        "materials": [
+          "uid://9cbf1556b3a24298b23f4478fe129c7e"
+        ],
+        "lod0Height": 0.21,
+        "lod1Height": 0.057,
+        "cullHeight": 0.029
+      }
+    }
+  ]
+}

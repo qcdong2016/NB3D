@@ -1,11 +1,10 @@
 #include "TerrainData.h"
 #include "Filesystem.h"
 #include "json.hpp"
-#include <SDL3_image/SDL_image.h>
+#include "ResourceCache.h"
 #include <algorithm>
 #include <bit>
 #include <cmath>
-#include <cstring>
 
 namespace {
 using Json = nlohmann::json;
@@ -43,7 +42,7 @@ bool TerrainLayer::configure(const Color& tint, std::string texture, float repea
 	m_tint = tint;
 	m_repeat = repeat;
 	m_texture = std::move(texture);
-	m_pixels.clear();
+	m_map = nullptr;
 	++m_revision;
 	return true;
 }
@@ -75,45 +74,18 @@ bool TerrainLayer::save(const std::string& path)
 
 bool TerrainLayer::resolveTexture(const std::string& texture)
 {
-	int width = 0, height = 0;
-	std::vector<uint8_t> pixels;
+	SharedPtr<Texture2D> map;
 	if (!texture.empty())
 	{
-		SDL_Surface* original = IMG_Load(texture.c_str());
-		if (!original) return false;
-		SDL_Surface* surface = SDL_ConvertSurface(original, SDL_PIXELFORMAT_RGBA32);
-		SDL_DestroySurface(original);
-		if (!surface) return false;
-		width = surface->w;
-		height = surface->h;
-		if (width > 4096 || height > 4096 || width < 1 || height < 1)
-		{
-			SDL_DestroySurface(surface);
-			return false;
-		}
-		pixels.resize(size_t(width) * height * 4);
-		for (int row = 0; row < height; ++row)
-			std::memcpy(pixels.data() + size_t(row) * width * 4,
-				static_cast<const uint8_t*>(surface->pixels) + size_t(row) * surface->pitch, size_t(width) * 4);
-		SDL_DestroySurface(surface);
+		map = ResourceCache::get().load<Texture2D>(texture);
+		if (!map || map->width() > 4096 || map->height() > 4096) return false;
 	}
-	m_width = width;
-	m_height = height;
-	m_pixels = std::move(pixels);
-	++m_revision;
+	if (map != m_map)
+	{
+		m_map = map;
+		++m_revision;
+	}
 	return true;
-}
-
-Vector3 TerrainLayer::sample(float worldX, float worldZ) const
-{
-	if (m_pixels.empty()) return {m_tint.r, m_tint.g, m_tint.b};
-	const auto pixel = [&](float coordinate, int size) {
-		if (!std::isfinite(coordinate)) return 0;
-		const double uv = double(coordinate) / m_repeat;
-		return std::min(int((uv - std::floor(uv)) * size), size - 1);
-	};
-	const size_t i = (size_t(pixel(worldZ, m_height)) * m_width + pixel(worldX, m_width)) * 4;
-	return {m_tint.r * m_pixels[i] / 255.f, m_tint.g * m_pixels[i + 1] / 255.f, m_tint.b * m_pixels[i + 2] / 255.f};
 }
 
 TerrainData::TerrainData() : Resource({})

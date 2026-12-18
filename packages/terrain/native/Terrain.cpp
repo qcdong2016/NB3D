@@ -1,7 +1,7 @@
 #include "Terrain.h"
 #include "StaticMeshRenderer.h"
 #include "Scene.h"
-#include "Texture2D.h"
+#include "LayeredMaterial.h"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -132,7 +132,7 @@ void Terrain::onSceneSet(Scene* scene)
 
 void Terrain::clearPatches()
 {
-	clearVegetation();
+	m_prototypes.clear();
 	for (auto& p : m_patches)
 	{
 		if (p.node) p.node->removeFromParent();
@@ -169,6 +169,25 @@ float Terrain::height(int x, int z) const
 float Terrain::layerWeight(int x, int z, int layer) const
 {
 	return validSample(x, z) && layer >= 0 && layer < layerCount ? m_data->m_weights[index(x, z)][layer] : 0.f;
+}
+
+std::vector<double> Terrain::sampleSurface(float worldX, float worldZ) const
+{
+	if (!brushEditable()) return {};
+	const auto offset = origin();
+	const float x = (worldX - offset.x) / m_spacing, z = (worldZ - offset.z) / m_spacing;
+	if (!(x >= 0 && z >= 0 && x <= m_cellsX && z <= m_cellsZ)) return {};
+	const int i = std::min(int(x), m_cellsX - 1), j = std::min(int(z), m_cellsZ - 1);
+	const float u = x - i, v = z - j;
+	const auto& a = m_data->m_weights[index(i, j)];
+	const auto& b = m_data->m_weights[index(i + 1, j)];
+	const auto& c = m_data->m_weights[index(i, j + 1)];
+	const auto& d = m_data->m_weights[index(i + 1, j + 1)];
+	std::vector<double> result(1 + layerCount);
+	result[0] = offset.y + renderedHeight(x, z, i / m_patchSize, j / m_patchSize, 0);
+	for (int k = 0; k < layerCount; ++k)
+		result[k + 1] = std::lerp(std::lerp(a[k], b[k], u), std::lerp(c[k], d[k], u), v);
+	return result;
 }
 
 void Terrain::invalidate(int x, int z, Edit edit)
@@ -604,45 +623,28 @@ void Terrain::patchBounds(Patch& p, int x, int z)
 
 bool Terrain::bake(SDL_GPUDevice* device, Patch& p, int x, int z)
 {
-	const int side = m_patchSize * 2 + 1;
-	const int baseX = x * m_patchSize, baseZ = z * m_patchSize;
-	const Vector3 translation = origin();
-	std::vector<uint8_t> pixels(size_t(side) * side * 4, 255);
+	// The GPU interpolates the four weights between neighboring terrain samples.
+	const int side = m_patchSize + 1;
+	std::vector<uint8_t> pixels(size_t(side) * side * 4);
 	for (int row = 0; row < side; ++row)
 		for (int column = 0; column < side; ++column)
 		{
-			const int sx = baseX + column / 2, sz = baseZ + row / 2;
-			const int nx = sx + (column % 2), nz = sz + (row % 2);
-			const float worldX = translation.x + (baseX + column * 0.5f) * m_spacing;
-			const float worldZ = translation.z + (baseZ + row * 0.5f) * m_spacing;
-			Vector3 rgb(0, 0, 0);
-			const auto& a = m_data->m_weights[index(sx, sz)];
-			const auto& b = m_data->m_weights[index(nx, sz)];
-			const auto& c = m_data->m_weights[index(sx, nz)];
-			const auto& d = m_data->m_weights[index(nx, nz)];
-			for (int layer = 0; layer < layerCount; ++layer)
-			{
-				const float weight = (a[layer] + b[layer] + c[layer] + d[layer]) * 0.25f;
-				if (weight <= 0.f) continue;
-				const Vector3 color = m_layers[layer] ? m_layers[layer]->sample(worldX, worldZ) : Vector3(1, 1, 1);
-				rgb.x += weight * color.x;
-				rgb.y += weight * color.y;
-				rgb.z += weight * color.z;
-			}
-			const size_t pixel = (size_t(row) * side + column) * 4;
-			for (int channel = 0; channel < 3; ++channel)
-				pixels[pixel + channel] = uint8_t(std::lround(std::clamp(rgb.v[channel], 0.f, 1.f) * 255.f));
+			const auto& weights = m_data->m_weights[index(x * m_patchSize + column, z * m_patchSize + row)];
+			for (int i = 0; i < layerCount; ++i)
+				pixels[(size_t(row) * side + column) * 4 + i] = uint8_t(std::lround(weights[i] * 255.f));
 		}
 	auto texture = Texture2D::uploadRGBA(device, pixels.data(), side, side);
 	if (!texture) return false;
-	if (!p.material)
+	if (!p.material) p.material = makeShared<LayeredMaterial>();
+	auto& material = static_cast<LayeredMaterial&>(*p.material);
+	material.map = texture;
+	for (int i = 0; i < layerCount; ++i)
 	{
-		auto sampler = GpuSampler::linearRepeat(device);
-		if (!sampler) return false;
-		p.material = makeShared<Material>();
-		p.material->sampler = sampler;
+		auto* layer = m_layers[i].get();
+		const auto tint = layer ? layer->tint() : Color(1, 1, 1);
+		material.textures[i] = layer ? layer->m_map : nullptr;
+		material.tintScale[i] = {tint.r, tint.g, tint.b, layer ? 1.f / layer->repeat() : 1.f};
 	}
-	p.material->map = texture;
 	p.paintDirty = false;
 	return true;
 }
@@ -656,7 +658,7 @@ SharedPtr<Mesh> Terrain::buildMesh(SDL_GPUDevice* device, const Patch& p, int x,
 		Vector3 color;
 	};
 	const int baseX = x * m_patchSize, baseZ = z * m_patchSize;
-	const int side = m_patchSize + 1, texels = m_patchSize * 2 + 1;
+	const int side = m_patchSize + 1;
 	std::vector<Vertex> vertices;
 	std::vector<uint32_t> indices;
 	std::vector<int> vertexIds(size_t(side) * side, -1);
@@ -672,7 +674,7 @@ SharedPtr<Mesh> Terrain::buildMesh(SDL_GPUDevice* device, const Patch& p, int x,
 		vec3 normal{west - east, 2.f * m_spacing, south - north};
 		glm_vec3_normalize(normal);
 		vertices.push_back({{sx * m_spacing, y, sz * m_spacing}, {normal[0], normal[1], normal[2]},
-			{(2.f * dx + 0.5f) / texels, (2.f * dz + 0.5f) / texels}, {1, 1, 1}});
+			{(dx + 0.5f) / side, (dz + 0.5f) / side}, {1, 1, 1}});
 		return uint32_t(id);
 	};
 
@@ -696,11 +698,7 @@ void Terrain::prepareRender(Scene& scene, SDL_GPUDevice* device)
 	if (!m_patchSize || !getNode()) return;
 	if (!m_neighbors.empty()) group();
 	const Matrix world = getNode()->worldMatrix();
-	const auto translation = origin();
-	const bool moved = !m_hasTextureOrigin || translation.x != m_textureOrigin.x || translation.z != m_textureOrigin.z;
-	bool needsBake = moved;
-	m_hasTextureOrigin = true;
-	m_textureOrigin = translation;
+	bool needsBake = false;
 	for (int i = 0; i < layerCount; ++i)
 	{
 		const uint64_t revision = m_layers[i] ? m_layers[i]->m_revision : 0;
@@ -738,7 +736,9 @@ void Terrain::prepareRender(Scene& scene, SDL_GPUDevice* device)
 						{
 							p.node = makeShared<Node>();
 							p.node->setEditorVisible(false);
-							p.node->createComponent<StaticMeshRenderer>()->setMaterial(0, p.material.get());
+							auto renderer = p.node->createComponent<StaticMeshRenderer>();
+							renderer->setMaterial(0, p.material.get());
+							renderer->setOrder(-1);
 							getNode()->addChild(p.node.get());
 						}
 						p.node->getComponent<StaticMeshRenderer>()->setMesh(p.meshes[lod].get());

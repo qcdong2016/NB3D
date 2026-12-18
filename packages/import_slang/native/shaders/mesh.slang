@@ -46,6 +46,22 @@ ConstantBuffer<PalCB> gPal : register(b1, space1);
 [[vk::binding(0, 2)]]
 Sampler2D gTex : register(t0, space2) : register(s0, space2);
 
+#if defined(LAYERED)
+struct LayerCB {
+    float4 tintScale[4];
+};
+[[vk::binding(1, 3)]]
+ConstantBuffer<LayerCB> layers : register(b1, space3);
+[[vk::binding(1, 2)]]
+Sampler2D layer0 : register(t1, space2) : register(s1, space2);
+[[vk::binding(2, 2)]]
+Sampler2D layer1 : register(t2, space2) : register(s2, space2);
+[[vk::binding(3, 2)]]
+Sampler2D layer2 : register(t3, space2) : register(s3, space2);
+[[vk::binding(4, 2)]]
+Sampler2D layer3 : register(t4, space2) : register(s4, space2);
+#endif
+
 #if defined(INSTANCED)
 struct InstanceData {
     column_major float4x4 world;
@@ -183,6 +199,29 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
         }
         shade = acc * i.col;
     }
+#if defined(LAYERED)
+    float4 weights = gTex.Sample(i.uv);
+    float2 p = i.wpos.xz;
+    float3 ground = layer0.Sample(p * layers.tintScale[0].w).rgb * layers.tintScale[0].rgb * weights.x
+                  + layer1.Sample(p * layers.tintScale[1].w).rgb * layers.tintScale[1].rgb * weights.y
+                  + layer2.Sample(p * layers.tintScale[2].w).rgb * layers.tintScale[2].rgb * weights.z
+                  + layer3.Sample(p * layers.tintScale[3].w).rgb * layers.tintScale[3].rgb * weights.w;
+    return float4(saturate(ground * shade), 1.0);
+#elif defined(RIVER)
+    // U spans the channel, V follows the current in metres. Two flow speeds
+    // break up the repeating ripples as the stream winds around bends.
+    float time = gFrame.pad2;
+    float2 st = i.uv * float2(3.0, 0.16);
+    float2 ripple = gTex.Sample(st - float2(0.013, 0.23) * time).rg - 0.5;
+    float2 detail = gTex.Sample(st * float2(2.7, 3.1) + ripple * 0.24 + float2(0.025, -0.49) * time).rg - 0.5;
+    float2 waves = ripple + 0.48 * detail;
+    float bank = smoothstep(0.46, 0.84, abs(i.uv.x * 2.0 - 1.0) + waves.x * 0.16);
+    float crest = smoothstep(0.12, 0.41, waves.x + waves.y * 0.6);
+    float3 deep = gFrame.baseColor.rgb;
+    float3 water = lerp(deep, float3(0.27, 0.47, 0.41), bank);
+    water += float3(0.14, 0.24, 0.30) * (0.4 + waves.y) + crest * (0.19 + bank * 0.42);
+    return float4(saturate(water * (0.75 + shade * 0.25)), i.opacity * (1.0 - 0.34 * bank));
+#else
     float4 c = gTex.Sample(i.uv);
     c.rgb *= gFrame.baseColor.xyz;
     if (c.a < i.alphaRef)
@@ -191,5 +230,6 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
     return float4(saturate(c.rgb * shade), c.a * gFrame.baseColor.w);
 #else
     return float4(saturate(c.rgb * shade), c.a * i.opacity);
+#endif
 #endif
 }

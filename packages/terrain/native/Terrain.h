@@ -66,6 +66,9 @@ public:
 	bool setLayer(int index, TerrainLayer* layer = nullptr);
 	VibeFunction()
 	float layerWeight(int x, int z, int layer) const;
+	// Full-resolution world height followed by four interpolated layer weights.
+	VibeFunction()
+	std::vector<double> sampleSurface(float worldX, float worldZ) const;
 
 	// Linked tiles have equal spacing and meet along a complete world-space edge.
 	VibeFunction()
@@ -86,6 +89,9 @@ public:
 	bool paint(float worldX, float worldZ, float radius, int layer, float strength);
 	VibeFunction()
 	bool bindPrefab(int slot, Node* prefab);
+	// Packed world X, Z and uniform scale triples, independent of render visibility.
+	VibeFunction()
+	std::vector<double> nearbyTrees(float worldX, float worldZ, float radius) const;
 	VibeFunction()
 	bool paintVegetation(int slot, float worldX, float worldZ, float radius, float strength);
 
@@ -118,7 +124,6 @@ private:
 	};
 
 	std::vector<SharedPtr<Node>> m_prototypes;
-	void clearVegetation();
 	void preparePlants(Patch& patch, int x, int z);
 	void prepareRender(Scene& scene, SDL_GPUDevice* device) override;
 	void clearPatches();
@@ -148,8 +153,6 @@ private:
 	SharedPtr<TerrainData> m_data;
 	std::array<SharedPtr<TerrainLayer>, layerCount> m_layers;
 	std::array<uint64_t, layerCount> m_layerRevisions{};
-	Vector3 m_textureOrigin;
-	bool m_hasTextureOrigin = false;
 	std::vector<Patch> m_patches;
 	std::vector<WeakPtr<Terrain>> m_neighbors;
 };

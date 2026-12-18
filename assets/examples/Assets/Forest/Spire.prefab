@@ -1,0 +1,26 @@
+{
+  "version": 8,
+  "root": "nid://000000000001",
+  "objects": [
+    {
+      "type": "Node",
+      "id": "nid://000000000001",
+      "name": "云杉 · 高直"
+    },
+    {
+      "type": "LODGroup",
+      "node": "nid://000000000001",
+      "properties": {
+        "mesh": "uid://79e302a78fdf41a9aca5cbc7933d9676",
+        "lod1": "uid://51b85db4cafd49bfa50d4a1f02a52a8f",
+        "lod2": "uid://0f920af5eff64812bf0a04f67fb1ccb1",
+        "lod0Height": 0.42,
+        "lod1Height": 0.125,
+        "cullHeight": 0.002,
+        "materials": [
+          "uid://fc9ad03870bd4145b53d0620caccd9cd"
+        ]
+      }
+    }
+  ]
+}

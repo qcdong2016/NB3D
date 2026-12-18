@@ -1,0 +1,26 @@
+{
+  "version": 8,
+  "root": "nid://000000000001",
+  "objects": [
+    {
+      "type": "Node",
+      "id": "nid://000000000001",
+      "name": "云杉 · 迎风"
+    },
+    {
+      "type": "LODGroup",
+      "node": "nid://000000000001",
+      "properties": {
+        "mesh": "uid://9335891990d247baa52a02a02888a890",
+        "lod1": "uid://268a04b51057438c9375b96c4e20fd2b",
+        "lod2": "uid://ebd0356cac744e7ba39bd64d658eee06",
+        "lod0Height": 0.42,
+        "lod1Height": 0.125,
+        "cullHeight": 0.002,
+        "materials": [
+          "uid://fc9ad03870bd4145b53d0620caccd9cd"
+        ]
+      }
+    }
+  ]
+}

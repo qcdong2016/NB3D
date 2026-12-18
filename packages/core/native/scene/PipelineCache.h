@@ -39,5 +39,7 @@ private:
 	Stage m_skin;
 	Stage m_instanced;
 	Stage m_water;
+	Stage m_layered;
+	Stage m_river;
 	std::unordered_map<uint64_t, SharedPtr<GpuPipeline>> m_cache;
 };

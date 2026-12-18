@@ -1,5 +1,6 @@
 #pragma once
 #include "Component.h"
+#include <array>
 #include <cstdint>
 #include "Camera.generated.h"
 
@@ -27,7 +28,12 @@ public:
 	uint32_t height() const { return m_h; }
 	bool ready() const { return m_ready; }
 
+	VibeFunction()
+	int visibleLODCount(int level) const { return level >= 0 && level < 3 ? m_lodCounts[level] : 0; }
+
 private:
+	friend class Scene;
+	std::array<int, 3> m_lodCounts{};
 	void apply(uint32_t w, uint32_t h);
 	Matrix m_view;
 	Matrix m_proj;

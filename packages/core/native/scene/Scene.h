@@ -89,7 +89,7 @@ private:
 	void addSkinnedRenderer(SkinnedMeshRenderer* drawable);
 	void removeSkinnedRenderer(SkinnedMeshRenderer* drawable);
 	void sort();
-	void collectVisible();
+	void collectVisible(Camera* camera = nullptr);
 
 	PipelineCache* m_pipeline = nullptr;
 	bool m_litAlphaDepth = true;

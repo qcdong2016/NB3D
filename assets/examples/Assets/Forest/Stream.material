@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "shader": "standard-lit",
+  "baseColor": [
+    0.082,
+    0.296,
+    0.327,
+    0.81
+  ],
+  "baseColorTexture": "uid://6eb0879fca16469eb05bdecbbd9dafb2",
+  "alphaMode": "blend",
+  "alphaCutoff": 0.5,
+  "doubleSided": true
+}

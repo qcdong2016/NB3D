@@ -36,6 +36,7 @@ export function drawSelectedGizmos(gizmos: Gizmos, context: GizmoContext) {
 const drawMeshBounds: SelectedGizmo = (gizmos, component) => {
 	gizmos.drawWireBounds((component as StaticMeshRenderer | SkinnedMeshRenderer).localBounds());
 };
+onDrawGizmosSelected("LODGroup", drawMeshBounds);
 onDrawGizmosSelected("StaticMeshRenderer", drawMeshBounds);
 onDrawGizmosSelected("SkinnedMeshRenderer", drawMeshBounds);
 

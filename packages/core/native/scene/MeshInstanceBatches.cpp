@@ -54,7 +54,7 @@ void MeshInstanceBatches::prepare(Scene& scene, SDL_GPUDevice* device, SDL_GPUCo
 		}
 		if (i && (drawable->pass() != visible[i - 1]->pass() || drawable->Order() != visible[i - 1]->Order()))
 			groups.clear();
-		auto [group, inserted] = groups.try_emplace(InstanceKey{mesh->GetMesh(), mesh->material(0)}, m_batches.size());
+		auto [group, inserted] = groups.try_emplace(InstanceKey{mesh->renderMesh(), mesh->material(0)}, m_batches.size());
 		m_group[i] = group->second;
 		if (inserted)
 			m_batches.push_back({i, i});

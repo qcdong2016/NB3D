@@ -38,6 +38,13 @@ const examples = [
 		controls: "切换全景、林间和俯视视角，查看地形细节。",
 		scene: "res://Assets/Terrain/Clearing.scene",
 	},
+	{
+		id: "forest", title: "云杉林海", category: "大场景 · LODGroup", color: "#71dfae",
+		icon: ["00100", "01110", "10101", "11111", "10101"],
+		description: "沿土径跑向山溪，穿过 44,357 棵云杉。草丛、溪石、断岩和三种树形都随屏幕占比切换三级细节。",
+		controls: "WASD 跑动，Shift 冲刺，空格跳跃。右键拖动或 Q/E 转向，B 返回。",
+		scene: "res://Assets/Forest/Forest.scene",
+	},
 ] as const;
 
 type Example = (typeof examples)[number];

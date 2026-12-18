@@ -1,5 +1,5 @@
 #include "Terrain.h"
-#include "StaticMeshRenderer.h"
+#include "LODGroup.h"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -60,9 +60,9 @@ float Terrain::renderedHeight(float x, float z, int patchX, int patchZ, int lod)
 namespace {
 
 // Flatten the prefab's static renderers. All copies share meshes and materials.
-bool copyMeshes(Node& source, Node* output, const Matrix& parent)
+bool copyMeshes(Node& source, Node* output, const Matrix& parent, bool root = true)
 {
-	const Matrix local = parent * source.local();
+	const Matrix local = root ? parent : parent * source.local();
 	bool found = false;
 	for (int i = 0; i < source.componentCount(); ++i)
 	{
@@ -70,31 +70,36 @@ bool copyMeshes(Node& source, Node* output, const Matrix& parent)
 		if (!renderer || !renderer->GetMesh()) continue;
 		found = true;
 		if (!output) return true;
-		auto part = makeShared<Node>();
-		part->setEditorVisible(false);
-		part->setLocal(local);
-		part->setLayer(output->layer());
-		auto copy = part->createComponent<StaticMeshRenderer>();
+		Node* part = output;
+		if (!root)
+		{
+			auto child = makeShared<Node>();
+			child->setEditorVisible(false);
+			child->setLocal(local);
+			child->setLayer(output->layer());
+			output->addChild(child.get());
+			part = child.get();
+		}
+		SharedPtr<StaticMeshRenderer> copy;
+		if (auto* group = dynamic_cast<LODGroup*>(renderer))
+		{
+			auto lod = part->createComponent<LODGroup>();
+			lod->setLod1(group->lod1());
+			lod->setLod2(group->lod2());
+			lod->lod0Height = group->lod0Height;
+			lod->lod1Height = group->lod1Height;
+			lod->cullHeight = group->cullHeight;
+			copy = lod;
+		}
+		else copy = part->createComponent<StaticMeshRenderer>();
 		copy->setMesh(renderer->GetMesh());
 		copy->setMaterials(renderer->getMaterials());
-		output->addChild(part.get());
 	}
 	for (int i = 0; i < source.childCount(); ++i)
-		if (source.child(i)->editorVisible() && copyMeshes(*source.child(i), output, local)) found = true;
+		if (source.child(i)->editorVisible() && copyMeshes(*source.child(i), output, local, false)) found = true;
 	return found;
 }
 
-}
-
-void Terrain::clearVegetation()
-{
-	for (auto& p : m_patches)
-	{
-		for (auto& node : p.plantNodes)
-			if (node) node->removeFromParent();
-		p.plantNodes.clear();
-	}
-	m_prototypes.clear();
 }
 
 bool Terrain::bindPrefab(int slot, Node* prefab)
@@ -115,6 +120,29 @@ bool Terrain::bindPrefab(int slot, Node* prefab)
 		p.plantLod = -1;
 	}
 	return true;
+}
+
+std::vector<double> Terrain::nearbyTrees(float worldX, float worldZ, float radius) const
+{
+	std::vector<double> result;
+	if (!m_data || !m_patchSize || !std::isfinite(radius) || radius <= 0.f) return result;
+	const auto base = origin();
+	const float x = worldX - base.x, z = worldZ - base.z;
+	if (!std::isfinite(x) || !std::isfinite(z)) return result;
+	const float size = m_patchSize * m_spacing;
+	const auto cell = [size](float value, int count) {
+		return int(std::clamp(value / size, 0.f, float(count - 1)));
+	};
+	for (int j = cell(z - radius, m_rows); j <= cell(z + radius, m_rows); ++j)
+		for (int i = cell(x - radius, m_columns); i <= cell(x + radius, m_columns); ++i)
+			for (const auto& plant : m_data->m_plants[j * m_columns + i])
+			{
+				if (m_data->m_prototypes[plant.slot].kind != "tree") continue;
+				const float dx = plant.x - x, dz = plant.z - z;
+				if (dx * dx + dz * dz <= radius * radius)
+					result.insert(result.end(), {base.x + plant.x, base.z + plant.z, plant.scale});
+			}
+	return result;
 }
 
 bool Terrain::paintVegetation(int slot, float worldX, float worldZ, float radius, float strength)
@@ -193,14 +221,13 @@ void Terrain::preparePlants(Patch& p, int x, int z)
 		auto& node = p.plantNodes[i];
 		auto* prefab = m_prototypes[plant.slot].get();
 		if (!prefab) continue;
-		if (!node)
+		const bool created = !node;
+		if (created)
 		{
 			node = makeShared<Node>();
 			node->setEditorVisible(false);
 			node->setLayer(layer);
-			const auto pivot = prefab->position();
-			copyMeshes(*prefab, node.get(), Matrix::translate({-pivot.x, -pivot.y, -pivot.z}));
-			getNode()->addChild(node.get());
+			copyMeshes(*prefab, node.get(), Matrix::identity());
 		}
 		if (p.plantLayer != layer)
 		{
@@ -208,8 +235,11 @@ void Terrain::preparePlants(Patch& p, int x, int z)
 			for (int child = 0; child < node->childCount(); ++child) node->child(child)->setLayer(layer);
 		}
 		const float y = renderedHeight(plant.x / m_spacing, plant.z / m_spacing, x, z, p.lod);
+		auto basis = prefab->local();
+		basis._41 = basis._42 = basis._43 = 0.f;
 		node->setLocal(Matrix::translate({plant.x, y, plant.z}) * Matrix::rotateY(plant.yaw) *
-			Matrix::scale({plant.scale, plant.scale, plant.scale}));
+			Matrix::scale({plant.scale, plant.scale, plant.scale}) * basis);
+		if (created) p.node->addChild(node.get());
 	}
 	p.plantLod = p.lod;
 	p.plantLayer = layer;

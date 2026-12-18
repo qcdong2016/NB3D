@@ -11,6 +11,8 @@ const variants = {
 	"debug-vertex": ["debug", "vertexMain", "vertex", []],
 	"debug-fragment": ["debug", "fragmentMain", "fragment", []],
 	"lit-vertex": ["mesh", "vertexMain", "vertex", lit],
+	"layered-fragment": ["mesh", "fragmentMain", "fragment", [...lit, "MESH_FRAGMENT=1", "LAYERED=1"]],
+	"river-fragment": ["mesh", "fragmentMain", "fragment", [...lit, "MESH_FRAGMENT=1", "RIVER=1"]],
 	"lit-fragment": ["mesh", "fragmentMain", "fragment", [...lit, "MESH_FRAGMENT=1"]],
 	"instance-vertex": ["mesh", "vertexMain", "vertex", ["INSTANCED=1", ...lit]],
 	"instance-fragment": ["mesh", "fragmentMain", "fragment", ["INSTANCED=1", ...lit, "MESH_FRAGMENT=1"]],

@@ -22,6 +22,7 @@ public:
 	void clearMaterials();
 	std::vector<Material*> getMaterials() const;
 	void setMaterials(const std::vector<Material*>& materials);
+	virtual Mesh* renderMesh() const { return GetMesh(); }
 	void refreshRenderPasses();
 
 protected:

@@ -23,6 +23,7 @@ target_sources(engine PRIVATE
   native/scene/DebugRenderer.cpp
   native/scene/Gizmos.cpp
   native/scene/Light.cpp
+  native/scene/LODGroup.cpp
   native/scene/MeshInstanceBatches.cpp
   native/scene/MeshRenderer.cpp
   native/scene/Node.cpp

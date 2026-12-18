@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Resource.h"
+#include "Texture2D.h"
 #include "math_types.hpp"
 #include <array>
 #include <vector>
@@ -29,13 +29,11 @@ public:
 
 private:
 	friend class Terrain;
-	Vector3 sample(float worldX, float worldZ) const;
 	Color m_tint{1, 1, 1};
 	float m_repeat = 8.f;
 	std::string m_texture;
-	int m_width = 0, m_height = 0;
 	uint64_t m_revision = 0;
-	std::vector<uint8_t> m_pixels;
+	SharedPtr<Texture2D> m_map;
 };
 
 VibeClass()

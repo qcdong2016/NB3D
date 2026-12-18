@@ -29,6 +29,8 @@ bool PipelineCache::init(SDL_GPUDevice* device, SDL_GPUTextureFormat color)
 	}
 	m_lit.vs = Shader::load(device, "lit-vertex");
 	m_lit.fs = Shader::load(device, "lit-fragment");
+	m_layered = {m_lit.vs, Shader::load(device, "layered-fragment")};
+	m_river = {m_lit.vs, Shader::load(device, "river-fragment")};
 	m_instanced.vs = Shader::load(device, "instance-vertex");
 	m_instanced.fs = Shader::load(device, "instance-fragment");
 	m_skin.vs = Shader::load(device, "skin-vertex");
@@ -47,6 +49,8 @@ void PipelineCache::shutdown()
 	m_skin = {};
 	m_instanced = {};
 	m_water = {};
+	m_layered = {};
+	m_river = {};
 	m_device = nullptr;
 	m_ready = false;
 }
@@ -55,6 +59,8 @@ const PipelineCache::Stage* PipelineCache::Slot(MaterialKind kind, bool skinned,
 {
 	if (instanced)
 		return kind == MaterialKind::Lit && !skinned ? &m_instanced : nullptr;
+	if (kind == MaterialKind::Layered) return skinned ? nullptr : &m_layered;
+	if (kind == MaterialKind::River) return skinned ? nullptr : &m_river;
 	if (kind == MaterialKind::Water)
 		return &m_water;
 	if (kind == MaterialKind::Debug)

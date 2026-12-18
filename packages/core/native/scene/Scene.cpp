@@ -2,7 +2,8 @@
 #include "Bvh.h"
 #include "Camera.h"
 #include "Light.h"
-#include "MeshRenderer.h"
+#include "LODGroup.h"
+#include <cmath>
 #include "SkinnedMeshRenderer.h"
 #include <algorithm>
 #include <vector>
@@ -151,7 +152,7 @@ bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUText
 	if (m_volumes) m_volumes->sync();
 	prepare(cam->position());
 	for (auto* component : m_renderPreparation) component->prepareRender(*this, device);
-	collectVisible();
+	collectVisible(cam);
 	m_instances.prepare(*this, device, cmd, m_visible);
 	SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &ct, 1, &dt);
 	if (!pass) return false;
@@ -167,7 +168,7 @@ bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUText
 	return true;
 }
 
-void Scene::collectVisible()
+void Scene::collectVisible(Camera* camera)
 {
 	if (m_sorted) return;
 	ZoneScopedN("Cull");
@@ -180,7 +181,16 @@ void Scene::collectVisible()
 	else
 		m_visible.clear();
 	// Cull before sorting and building instance batches, for both render passes.
-	std::erase_if(m_visible, [this](Drawable* drawable) { return !includes(drawable->getNode()); });
+	const float projectionScale = camera ? 0.5f / std::tan(camera->fov * 0.5f) : 1.f;
+	if (camera) camera->m_lodCounts.fill(0);
+	std::erase_if(m_visible, [&](Drawable* drawable) {
+		if (!includes(drawable->getNode())) return true;
+		auto* group = dynamic_cast<LODGroup*>(drawable);
+		if (!group) return false;
+		if (!group->selectLOD(m_eye, projectionScale)) return true;
+		if (camera) ++camera->m_lodCounts[group->currentLOD()];
+		return false;
+	});
 	for (auto* drawable : m_visible)
 		if (auto* renderer = dynamic_cast<MeshRenderer*>(drawable)) renderer->refreshRenderPasses();
 	sort();

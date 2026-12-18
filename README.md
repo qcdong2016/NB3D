@@ -56,4 +56,6 @@ bun run editor --project assets/examples
 
 Click **Play**, choose an example on the left, and click **开始** (Start). To try the terrain brushes, open [Clearing.scene](assets/examples/Assets/Terrain/Clearing.scene) and select the **地形** (Terrain) node.
 
+Explore [Spruce Forest](assets/examples/Assets/Forest/Forest.scene) as a robot among 44,357 trees. Use WASD to run, Shift to sprint, Space to jump, right-drag or Q/E to turn, and B to return. FPS appears in the upper right. Run forward about 30 metres from spawn to reach the stream. Terrain weights blend meadow, moss, soil and scree. In Play mode the water flows along the channel and [grass and rocks](assets/examples/HighlandModels.blend) load in tiles around the robot. Edit the three tree shapes in [Blender](assets/examples/ForestModels.blend). Each prefab uses one `LODGroup` with shared material slots and three meshes (`mesh`, `lod1`, `lod2`). The renderer switches to coarser meshes as the projected size falls below `lod0Height` and `lod1Height`, measured as fractions of screen height. It hides the tree below `cullHeight`.
+
 [Example source](assets/examples/Assets/) · [Report an issue](https://github.com/qcdong2016/Vibe/issues) · [MIT license](LICENSE)
