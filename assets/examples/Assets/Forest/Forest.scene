@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 10,
   "root": "nid://000000000001",
   "objects": [
     {
@@ -590,14 +590,19 @@
       "node": "nid://000000000064",
       "properties": {
         "mesh": "uid://2496697597ee4a6b8a19c35ae2788055",
-        "lod1": "uid://62ae6df57559488eab8349bd75a15b07",
-        "lod2": "uid://37065d3b011a4014bcddb301cad813fb",
+        "lowerMeshes": [
+          "uid://62ae6df57559488eab8349bd75a15b07",
+          "uid://37065d3b011a4014bcddb301cad813fb"
+        ],
         "materials": [
           "uid://9cbf1556b3a24298b23f4478fe129c7e"
         ],
-        "lod0Height": 0.21,
-        "lod1Height": 0.057,
-        "cullHeight": 0.029
+        "fadeMode": 1,
+        "screenHeights": [
+          0.21,
+          0.057,
+          0.029
+        ]
       }
     },
     {
@@ -626,14 +631,19 @@
       "node": "nid://000000000065",
       "properties": {
         "mesh": "uid://8c33ee1460b441c8bde3546b72d6eda2",
-        "lod1": "uid://654a04b9391447a69257f2c3208fc2c3",
-        "lod2": "uid://39ff372e5a4144fa808dd10b1306907a",
+        "lowerMeshes": [
+          "uid://654a04b9391447a69257f2c3208fc2c3",
+          "uid://39ff372e5a4144fa808dd10b1306907a"
+        ],
         "materials": [
           "uid://9cbf1556b3a24298b23f4478fe129c7e"
         ],
-        "lod0Height": 0.21,
-        "lod1Height": 0.057,
-        "cullHeight": 0.029
+        "fadeMode": 1,
+        "screenHeights": [
+          0.21,
+          0.057,
+          0.029
+        ]
       }
     },
     {
@@ -662,14 +672,19 @@
       "node": "nid://000000000066",
       "properties": {
         "mesh": "uid://f2266fccc739448c843e08f2cf19224c",
-        "lod1": "uid://6afc4b013ba64cb4adc0d6ff85f3dc20",
-        "lod2": "uid://67e77e29a8f94b92a1a9d492bf0ffe5a",
+        "lowerMeshes": [
+          "uid://6afc4b013ba64cb4adc0d6ff85f3dc20",
+          "uid://67e77e29a8f94b92a1a9d492bf0ffe5a"
+        ],
         "materials": [
           "uid://bf3b943dd7fd44bd854a2aa7f66f21ad"
         ],
-        "lod0Height": 0.13,
-        "lod1Height": 0.065,
-        "cullHeight": 0.04
+        "fadeMode": 1,
+        "screenHeights": [
+          0.13,
+          0.065,
+          0.04
+        ]
       }
     },
     {

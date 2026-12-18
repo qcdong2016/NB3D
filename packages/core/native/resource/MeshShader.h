@@ -7,6 +7,7 @@ struct MeshShaderStages
 {
 	SharedPtr<Shader> vs;
 	SharedPtr<Shader> fs;
+	SharedPtr<Shader> fadeFs;
 };
 
 VibeClass()

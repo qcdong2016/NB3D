@@ -74,7 +74,7 @@ static uint32_t pipelineHash(const Material& m, bool skinned, bool alpha, bool d
 }
 
 SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const MeshVertexBufferLayout& layout,
-	const VertexBind* attrs, uint32_t nattr, bool blend, bool depthWrite, bool instanced)
+	const VertexBind* attrs, uint32_t nattr, bool blend, bool depthWrite, bool instanced, bool crossFade)
 {
 	if (!ready() || !layout.stride || !attrs || !nattr || nattr > 8)
 		return nullptr;
@@ -83,6 +83,7 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 		return binding.attr == VertexAttr::JointIndex;
 	});
 	uint32_t hash = pipelineHash(material, useSkin, blend, depthWrite) | (instanced ? 1u << 15 : 0u);
+	if (crossFade) hash |= 1u << 16;
 	uint64_t key = ((uint64_t)layout.Hash() << 32) | hash;
 	for (uint32_t i = 0; i < nattr; ++i)
 		key = key * 0x100000001b3ull ^ (((uint64_t)attrs[i].attr << 8) | attrs[i].location);
@@ -98,7 +99,9 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 	if (!shader && kind == MaterialKind::Lit) shader = m_defaultMaterial->getShader();
 	const auto* stage = shader ? (useSkin ? &shader->skin : instanced ? &shader->instanced : &shader->lit)
 		: pass(kind);
-	if (!stage || !stage->vs || !stage->fs || stage->vs->Device() != m_device) return nullptr;
+	if (!stage || !stage->vs || stage->vs->Device() != m_device) return nullptr;
+	const auto& fragment = crossFade ? stage->fadeFs : stage->fs;
+	if (!fragment) return nullptr;
 	auto& cache = shader ? shader->pipelines : m_cache;
 	key = key * 0x100000001b3ull ^ m_format;
 	auto it = cache.find(key);
@@ -140,7 +143,7 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 
 	SDL_GPUGraphicsPipelineCreateInfo pi{};
 	pi.vertex_shader = stage->vs->handle();
-	pi.fragment_shader = stage->fs->handle();
+	pi.fragment_shader = fragment->handle();
 	pi.primitive_type = line ? SDL_GPU_PRIMITIVETYPE_LINELIST : SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
 	pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
 	pi.rasterizer_state.cull_mode = cullNone ? SDL_GPU_CULLMODE_NONE : SDL_GPU_CULLMODE_BACK;

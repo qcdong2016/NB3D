@@ -29,11 +29,11 @@ RenderPassKind StaticMeshRenderer::renderPass(const Material* material) const
 void StaticMeshRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket)
 {
 	drawMesh(cmd, pass, viewProj, bucket);
+	if (m_lodCoverage < 1.f && transitionMesh()) drawMesh(cmd, pass, viewProj, bucket, nullptr, 0, 1, true);
 }
 
-bool StaticMeshRenderer::canInstance() const
+bool StaticMeshRenderer::canInstance(const Mesh* mesh) const
 {
-	auto* mesh = renderMesh();
 	if (!m_instancing || !getNode() || !mesh || !mesh->vb || !mesh->ib || m_opacity < 0.999f) return false;
 	if (m_materials.empty()) return true;
 	// A batch uses one pipeline and material for every instance.
@@ -43,9 +43,9 @@ bool StaticMeshRenderer::canInstance() const
 }
 
 uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj,
-	RenderPassKind bucket, SDL_GPUBuffer* instances, uint32_t offset, uint32_t count)
+	RenderPassKind bucket, SDL_GPUBuffer* instances, uint32_t offset, uint32_t count, bool secondary)
 {
-	auto* mesh = renderMesh();
+	auto* mesh = secondary ? transitionMesh() : renderMesh();
 	auto* node = getNode();
 	auto* scene = getScene();
 	auto* pipelines = scene ? scene->getPipelineCache() : nullptr;
@@ -58,10 +58,11 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 	Matrix world;
 	MeshDraw::Frame frame{};
 	memcpy(frame + 36, scene->gpuLight(), 12 * sizeof(float));
+	const bool fading = m_lodCoverage < 1.f;
 	SDL_GPUGraphicsPipeline* instancePipeline = nullptr;
 	if (instances)
 	{
-		instancePipeline = pipelines->get(effectiveMaterial(0, fallback), layout, kLit, 4, false, true, true);
+		instancePipeline = pipelines->get(effectiveMaterial(0, fallback), layout, kLit, 4, false, true, true, fading);
 		if (!instancePipeline) return 0;
 		memcpy(frame, viewProj.v, sizeof(viewProj.v));
 	}
@@ -72,6 +73,7 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 		MeshDraw::frameTail(scene, world, mesh->bounds().transform(world), frame);
 	}
 
+	const float coverage = secondary ? -m_lodCoverage : m_lodCoverage;
 	uint32_t draws = 0;
 	for (int slot = 0; slot < mesh->subMeshCount(); ++slot)
 	{
@@ -82,7 +84,7 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 		if (water && !material.map2) continue;
 		const bool blend = bucket == RenderPassKind::Transparent;
 		auto* pipe = instancePipeline ? instancePipeline : pipelines->get(material, layout, water ? kWater : kLit,
-			water ? 3u : 4u, blend, material.depthWrite && (!blend || scene->litAlphaDepth()));
+			water ? 3u : 4u, blend, material.depthWrite && (!blend || scene->litAlphaDepth()), false, fading);
 		if (!pipe) continue;
 		SDL_BindGPUGraphicsPipeline(pass, pipe);
 		if (!draws)
@@ -101,6 +103,7 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 			const Matrix mvp = viewProj * world;
 			memcpy(cb, mvp.v, 64);
 			cb[16] = float(SDL_GetTicks()) / 1000.f;
+			if (fading) SDL_PushGPUFragmentUniformData(cmd, 0, &coverage, sizeof(coverage));
 			SDL_PushGPUVertexUniformData(cmd, 0, cb, sizeof(cb));
 			const SDL_GPUTextureSamplerBinding textures[] = {
 				{ MeshDraw::colorTexture(material, nullptr, fallback), sampler }, { material.map2->handle(), sampler },
@@ -113,6 +116,7 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 			MeshDraw::setColor(frame, material, standard);
 			frame[32] = MeshDraw::alphaReference(material, standard, m_opacity < 0.999f);
 			frame[33] = m_opacity * frame[51];
+			if (fading && !instances) frame[35] = coverage;
 			memcpy(frame + 34, &offset, sizeof(offset));
 			MeshDraw::pushFrame(cmd, frame, material, standard, scene->Eye());
 			SDL_GPUTextureSamplerBinding textures[5]{{MeshDraw::colorTexture(material, standard, fallback), sampler}};

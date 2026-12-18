@@ -1,5 +1,6 @@
 import { type SlangCompiler, type SlangTarget } from "./slang-compiler";
 
+const fade = ["MESH_FRAGMENT=1", "LOD_FADE_CROSSFADE=1"];
 const skin = ["SKINNED=1"];
 type Variants = Record<string, [string, string, string, string[]]>;
 const meshVariants: Variants = {
@@ -7,6 +8,8 @@ const meshVariants: Variants = {
 	"lit-fragment": ["mesh", "fragmentMain", "fragment", ["MESH_FRAGMENT=1"]],
 	"instance-vertex": ["mesh", "vertexMain", "vertex", ["INSTANCED=1"]],
 	"instance-fragment": ["mesh", "fragmentMain", "fragment", ["INSTANCED=1", "MESH_FRAGMENT=1"]],
+	"lit-fade-fragment": ["mesh", "fragmentMain", "fragment", fade],
+	"instance-fade-fragment": ["mesh", "fragmentMain", "fragment", ["INSTANCED=1", ...fade]],
 	"skin-vertex": ["mesh", "vertexMain", "vertex", skin],
 	"skin-fragment": ["mesh", "fragmentMain", "fragment", [...skin, "MESH_FRAGMENT=1"]],
 };
@@ -32,11 +35,14 @@ function bindings(reflection: ReturnType<SlangCompiler["compile"]>[number]["outp
 }
 
 export function compilePass(buffer: typeof Buffer, slang: SlangCompiler, platform: string,
-	sources: { path: string; text: string }[], searchPaths: string[], file: string) {
-	return compileVariants(buffer, slang, platform, sources, {
+	sources: { path: string; text: string }[], searchPaths: string[], file: string, supportsFade: boolean) {
+	const variants: Variants = {
 		vertex: [file, "vertexMain", "vertex", []],
 		fragment: [file, "fragmentMain", "fragment", ["MESH_FRAGMENT=1"]],
-	}, searchPaths, []);
+	};
+	if (supportsFade) variants["fade-fragment"] = [file, "fragmentMain", "fragment", fade];
+	const binary = compileVariants(buffer, slang, platform, sources, variants, searchPaths, []);
+	return { binary, entries: Object.keys(variants).length };
 }
 
 export function compileSurface(buffer: typeof Buffer, slang: SlangCompiler, platform: string,
@@ -63,7 +69,7 @@ export function compileVariants(buffer: typeof Buffer, slang: SlangCompiler, pla
 			const defines = [...macros, ...extra];
 			if (id === "instance-vertex")
 				defines.push("INSTANCE_BUFFER=" + (format === "metal" ? "t1" : "t0"));
-			if (id === "instance-fragment") {
+			if (id === "instance-fragment" || id === "instance-fade-fragment") {
 				// Vulkan and D3D place the SRV after textures. Metal has a separate texture index space.
 				defines.push("INSTANCE_SLOT=" + (textureCount + 1),
 					"INSTANCE_REGISTER=t" + (format === "metal" ? 1 : textureCount + 1));

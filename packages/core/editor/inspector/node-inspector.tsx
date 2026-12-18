@@ -6,7 +6,7 @@ import { LayerMaskField, NodeLayerField } from "./layers";
 import { DetailSection, PropertyRow, axes } from "../ui/property-fields";
 import { reflectedFields, type ReflectedField } from "./reflected-fields";
 import { ReflectedProperties } from "./property-editors";
-import { inspectorSections, type InspectorSectionProps } from "./sections";
+import { inspectorSections, type InspectorContext } from "./sections";
 import { ComponentReferenceDrag } from "./component-reference-drag";
 import { nativeComponentReference } from "../scripts/references";
 import { inspected, setBrushPreview } from "../scene/editor-scene";
@@ -48,7 +48,7 @@ function TransformFields(props: { node: Node; onEdit: () => void }) {
 	</DetailSection>;
 }
 
-function scenePropertyBindings(props: InspectorSectionProps, fields: readonly ReflectedField[]) {
+function scenePropertyBindings(props: InspectorContext, fields: readonly ReflectedField[]) {
 	const { node, component } = props;
 	const native = component as unknown as Record<string, unknown>;
 	const properties = new Map(fields.map(field => [field.name, field]));
@@ -125,7 +125,8 @@ export function Inspector(props: {
 				const component = item.value;
 				if (!component) return;
 				const fields = reflectedFields(item.type, editableProperty);
-				const extra = inspectorSections(item.type);
+				const sections = inspectorSections(item.type);
+				const reflected = sections ? fields.filter(field => !sections.handled.has(field.name)) : fields;
 				const context = {
 					node: props.node, component, type: item.type,
 					get index() { return index(); },
@@ -133,17 +134,19 @@ export function Inspector(props: {
 					onEdit: props.onEdit, onResourceEdit: props.onResourceEdit,
 				};
 				const values = scenePropertyBindings(context, fields);
+				const sectionProps = Object.assign(context, values);
 				return <DetailSection title={item.type}
 					action={<ComponentReferenceDrag label={item.type} reference={() => nativeComponentReference(props.node, index())} />}>
-					<Show when={fields.length || extra.length} fallback={<span class="editor-hint">{t(text.noEditableProperties)}</span>}>
-						<ReflectedProperties type={item.type} fields={fields} {...values}
+					<Show when={fields.length || sections} fallback={<span class="editor-hint">{t(text.noEditableProperties)}</span>}>
+						<For each={sections?.before}>{section => createComponent(section, sectionProps)}</For>
+						<ReflectedProperties type={item.type} fields={reflected} {...values}
 							validate={(name, value, read) => validateSceneProperty(item.type, name, value, read)} />
 						<Show when={item.type === "Camera"}>
 							<PropertyRow label={t(text.cullingMask)}>
 								<LayerMaskField camera={component as Camera} index={index()} onEdit={props.onEdit} />
 							</PropertyRow>
 						</Show>
-						<For each={extra}>{section => createComponent(section, context)}</For>
+						<For each={sections?.after}>{section => createComponent(section, sectionProps)}</For>
 					</Show>
 				</DetailSection>;
 			}}</For>

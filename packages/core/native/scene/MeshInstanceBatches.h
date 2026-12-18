@@ -8,6 +8,7 @@
 
 class Drawable;
 class Scene;
+class StaticMeshRenderer;
 
 struct MeshInstanceStats
 {
@@ -42,8 +43,15 @@ private:
 
 	std::vector<Instance> m_data;
 	std::vector<Batch> m_batches;
-	std::vector<size_t> m_group;
-	std::vector<size_t> m_next;
+	struct Item
+	{
+		Drawable* drawable;
+		StaticMeshRenderer* renderer;
+		size_t group;
+		size_t next;
+		bool secondary;
+	};
+	std::vector<Item> m_items;
 	SharedPtr<GpuBuffer> m_gpu;
 	SharedPtr<GpuTransferBuffer> m_transfer;
 	MeshInstanceStats m_stats;

@@ -84,11 +84,11 @@ bool copyMeshes(Node& source, Node* output, const Matrix& parent, bool root = tr
 		if (auto* group = dynamic_cast<LODGroup*>(renderer))
 		{
 			auto lod = part->createComponent<LODGroup>();
-			lod->setLod1(group->lod1());
-			lod->setLod2(group->lod2());
-			lod->lod0Height = group->lod0Height;
-			lod->lod1Height = group->lod1Height;
-			lod->cullHeight = group->cullHeight;
+			lod->setLowerMeshes(group->lowerMeshes());
+			lod->setScreenHeights(group->screenHeights());
+			lod->setFadeWidths(group->fadeWidths());
+			lod->setFadeMode(group->fadeMode());
+			lod->animateCrossFade = group->animateCrossFade;
 			copy = lod;
 		}
 		else copy = part->createComponent<StaticMeshRenderer>();

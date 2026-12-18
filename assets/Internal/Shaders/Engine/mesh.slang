@@ -20,8 +20,10 @@ struct FrameCB {
     column_major float4x4 world;
     ObjectLight lights[4];
 #if defined(PROJECT_SURFACE)
-    float3 eye;
-    float time;
+    // Match MeshDraw::pushFrame on Metal as well as HLSL and SPIR-V.
+    float4 eyeTime;
+    property eye : float3 { get { return eyeTime.xyz; } }
+    property time : float { get { return eyeTime.w; } }
     float4 parameters[4];
 #endif
 };
@@ -171,8 +173,20 @@ VsOut vertexMain(VsIn vi) {
     return o;
 }
 
+#if defined(LOD_FADE_CROSSFADE)
+#include "lod-fade.slangh"
+#endif
+
 [shader("fragment")]
 float4 fragmentMain(VsOut i) : SV_Target0 {
+#if defined(LOD_FADE_CROSSFADE)
+#if defined(INSTANCED)
+    // MeshInstanceBatches stores signed coverage in the unused normal matrix element.
+    applyLodFade(i.clip.xy, gInstances[i.instance].nrm[3][3]);
+#else
+    applyLodFade(i.clip.xy, gFrame.pad2);
+#endif
+#endif
     float3 shade = i.col;
     if (dot(i.nrm, i.nrm) > 0.0001) {
         float3 N = normalize(i.nrm);

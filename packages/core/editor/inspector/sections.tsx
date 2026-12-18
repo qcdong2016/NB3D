@@ -1,7 +1,7 @@
 import type { JSX } from "solid-js";
 import type { SceneReferences } from "../scene/scene-references";
 
-export interface InspectorSectionProps {
+export interface InspectorContext {
 	node: Node;
 	component: Component;
 	type: string;
@@ -11,14 +11,34 @@ export interface InspectorSectionProps {
 	onEdit: () => void;
 }
 
-type InspectorSection = (props: InspectorSectionProps) => JSX.Element;
-const sections = new Map<string, InspectorSection[]>();
-export function registerInspectorSection(type: string, section: InspectorSection) {
-	const registered = sections.get(type) ?? [];
-	registered.push(section);
-	sections.set(type, registered);
+export interface InspectorSectionProps extends InspectorContext {
+	read: (name: string) => unknown;
+	write: (name: string, value: unknown) => boolean;
 }
 
-export function inspectorSections(type: string): readonly InspectorSection[] {
-	return sections.get(type) ?? [];
+type InspectorSection = (props: InspectorSectionProps) => JSX.Element;
+
+interface Sections {
+	before: InspectorSection[];
+	after: InspectorSection[];
+	handled: Set<string>;
+}
+
+const sections = new Map<string, Sections>();
+
+// Sections that replace fields appear above the remaining reflected properties.
+export function registerInspectorSection(type: string, section: InspectorSection, fields: readonly string[] = []) {
+	let registered = sections.get(type);
+	if (!registered) {
+		registered = { before: [], after: [], handled: new Set() };
+		sections.set(type, registered);
+	}
+	if (fields.length) {
+		registered.before.push(section);
+		for (const name of fields) registered.handled.add(name);
+	} else registered.after.push(section);
+}
+
+export function inspectorSections(type: string) {
+	return sections.get(type);
 }

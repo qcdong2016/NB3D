@@ -20,9 +20,10 @@ public:
 	Material* material(int slot) const;
 	VibeFunction()
 	void clearMaterials();
-	std::vector<Material*> getMaterials() const;
+	virtual std::vector<Material*> getMaterials() const;
 	void setMaterials(const std::vector<Material*>& materials);
 	virtual Mesh* renderMesh() const { return GetMesh(); }
+	virtual Mesh* transitionMesh() const { return nullptr; }
 	void refreshRenderPasses();
 
 protected:

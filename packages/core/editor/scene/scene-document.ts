@@ -11,7 +11,7 @@ import { composeTransform, serializeTransform, type DocumentTransform } from "./
 
 export const documentSuffix = { scene: ".scene", prefab: ".prefab" } as const;
 export type DocumentKind = keyof typeof documentSuffix;
-export const documentVersion = 8;
+export const documentVersion = 10;
 export type NodeUid = `nid://${string}`;
 
 function isNodeUid(value: unknown): value is NodeUid {
@@ -230,6 +230,20 @@ export function deserializeDocument(value: unknown, resources = new SceneReferen
 		expect(component, t(text.invalidComponentProperties));
 		if (data.properties !== undefined) {
 			const properties = { ...record(data.properties, t(text.componentProperties)) };
+			if (type === "LODGroup") {
+				const mode = properties.fadeMode;
+				expect(mode === undefined || mode === LODFadeMode.None || mode === LODFadeMode.CrossFade,
+					t(text.invalidComponentProperties));
+				const heights = properties.screenHeights ?? (component as LODGroup).screenHeights;
+				const widths = properties.fadeWidths;
+				const lower = properties.lowerMeshes;
+				expect(Array.isArray(heights) && heights.length >= 1 && heights.length <= 8 &&
+					heights.every((v, i) => Number.isFinite(v) && v >= 0 && v < (i ? heights[i - 1] : 1)) &&
+					(widths === undefined || (Array.isArray(widths) && widths.length === heights.length &&
+						widths.every(v => Number.isFinite(v) && v >= 0 && v <= 1))) &&
+					(lower === undefined || (Array.isArray(lower) && lower.length < heights.length)),
+					t(text.invalidComponentProperties));
+			}
 			const direct = JSON.parse(node.componentProperties(index)) as Record<string, unknown>;
 			for (const field of reflectedFields(type, () => true)) {
 				if (!Object.hasOwn(properties, field.name)) continue;

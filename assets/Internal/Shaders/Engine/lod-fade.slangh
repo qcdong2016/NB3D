@@ -1,0 +1,6 @@
+// Signed coverage selects complementary pixels for the two meshes.
+void applyLodFade(float2 pixel, float coverage) {
+    float noise = frac(52.9829189 * frac(dot(floor(pixel), float2(0.06711056, 0.00583715))));
+    if (coverage > 0.0 ? noise >= coverage : noise < -coverage)
+        discard;
+}

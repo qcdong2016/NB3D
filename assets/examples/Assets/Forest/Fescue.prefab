@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 10,
   "root": "nid://000000000001",
   "objects": [
     {
@@ -12,14 +12,19 @@
       "node": "nid://000000000001",
       "properties": {
         "mesh": "uid://f2266fccc739448c843e08f2cf19224c",
-        "lod1": "uid://6afc4b013ba64cb4adc0d6ff85f3dc20",
-        "lod2": "uid://67e77e29a8f94b92a1a9d492bf0ffe5a",
+        "lowerMeshes": [
+          "uid://6afc4b013ba64cb4adc0d6ff85f3dc20",
+          "uid://67e77e29a8f94b92a1a9d492bf0ffe5a"
+        ],
         "materials": [
           "uid://bf3b943dd7fd44bd854a2aa7f66f21ad"
         ],
-        "lod0Height": 0.13,
-        "lod1Height": 0.065,
-        "cullHeight": 0.04
+        "fadeMode": 1,
+        "screenHeights": [
+          0.13,
+          0.065,
+          0.04
+        ]
       }
     }
   ]

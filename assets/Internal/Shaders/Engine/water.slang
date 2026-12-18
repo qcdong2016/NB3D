@@ -40,8 +40,18 @@ VsOut vertexMain(VsIn vi) {
     return o;
 }
 
+#if defined(LOD_FADE_CROSSFADE)
+#include "lod-fade.slangh"
+struct LodFadeCB { float coverage; };
+[[vk::binding(0, 3)]]
+ConstantBuffer<LodFadeCB> lodFade : register(b0, space3);
+#endif
+
 [shader("fragment")]
 float4 fragmentMain(VsOut i) : SV_Target0 {
+#if defined(LOD_FADE_CROSSFADE)
+    applyLodFade(i.clip.xy, lodFade.coverage);
+#endif
     float4 a = tex0.Sample(i.uv0);
     float4 b = tex1.Sample(i.uv1);
     return float4(a.rgb * b.rgb * 1.2, 1.0);

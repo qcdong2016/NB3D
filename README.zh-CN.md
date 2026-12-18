@@ -56,6 +56,6 @@ bun run editor --project assets/examples
 
 点击 **试玩**，在左侧选择示例，再点击 **开始**。想试试地形笔刷，可以打开 [Clearing.scene](assets/examples/Assets/Terrain/Clearing.scene)，选中「地形」节点。
 
-在[云杉林海](assets/examples/Assets/Forest/Forest.scene)中操控机器人穿行于 44,357 棵树之间。用 WASD 跑动、Shift 冲刺、空格跳跃，按住右键拖动或用 Q/E 转向，按 B 返回。右上角显示 FPS。从出生点向前跑约 30 米即可到达溪边。草地、苔地、泥土和碎石按地形权重混合。试玩时溪水沿河道流动，[草丛与岩石](assets/examples/HighlandModels.blend)按角色位置分块加载。打开[树木源文件](assets/examples/ForestModels.blend)可编辑三种树形。每个预制体的 `LODGroup` 共用一组材质槽，`mesh`、`lod1`、`lod2` 分别指定近、中、远景网格。屏幕高度占比低于 `lod0Height`、`lod1Height` 时依次降低细节，低于 `cullHeight` 时隐藏。
+在[云杉林海](assets/examples/Assets/Forest/Forest.scene)中操控机器人穿行于 44,357 棵树之间。用 WASD 跑动、Shift 冲刺、空格跳跃，按住右键拖动或用 Q/E 转向，按 B 返回。右上角显示 FPS。从出生点向前跑约 30 米即可到达溪边。草地、苔地、泥土和碎石按地形权重混合。试玩时溪水沿河道流动，[草丛与岩石](assets/examples/HighlandModels.blend)按角色位置分块加载。打开[树木源文件](assets/examples/ForestModels.blend)可编辑三种树形。每个预制体的 `LODGroup` 共用一组材质槽，近景网格使用 `mesh`，其余最多七档使用 `lowerMeshes`。`screenHeights` 按降序记录各档的屏幕高度占比下限，低于最后一档时剔除。拖动彩色档位上方的刻度条可预览，拖动分界线可调整阈值。将 `fadeMode` 设为 `LODFadeMode.CrossFade` 可开启交叉淡化，`LODFadeMode.None` 表示直接切换。按时间淡化默认持续 0.25 秒，可通过 `LODGroup.setCrossFadeAnimationDuration(seconds)` 全局设置，参数必须为正数。关闭 `animateCrossFade` 后，`fadeWidths` 指定各档末尾用于过渡的区间比例。
 
 [示例源码](assets/examples/Assets/) · [反馈问题](https://github.com/qcdong2016/Vibe/issues) · [MIT 许可证](LICENSE)

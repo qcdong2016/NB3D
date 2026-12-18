@@ -1,34 +1,69 @@
 #pragma once
 #include "StaticMeshRenderer.h"
+#include "Camera.h"
 #include "LODGroup.generated.h"
 
-// One drawable and one set of material slots across all levels. The inherited
-// mesh is LOD0 and remains the serialized reference regardless of the camera.
+VibeEnum()
+enum class LODFadeMode : uint8_t
+{
+	None,
+	CrossFade,
+};
+
 VibeClass()
 class LODGroup : public StaticMeshRenderer
 {
 	GENERATED_BODY()
 public:
-	VibeProperty({ Name: "lod1", Type: "Mesh*", Get: "lod1", Set: "setLod1", Optional: true });
-	VibeProperty({ Name: "lod2", Type: "Mesh*", Get: "lod2", Set: "setLod2", Optional: true });
-	Mesh* lod1() const { return m_lod1.get(); }
-	Mesh* lod2() const { return m_lod2.get(); }
-	void setLod1(Mesh* mesh) { m_lod1 = mesh; markMoved(); }
-	void setLod2(Mesh* mesh) { m_lod2 = mesh; markMoved(); }
-	VibeProperty({ Range: [0, 1], Step: 0.01 })
-	float lod0Height = 0.25f;
-	VibeProperty({ Range: [0, 1], Step: 0.01 })
-	float lod1Height = 0.06f;
-	VibeProperty({ Range: [0, 1], Step: 0.001 })
-	float cullHeight = 0.f;
+	// The inherited mesh is level zero. Each height is the lower bound of a level.
+	VibeProperty({ Name: "lowerMeshes", Type: "std::vector<Mesh*>", Get: "lowerMeshes", Set: "setLowerMeshes" });
+	VibeProperty({ Name: "screenHeights", Type: "std::vector<double>", Get: "screenHeights", Set: "setScreenHeights" });
+	VibeProperty({ Name: "fadeWidths", Type: "std::vector<double>", Get: "fadeWidths", Set: "setFadeWidths" });
+	VibeProperty({ Name: "fadeMode", Type: "LODFadeMode", Get: "fadeMode", GetCall: "static_cast<int>(self->fadeMode())", Set: "setFadeMode" });
+	LODFadeMode fadeMode() const { return m_fadeMode; }
+	void setFadeMode(LODFadeMode mode) { m_fadeMode = mode; }
+	VibeProperty()
+	bool animateCrossFade = true;
 
+	std::vector<Mesh*> lowerMeshes() const;
+	void setLowerMeshes(const std::vector<Mesh*>& meshes);
+	std::vector<double> screenHeights() const { return m_heights; }
+	void setScreenHeights(const std::vector<double>& values);
+	std::vector<double> fadeWidths() const { return m_widths; }
+	void setFadeWidths(const std::vector<double>& values);
+	void setMesh(Mesh* mesh = nullptr) override;
+	std::vector<Material*> getMaterials() const override;
+	VibeFunction()
+	void recalculateBounds();
+	VibeFunction()
+	static double crossFadeAnimationDuration();
+	VibeFunction()
+	static bool setCrossFadeAnimationDuration(double seconds);
+	VibeFunction()
+	void previewHeight(Camera* camera, double height);
 	VibeFunction()
 	int currentLOD() const { return m_level; }
-	AABB localBounds() const override;
-	Mesh* renderMesh() const override;
-	bool selectLOD(const Vector3& eye, float projectionScale);
+	AABB localBounds() const override { return m_bounds; }
+	Mesh* renderMesh() const override { return levelMesh(m_level); }
+	Mesh* transitionMesh() const override { return levelMesh(m_other); }
+	bool selectLOD(const Vector3& eye, float projectionScale, Camera* camera);
 
 private:
-	SharedPtr<Mesh> m_lod1, m_lod2;
-	int m_level = 0;
+	LODFadeMode m_fadeMode = LODFadeMode::None;
+	Mesh* levelMesh(int level) const;
+	void animate(int target, Camera* camera);
+	std::vector<SharedPtr<Mesh>> m_lower;
+	std::vector<double> m_heights{0.01};
+	std::vector<double> m_widths{0.2};
+	AABB m_bounds;
+	WeakPtr<Camera> m_previewCamera;
+	double m_preview = -1.;
+	int m_level = 0, m_other = -1;
+	struct Transition
+	{
+		WeakPtr<Camera> camera;
+		int target, from;
+		double start;
+	};
+	std::vector<Transition> m_transitions;
 };

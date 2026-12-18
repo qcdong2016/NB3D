@@ -67,10 +67,10 @@ RenderPassKind MeshRenderer::renderPass(const Material* material) const
 
 void MeshRenderer::refreshRenderPasses()
 {
-	const auto* mesh = renderMesh();
-	if (!mesh) return;
 	uint8_t mask = 0;
-	for (int slot = 0; slot < mesh->subMeshCount(); ++slot)
-		mask |= 1u << uint8_t(renderPass(material(slot)));
+	for (const auto* mesh : {renderMesh(), transitionMesh()})
+		if (mesh)
+			for (int slot = 0; slot < mesh->subMeshCount(); ++slot)
+				mask |= 1u << uint8_t(renderPass(material(slot)));
 	setPassMask(mask);
 }

@@ -16,12 +16,15 @@ public:
 	AABB localBounds() const override;
 	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket) override;
 
+protected:
+	float m_lodCoverage = 1.f;
+
 private:
 	friend class MeshInstanceBatches;
-	bool canInstance() const;
+	bool canInstance(const Mesh* mesh) const;
 	RenderPassKind renderPass(const Material* material) const override;
 	uint32_t drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj,
-		RenderPassKind bucket, SDL_GPUBuffer* instances = nullptr, uint32_t offset = 0, uint32_t count = 1);
+		RenderPassKind bucket, SDL_GPUBuffer* instances = nullptr, uint32_t offset = 0, uint32_t count = 1, bool secondary = false);
 	float m_opacity = 1.f;
 	bool m_instancing = true;
 };

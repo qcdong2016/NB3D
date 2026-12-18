@@ -18,7 +18,7 @@ function shaders(context: ImportContext) {
 
 export const slangImporter: AssetImporter = {
 	name: "SlangImporter",
-	version: 5,
+	version: 6,
 	resource({ artifact, imported }) {
 		if (!artifact || imported?.kind !== "shader") return;
 		if (imported.pass) return { type: PassShader, load: () => ({ value: ResourceCache.load(PassShader, artifact) }) };
@@ -29,9 +29,9 @@ export const slangImporter: AssetImporter = {
 	cacheKey: (context, _guid, sourceHash) => sourceHash() + "-" + shaders(context).fingerprint(),
 	run(source, output, context) {
 		const shader = shaders(context).compile(source);
-		if (shader.binary) {
+		if ("binary" in shader) {
 			writeFileSync(output, shader.binary.toBytes());
-			if (shader.pass !== undefined) return { kind: "shader", entries: shader.entries, pass: shader.pass };
+			if ("pass" in shader) return { kind: "shader", entries: shader.entries, pass: shader.pass };
 			return { kind: "shader", entries: shader.entries, parameters: shader.parameters };
 		}
 		if (!writeJson(output, shader)) throw new Error(t(text.couldNotWriteTheShaderImportCache));

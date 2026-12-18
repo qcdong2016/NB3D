@@ -29,11 +29,13 @@ public:
 	bool ready() const { return m_ready; }
 
 	VibeFunction()
-	int visibleLODCount(int level) const { return level >= 0 && level < 3 ? m_lodCounts[level] : 0; }
+	int visibleLODCount(int level) const { return level >= 0 && level < int(MaxLods) ? m_lodCounts[level] : 0; }
+
+	static constexpr size_t MaxLods = 8;
 
 private:
 	friend class Scene;
-	std::array<int, 3> m_lodCounts{};
+	std::array<int, MaxLods> m_lodCounts{};
 	void apply(uint32_t w, uint32_t h);
 	Matrix m_view;
 	Matrix m_proj;

@@ -157,6 +157,9 @@ bool MeshShader::load(const std::string& path)
 		return pair.vs && pair.fs;
 	};
 	if (!loadPair(lit, "lit") || !loadPair(instanced, "instance") || !loadPair(skin, "skin")) return false;
+	lit.fadeFs = loadStage(device, stages, "lit-fade-fragment");
+	instanced.fadeFs = loadStage(device, stages, "instance-fade-fragment");
+	if (!lit.fadeFs || !instanced.fadeFs) return false;
 	pipelines.clear();
 	path_ = path;
 	return true;
@@ -170,6 +173,13 @@ bool PassShader::load(const std::string& path)
 	stages.vs = loadStage(device, stagesData, "vertex");
 	stages.fs = loadStage(device, stagesData, "fragment");
 	if (!stages.vs || !stages.fs) return false;
+	for (const auto& stage : stagesData)
+		if (stage.name == "fade-fragment")
+		{
+			stages.fadeFs = loadStage(device, stagesData, stage.name);
+			if (!stages.fadeFs) return false;
+			break;
+		}
 	path_ = path;
 	return true;
 }

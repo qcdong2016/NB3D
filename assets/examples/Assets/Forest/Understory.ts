@@ -21,7 +21,7 @@ interface Tile {
 }
 
 function prototype(source: LODGroup) {
-	const { mesh, lod1, lod2, materials, lod0Height, lod1Height, cullHeight } = source;
+	const { mesh, lowerMeshes, materials, screenHeights, fadeWidths, fadeMode, animateCrossFade } = source;
 	return (parent: Node, x: number, y: number, z: number, angle: number, scale: number) => {
 		const node = new Node();
 		node.setEditorVisible(false);
@@ -30,12 +30,12 @@ function prototype(source: LODGroup) {
 		node.scale = new Vector3(scale, scale, scale);
 		const group = node.createComponent(LODGroup)!;
 		group.mesh = mesh;
-		group.lod1 = lod1;
-		group.lod2 = lod2;
+		group.lowerMeshes = lowerMeshes;
 		group.materials = materials;
-		group.lod0Height = lod0Height;
-		group.lod1Height = lod1Height;
-		group.cullHeight = cullHeight;
+		group.screenHeights = screenHeights;
+		group.fadeWidths = fadeWidths;
+		group.fadeMode = fadeMode;
+		group.animateCrossFade = animateCrossFade;
 		parent.addChild(node);
 	};
 }

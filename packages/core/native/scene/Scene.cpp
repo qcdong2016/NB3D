@@ -187,7 +187,7 @@ void Scene::collectVisible(Camera* camera)
 		if (!includes(drawable->getNode())) return true;
 		auto* group = dynamic_cast<LODGroup*>(drawable);
 		if (!group) return false;
-		if (!group->selectLOD(m_eye, projectionScale)) return true;
+		if (!group->selectLOD(m_eye, projectionScale, camera)) return true;
 		if (camera) ++camera->m_lodCounts[group->currentLOD()];
 		return false;
 	});

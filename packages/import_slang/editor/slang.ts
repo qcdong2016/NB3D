@@ -73,8 +73,9 @@ export function shaderSources(files: readonly ShaderSource[]) {
 			const searchPaths = [parentPath(virtualPath), root + "/Assets", root];
 			const pass = code.match(/^\s*\/\/\s*@pass\s+(Debug|Water|Layered)\s*$/m);
 			if (pass) {
-				const binary = compilePass(buffer, slang, platform, snapshot, searchPaths, basename(path).slice(0, -6));
-				return { binary, entries: 2, pass: pass[1] };
+				const compiled = compilePass(buffer, slang, platform, snapshot, searchPaths,
+					basename(path).slice(0, -6), pass[1] !== "Debug");
+				return { ...compiled, pass: pass[1] };
 			}
 			if (/^\s*\/\/\s*@surface\s*$/m.test(code)) {
 				const { parameters, header, textureCount } = surfaceHeader(code);
