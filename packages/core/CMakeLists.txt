@@ -63,6 +63,10 @@ target_link_libraries(engine PRIVATE
   spdlog::spdlog Tracy::TracyClient yoga::yogacore Freetype::Freetype
   unofficial::node-api-headers::node-api-headers
 )
+if(APPLE)
+  target_sources(engine PRIVATE native/runtime/WindowClicks.mm)
+  target_link_libraries(engine PRIVATE "-framework AppKit")
+endif()
 if(MSVC)
   target_sources(engine PRIVATE native/script/napi/WindowsHost.cpp)
   target_link_libraries(engine PRIVATE delayimp)

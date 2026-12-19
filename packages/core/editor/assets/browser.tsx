@@ -12,7 +12,7 @@ import { modelSubassetKey } from "./model-info";
 import { parentPath } from "./files";
 import type { AssetOperation } from "./operations";
 import { ResourceTree, canMove, type ResourceTreeEntry } from "./resource-tree";
-import { revealFile, systemFilePath } from "./reveal-file";
+import { openInVSCode, revealFile, systemFilePath } from "./reveal-file";
 
 export type CreatableAssetKind = NativeAssetType | DocumentKind | "material" | "script" | "ui";
 
@@ -33,7 +33,15 @@ export function AssetBrowser(props: {
 	const [deletion, setDeletion] = createSignal<string>();
 	const [context, setContext] = createSignal<{ actions: Action[]; creation: Action[]; x: number; y: number }>();
 	const closeContext = () => setContext(undefined);
-	const open = (entry: ResourceTreeEntry) => props.openDocument(entry.path);
+	function open(entry: ResourceTreeEntry) {
+		if (isDocumentPath(entry.path)) return props.openDocument(entry.path);
+		const root = project()?.root;
+		if (!root || entry.subasset || !entry.path.startsWith(assetRoot + "/") || !/\.tsx?$/i.test(entry.path)) return;
+		void openInVSCode(root, entry.path).catch(error => {
+			if (project()?.root === root) setAssetError(errorMessage(error));
+		});
+	}
+
 	const selectedKey = () => {
 		const subasset = selectedModelSubasset();
 		return subasset ? modelSubassetKey(subasset) : selectedAsset();

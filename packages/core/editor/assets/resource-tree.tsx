@@ -4,7 +4,7 @@ import { createMemo } from "solid-js";
 import { assets, flashingAssets, project } from "../project/state";
 import { editorAsset } from "../runtime/paths";
 import type { PointerEvent } from "../runtime/vibe-ui";
-import { documentKind, isDocumentPath } from "../scene/scene-document";
+import { documentKind } from "../scene/scene-document";
 import { TreeView, type TreeItem, type TreeRevealRequest } from "../ui/tree-view";
 import { assetDirectories, type AssetEntry } from "./database";
 import { DragData } from "../ui/drag";
@@ -134,7 +134,7 @@ export function ResourceTree(props: {
 			if (!props.scenesOnly || !item.value.directory) props.select(item.value);
 		}}
 		onDoubleClick={item => {
-			if (item.value.directory ? saving : isDocumentPath(item.value.path)) props.open?.(item.value);
+			if (item.value.directory === saving) props.open?.(item.value);
 		}}
 		onContextMenu={props.contextMenu ? (item, event) => { if (!item.value.subasset) props.contextMenu?.(item.value, event); } : undefined}
 		onBackgroundContextMenu={props.backgroundMenu}

@@ -27,3 +27,30 @@ export async function revealFile(path: string, directory: boolean) {
 	}
 	throw new Error(t(text.couldNotOpenTheSystemFileManager));
 }
+
+export async function openInVSCode(root: string, path: string): Promise<void> {
+	const file = root + "/" + path;
+	if (Filesystem.pathKind(file) !== "file") throw new Error(t(text.theFileOrFolderNoLongerExists));
+	const targets = [systemFilePath(root), systemFilePath(file)];
+	try {
+		if (platform === "win32") {
+			const cli = Bun.which("code.cmd");
+			const executable = [
+				cli && win32.resolve(win32.dirname(cli), "..", "Code.exe"),
+				env.LOCALAPPDATA && win32.join(env.LOCALAPPDATA, "Programs", "Microsoft VS Code", "Code.exe"),
+				env.ProgramFiles && win32.join(env.ProgramFiles, "Microsoft VS Code", "Code.exe"),
+			].find(candidate => candidate && Filesystem.pathKind(candidate) === "file");
+			if (executable) {
+				Bun.spawn([executable, ...targets], { stdout: "ignore", stderr: "ignore" }).unref();
+				return;
+			}
+		} else {
+			const cli = Bun.which("code");
+			const command = platform === "darwin" && !cli ? ["/usr/bin/open", "-a", "Visual Studio Code"] : [cli ?? "code"];
+			if (await Bun.spawn([...command, ...targets], { stdout: "ignore", stderr: "ignore" }).exited === 0) return;
+		}
+	} catch {
+		// Launch errors and unsuccessful exits share the same localized message.
+	}
+	throw new Error(t(text.couldNotOpenVSCode));
+}

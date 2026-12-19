@@ -259,6 +259,10 @@ export const text = {
 		cn: "无法创建项目目录",
 		en: "Could not create the project folder",
 	},
+	couldNotOpenVSCode: {
+		cn: "无法打开 VS Code，请确认已安装 Visual Studio Code。",
+		en: "Could not open VS Code. Check that Visual Studio Code is installed.",
+	},
 	couldNotOpenTheSystemFileManager: {
 		cn: "无法打开系统文件管理器",
 		en: "Could not open the system file manager",

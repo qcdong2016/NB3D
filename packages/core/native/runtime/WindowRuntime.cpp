@@ -12,6 +12,10 @@
 #include <stdexcept>
 #include <tracy/Tracy.hpp>
 
+#ifdef __APPLE__
+std::function<void()> monitorWindowDoubleClick(SDL_Window* window, std::function<void(SDL_Point)> onDoubleClick);
+#endif
+
 namespace {
 
 using Window = std::unique_ptr<SDL_Window, decltype(&SDL_DestroyWindow)>;
@@ -83,9 +87,15 @@ struct WindowRuntime::State
 	bool booted{};
 	bool inputBlocked{};
 	bool hitTest{};
+#ifdef __APPLE__
+	std::function<void()> removeClickMonitor;
+#endif
 
 	~State()
 	{
+#ifdef __APPLE__
+		if (removeClickMonitor) removeClickMonitor();
+#endif
 		if (hitTest) SDL_SetWindowHitTest(window.get(), nullptr, nullptr);
 		if (device) SDL_WaitForGPUIdle(device.get());
 		ui.reset();
@@ -144,14 +154,21 @@ void WindowRuntime::start(const char* title, int width, int height, unsigned fra
 	state->ui = std::make_unique<VibeUI::Ui>(window, device);
 	if (!VibeUI::initPipeline(*state->ui, device, SDL_GetGPUSwapchainTextureFormat(device, window)))
 		fail("Could not initialize UI");
-	if (borderless) state->hitTest = SDL_SetWindowHitTest(window, [](SDL_Window* window, const SDL_Point* point, void* userdata) {
+	const SDL_HitTest hitTest = [](SDL_Window* window, const SDL_Point* point, void* userdata) {
 		const auto& state = *static_cast<const State*>(userdata);
 		if (state.inputBlocked || state.ui->pointerCaptured()) return SDL_HITTEST_NORMAL;
 		const auto edge = resizeHit(window, *point);
 		if (edge != SDL_HITTEST_NORMAL) return edge;
 		return state.ui->windowDragContains(App::get()->windowDragRegion(), float(point->x), float(point->y))
 			? SDL_HITTEST_DRAGGABLE : SDL_HITTEST_NORMAL;
-	}, state.get());
+	};
+	if (borderless) state->hitTest = SDL_SetWindowHitTest(window, hitTest, state.get());
+#ifdef __APPLE__
+	// SDL drops mouse button events in Cocoa draggable regions.
+	if (state->hitTest) state->removeClickMonitor = monitorWindowDoubleClick(window, [window, hitTest, data = state.get()](SDL_Point point) {
+		if (hitTest(window, &point, data) == SDL_HITTEST_DRAGGABLE) App::get()->toggleWindowMaximized();
+	});
+#endif
 	if (borderless && !state->hitTest) LOG_WARN("Window hit testing is unavailable: {}", SDL_GetError());
 	state_ = std::move(state);
 }
