@@ -2,4 +2,4 @@
 
 开始或修改本仓库代码前，请先阅读并遵循 [代码规范 Skill](.agents/skills/code-standards/SKILL.md)。
 
-GPT 或 Codex 在本仓库创建或修订 Git 提交前，必须阅读并遵循 [Git 提交 Skill](.agents/skills/git-commit/SKILL.md)，统一使用 Codex 身份。
+GPT 或 Codex 在本仓库创建或修订 Git 提交前，必须阅读并遵循 [Git 提交 Skill](.agents/skills/git-commit/SKILL.md)。

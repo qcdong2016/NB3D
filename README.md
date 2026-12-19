@@ -9,7 +9,7 @@
 
 <p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 
-**Vibe is a 3D game engine developed entirely by AI, with a focus on an easy-to-use editor.** Build scenes, paint terrain, and tune components in one window. Press ▶ to play.
+**Vibe is a 3D game engine developed with AI assistance, with a focus on an easy-to-use editor.** Build scenes, paint terrain, and tune components in one window. Press ▶ to play.
 
 ## Screenshots
 
