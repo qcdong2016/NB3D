@@ -1,7 +1,7 @@
 import { createSignal, Show } from "solid-js";
 import { VibeComponent, VibeProperty, type GameScript, type ScriptContext } from "vibe:script";
 import { Action, Back, row } from "../Common";
-import { RobotRig } from "./RobotRig";
+import { RunnerMotion } from "../RunnerMotion";
 
 const scene = "res://Assets/BlockJump/BlockJump.scene" as const;
 const totalStars = 6;
@@ -10,6 +10,9 @@ const [score, setScore] = createSignal(0);
 
 @VibeComponent({ label: "方块角色控制" })
 export class BlockPlayer implements GameScript {
+	@VibeProperty(RunnerMotion, { label: "角色动作" })
+	motion: RunnerMotion | null = null;
+
 	@VibeProperty(CharacterController, { label: "角色控制器" })
 	controller: CharacterController | null = null;
 
@@ -19,19 +22,15 @@ export class BlockPlayer implements GameScript {
 	@VibeProperty(Number, { label: "跳跃速度", min: 0, step: 0.1 })
 	jumpSpeed = 6.2;
 
-	private elapsed = 0;
 	private cameraNode?: Node;
-	private rig?: RobotRig;
 
 	onStart({ node, camera }: ScriptContext) {
 		setScore(0);
 		this.cameraNode = camera.getNode() ?? undefined;
-		this.rig = new RobotRig(node);
 		this.updateCamera(node);
 	}
 
 	onFixedUpdate(deltaTime: number, { node }: ScriptContext) {
-		this.elapsed += deltaTime;
 		const x = Input.getAxis("Horizontal");
 		const z = Input.getAxis("Vertical");
 		const length = Math.hypot(x, z) || 1;
@@ -41,8 +40,8 @@ export class BlockPlayer implements GameScript {
 
 		const grounded = this.controller?.isGrounded ?? false;
 		const moving = Math.hypot(x, z) > 0.1;
-		const swing = moving && grounded ? Math.sin(this.elapsed * 10) * 0.62 : 0;
-		this.rig?.pose(swing, grounded);
+		if (moving) node.euler = new Vector3(0, Math.atan2(x, z), 0);
+		this.motion?.update(deltaTime, moving, grounded);
 	}
 
 	onUpdate(_deltaTime: number, { node }: ScriptContext) {

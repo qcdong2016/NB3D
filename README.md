@@ -13,14 +13,14 @@
 
 ## Screenshots
 
-[![Block Jump running alongside the Scene view, with Transform and BoxCollider settings for the selected platform](docs/screenshots/block-jump.jpg)](docs/screenshots/block-jump.jpg)
+[![The player beside a stream in a spruce forest](docs/screenshots/forest.jpg)](docs/screenshots/forest.jpg)
 
-**Block Jump** · See the level layout and the player’s view side by side. Pause the game to move a platform or adjust its collider.
+**[Spruce Forest](assets/examples/Assets/Forest/Forest.scene)** · Follow a stream through 44,357 spruce trees. Zoom with the mouse wheel to see how tree detail changes with distance.
 
-| Terrain editing · Woodland Trail | Project manager |
+| [Block Jump](assets/examples/Assets/BlockJump/BlockJump.scene) | **Project manager** |
 | :---: | :---: |
-| [![Terrain brushes and vegetation prefabs for a woodland trail](docs/screenshots/terrain.jpg)](docs/screenshots/terrain.jpg) | [![Project search, recent projects, and details for the selected project](docs/screenshots/projects.jpg)](docs/screenshots/projects.jpg) |
-| Sculpt hills, paint a trail, and plant grass and trees along the path. | Search recent projects, mark favorites, or import an existing project. |
+| [![Scene and Game views with the starting platform selected](docs/screenshots/block-jump.jpg)](docs/screenshots/block-jump.jpg) | [![Project search, recent projects, and details for the selected project](docs/screenshots/projects.jpg)](docs/screenshots/projects.jpg) |
+| Jump between platforms to collect six stars. Compare the Scene and Game views as you adjust platforms and colliders. | Search recent projects, mark favorites, or import an existing project. |
 
 ## Features
 
@@ -54,8 +54,6 @@ cmake --build --preset xcode
 bun run editor --project assets/examples
 ```
 
-Click **Play**, choose an example on the left, and click **开始** (Start). To try the terrain brushes, open [Clearing.scene](assets/examples/Assets/Terrain/Clearing.scene) and select the **地形** (Terrain) node.
-
-Explore [Spruce Forest](assets/examples/Assets/Forest/Forest.scene) as a robot among 44,357 trees. Use WASD to run, Shift to sprint, Space to jump, right-drag or Q/E to turn, and B to return. FPS appears in the upper right. Run forward about 30 metres from spawn to reach the stream. Terrain weights blend meadow, moss, soil and scree. In Play mode the water flows along the channel and [grass and rocks](assets/examples/HighlandModels.blend) load in tiles around the robot. Edit the three tree shapes in [Blender](assets/examples/ForestModels.blend). Each prefab uses one `LODGroup` with shared material slots. Assign the closest mesh to `mesh` and up to seven more to `lowerMeshes`. Each entry in `screenHeights` is the minimum fraction of screen height for its level. Below the last threshold the object is culled. Drag the strip above the colored levels to preview, or drag a boundary to change the threshold. Set `fadeMode` to `LODFadeMode.CrossFade` for a smooth transition or `LODFadeMode.None` for an immediate switch. Timed transitions default to 0.25 seconds. Use `LODGroup.setCrossFadeAnimationDuration(seconds)` to set a positive duration globally. Disable `animateCrossFade` to use the final fraction of each band defined by `fadeWidths`.
+Click **Play**, choose an example on the left, and click **开始** (Start).
 
 [Example source](assets/examples/Assets/) · [Report an issue](https://github.com/qcdong2016/Vibe/issues) · [MIT license](LICENSE)

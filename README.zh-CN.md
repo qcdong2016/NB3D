@@ -13,14 +13,14 @@
 
 ## 编辑器截图
 
-[![方块跳跃寻星示例，场景视图和游戏视图并排显示，检查器显示所选平台的 Transform 和 BoxCollider](docs/screenshots/block-jump.jpg)](docs/screenshots/block-jump.jpg)
+[![角色站在云杉林中的溪流旁](docs/screenshots/forest.jpg)](docs/screenshots/forest.jpg)
 
-**方块跳跃寻星** · 左边看关卡布局，右边看玩家视角。暂停试玩后，可以选中平台，调整位置和碰撞范围。
+**[云杉林海](assets/examples/Assets/Forest/Forest.scene)** · 沿溪流穿行于 44,357 棵云杉之间。用滚轮拉近或拉远镜头，观察树木细节的变化。
 
-| 地形编辑 · 林间小径 | 项目管理 |
+| [方块跳跃寻星](assets/examples/Assets/BlockJump/BlockJump.scene) | **项目管理** |
 | :---: | :---: |
-| [![绘制林间小径的地形笔刷和草木预制体](docs/screenshots/terrain.jpg)](docs/screenshots/terrain.jpg) | [![项目列表、搜索框和所选项目的详情](docs/screenshots/projects.jpg)](docs/screenshots/projects.jpg) |
-| 雕刻起伏，画出小径，沿路种下草木。 | 搜索、收藏和打开项目，也可以直接导入已有项目。 |
+| [![场景和游戏视图并排显示，检查器中选中了起点平台](docs/screenshots/block-jump.jpg)](docs/screenshots/block-jump.jpg) | [![项目列表、搜索框和所选项目的详情](docs/screenshots/projects.jpg)](docs/screenshots/projects.jpg) |
+| 跳过悬空平台，收集六枚星币。对照场景和游戏视图，调整平台位置与碰撞范围。 | 搜索、收藏和打开项目，也可以直接导入已有项目。 |
 
 ## 特色
 
@@ -54,8 +54,6 @@ cmake --build --preset xcode
 bun run editor --project assets/examples
 ```
 
-点击 **试玩**，在左侧选择示例，再点击 **开始**。想试试地形笔刷，可以打开 [Clearing.scene](assets/examples/Assets/Terrain/Clearing.scene)，选中「地形」节点。
-
-在[云杉林海](assets/examples/Assets/Forest/Forest.scene)中操控机器人穿行于 44,357 棵树之间。用 WASD 跑动、Shift 冲刺、空格跳跃，按住右键拖动或用 Q/E 转向，按 B 返回。右上角显示 FPS。从出生点向前跑约 30 米即可到达溪边。草地、苔地、泥土和碎石按地形权重混合。试玩时溪水沿河道流动，[草丛与岩石](assets/examples/HighlandModels.blend)按角色位置分块加载。打开[树木源文件](assets/examples/ForestModels.blend)可编辑三种树形。每个预制体的 `LODGroup` 共用一组材质槽，近景网格使用 `mesh`，其余最多七档使用 `lowerMeshes`。`screenHeights` 按降序记录各档的屏幕高度占比下限，低于最后一档时剔除。拖动彩色档位上方的刻度条可预览，拖动分界线可调整阈值。将 `fadeMode` 设为 `LODFadeMode.CrossFade` 可开启交叉淡化，`LODFadeMode.None` 表示直接切换。按时间淡化默认持续 0.25 秒，可通过 `LODGroup.setCrossFadeAnimationDuration(seconds)` 全局设置，参数必须为正数。关闭 `animateCrossFade` 后，`fadeWidths` 指定各档末尾用于过渡的区间比例。
+点击 **试玩**，在左侧选择示例，再点击 **开始**。
 
 [示例源码](assets/examples/Assets/) · [反馈问题](https://github.com/qcdong2016/Vibe/issues) · [MIT 许可证](LICENSE)

@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "guid": "ec58f105d76a4ecf87e34eb13a8233a5",
+  "importer": "GltfImporter",
+  "subassets": {
+    "@source/prefab": {
+      "sourceId": "prefab",
+      "type": "Prefab",
+      "occurrence": 0,
+      "uuid": "fc483acae3884c739ade18d17196c77b"
+    },
+    "Motion": {
+      "name": "Motion",
+      "type": "Skeleton",
+      "occurrence": 0,
+      "uuid": "0ff948571fe041399e1655f2df0eefa7"
+    },
+    "Runner": {
+      "name": "Runner",
+      "type": "Mesh",
+      "occurrence": 0,
+      "uuid": "5156e1766415416380a5a718ac7900a2"
+    },
+    "skin": {
+      "name": "skin",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "4d0268b5d3084d39912fe04499d76683"
+    },
+    "light": {
+      "name": "light",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "5e31f8468818487db6c25cd1c11c2fb7"
+    },
+    "lip": {
+      "name": "lip",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "1e795fcc2bfa4198bb8520326a97011d"
+    },
+    "hair": {
+      "name": "hair",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "dac5305a3fb04e9d9a1c7152f73884df"
+    },
+    "lock": {
+      "name": "lock",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "df6b2371174546c48437fcada7694e1d"
+    },
+    "black": {
+      "name": "black",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "a6b50de41299480bac03fb6b81aefce5"
+    },
+    "eye": {
+      "name": "eye",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "c250b9ed88074b90929dc14313e7576f"
+    },
+    "white": {
+      "name": "white",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "251bcc534c284000b5bf26bc8e562465"
+    },
+    "sole": {
+      "name": "sole",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "48f3cfff5dcd48649cd80d29a22eb0d3"
+    },
+    "denim": {
+      "name": "denim",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "bfebe53ab79f488bad45469cf91f33fc"
+    },
+    "fold": {
+      "name": "fold",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "b24252420b674e47bdcfd46225100f1b"
+    },
+    "rust": {
+      "name": "rust",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "34c7ea8133104558a752ebadbef966c1"
+    },
+    "sun": {
+      "name": "sun",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "4ebfb1fe9f88446a8e81d65047fb0819"
+    },
+    "rib": {
+      "name": "rib",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "5f841d12c7ea4572a221eac6fa167603"
+    },
+    "metal": {
+      "name": "metal",
+      "type": "StandardMaterial",
+      "occurrence": 0,
+      "uuid": "8a0f15aae9fc4ef3a88316bea373a473"
+    },
+    "Idle": {
+      "name": "Idle",
+      "type": "AnimationClip",
+      "occurrence": 0,
+      "uuid": "f42db8f573d8462881014cfafb9bac5f"
+    },
+    "Jump": {
+      "name": "Jump",
+      "type": "AnimationClip",
+      "occurrence": 0,
+      "uuid": "408804538f6e4bf587302aaa75a4bcb3"
+    },
+    "Run": {
+      "name": "Run",
+      "type": "AnimationClip",
+      "occurrence": 0,
+      "uuid": "23b31615c6b1463fbb394f99bd040b1b"
+    }
+  }
+}

@@ -1,12 +1,15 @@
 import { createSignal } from "solid-js";
 import { VibeComponent, VibeProperty, type GameScript, type ScriptContext } from "vibe:script";
 import { Understory } from "./Understory";
-import { RobotRig } from "../BlockJump/RobotRig";
+import { RunnerMotion } from "../RunnerMotion";
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-@VibeComponent({ label: "森林机器人" })
+@VibeComponent({ label: "森林角色" })
 export class Forest implements GameScript {
+	@VibeProperty(RunnerMotion, { label: "角色动作" })
+	motion: RunnerMotion | null = null;
+
 	@VibeProperty(Terrain, { label: "地形" })
 	terrain: Terrain | null = null;
 
@@ -23,13 +26,12 @@ export class Forest implements GameScript {
 	private readonly fps = createSignal("—");
 	private sampleStart = 0;
 	private frames = 0;
-	private rig?: RobotRig;
 	private yaw = 0;
 	private pitch = 0.28;
-	private stride = 0;
 	private jumpHeight = 0;
 	private velocity = 0;
-	private distance = 5.6;
+	private zoomDistance = 5.6;
+	private distance = this.zoomDistance;
 
 	onStart({ node, camera, root }: ScriptContext) {
 		// Keep the channel banks at full resolution around the player.
@@ -38,7 +40,6 @@ export class Forest implements GameScript {
 			this.understory = new Understory(root, this.terrain, this.fescue, this.cobble, this.crag);
 			this.understory.update(node.position);
 		}
-		this.rig = new RobotRig(node);
 		this.sampleStart = Date.now();
 		this.follow(node.position, camera, 0);
 	}
@@ -82,15 +83,14 @@ export class Forest implements GameScript {
 		if (!this.jumpHeight) this.velocity = 0;
 		const moved = Math.hypot(x - p.x, z - p.z);
 		node.position = new Vector3(x, this.ground(x, z) + 0.92 + this.jumpHeight, z);
-		if (dx || dz) node.euler = new Vector3(0, Math.atan2(-dx, -dz), 0);
-		this.stride += moved * (speed > 6 ? 1.1 : 1.75);
-		this.rig?.pose(moved > 0.001 ? Math.sin(this.stride) * 0.72 : 0, !this.jumpHeight);
+		if (dx || dz) node.euler = new Vector3(0, Math.atan2(dx, dz), 0);
+		this.motion?.update(dt, moved > 0.001, !this.jumpHeight, speed > 6);
 	}
 
 	private follow(p: Vector3, camera: Camera, dt: number) {
 		const dx = -Math.sin(this.yaw), dz = -Math.cos(this.yaw);
-		const trees = this.terrain?.nearbyTrees(p.x, p.z, 8) ?? [];
-		let limit = 5.6;
+		const trees = this.terrain?.nearbyTrees(p.x, p.z, this.zoomDistance + 2) ?? [];
+		let limit = this.zoomDistance;
 		for (let i = 0; i < trees.length; i += 3) {
 			const x = trees[i] - p.x, z = trees[i + 1] - p.z;
 			const along = x * dx + z * dz;
@@ -99,7 +99,7 @@ export class Forest implements GameScript {
 			if (along > 0 && across < radius)
 				limit = Math.min(limit, Math.max(0.85, along - Math.sqrt(radius * radius - across * across)));
 		}
-		this.distance = Math.min(limit, this.distance + dt * 6);
+		this.distance = Math.min(limit, this.distance + dt * 10);
 		const x = p.x + dx * this.distance, z = p.z + dz * this.distance;
 		const y = Math.max(this.ground(x, z) + 0.6, p.y + 0.67 + this.distance * Math.tan(this.pitch));
 		camera.getNode()?.lookAt(new Vector3(x, y, z), new Vector3(p.x, p.y + 0.45, p.z));
@@ -128,7 +128,10 @@ export class Forest implements GameScript {
 	}
 
 	render() {
-		return <div style={{ width: "100%", "align-items": "flex-end", padding: "12px" }}>
+		return <div onWheel={event => {
+			this.zoomDistance = clamp(this.zoomDistance * Math.exp(event.deltaY * 0.003), 2, 18);
+			event.preventDefault();
+		}} style={{ width: "100%", height: "100%", "pointer-events": "auto", "align-items": "flex-end", padding: "12px" }}>
 			<span style={{ "background-color": "#08140cbb", color: "#ecffd6", "border-radius": "5px",
 				padding: "7px", "font-size": "14px" }}>{`${this.fps[0]()} FPS`}</span>
 		</div>;

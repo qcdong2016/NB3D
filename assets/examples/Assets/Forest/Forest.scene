@@ -78,18 +78,13 @@
     {
       "type": "Node",
       "id": "nid://000000000005",
-      "name": "森林机器人",
+      "name": "森林角色",
       "parent": "nid://000000000001",
       "order": 3,
       "position": [
         4,
         0.963,
         -14
-      ],
-      "rotation": [
-        0,
-        180,
-        0
       ]
     },
     {
@@ -112,13 +107,17 @@
         "fescue": {
           "node": "nid://000000000066",
           "component": "LODGroup"
+        },
+        "motion": {
+          "node": "nid://000000000006",
+          "script": "uid://17334e08fbdb44979734eaa3ff98399e"
         }
       }
     },
     {
       "type": "Node",
       "id": "nid://000000000006",
-      "name": "Visual",
+      "name": "Runner",
       "parent": "nid://000000000005",
       "position": [
         0,
@@ -128,440 +127,486 @@
     },
     {
       "type": "Node",
-      "id": "nid://000000000007",
-      "name": "躯干",
-      "parent": "nid://000000000006",
-      "position": [
-        0,
-        1.08,
-        0
-      ],
-      "scale": [
-        0.68,
-        0.4,
-        0.72
-      ]
+      "id": "nid://000000000017",
+      "name": "Motion",
+      "parent": "nid://000000000006"
     },
     {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000007",
+      "type": "Node",
+      "id": "nid://000000000016",
+      "name": "Runner",
+      "parent": "nid://000000000017"
+    },
+    {
+      "type": "SkinnedMeshRenderer",
+      "node": "nid://000000000016",
       "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
+        "mesh": "uid://5156e1766415416380a5a718ac7900a2",
         "materials": [
-          "uid://1d8f9681465c43c4bf59e29fa9b46a11"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000008",
-      "name": "方块头",
-      "parent": "nid://000000000006",
-      "order": 1,
-      "position": [
-        0,
-        1.7,
-        0
-      ],
-      "scale": [
-        0.48,
-        0.46,
-        0.46
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000008",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://1f2eeb99bf7b43d3998fc1529ad85e12"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000009",
-      "name": "眼罩",
-      "parent": "nid://000000000006",
-      "order": 2,
-      "position": [
-        0,
-        1.73,
-        -0.245
-      ],
-      "scale": [
-        0.32,
-        0.035,
-        0.09
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000009",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://fd957442ce8b4b8caade6adf791fb10a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000000a",
-      "name": "LeftArmPivot",
-      "parent": "nid://000000000006",
-      "order": 3,
-      "position": [
-        -0.46,
-        1.34,
-        0
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000000b",
-      "name": "LeftUpperArm",
-      "parent": "nid://00000000000a",
-      "position": [
-        0,
-        -0.21,
-        0
-      ],
-      "scale": [
-        0.23,
-        0.25,
-        0.43
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000000b",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://1d8f9681465c43c4bf59e29fa9b46a11"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000000c",
-      "name": "LeftElbow",
-      "parent": "nid://00000000000a",
-      "order": 1,
-      "position": [
-        0,
-        -0.42,
-        0
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000000d",
-      "name": "LeftLowerArm",
-      "parent": "nid://00000000000c",
-      "position": [
-        0,
-        -0.175,
-        0
-      ],
-      "scale": [
-        0.19,
-        0.22,
-        0.35
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000000d",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://1f2eeb99bf7b43d3998fc1529ad85e12"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000000e",
-      "name": "LeftLegPivot",
-      "parent": "nid://000000000006",
-      "order": 4,
-      "position": [
-        -0.2,
-        0.73,
-        0
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000000f",
-      "name": "LeftUpperLeg",
-      "parent": "nid://00000000000e",
-      "position": [
-        0,
-        -0.21,
-        0
-      ],
-      "scale": [
-        0.26,
-        0.3,
-        0.43
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000000f",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://59c85b4968df428c9a0b2853f936cf13"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000010",
-      "name": "LeftKnee",
-      "parent": "nid://00000000000e",
-      "order": 1,
-      "position": [
-        0,
-        -0.42,
-        0
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000011",
-      "name": "LeftLowerLeg",
-      "parent": "nid://000000000010",
-      "position": [
-        0,
-        -0.17,
-        0
-      ],
-      "scale": [
-        0.23,
-        0.27,
-        0.34
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000011",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://59c85b4968df428c9a0b2853f936cf13"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000012",
-      "name": "LeftBoot",
-      "parent": "nid://000000000010",
-      "order": 1,
-      "position": [
-        0,
-        -0.235,
-        0.06
-      ],
-      "scale": [
-        0.28,
-        0.15,
-        0.38
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000012",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://a7b1fa39b2644ca890043dcb2d9cf514"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000013",
-      "name": "RightArmPivot",
-      "parent": "nid://000000000006",
-      "order": 5,
-      "position": [
-        0.46,
-        1.34,
-        0
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000014",
-      "name": "RightUpperArm",
-      "parent": "nid://000000000013",
-      "position": [
-        0,
-        -0.21,
-        0
-      ],
-      "scale": [
-        0.23,
-        0.25,
-        0.43
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000014",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://1d8f9681465c43c4bf59e29fa9b46a11"
+          "uid://4d0268b5d3084d39912fe04499d76683",
+          "uid://5e31f8468818487db6c25cd1c11c2fb7",
+          "uid://1e795fcc2bfa4198bb8520326a97011d",
+          "uid://dac5305a3fb04e9d9a1c7152f73884df",
+          "uid://df6b2371174546c48437fcada7694e1d",
+          "uid://a6b50de41299480bac03fb6b81aefce5",
+          "uid://c250b9ed88074b90929dc14313e7576f",
+          "uid://251bcc534c284000b5bf26bc8e562465",
+          "uid://48f3cfff5dcd48649cd80d29a22eb0d3",
+          "uid://bfebe53ab79f488bad45469cf91f33fc",
+          "uid://b24252420b674e47bdcfd46225100f1b",
+          "uid://34c7ea8133104558a752ebadbef966c1",
+          "uid://4ebfb1fe9f88446a8e81d65047fb0819",
+          "uid://5f841d12c7ea4572a221eac6fa167603",
+          "uid://8a0f15aae9fc4ef3a88316bea373a473"
+        ],
+        "skeleton": "uid://0ff948571fe041399e1655f2df0eefa7",
+        "joints": [
+          {
+            "node": "nid://000000000015"
+          },
+          {
+            "node": "nid://00000000000e"
+          },
+          {
+            "node": "nid://000000000009"
+          },
+          {
+            "node": "nid://000000000008"
+          },
+          {
+            "node": "nid://000000000007"
+          },
+          {
+            "node": "nid://00000000000c"
+          },
+          {
+            "node": "nid://00000000000b"
+          },
+          {
+            "node": "nid://00000000000a"
+          },
+          {
+            "node": "nid://00000000000d"
+          },
+          {
+            "node": "nid://000000000011"
+          },
+          {
+            "node": "nid://000000000010"
+          },
+          {
+            "node": "nid://00000000000f"
+          },
+          {
+            "node": "nid://000000000014"
+          },
+          {
+            "node": "nid://000000000013"
+          },
+          {
+            "node": "nid://000000000012"
+          }
         ]
       }
     },
     {
       "type": "Node",
       "id": "nid://000000000015",
-      "name": "RightElbow",
-      "parent": "nid://000000000013",
-      "order": 1,
+      "name": "Hips",
+      "parent": "nid://000000000017",
       "position": [
         0,
-        -0.42,
+        0.975,
         0
       ]
     },
     {
       "type": "Node",
-      "id": "nid://000000000016",
-      "name": "RightLowerArm",
+      "id": "nid://000000000014",
+      "name": "Thigh.R",
+      "parent": "nid://000000000015",
+      "position": [
+        -0.094,
+        -0.015,
+        0
+      ]
+    },
+    {
+      "type": "Node",
+      "id": "nid://000000000013",
+      "name": "Shin.R",
+      "parent": "nid://000000000014",
+      "position": [
+        -0.017,
+        -0.431,
+        0.018
+      ]
+    },
+    {
+      "type": "Node",
+      "id": "nid://000000000012",
+      "name": "Shoe.R",
+      "parent": "nid://000000000013",
+      "position": [
+        -0.011,
+        -0.419,
+        -0.018
+      ]
+    },
+    {
+      "type": "Node",
+      "id": "nid://000000000011",
+      "name": "Thigh.L",
+      "parent": "nid://000000000015",
+      "position": [
+        0.094,
+        -0.015,
+        0
+      ]
+    },
+    {
+      "type": "Node",
+      "id": "nid://000000000010",
+      "name": "Shin.L",
+      "parent": "nid://000000000011",
+      "position": [
+        0.017,
+        -0.431,
+        0.018
+      ]
+    },
+    {
+      "type": "Node",
+      "id": "nid://00000000000f",
+      "name": "Shoe.L",
+      "parent": "nid://000000000010",
+      "position": [
+        0.011,
+        -0.419,
+        -0.018
+      ]
+    },
+    {
+      "type": "Node",
+      "id": "nid://00000000000e",
+      "name": "Spine",
       "parent": "nid://000000000015",
       "position": [
         0,
-        -0.175,
-        0
-      ],
-      "scale": [
-        0.19,
-        0.22,
-        0.35
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000016",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://1f2eeb99bf7b43d3998fc1529ad85e12"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000017",
-      "name": "RightLegPivot",
-      "parent": "nid://000000000006",
-      "order": 6,
-      "position": [
-        0.2,
-        0.73,
+        0.135,
         0
       ]
     },
     {
       "type": "Node",
-      "id": "nid://000000000018",
-      "name": "RightUpperLeg",
-      "parent": "nid://000000000017",
+      "id": "nid://00000000000d",
+      "name": "Head",
+      "parent": "nid://00000000000e",
       "position": [
         0,
+        0.42,
+        0
+      ]
+    },
+    {
+      "type": "Node",
+      "id": "nid://00000000000c",
+      "name": "Arm.R",
+      "parent": "nid://00000000000e",
+      "position": [
         -0.21,
+        0.307,
         0
-      ],
-      "scale": [
-        0.26,
-        0.3,
-        0.43
       ]
     },
     {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000018",
+      "type": "Node",
+      "id": "nid://00000000000b",
+      "name": "Forearm.R",
+      "parent": "nid://00000000000c",
+      "position": [
+        -0.054,
+        -0.287,
+        -0.006
+      ]
+    },
+    {
+      "type": "Node",
+      "id": "nid://00000000000a",
+      "name": "Hand.R",
+      "parent": "nid://00000000000b",
+      "position": [
+        -0.025,
+        -0.243,
+        0.049
+      ]
+    },
+    {
+      "type": "Node",
+      "id": "nid://000000000009",
+      "name": "Arm.L",
+      "parent": "nid://00000000000e",
+      "position": [
+        0.21,
+        0.307,
+        0
+      ]
+    },
+    {
+      "type": "Node",
+      "id": "nid://000000000008",
+      "name": "Forearm.L",
+      "parent": "nid://000000000009",
+      "position": [
+        0.054,
+        -0.287,
+        -0.006
+      ]
+    },
+    {
+      "type": "Node",
+      "id": "nid://000000000007",
+      "name": "Hand.L",
+      "parent": "nid://000000000008",
+      "position": [
+        0.025,
+        -0.243,
+        0.049
+      ]
+    },
+    {
+      "type": "AnimationPlayer",
+      "node": "nid://000000000006",
       "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://59c85b4968df428c9a0b2853f936cf13"
+        "clip": "uid://f42db8f573d8462881014cfafb9bac5f",
+        "targetNodes": [
+          {
+            "node": "nid://000000000007"
+          },
+          {
+            "node": "nid://000000000008"
+          },
+          {
+            "node": "nid://000000000009"
+          },
+          {
+            "node": "nid://00000000000a"
+          },
+          {
+            "node": "nid://00000000000b"
+          },
+          {
+            "node": "nid://00000000000c"
+          },
+          {
+            "node": "nid://00000000000d"
+          },
+          {
+            "node": "nid://00000000000e"
+          },
+          {
+            "node": "nid://00000000000f"
+          },
+          {
+            "node": "nid://000000000010"
+          },
+          {
+            "node": "nid://000000000011"
+          },
+          {
+            "node": "nid://000000000012"
+          },
+          {
+            "node": "nid://000000000013"
+          },
+          {
+            "node": "nid://000000000014"
+          },
+          {
+            "node": "nid://000000000015"
+          }
+        ],
+        "targetBones": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
         ]
       }
     },
     {
-      "type": "Node",
-      "id": "nid://000000000019",
-      "name": "RightKnee",
-      "parent": "nid://000000000017",
-      "order": 1,
-      "position": [
-        0,
-        -0.42,
-        0
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000001a",
-      "name": "RightLowerLeg",
-      "parent": "nid://000000000019",
-      "position": [
-        0,
-        -0.17,
-        0
-      ],
-      "scale": [
-        0.23,
-        0.27,
-        0.34
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000001a",
+      "type": "AnimationPlayer",
+      "node": "nid://000000000006",
       "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://59c85b4968df428c9a0b2853f936cf13"
+        "clip": "uid://408804538f6e4bf587302aaa75a4bcb3",
+        "targetNodes": [
+          {
+            "node": "nid://000000000007"
+          },
+          {
+            "node": "nid://000000000008"
+          },
+          {
+            "node": "nid://000000000009"
+          },
+          {
+            "node": "nid://00000000000a"
+          },
+          {
+            "node": "nid://00000000000b"
+          },
+          {
+            "node": "nid://00000000000c"
+          },
+          {
+            "node": "nid://00000000000d"
+          },
+          {
+            "node": "nid://00000000000e"
+          },
+          {
+            "node": "nid://00000000000f"
+          },
+          {
+            "node": "nid://000000000010"
+          },
+          {
+            "node": "nid://000000000011"
+          },
+          {
+            "node": "nid://000000000012"
+          },
+          {
+            "node": "nid://000000000013"
+          },
+          {
+            "node": "nid://000000000014"
+          },
+          {
+            "node": "nid://000000000015"
+          }
+        ],
+        "targetBones": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
         ]
       }
     },
     {
-      "type": "Node",
-      "id": "nid://00000000001b",
-      "name": "RightBoot",
-      "parent": "nid://000000000019",
-      "order": 1,
-      "position": [
-        0,
-        -0.235,
-        0.06
-      ],
-      "scale": [
-        0.28,
-        0.15,
-        0.38
-      ]
+      "type": "AnimationPlayer",
+      "node": "nid://000000000006",
+      "properties": {
+        "clip": "uid://23b31615c6b1463fbb394f99bd040b1b",
+        "targetNodes": [
+          {
+            "node": "nid://000000000007"
+          },
+          {
+            "node": "nid://000000000008"
+          },
+          {
+            "node": "nid://000000000009"
+          },
+          {
+            "node": "nid://00000000000a"
+          },
+          {
+            "node": "nid://00000000000b"
+          },
+          {
+            "node": "nid://00000000000c"
+          },
+          {
+            "node": "nid://00000000000d"
+          },
+          {
+            "node": "nid://00000000000e"
+          },
+          {
+            "node": "nid://00000000000f"
+          },
+          {
+            "node": "nid://000000000010"
+          },
+          {
+            "node": "nid://000000000011"
+          },
+          {
+            "node": "nid://000000000012"
+          },
+          {
+            "node": "nid://000000000013"
+          },
+          {
+            "node": "nid://000000000014"
+          },
+          {
+            "node": "nid://000000000015"
+          }
+        ],
+        "targetBones": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ]
+      }
     },
     {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000001b",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://a7b1fa39b2644ca890043dcb2d9cf514"
-        ]
+      "type": "Script",
+      "node": "nid://000000000006",
+      "script": "uid://17334e08fbdb44979734eaa3ff98399e",
+      "values": {
+        "idle": {
+          "node": "nid://000000000006",
+          "component": "AnimationPlayer",
+          "occurrence": 0
+        },
+        "jump": {
+          "node": "nid://000000000006",
+          "component": "AnimationPlayer",
+          "occurrence": 1
+        },
+        "run": {
+          "node": "nid://000000000006",
+          "component": "AnimationPlayer",
+          "occurrence": 2
+        }
       }
     },
     {
