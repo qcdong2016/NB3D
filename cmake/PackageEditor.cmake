@@ -32,7 +32,11 @@ install(RUNTIME_DEPENDENCY_SET editor_dependencies
 )
 install(FILES "${editor_package_stage}/javascript-licenses.md" DESTINATION licenses COMPONENT Editor)
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets"
-  DESTINATION . COMPONENT Editor)
+  DESTINATION . COMPONENT Editor
+  PATTERN ".DS_Store" EXCLUDE
+  PATTERN "examples/Library" EXCLUDE
+  PATTERN "examples/node_modules" EXCLUDE
+  PATTERN "examples/dist" EXCLUDE)
 install(FILES "${VIBE_PROJECT_TEMPLATE}/bind.d.ts" DESTINATION assets/project-template COMPONENT Editor)
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/solid-js/LICENSE"
   DESTINATION licenses/solid-js COMPONENT Editor)

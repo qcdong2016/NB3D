@@ -1,6 +1,6 @@
 {
   "name": "vibe",
-  "version-string": "0.1.0",
+  "version-string": "0.0.1",
   "dependencies": [
     "sdl3",
     "sdl3-mixer",
