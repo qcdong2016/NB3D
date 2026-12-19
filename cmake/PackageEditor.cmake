@@ -81,6 +81,10 @@ if(VIBE_EMBED_BUN)
   set(editor_vite_options --mode embedded)
   set(editor_compile_command COMMAND "${BUN_EXECUTABLE}" build --compile "--target=${bun_target}"
     "${editor_bundle}" --outfile "${editor_executable}")
+  if(APPLE)
+    # Embedding the bundle can invalidate the downloaded Bun runtime's signature.
+    list(APPEND editor_compile_command COMMAND /usr/bin/codesign --force --sign - "${editor_executable}")
+  endif()
   install(PROGRAMS "${editor_executable}" DESTINATION . COMPONENT Editor)
   set(editor_package_suffix "-bun")
 else()
