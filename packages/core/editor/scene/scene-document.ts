@@ -248,6 +248,23 @@ export function deserializeDocument(value: unknown, resources = new SceneReferen
 			for (const field of reflectedFields(type, () => true)) {
 				if (!Object.hasOwn(properties, field.name)) continue;
 				const value = properties[field.name];
+				if (type === "ParticleSystem" && field.type === "std::vector<double>") {
+					const keys = list(value).map(number);
+					if (field.name.endsWith("CurveTangents")) {
+						const curve = Reflect.get(component, field.name.slice(0, -8)) as number[];
+						expect(!keys.length || keys.length === (curve.length / 2 - 1) * 5, t(text.invalidComponentProperties));
+						for (let i = 0; i < keys.length; i += 5) {
+							integer(keys[i], 0, 2);
+							expect(keys[i + 1] >= 0 && keys[i + 1] <= keys[i + 3] && keys[i + 3] <= 1,
+								t(text.invalidComponentProperties));
+						}
+					} else {
+						const stride = field.name.toLowerCase().endsWith("gradient") ? 5 : 2;
+						expect(keys.length % stride === 0 && keys.length <= 64 * stride &&
+							keys.every((v, i) => i % stride !== 0 || (v >= 0 && v <= 1 && (!i || v > keys[i - stride]))),
+							t(text.invalidComponentProperties));
+					}
+				}
 				if (type === "Camera" && field.name === "cullingMask") integer(value, -0x80000000, 0x7fffffff);
 				if (field.resource) {
 					expect(isAssetProperty(value, field.collection), t(text.invalidComponentProperties));

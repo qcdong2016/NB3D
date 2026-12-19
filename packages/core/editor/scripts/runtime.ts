@@ -27,6 +27,8 @@ interface Binding {
 }
 
 interface GameHost {
+	readonly root: Node;
+	instantiatePrefab: ScriptContext["instantiatePrefab"];
 	viewport: Viewport;
 	openScene: ScriptContext["openScene"];
 	dispatchEvent(handler: () => void): void;
@@ -137,7 +139,9 @@ export async function prepareScripts(projectRoot: string, root: Node, camera: Ca
 			if (typeof Type !== "function") throw new Error(t(text.registeredComponentMissing) + " " + source);
 			const script = new Type();
 			scripts.set(attachment, script);
-			return { script, attachment, source, context: { root, node, camera, openScene: game.openScene } };
+			return { script, attachment, source, context: {
+				root: game.root, node, camera, openScene: game.openScene, instantiatePrefab: game.instantiatePrefab,
+			} };
 		});
 		// Resolve forward and cyclic references before any component enters onStart.
 		for (const { attachment, definition } of bindings) {

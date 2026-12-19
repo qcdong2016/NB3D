@@ -1,0 +1,13 @@
+{
+  "version": 10,
+  "root": "nid://000000000001",
+  "objects": [
+    {"type": "Node", "id": "nid://000000000001", "name": "篝火"},
+    {"type": "Node", "id": "nid://000000000003", "parent": "nid://000000000001", "name": "焰心", "position": [0, -1.45, 0]},
+    {"type": "ParticleSystem", "node": "nid://000000000003", "properties": {"shape": 1, "angle": 6, "radius": 0.35, "prewarm": true, "emissionRate": 80, "startSize": 0.85, "sizeRandom": 0.32, "gravity": [0, 0.85, 0], "lifetime": 1.05, "lifetimeRandom": 0.35, "gradient": [0, 1, 0.88, 0.38, 0.65, 0.28, 1, 0.4, 0.06, 0.68, 0.72, 0.94, 0.09, 0.008, 0.38, 1, 0.45, 0.01, 0, 0], "sizeCurve": [0, 0.4, 0.18, 1, 0.7, 0.55, 1, 0.04], "additive": true, "softness": 1}},
+    {"type": "Node", "id": "nid://000000000004", "parent": "nid://000000000001", "order": 1, "name": "余烬", "position": [0, -1.35, 0]},
+    {"type": "ParticleSystem", "node": "nid://000000000004", "properties": {"angle": 23, "radius": 0.4, "startSize": 0.04, "sizeRandom": 0.018, "startSpeed": 2.7, "emissionRate": 18, "startColor": [1, 0.8, 0.18, 1], "endColor": [1, 0.16, 0.01, 0], "additive": true}},
+    {"type": "Node", "id": "nid://000000000005", "parent": "nid://000000000001", "order": 2, "name": "暖光", "position": [0, -1.38, 0]},
+    {"type": "ParticleSystem", "node": "nid://000000000005", "properties": {"shape": 0, "startSpeed": 0, "speedRandom": 0, "gravity": [0, 0, 0], "emissionRate": 5, "startSize": 2.3, "lifetime": 0.65, "lifetimeRandom": 0.2, "startColor": [1, 0.18, 0.02, 0.24], "endColor": [1, 0.15, 0.01, 0], "additive": true, "softness": 1}}
+  ]
+}

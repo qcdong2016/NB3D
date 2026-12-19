@@ -1,0 +1,9 @@
+{
+  "version": 10,
+  "root": "nid://000000000001",
+  "objects": [
+    {"type": "Node", "id": "nid://000000000001", "name": "喷泉"},
+    {"type": "Node", "id": "nid://000000000003", "parent": "nid://000000000001", "name": "水柱", "position": [0, -1.8, 0]},
+    {"type": "ParticleSystem", "node": "nid://000000000003", "properties": {"shape": 1, "radius": 0.12, "angle": 19, "emissionRate": 470, "startSpeed": 8.2, "speedRandom": 0.72, "gravity": [0, -10.4, 0], "lifetime": 1.65, "lifetimeRandom": 0.08, "prewarm": true, "startSize": 0.06, "sizeRandom": 0.028, "startColor": [0.09, 0.58, 1, 0.79], "endColor": [0.76, 0.98, 1, 0.43], "facing": 1, "stretch": 0.024, "alphaCurve": [0, 1, 0.82, 1, 1, 0]}}
+  ]
+}

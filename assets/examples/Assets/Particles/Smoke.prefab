@@ -1,0 +1,9 @@
+{
+  "version": 10,
+  "root": "nid://000000000001",
+  "objects": [
+    {"type": "Node", "id": "nid://000000000001", "name": "烟雾"},
+    {"type": "Node", "id": "nid://000000000003", "parent": "nid://000000000001", "name": "上升的烟团", "position": [0, -2, 0]},
+    {"type": "ParticleSystem", "node": "nid://000000000003", "properties": {"texture": "uid://f5128ae9dc0f489fb4a64bb0be31093a", "columns": 4, "rows": 4, "interpolateFrames": true, "softness": 0, "rotationRandom": 180, "spin": 22, "prewarm": true, "angle": 10, "radius": 0.2, "lifetime": 3.4, "startSpeed": 1.15, "speedRandom": 0.13, "gravity": [0.19, 0, 0], "startSize": 0.68, "sizeRandom": 0.18, "emissionRate": 14, "sizeCurve": [0, 0.32, 0.28, 1.6, 1, 3.8], "startColor": [0.35, 0.4, 0.48, 0.56], "endColor": [0.88, 0.91, 0.99, 0.12], "alphaCurve": [0, 0, 0.16, 1, 0.72, 0.55, 1, 0]}}
+  ]
+}

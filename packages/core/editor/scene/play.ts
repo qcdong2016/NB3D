@@ -81,7 +81,32 @@ class PlaySession {
 		this.uiError = error instanceof Error ? error : new Error(String(error));
 	}
 
+	readonly instantiatePrefab = async (reference: AssetReference, parent = this.root): Promise<Node> => {
+		const project = projects.info();
+		const attached = () => playback()?.session === this && this.root.contains(parent);
+		if (!project || !attached()) throw new Error(t(text.invalidNodeHierarchy));
+		const prefab = projects.readDocument(reference, "prefab");
+		if (prefab.issues.length) throw new Error(prefab.issues.map(issue => issue.message).join("\n"));
+		const instantiate = await prepareScripts(project.root, prefab.root, this.camera, prefab.resources);
+		if (!attached()) throw new Error(t(text.invalidNodeHierarchy));
+		const instances = instantiate(this);
+		parent.addChild(prefab.root);
+		try {
+			this.mount(instances);
+			return prefab.root;
+		} catch (error) {
+			prefab.root.removeFromParent();
+			for (const instance of instances) if (this.active.has(instance.attachment)) this.exit(instance);
+			throw error;
+		}
+	};
+
 	start(instances: ScriptInstance[]) {
+		this.mount(instances);
+		this.lastUpdate = performance.now();
+	}
+
+	private mount(instances: ScriptInstance[]) {
 		for (const instance of instances) {
 			if (!this.root.contains(instance.context.node)) continue;
 			this.active.set(instance.attachment, instance);
@@ -89,7 +114,6 @@ class PlaySession {
 		}
 		this.checkScene();
 		this.setViews([...this.active.values()].filter(instance => instance.script.render));
-		this.lastUpdate = performance.now();
 	}
 
 	update() {
@@ -111,6 +135,7 @@ class PlaySession {
 		for (const instance of this.active.values()) {
 			if (this.root.contains(instance.context.node)) this.invoke(instance, "onUpdate", deltaTime);
 		}
+		this.viewport.updateParticles(deltaTime);
 		this.checkScene();
 	}
 
@@ -245,8 +270,13 @@ export function togglePause() {
 	setPlayback({ session, state: state === "playing" ? "paused" : "playing" });
 }
 
+let lastPreview = performance.now();
+
 export function updatePlay() {
 	const current = playback();
+	const now = performance.now();
+	if (!current) editor.editView?.updateParticles(Math.min(0.25, (now - lastPreview) / 1000));
+	lastPreview = now;
 	if (current?.state !== "playing") return;
 	try {
 		const session = current.session;

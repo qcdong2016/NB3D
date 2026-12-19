@@ -10,6 +10,7 @@ export function Popover(props: {
 	dismiss: () => void;
 	initialFocus?: () => Element | undefined;
 	matchAnchorWidth?: boolean;
+	preferSide?: boolean;
 	class?: string;
 	role: "dialog" | "listbox" | "menu";
 	label: string;
@@ -43,6 +44,13 @@ export function Popover(props: {
 			if (props.matchAnchorWidth) panel.style.setProperty("width", Math.min(width, Math.max(120, target.width)) + "px");
 
 			const size = panel.getBoundingClientRect();
+			const side = target.right - area.left + gap;
+			if (props.preferSide && (target.left - area.left > size.width + edge + gap || side + size.width <= area.width - edge)) {
+				const left = target.left - area.left - gap - size.width;
+				panel.style.setProperty("left", (left >= edge ? left : side) + "px");
+				panel.style.setProperty("top", Math.max(edge, Math.min(target.top - area.top, area.height - edge - size.height)) + "px");
+				return;
+			}
 			const above = Math.max(0, target.top - area.top - edge - gap);
 			const below = Math.max(0, area.bottom - target.bottom - edge - gap);
 			const placeAbove = below < size.height && above > below;

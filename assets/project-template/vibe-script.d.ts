@@ -3,6 +3,8 @@ declare module "vibe:script" {
 		readonly node: Node;
 		readonly root: Node;
 		readonly camera: Camera;
+		/** Attach a fresh prefab to the given parent (the scene root by default), including its scripts. */
+		instantiatePrefab(reference: `uid://${string}` | `res://${string}`, parent?: Node): Promise<Node>;
 		/** Switch game scenes after this frame. The project's startup scene is unchanged. */
 		openScene(reference: `uid://${string}` | `res://${string}`): void;
 	}

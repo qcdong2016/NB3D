@@ -1,0 +1,9 @@
+{
+  "version": 10,
+  "root": "nid://000000000001",
+  "objects": [
+    {"type": "Node", "id": "nid://000000000001", "name": "雨"},
+    {"type": "Node", "id": "nid://000000000003", "parent": "nid://000000000001", "name": "斜雨", "position": [0, 3.8, 0]},
+    {"type": "ParticleSystem", "node": "nid://000000000003", "properties": {"shape": 4, "boxSize": [14, 1, 6], "prewarm": true, "maxParticles": 2400, "emissionRate": 1150, "startSpeed": -9, "speedRandom": 2, "velocity": [-1.5, 0, 0], "gravity": [0, -3, 0], "lifetime": 1.2, "lifetimeRandom": 0.12, "startSize": 0.019, "sizeRandom": 0.008, "facing": 1, "stretch": 0.047, "startColor": [0.57, 0.8, 1, 0.67], "endColor": [0.52, 0.78, 1, 0.1]}}
+  ]
+}

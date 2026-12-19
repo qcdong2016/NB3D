@@ -1,3 +1,4 @@
+#include "ParticleSystem.h"
 #include "Scene.h"
 #include "Bvh.h"
 #include "Camera.h"
@@ -80,6 +81,11 @@ void Scene::addSpot(SpotLight* l) { AddLight(m_spot, l); }
 void Scene::removeSpot(SpotLight* l) { RemoveLight(m_spot, l); }
 void Scene::addAmbient(AmbientLight* l) { AddLight(m_ambient, l); }
 void Scene::removeAmbient(AmbientLight* l) { RemoveLight(m_ambient, l); }
+void Scene::updateParticles(double seconds)
+{
+	for (auto* particles : m_particles) particles->advance(seconds);
+}
+
 void Scene::addRenderPreparation(Component* component) { m_renderPreparation.push_back(component); }
 void Scene::removeRenderPreparation(Component* component) { std::erase(m_renderPreparation, component); }
 
@@ -153,6 +159,13 @@ bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUText
 	prepare(cam->position());
 	for (auto* component : m_renderPreparation) component->prepareRender(*this, device);
 	collectVisible(cam);
+	if (!m_particles.empty())
+	{
+		const Matrix view = cam->view();
+		for (auto* particles : m_particles)
+			if (includes(particles->getNode()) && sees(particles->worldBounds()))
+				particles->prepareParticles(cmd, view);
+	}
 	m_instances.prepare(*this, device, cmd, m_visible);
 	SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(cmd, &ct, 1, &dt);
 	if (!pass) return false;

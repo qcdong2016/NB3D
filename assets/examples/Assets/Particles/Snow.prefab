@@ -1,0 +1,9 @@
+{
+  "version": 10,
+  "root": "nid://000000000001",
+  "objects": [
+    {"type": "Node", "id": "nid://000000000001", "name": "雪"},
+    {"type": "Node", "id": "nid://000000000003", "parent": "nid://000000000001", "name": "雪片", "position": [0, 3.7, 0]},
+    {"type": "ParticleSystem", "node": "nid://000000000003", "properties": {"shape": 4, "boxSize": [14, 1, 7], "prewarm": true, "duration": 8, "lifetime": 8, "lifetimeRandom": 1, "maxParticles": 1800, "emissionRate": 155, "startSpeed": -0.94, "speedRandom": 0.29, "gravity": [0, 0, 0], "velocity": [0.29, 0, 0], "startSize": 0.054, "sizeRandom": 0.041, "speedCurve": [0, 1, 0.35, 0.65, 0.7, 1.26, 1, 0.9], "startColor": [0.73, 0.85, 1, 0.96], "endColor": [1, 1, 1, 0.6]}}
+  ]
+}

@@ -38,6 +38,13 @@ const examples = [
 		controls: "WASD 跑动，Shift 冲刺，空格跳跃。右键拖动或 Q/E 转向，滚轮缩放，B 返回。",
 		scene: "res://Assets/Forest/Forest.scene",
 	},
+	{
+		id: "particles", title: "粒子特效", category: "八种粒子效果", color: "#ffbb73",
+		icon: ["01001", "00100", "10101", "01110", "00100"],
+		description: "从篝火、烟雾和爆炸到萤火虫、雨雪、喷泉与移动火星，观察粒子随时间变化的颜色、大小和轨迹。",
+		controls: "点击顶部按钮切换效果，使用暂停和重播观察细节。",
+		scene: "res://Assets/Particles/Particles.scene",
+	},
 ] as const;
 
 type Example = (typeof examples)[number];

@@ -15,6 +15,7 @@ public:
 	SDL_GPUDevice* device() const { return m_device; }
 	SDL_GPUTextureFormat format() const { return m_format; }
 	void shutdown();
+	SDL_GPUGraphicsPipeline* particlePipeline(bool additive);
 	void setDefaultMaterial(StandardMaterial* material);
 	void setPassShader(MaterialKind kind, PassShader* shader);
 	const MeshShaderStages* pass(MaterialKind kind) const;
@@ -29,5 +30,6 @@ private:
 	bool m_ready = false;
 	SharedPtr<StandardMaterial> m_defaultMaterial;
 	std::unordered_map<MaterialKind, SharedPtr<PassShader>> m_passes;
+	SharedPtr<GpuPipeline> m_particles[2];
 	std::unordered_map<uint64_t, SharedPtr<GpuPipeline>> m_cache;
 };

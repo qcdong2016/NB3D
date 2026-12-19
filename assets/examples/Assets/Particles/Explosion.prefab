@@ -1,0 +1,13 @@
+{
+  "version": 10,
+  "root": "nid://000000000001",
+  "objects": [
+    {"type": "Node", "id": "nid://000000000001", "name": "爆炸"},
+    {"type": "Node", "id": "nid://000000000003", "parent": "nid://000000000001", "name": "火球", "position": [0, 0, 0]},
+    {"type": "ParticleSystem", "node": "nid://000000000003", "properties": {"duration": 2.4, "shape": 2, "radius": 0.1, "emissionRate": 0, "texture": "uid://f5128ae9dc0f489fb4a64bb0be31093a", "columns": 4, "rows": 4, "interpolateFrames": true, "softness": 0, "rotationRandom": 180, "spin": 22, "burstCount": 35, "lifetime": 0.84, "lifetimeRandom": 0.22, "startSize": 1.6, "startSpeed": 1.65, "gravity": [0, 0.75, 0], "gradient": [0, 1, 0.88, 0.38, 0.65, 0.28, 1, 0.4, 0.06, 0.68, 0.72, 0.94, 0.09, 0.008, 0.38, 1, 0.45, 0.01, 0, 0], "additive": true, "sizeCurve": [0, 0.3, 0.19, 1.5, 1, 0.5]}},
+    {"type": "Node", "id": "nid://000000000004", "parent": "nid://000000000001", "order": 1, "name": "冲击火花", "position": [0, 0, 0]},
+    {"type": "ParticleSystem", "node": "nid://000000000004", "properties": {"duration": 2.4, "shape": 2, "radius": 0.1, "emissionRate": 0, "burstCount": 170, "startSpeed": 5, "speedRandom": 3, "drag": 2.2, "lifetime": 1.1, "gravity": [0, -3, 0], "startSize": 0.048, "sizeRandom": 0.016, "additive": true, "facing": 1, "stretch": 0.087, "gradient": [0, 1, 0.88, 0.38, 0.65, 0.28, 1, 0.4, 0.06, 0.68, 0.72, 0.94, 0.09, 0.008, 0.38, 1, 0.45, 0.01, 0, 0]}},
+    {"type": "Node", "id": "nid://000000000005", "parent": "nid://000000000001", "order": 2, "name": "余烟", "position": [0, 0, 0]},
+    {"type": "ParticleSystem", "node": "nid://000000000005", "properties": {"duration": 2.4, "shape": 2, "radius": 0.1, "emissionRate": 0, "texture": "uid://f5128ae9dc0f489fb4a64bb0be31093a", "columns": 4, "rows": 4, "interpolateFrames": true, "softness": 0, "rotationRandom": 180, "spin": 22, "burstTime": 0.16, "burstCount": 20, "lifetime": 1.55, "startSpeed": 1.25, "gravity": [0, 0.75, 0], "startSize": 1.4, "drag": 1, "startColor": [0.52, 0.35, 0.27, 0.5], "endColor": [0.44, 0.48, 0.54, 0], "sizeCurve": [0, 0.2, 1, 2]}}
+  ]
+}

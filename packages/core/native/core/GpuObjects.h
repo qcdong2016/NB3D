@@ -59,7 +59,8 @@ private:
 class GpuTransferBuffer : public GpuObject
 {
 public:
-	static SharedPtr<GpuTransferBuffer> create(SDL_GPUDevice* device, uint32_t size);
+	static SharedPtr<GpuTransferBuffer> create(SDL_GPUDevice* device, uint32_t size,
+		SDL_GPUTransferBufferUsage usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD);
 	~GpuTransferBuffer() override;
 	SDL_GPUTransferBuffer* handle() const { return xfer_; }
 	void* map(bool cycle);

@@ -29,6 +29,7 @@ target_sources(engine PRIVATE
   native/scene/MeshInstanceBatches.cpp
   native/scene/MeshRenderer.cpp
   native/scene/Node.cpp
+  native/scene/ParticleSystem.cpp
   native/scene/PipelineCache.cpp
   native/scene/Scene.cpp
   native/scene/SkinnedMeshRenderer.cpp

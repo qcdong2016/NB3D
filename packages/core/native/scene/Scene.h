@@ -14,6 +14,7 @@ class AmbientLight;
 class Bvh;
 class Drawable;
 class SkinnedMeshRenderer;
+class ParticleSystem;
 
 class Scene : public Node
 {
@@ -41,6 +42,7 @@ public:
 		Bvh* tree() const { return m_bvh; }
 		Bvh* volumes() const { return m_volumes; }
 	void noteMoved(Node* n);
+	void updateParticles(double seconds);
 	void addRenderPreparation(Component* component);
 	void removeRenderPreparation(Component* component);
 	void setPipelineCache(PipelineCache* p) { m_pipeline = p; }
@@ -78,6 +80,8 @@ private:
 	friend class SpotLight;
 	friend class AmbientLight;
 	friend class SkinnedMeshRenderer;
+	friend class ParticleSystem;
+	std::vector<ParticleSystem*> m_particles;
 	void addDirectional(DirectionalLight* l);
 	void removeDirectional(DirectionalLight* l);
 	void addPoint(PointLight* l);

@@ -186,6 +186,34 @@ void addBand(std::vector<PaintVertex>& out, float x0, float y0, float x1, float 
 	addTriangle(out, paintVertex(x0, y0, c0), paintVertex(x2, y2, c2), paintVertex(x3, y3, c3));
 }
 
+// Normalized points use a bottom-left origin. Feather the stroke along its normal
+// so that even very steep segments stay one physical pixel wide at the edge.
+void addGraph(std::vector<PaintVertex>& out, const Node& node, float w, float h, float scale)
+{
+	const auto stroke = node.graphStroke;
+	const auto fill = node.graphFill;
+	SDL_Color clear = stroke;
+	clear.a = 0;
+	const float feather = 1.f / std::max(1.f, scale);
+	for (size_t i = 1; i < node.graph.size(); ++i)
+	{
+		const auto a = node.graph[i - 1], b = node.graph[i];
+		const float x = a.x*w, y = (1-a.y)*h, u = b.x*w, v = (1-b.y)*h;
+		const float length = std::hypot(u-x, v-y);
+		if (length < 0.001f) continue;
+		addBand(out, x, y, u, v, u, h, x, h, fill, fill, fill, fill);
+		const float nx = (y-v)/length, ny = (u-x)/length;
+		auto band = [&](float from, float to, SDL_Color c, SDL_Color d) {
+			addBand(out, x+nx*from, y+ny*from, u+nx*from, v+ny*from,
+				u+nx*to, v+ny*to, x+nx*to, y+ny*to, c, c, d, d);
+		};
+		const float half = 1.f - feather*0.5f;
+		band(-half-feather, -half, clear, stroke);
+		band(-half, half, stroke, stroke);
+		band(half, half+feather, stroke, clear);
+	}
+}
+
 SDL_FPoint arcPoint(float cx, float cy, float radius, float angle)
 {
 	return {cx + std::cos(angle) * radius, cy + std::sin(angle) * radius};
@@ -531,6 +559,29 @@ void Node::set(std::string_view name, std::string_view value)
 						break;
 					}
 					gradient.push_back(parseColor(stop));
+				}
+			}
+			if (draw) draw->shape = true;
+		}
+		else if (name == "background-graph")
+		{
+			graph.clear();
+			std::istringstream stream{std::string(value)};
+			std::string stroke, fill;
+			if (stream >> stroke >> fill && isHexColor(stroke) && isHexColor(fill))
+			{
+				graphStroke = parseColor(stroke);
+				graphFill = parseColor(fill);
+				SDL_FPoint point;
+				while (stream >> point.x >> point.y)
+				{
+					if (!(point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1) ||
+						(!graph.empty() && point.x < graph.back().x))
+					{
+						graph.clear();
+						break;
+					}
+					graph.push_back(point);
 				}
 			}
 			if (draw) draw->shape = true;
@@ -979,7 +1030,7 @@ void Ui::rebuildShape(Node& node)
 	}
 	const float radius = std::min(node.radius, std::min(w, h) * 0.5f);
 	const bool shadow = hasShadow(node);
-	if (radius <= 0.f && !shadow && node.gradient.size() < 2)
+	if (radius <= 0.f && !shadow && node.gradient.size() < 2 && node.graph.size() < 2)
 	{
 		release();
 		const float edge = std::min({node.borderWidth, w * 0.5f, h * 0.5f});
@@ -1041,6 +1092,7 @@ void Ui::rebuildShape(Node& node)
 			start = end;
 		}
 	}
+	if (node.graph.size() >= 2) addGraph(verts, node, w, h, cache.scale);
 	if (edge > 0.f && node.border.a)
 	{
 		if (w - 2.f * edge <= 0.f || h - 2.f * edge <= 0.f)

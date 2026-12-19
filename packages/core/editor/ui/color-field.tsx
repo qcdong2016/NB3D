@@ -6,16 +6,16 @@ import { Popover } from "./popover";
 import type { Element, PointerEvent } from "../runtime/vibe-ui";
 import { NumberInput } from "./property-fields";
 
-type RGBA = [number, number, number, number];
+export type RGBA = [number, number, number, number];
 type HSVA = [number, number, number, number];
 
 const unit = (n: number) => Math.min(1, Math.max(0, n));
 const percent = (n: number) => n * 100 + "%";
 const byte = (n: number) => Math.round(unit(n) * 255);
 const hexByte = (n: number) => byte(n).toString(16).padStart(2, "0").toUpperCase();
-const hex = (color: RGBA, alpha = false) => "#" + color.slice(0, alpha ? 4 : 3).map(hexByte).join("");
+export const hex = (color: RGBA, alpha = false) => "#" + color.slice(0, alpha ? 4 : 3).map(hexByte).join("");
 
-function toRgb([h, s, v, a]: HSVA): RGBA {
+export function toRgb([h, s, v, a]: HSVA): RGBA {
 	const channel = (offset: number) => {
 		const sector = (h * 6 + offset) % 6;
 		return v * (1 - s * Math.max(0, Math.min(sector, 4 - sector, 1)));
@@ -23,7 +23,7 @@ function toRgb([h, s, v, a]: HSVA): RGBA {
 	return [channel(5), channel(3), channel(1), a];
 }
 
-function toHsv([r, g, b, a]: RGBA, previousHue = 0): HSVA {
+export function toHsv([r, g, b, a]: RGBA, previousHue = 0): HSVA {
 	const v = Math.max(r, g, b);
 	const delta = v - Math.min(r, g, b);
 	if (!delta) return [previousHue, 0, v, a];
@@ -31,7 +31,7 @@ function toHsv([r, g, b, a]: RGBA, previousHue = 0): HSVA {
 	return [(sector / 6 + 1) % 1, delta / v, v, a];
 }
 
-function parseHex(input: string, alpha: number, allowAlpha: boolean): RGBA | undefined {
+export function parseHex(input: string, alpha: number, allowAlpha: boolean): RGBA | undefined {
 	let digits = input.trim().replace(/^#/, "");
 	if (!/^(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(digits)) return;
 	if (digits.length === 3 || digits.length === 4) digits = [...digits].map(digit => digit.repeat(2)).join("");
@@ -40,7 +40,7 @@ function parseHex(input: string, alpha: number, allowAlpha: boolean): RGBA | und
 	return [value(0), value(2), value(4), digits.length === 8 ? value(6) : alpha];
 }
 
-function Checker() {
+export function Checker() {
 	const columns = Array.from({ length: 32 }, (_, index) => index);
 	return <div class="color-checker" aria-hidden="true">
 		<For each={[0, 1]}>{row => <div class="color-checker-row">
@@ -56,9 +56,10 @@ function Swatch(props: { color: RGBA; alpha?: boolean }) {
 	</div>;
 }
 
-function ColorSurface(props: {
+export function ColorSurface(props: {
 	label: string;
 	kind?: "plane" | "hue" | "alpha";
+	class?: string;
 	pick: (x: number, y: number) => void;
 	children: JSX.Element;
 }) {
@@ -69,7 +70,7 @@ function ColorSurface(props: {
 		if (!box.width || !box.height) return;
 		props.pick(unit((event.clientX - box.left) / box.width), unit((event.clientY - box.top) / box.height));
 	}
-	return <div class={props.kind === "plane" ? "color-surface color-plane" : "color-surface color-track"}
+	return <div class={"color-surface " + (props.class ?? (props.kind === "plane" ? "color-plane" : "color-track"))}
 		aria-label={props.label} ref={(element: Element) => { node = element; }}
 		onPointerDown={(event: PointerEvent) => {
 			startPointerDrag(event, node, {

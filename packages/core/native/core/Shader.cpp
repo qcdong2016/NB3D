@@ -18,8 +18,18 @@ struct CompiledShader
 };
 
 std::vector<CompiledShader> uiShaders;
-SDL_GPUComputePipeline* mipmap = nullptr;
-SDL_GPUDevice* mipmapDevice = nullptr;
+struct ComputePipeline
+{
+	SDL_GPUComputePipeline* handle{};
+	SDL_GPUDevice* device{};
+
+	void clear()
+	{
+		if (handle) SDL_ReleaseGPUComputePipeline(device, handle);
+		*this = {};
+	}
+};
+ComputePipeline mipmap, particles;
 
 SDL_GPUShaderFormat shaderFormat(std::string_view name)
 {
@@ -98,33 +108,44 @@ bool Shader::setUiShaders(Buffer* data)
 
 void Shader::clearUiShaders()
 {
-	if (mipmap) SDL_ReleaseGPUComputePipeline(mipmapDevice, mipmap);
-	mipmap = nullptr;
-	mipmapDevice = nullptr;
+	mipmap.clear();
+	particles.clear();
 	uiShaders.clear();
 }
 
-SDL_GPUComputePipeline* Shader::mipmapPipeline(SDL_GPUDevice* device)
+static SDL_GPUComputePipeline* computePipeline(SDL_GPUDevice* device, ComputePipeline& cache,
+	std::string_view name, unsigned outputs, unsigned x, unsigned y)
 {
-	if (mipmap) return mipmapDevice == device ? mipmap : nullptr;
+	if (cache.handle) return cache.device == device ? cache.handle : nullptr;
 	for (const auto& shader : uiShaders)
 	{
-		if (!shader.compute || shader.name != "mipmap" || !(shader.info.format & SDL_GetGPUShaderFormats(device))) continue;
+		if (!shader.compute || shader.name != name || !(shader.info.format & SDL_GetGPUShaderFormats(device))) continue;
 		SDL_GPUComputePipelineCreateInfo info{};
 		info.format = shader.info.format;
 		info.entrypoint = shader.entry.c_str();
 		info.code = shader.code->buf.data();
 		info.code_size = shader.code->buf.size();
 		info.num_readonly_storage_buffers = 1;
-		info.num_readwrite_storage_buffers = 1;
+		info.num_readwrite_storage_buffers = outputs;
 		info.num_uniform_buffers = 1;
-		info.threadcount_x = info.threadcount_y = 8;
+		info.threadcount_x = x;
+		info.threadcount_y = y;
 		info.threadcount_z = 1;
-		mipmapDevice = device;
-		mipmap = SDL_CreateGPUComputePipeline(device, &info);
-		return mipmap;
+		cache.device = device;
+		cache.handle = SDL_CreateGPUComputePipeline(device, &info);
+		return cache.handle;
 	}
 	return nullptr;
+}
+
+SDL_GPUComputePipeline* Shader::mipmapPipeline(SDL_GPUDevice* device)
+{
+	return computePipeline(device, mipmap, "mipmap", 1, 8, 8);
+}
+
+SDL_GPUComputePipeline* Shader::particleCompute(SDL_GPUDevice* device)
+{
+	return computePipeline(device, particles, "particles", 4, 128, 1);
 }
 
 SDL_GPUShaderFormat Shader::formats()

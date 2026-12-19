@@ -67,6 +67,8 @@ struct Node {
 	ScrollBox scroll;
 	std::vector<SDL_Color> gradient;
 	bool verticalGradient{};
+	std::vector<SDL_FPoint> graph;
+	SDL_Color graphStroke{}, graphFill{};
 		SDL_Color color{235, 239, 248, 255}, background{}, border{}, shadow{};
 		float borderWidth{}, radius{}, shadowX{}, shadowY{}, shadowSize{};
 		std::unique_ptr<DrawCache> draw;

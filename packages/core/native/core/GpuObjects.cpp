@@ -124,12 +124,12 @@ GpuTransferBuffer::~GpuTransferBuffer()
 		SDL_ReleaseGPUTransferBuffer(device_, xfer_);
 }
 
-SharedPtr<GpuTransferBuffer> GpuTransferBuffer::create(SDL_GPUDevice* device, uint32_t size)
+SharedPtr<GpuTransferBuffer> GpuTransferBuffer::create(SDL_GPUDevice* device, uint32_t size, SDL_GPUTransferBufferUsage usage)
 {
 	if (!device || !size)
 		return nullptr;
 	SDL_GPUTransferBufferCreateInfo info{};
-	info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+	info.usage = usage;
 	info.size = size;
 	SDL_GPUTransferBuffer* xfer = SDL_CreateGPUTransferBuffer(device, &info);
 	if (!xfer)

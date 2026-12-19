@@ -11,6 +11,7 @@ enum class MaterialKind : uint8_t
 	Water,
 	Debug,
 	Layered,
+	Particle,
 };
 
 VibeEnum()

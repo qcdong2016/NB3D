@@ -40,6 +40,11 @@ void Viewport::setUpdateOnDemand(bool enabled)
 	requestUpdate();
 }
 
+void Viewport::updateParticles(double seconds)
+{
+	if (scene_) scene_->updateParticles(seconds);
+}
+
 void Viewport::requestUpdate()
 {
 	dirty_ = true;
