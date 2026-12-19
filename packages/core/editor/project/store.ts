@@ -1,5 +1,6 @@
 import type { TextureSettings } from "../assets/texture-settings";
 import { homedir } from "node:os";
+import { relative } from "node:path";
 import type { NativeAsset } from "../assets/native-assets";
 import { cpSync, rmSync } from "node:fs";
 import { t } from "../i18n";
@@ -104,8 +105,8 @@ function requireProject() {
 	return active;
 }
 
-function projectConfig() {
-	const config = readJson(requireProject().file);
+function projectConfig(file = requireProject().file) {
+	const config = readJson(file);
 	if (!isRecord(config) || config.version !== 1) throw new Error(t(text.couldNotReadTheProjectConfiguration));
 	return config;
 }
@@ -161,10 +162,18 @@ export const projects = {
 			if (Filesystem.pathKind(root) !== "missing") throw new Error(t(text.projectFolderNameConflict));
 			if (template === "example") {
 				try {
-					cpSync(editorAsset("examples"), root, {
+					const source = editorAsset("examples");
+					cpSync(source, root, {
 						recursive: true,
-						filter: path => !/(?:^|[\\/])(?:Library|dist|\.git|\.DS_Store)(?:[\\/]|$)/.test(path),
+						filter: path => {
+							// The example's root configs reference the source tree. Install the standalone templates below.
+							const file = relative(source, path);
+							return !scriptProjectFiles.includes(file) && !/(?:^|[\\/])(?:Library|node_modules|dist|\.git|\.DS_Store)$/.test(file);
+						},
 					});
+					const config = root + "/" + projectFile;
+					if (!writeJson(config, { ...projectConfig(config), name }))
+						throw new Error(t(text.couldNotWriteTheProjectConfiguration));
 					for (const file of scriptProjectFiles) {
 						if (!Filesystem.copyFile(scriptTemplateFile(file), root + "/" + file))
 							throw new Error(t(text.writeProjectTemplateFailed, { path: file }));
