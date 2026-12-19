@@ -182,7 +182,9 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
 #if defined(LOD_FADE_CROSSFADE)
 #if defined(INSTANCED)
     // MeshInstanceBatches stores signed coverage in the unused normal matrix element.
-    applyLodFade(i.clip.xy, gInstances[i.instance].nrm[3][3]);
+    // FXC rejects direct matrix indexing on a StructuredBuffer element (X3512).
+    float coverage = mul(gInstances[i.instance].nrm, float4(0, 0, 0, 1)).w;
+    applyLodFade(i.clip.xy, coverage);
 #else
     applyLodFade(i.clip.xy, gFrame.pad2);
 #endif
