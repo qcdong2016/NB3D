@@ -1,3 +1,4 @@
+option(VIBE_EMBED_BUN "Compile the editor into a standalone Bun executable" OFF)
 set(editor_package_stage "${CMAKE_CURRENT_BINARY_DIR}/editor-package/$<CONFIG>")
 
 if(APPLE)
@@ -29,7 +30,6 @@ install(RUNTIME_DEPENDENCY_SET editor_dependencies
   LIBRARY DESTINATION . COMPONENT Editor
   RUNTIME DESTINATION . COMPONENT Editor
 )
-install(FILES "${editor_package_stage}/vibe-editor.js" DESTINATION . COMPONENT Editor)
 install(FILES "${editor_package_stage}/javascript-licenses.md" DESTINATION licenses COMPONENT Editor)
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets"
   DESTINATION . COMPONENT Editor)
@@ -64,14 +64,34 @@ elseif(VCPKG_TARGET_TRIPLET MATCHES "^x64-windows")
   set(editor_package_arch x86_64)
 endif()
 
+set(editor_bundle "${editor_package_stage}/vibe-editor.js")
+if(VIBE_EMBED_BUN)
+  if(WIN32)
+    set(bun_target bun-windows-x64)
+  elseif(editor_package_arch STREQUAL "arm64")
+    set(bun_target bun-darwin-arm64)
+  else()
+    set(bun_target bun-darwin-x64)
+  endif()
+  set(editor_executable "${editor_package_stage}/Vibe${CMAKE_EXECUTABLE_SUFFIX}")
+  set(editor_vite_options --mode embedded)
+  set(editor_compile_command COMMAND "${BUN_EXECUTABLE}" build --compile "--target=${bun_target}"
+    "${editor_bundle}" --outfile "${editor_executable}")
+  install(PROGRAMS "${editor_executable}" DESTINATION . COMPONENT Editor)
+  set(editor_package_suffix "-bun")
+else()
+  install(FILES "${editor_bundle}" DESTINATION . COMPONENT Editor)
+endif()
+
 set(CPACK_GENERATOR ZIP)
 set(CPACK_COMPONENTS_ALL Editor)
-set(CPACK_PACKAGE_FILE_NAME "Vibe-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${editor_package_arch}")
+set(CPACK_PACKAGE_FILE_NAME "Vibe-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${editor_package_arch}${editor_package_suffix}")
 set(CPACK_PACKAGE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/packages")
 include(CPack)
 
 add_custom_target(package-editor
-  COMMAND "${BUN_EXECUTABLE}" --bun vite build --outDir "${editor_package_stage}"
+  COMMAND "${BUN_EXECUTABLE}" --bun vite build ${editor_vite_options} --outDir "${editor_package_stage}"
+  ${editor_compile_command}
   COMMAND "${CMAKE_CPACK_COMMAND}" --config "${CMAKE_CURRENT_BINARY_DIR}/CPackConfig.cmake" -C "$<CONFIG>"
   DEPENDS engine
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"

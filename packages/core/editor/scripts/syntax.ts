@@ -10,7 +10,8 @@ export function checkScriptSyntax(root: string, files: readonly string[]) {
 	try {
 		writeFileSync(join(cwd, "package.json"), "{}");
 		writeFileSync(join(cwd, "files.txt"), files.map(file => JSON.stringify(join(base, file).replaceAll("\\", "/"))).join("\n"));
-		const env = { ...process.env };
+		// In standalone builds process.execPath is the editor. Run its embedded Bun CLI.
+		const env: NodeJS.ProcessEnv = { ...process.env, BUN_BE_BUN: "1" };
 		for (const name of Object.keys(env)) {
 			if (name.startsWith("BUN_INSPECT")) delete env[name];
 		}

@@ -7,6 +7,9 @@
     "release:mac:arm64": "bun scripts/release.ts mac-arm64",
     "release:mac:x64": "bun scripts/release.ts mac-x64",
     "release:windows:x64": "bun scripts/release.ts windows-x64",
+    "release:mac:arm64:bun": "bun scripts/release.ts mac-arm64 --embed-bun",
+    "release:mac:x64:bun": "bun scripts/release.ts mac-x64 --embed-bun",
+    "release:windows:x64:bun": "bun scripts/release.ts windows-x64 --embed-bun",
     "typecheck": "bun run codegen/generate.ts --types-only build/types packages && tsc -p tsconfig.json"
   },
   "dependencies": {

@@ -7,7 +7,9 @@ const targets = {
 	"windows-x64": { platform: "win32", arch: "x64", triplet: "x64-windows" },
 } as const;
 
-const [name, ...options] = Bun.argv.slice(2);
+const [name, ...args] = Bun.argv.slice(2);
+const embedBun = args.includes("--embed-bun");
+const options = args.filter(arg => arg !== "--embed-bun");
 if (!Object.hasOwn(targets, name)) throw new Error("Choose one of: " + Object.keys(targets).join(", "));
 const { platform, arch, triplet } = targets[name as keyof typeof targets];
 if (process.platform !== platform) throw new Error(`Release ${name} must be built on ${platform}`);
@@ -34,5 +36,6 @@ function run(args: string[]) {
 	if (result.exitCode !== 0) process.exit(result.exitCode ?? 1);
 }
 
-run(["--preset", "ninja", "-B", build, "-DVCPKG_TARGET_TRIPLET=" + triplet, ...macOptions, ...options]);
+run(["--preset", "ninja", "-B", build, "-DVCPKG_TARGET_TRIPLET=" + triplet, ...macOptions,
+	"-DVIBE_EMBED_BUN=" + (embedBun ? "ON" : "OFF"), ...options]);
 run(["--build", build, "--config", "Release", "--target", "package-editor"]);
