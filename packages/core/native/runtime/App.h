@@ -32,7 +32,8 @@ public:
 	VibeFunction()
 	void setPassShader(MaterialKind kind, PassShader* shader);
 	VibeFunction()
-	std::vector<double> transcodeImagePng(std::string source, std::string destination);
+	std::vector<double> transcodeImageKtx(std::string source, std::string destination, bool srgb, bool mipmaps,
+		bool kaiser, bool border, bool preserveCoverage, float alphaCutoff, bool fade, int fadeStart, int fadeEnd);
 	VibeFunction()
 	bool setClipboardText(std::string text);
 	VibeFunction()

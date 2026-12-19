@@ -1,18 +1,15 @@
 #include "GltfImport.h"
 #include "ModelAsset.h"
+#include "TextureImport.h"
 #define TINYGLTF_IMPLEMENTATION
 #define TINYGLTF_NO_INCLUDE_JSON
 #define TINYGLTF_NO_STB_IMAGE
 #define TINYGLTF_NO_STB_IMAGE_WRITE
-#define STB_IMAGE_STATIC
-#define STB_IMAGE_IMPLEMENTATION
-#include <stb_image.h>
 #include "GltfAccessors.h"
 #include <algorithm>
 #include <array>
 #include <fstream>
 #include <map>
-#include <memory>
 #include <numeric>
 #include <optional>
 
@@ -375,27 +372,29 @@ std::vector<int> sceneRoots(const tinygltf::Model& model)
 	return roots;
 }
 
-bool decodeImage(tinygltf::Image* image, int, std::string*, std::string*, int, int, const unsigned char* bytes, int size, void*)
+bool importImage(tinygltf::Image* image, int index, std::string* error, std::string*, int, int,
+	const unsigned char* bytes, int size, void* userData)
 {
-	int width = 0, height = 0;
-	if (!stbi_info_from_memory(bytes, size, &width, &height, nullptr) ||
-		width <= 0 || height <= 0 || width > 8192 || height > 8192) return true;
-	std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> rgba(
-		stbi_load_from_memory(bytes, size, &width, &height, nullptr, 4), stbi_image_free);
-	if (rgba)
+	auto& textures = *static_cast<std::vector<ImportedTexture>*>(userData);
+	if (!bytes || size <= 0 || index < 0) return false;
+	const auto label = image->uri.empty() ? "glTF image " + std::to_string(index) : image->uri;
+	auto texture = importTextureFromMemory({bytes, size_t(size)}, label, {});
+	if (texture.ktx.empty())
 	{
-		image->width = width;
-		image->height = height;
-		image->image.assign(rgba.get(), rgba.get() + size_t(width) * height * 4);
+		if (error) *error += "Could not import texture: " + label;
+		return false;
 	}
+	if (size_t(index) >= textures.size()) textures.resize(size_t(index) + 1);
+	textures[index] = std::move(texture);
 	return true;
 }
 }
 
 void GltfImport::cook(std::string source, std::string output)
 {
+	std::vector<ImportedTexture> importedImages;
 	tinygltf::TinyGLTF reader;
-	reader.SetImageLoader(decodeImage, nullptr);
+	reader.SetImageLoader(importImage, &importedImages);
 	tinygltf::Model model;
 	std::string error, warning;
 	std::ifstream input(source, std::ios::binary);
@@ -437,11 +436,12 @@ void GltfImport::cook(std::string source, std::string output)
 	std::vector<int> imageIds(model.images.size(), -1);
 	for (size_t i = 0; i < model.images.size(); ++i)
 	{
-		auto& image = model.images[i];
-		if (image.image.empty()) continue;
+		if (i >= importedImages.size() || importedImages[i].ktx.empty()) continue;
+		auto& texture = importedImages[i];
 		imageIds[i] = int(textures.size());
-		textureInfo.push_back({{"name", image.name}, {"sourceId", std::to_string(i)}, {"width", image.width}, {"height", image.height}});
-		textures.push_back({{"width", image.width}, {"height", image.height}, {"pixels", Json::binary(std::move(image.image))}});
+		textureInfo.push_back({{"name", model.images[i].name}, {"sourceId", std::to_string(i)}, {"width", texture.width},
+			{"height", texture.height}, {"format", uint32_t(texture.format)}});
+		textures.push_back(Json::binary(std::move(texture.ktx)));
 	}
 	for (size_t i = 0; i < model.materials.size(); ++i)
 	{

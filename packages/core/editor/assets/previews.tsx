@@ -18,7 +18,7 @@ function texturePreview(entry: AssetEntry) {
 	if (info?.kind !== "texture") return defaultPreview(entry);
 	const scale = Math.min(84 / info.width, 60 / info.height);
 	return <PreviewLayout entry={entry} type={t(text.texture)} visual={entry.artifact
-		? <img class="asset-preview-image" src={entry.artifact} alt=""
+		? <img class="asset-preview-image" src={entry.artifact} alt="" data-base-level={entry.texture?.fade ? "true" : undefined}
 			style={{ width: (info.width * scale) + "px", height: (info.height * scale) + "px" }} />
 		: undefined}>
 		<span>{info.width} × {info.height} · {info.format}</span>

@@ -15,6 +15,7 @@ public:
 	VibeFunction()
 	static bool setUiShaders(Buffer* data);
 	static void clearUiShaders();
+	static SDL_GPUComputePipeline* mipmapPipeline(SDL_GPUDevice* device);
 	static SDL_GPUShaderFormat formats();
 	static SharedPtr<Shader> loadUi(SDL_GPUDevice* device, std::string_view name);
 	~Shader() override;

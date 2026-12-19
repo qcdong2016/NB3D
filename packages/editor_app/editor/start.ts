@@ -46,7 +46,7 @@ export async function startEditor(
 	const slang = loadSlang(engine);
 	if (process.platform === "win32")
 		engine.EditorSlang.setDxcDirectory(nativePath.replace(/[/\\][^/\\]+$/, ""));
-	const shaders = compileUi(engine, slang, assets + "/ui/vibe_ui.slang", process.platform);
+	const shaders = compileUi(engine, slang, assets + "/ui", process.platform);
 	if (!engine.Shader.setUiShaders(shaders)) throw new Error(t(text.registerUiShadersFailed));
 	const nativeUi = engine.start("Vibe Editor", 1280, 720, frames, true);
 	try {

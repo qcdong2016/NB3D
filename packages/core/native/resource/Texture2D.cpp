@@ -1,7 +1,7 @@
 #include "Texture2D.h"
+#include "Ktx2.h"
 #include "ResourceCache.h"
 #include "GpuObjects.h"
-#include <SDL3_image/SDL_image.h>
 #include <SDL3/SDL.h>
 #include <cstring>
 #include <memory>
@@ -21,36 +21,17 @@ Texture2D::~Texture2D()
 		SDL_ReleaseGPUTexture(device_, tex_);
 }
 
-std::vector<double> Texture2D::transcodePng(std::string source, std::string destination)
-{
-	using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
-	Surface image(IMG_Load(source.c_str()), SDL_DestroySurface);
-	if (!image) return {};
-	Surface rgba(SDL_ConvertSurface(image.get(), SDL_PIXELFORMAT_RGBA32), SDL_DestroySurface);
-	if (!rgba || !IMG_SavePNG(rgba.get(), destination.c_str())) return {};
-	return {double(rgba->w), double(rgba->h)};
-}
-
 bool Texture2D::load(const std::string& path)
 {
 	auto* device = ResourceCache::get().device();
-	if (!device)
-		return false;
-	SDL_Surface* image = IMG_Load(path.c_str());
-	if (!image)
-		return false;
-	SDL_Surface* surf = SDL_ConvertSurface(image, SDL_PIXELFORMAT_RGBA32);
-	SDL_DestroySurface(image);
-	if (!surf)
-	{
-		LOG_ERROR("贴图加载失败 不显示 {}", path);
-		return false;
-	}
-	SharedPtr<Texture2D> made = upload(device, surf->pixels, (uint32_t)surf->w, (uint32_t)surf->h, surf->pitch, surf->format, path);
-	SDL_DestroySurface(surf);
+	if (!device || !path.ends_with(".ktx2")) return false;
+	size_t size = 0;
+	std::unique_ptr<void, decltype(&SDL_free)> bytes(SDL_LoadFile(path.c_str(), &size), SDL_free);
+	if (!bytes) return false;
+	auto made = uploadKtx(device, static_cast<const uint8_t*>(bytes.get()), size);
 	if (!made)
 	{
-		LOG_ERROR("贴图加载失败 不显示 上传 {}", path);
+		LOG_ERROR("KTX2 贴图加载失败 {}", path);
 		return false;
 	}
 	if (tex_)
@@ -75,6 +56,52 @@ SharedPtr<Texture2D> Texture2D::create(SDL_GPUDevice* device, const SDL_GPUTextu
 		return nullptr;
 	}
 	return SharedPtr<Texture2D>(new Texture2D(device, tex, info.width, info.height, std::move(path)));
+}
+
+SharedPtr<Texture2D> Texture2D::uploadKtx(SDL_GPUDevice* device, const uint8_t* bytes, size_t size)
+{
+	if (!device || !bytes) return nullptr;
+	const auto image = Ktx2::parse({bytes, size});
+	if (image.levels.empty()) return nullptr;
+	auto transfer = GpuTransferBuffer::create(device, image.rgbaSize);
+	if (!transfer) return nullptr;
+	auto* mapped = static_cast<uint8_t*>(transfer->map(false));
+	if (!mapped) return nullptr;
+	const bool decoded = Ktx2::decompressRgba(image, {mapped, image.rgbaSize});
+	transfer->unmap();
+	if (!decoded) return nullptr;
+
+	SDL_GPUTextureCreateInfo info{};
+	info.type = SDL_GPU_TEXTURETYPE_2D;
+	// Preserve display-encoded RGB for Vibe's current material and swapchain outputs.
+	info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+	info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+	info.width = image.levels.front().width;
+	info.height = image.levels.front().height;
+	info.layer_count_or_depth = 1;
+	info.num_levels = uint32_t(image.levels.size());
+	auto gpu = create(device, info);
+	if (!gpu) return nullptr;
+	auto* cmd = SDL_AcquireGPUCommandBuffer(device);
+	if (!cmd) return nullptr;
+	auto* pass = SDL_BeginGPUCopyPass(cmd);
+	if (!pass) { SDL_CancelGPUCommandBuffer(cmd); return nullptr; }
+	SDL_GPUTextureTransferInfo src{};
+	src.transfer_buffer = transfer->handle();
+	for (uint32_t i = 0; i < info.num_levels; ++i)
+	{
+		const auto& level = image.levels[i];
+		SDL_GPUTextureRegion dst{};
+		dst.texture = gpu->handle();
+		dst.mip_level = i;
+		dst.w = level.width;
+		dst.h = level.height;
+		dst.d = 1;
+		SDL_UploadToGPUTexture(pass, &src, &dst, false);
+		src.offset += level.rgbaSize();
+	}
+	SDL_EndGPUCopyPass(pass);
+	return SDL_SubmitGPUCommandBuffer(cmd) ? gpu : nullptr;
 }
 
 SharedPtr<Texture2D> Texture2D::uploadRGBA(SDL_GPUDevice* device, const void* rgba, uint32_t w, uint32_t h, std::string path)

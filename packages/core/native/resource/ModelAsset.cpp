@@ -1,7 +1,6 @@
 #include "ModelAsset.h"
 #include "ResourceCache.h"
-#include <SDL3_image/SDL_image.h>
-#include <memory>
+#include <SDL3/SDL.h>
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -22,7 +21,7 @@ void require(bool condition, const char* message)
 }
 
 // A small directory lets each subasset load without decoding the rest of the model.
-constexpr uint32_t artifactMagic = 0x334D4256; // VBM3
+constexpr uint32_t artifactMagic = 0x344D4256; // VBM4
 struct ArtifactSection { uint64_t offset, length; };
 
 enum class Section { Info, Mesh, Clip, Texture, Skeleton, Count };
@@ -195,29 +194,13 @@ SharedPtr<AnimationClip> ModelAsset::loadClip(std::string artifact, int index)
 	return nullptr;
 }
 
-
-namespace
-{
-using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
-
-Surface textureSurface(Json& texture)
-{
-	if (!texture.is_object()) return Surface(nullptr, SDL_DestroySurface);
-	const int width = texture.at("width").get<int>(), height = texture.at("height").get<int>();
-	auto& pixels = texture.at("pixels").get_binary();
-	if (width <= 0 || height <= 0 || width > 16384 || height > 16384 ||
-		pixels.size() != size_t(width) * height * 4) return Surface(nullptr, SDL_DestroySurface);
-	return Surface(SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_RGBA32, pixels.data(), width * 4), SDL_DestroySurface);
-}
-}
-
 bool ModelAsset::exportTexture(std::string path, int index, std::string output)
 {
 	try
 	{
 		auto texture = readArtifact(path, Section::Texture, index);
-		auto surface = textureSurface(texture);
-		return surface && IMG_SavePNG(surface.get(), output.c_str());
+		auto& bytes = texture.get_binary();
+		return SDL_SaveFile(output.c_str(), bytes.data(), bytes.size());
 	}
 	catch (...) { return false; }
 }
@@ -238,10 +221,9 @@ SharedPtr<StandardMaterial> ModelAsset::loadMaterial(std::string path, int index
 		if (const int slot = source.value("texture", -1); slot >= 0)
 		{
 			auto texture = readArtifact(path, Section::Texture, slot);
-			auto surface = textureSurface(texture);
-			if (surface)
-				material->baseColorTexture = Texture2D::uploadRGBA(ResourceCache::get().device(),
-					surface->pixels, surface->w, surface->h);
+			auto& bytes = texture.get_binary();
+			material->baseColorTexture = Texture2D::uploadKtx(ResourceCache::get().device(), bytes.data(), bytes.size());
+			if (!material->baseColorTexture) return nullptr;
 		}
 		return material;
 	}

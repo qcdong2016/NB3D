@@ -1,5 +1,7 @@
 #include "Ui.h"
 #include "TextField.h"
+#include "Ktx2.h"
+#include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>
 #include <algorithm>
 #include <cmath>
@@ -638,38 +640,65 @@ Ui::~Ui()
 	for (const auto& entry : imageTextures_) painter_.release(entry.second);
 }
 
-SDL_GPUTexture* Ui::imageTexture(const std::string& path)
+namespace {
+constexpr int maxPreviewSize = 256;
+
+// Project previews read an existing artifact. Ordinary UI images bypass asset import.
+SDL_Surface* loadTexturePreview(const std::string& path, bool baseLevel)
 {
-	const auto [entry, inserted] = imageTextures_.try_emplace(path, nullptr);
-	if (!inserted) return entry->second;
-	using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
-	Surface surface(nullptr, SDL_DestroySurface);
-	if (path.ends_with(".svg"))
-	{
-		auto* stream = SDL_IOFromFile(path.c_str(), "rb");
-		if (!stream) return nullptr;
-		surface.reset(IMG_LoadSizedSVG_IO(stream, 32, 32));
-		SDL_CloseIO(stream);
-	}
-	else
-		surface.reset(IMG_Load(path.c_str()));
+	size_t size = 0;
+	std::unique_ptr<void, decltype(&SDL_free)> file(SDL_LoadFile(path.c_str(), &size), SDL_free);
+	if (!file) return nullptr;
+	const auto image = Ktx2::parse({static_cast<const uint8_t*>(file.get()), size});
+	if (image.levels.empty()) return nullptr;
+	size_t index = 0;
+	while (!baseLevel && index + 1 < image.levels.size() &&
+		std::max(image.levels[index].width, image.levels[index].height) > maxPreviewSize) ++index;
+	const auto& level = image.levels[index];
+	auto* surface = SDL_CreateSurface(int(level.width), int(level.height), SDL_PIXELFORMAT_RGBA32);
 	if (!surface) return nullptr;
-	constexpr int maxSize = 256;
-	const int extent = std::max(surface->w, surface->h);
-	if (extent > maxSize)
+	if (surface->pitch != surface->w * 4 ||
+		!Ktx2::decompressRgba(level, {static_cast<Uint8*>(surface->pixels), level.rgbaSize()}))
 	{
-		const int width = std::max(1, int(int64_t(surface->w) * maxSize / extent));
-		const int height = std::max(1, int(int64_t(surface->h) * maxSize / extent));
+		SDL_DestroySurface(surface);
+		return nullptr;
+	}
+	return surface;
+}
+
+SDL_Surface* loadUiImage(const std::string& path)
+{
+	if (!path.ends_with(".svg")) return IMG_Load(path.c_str());
+	auto* stream = SDL_IOFromFile(path.c_str(), "rb");
+	if (!stream) return nullptr;
+	auto* surface = IMG_LoadSizedSVG_IO(stream, 32, 32);
+	SDL_CloseIO(stream);
+	return surface;
+}
+}
+
+SDL_GPUTexture* Ui::imageTexture(const std::string& path, bool baseLevel)
+{
+	if (auto cached = imageTextures_.find(path); cached != imageTextures_.end()) return cached->second;
+	using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
+	Surface surface(path.ends_with(".ktx2") ? loadTexturePreview(path, baseLevel) : loadUiImage(path), SDL_DestroySurface);
+	if (!surface) return nullptr;
+	const int extent = std::max(surface->w, surface->h);
+	if (extent > maxPreviewSize)
+	{
+		const int width = std::max(1, int(int64_t(surface->w) * maxPreviewSize / extent));
+		const int height = std::max(1, int(int64_t(surface->h) * maxPreviewSize / extent));
 		surface.reset(SDL_ScaleSurface(surface.get(), width, height, SDL_SCALEMODE_LINEAR));
 		if (!surface) return nullptr;
 	}
-	std::vector<Uint8> pixels(size_t(surface->w) * surface->h * 4);
-	if (!SDL_ConvertPixels(surface->w, surface->h, surface->format, surface->pixels, surface->pitch,
-		SDL_PIXELFORMAT_RGBA32, pixels.data(), surface->w * 4)) return nullptr;
+	if (surface->format != SDL_PIXELFORMAT_RGBA32)
+		surface.reset(SDL_ConvertSurface(surface.get(), SDL_PIXELFORMAT_RGBA32));
+	if (!surface || surface->pitch != surface->w * 4) return nullptr;
 	auto* texture = painter_.texture(surface->w, surface->h);
-	if (texture)
-		painter_.upload(texture, {0, 0, surface->w, surface->h}, pixels.data());
-	return entry->second = texture;
+	if (!texture) return nullptr;
+	painter_.upload(texture, {0, 0, surface->w, surface->h}, static_cast<const Uint8*>(surface->pixels));
+	imageTextures_.emplace(path, texture);
+	return texture;
 }
 
 bool Ui::loadFont(std::string_view family, const char* path)
@@ -1268,8 +1297,8 @@ void Ui::drawNode(Node& node, float parentX, float parentY, const SDL_FRect& cli
 		if (node.tag == "img" && painter_.hasDevice())
 		{
 			const auto* src = node.attribute("src");
-			if (src && (src->ends_with(".svg") || src->ends_with(".png")))
-				if (auto* texture = imageTexture(*src))
+			if (src && !src->empty())
+				if (auto* texture = imageTexture(*src, node.attribute("data-base-level") != nullptr))
 				{
 					painter_.clip(&clip);
 					painter_.draw(texture, {0, 0, 1, 1}, rect, {255, 255, 255, 255});

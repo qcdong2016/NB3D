@@ -1,3 +1,4 @@
+import type { TextureSettings } from "../assets/texture-settings";
 import { homedir } from "node:os";
 import type { NativeAsset } from "../assets/native-assets";
 import { cpSync, rmSync } from "node:fs";
@@ -293,6 +294,9 @@ export const projects = {
 	},
 	createScript(path: string) {
 		return requireProject().database.createScript(path);
+	},
+	saveTextureSettings(reference: AssetReference, settings: TextureSettings) {
+		requireProject().database.saveTextureSettings(reference, settings);
 	},
 	saveMaterial(reference: AssetReference, data: MaterialData) {
 		requireProject().database.saveMaterial(reference, data);

@@ -3,6 +3,7 @@ project(Vibe VERSION 0.1.0 LANGUAGES CXX)
 
 find_package(SDL3 CONFIG REQUIRED)
 find_package(SDL3_image CONFIG REQUIRED)
+find_package(zstd CONFIG REQUIRED)
 find_package(cglm CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 find_package(Tracy CONFIG REQUIRED)

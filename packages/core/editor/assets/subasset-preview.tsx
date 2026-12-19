@@ -1,3 +1,4 @@
+import { textureFormats } from "./texture-settings";
 import { createMemo, Show } from "solid-js";
 import { t } from "../i18n";
 import { text } from "../text";
@@ -33,7 +34,7 @@ export function ModelSubassetDetails(props: { item: ModelSubasset }) {
 		return <span>{t(text.modelBaseColor, {
 			rgba: item.data.baseColor.map(value => value.toFixed(2)).join(", "),
 		})}</span>;
-	case "texture": return <span>{item.data.width} × {item.data.height} · RGBA8</span>;
+	case "texture": return <span>{item.data.width} × {item.data.height} · {textureFormats.get(item.data.format)}</span>;
 	}
 }
 

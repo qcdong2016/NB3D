@@ -3,7 +3,6 @@
 #include <SDL3/SDL_gpu.h>
 #include <cstdint>
 #include <string>
-#include <vector>
 #include "Texture2D.generated.h"
 
 VibeClass()
@@ -12,7 +11,7 @@ class Texture2D : public Resource
 	GENERATED_BODY()
 public:
 	Texture2D();
-	static std::vector<double> transcodePng(std::string source, std::string destination);
+	static SharedPtr<Texture2D> uploadKtx(SDL_GPUDevice* device, const uint8_t* bytes, size_t size);
 	bool load(const std::string& path) override;
 	static SharedPtr<Texture2D> create(SDL_GPUDevice* device, const SDL_GPUTextureCreateInfo& info, std::string path = {});
 	static SharedPtr<Texture2D> uploadRGBA(SDL_GPUDevice* device, const void* rgba, uint32_t w, uint32_t h, std::string path = {});

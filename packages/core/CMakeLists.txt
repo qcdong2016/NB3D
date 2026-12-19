@@ -10,12 +10,14 @@ target_sources(engine PRIVATE
   native/core/GpuObjects.cpp
   native/core/JsonReflect.cpp
   native/core/Shader.cpp
+  native/resource/Ktx2.cpp
   native/resource/Mesh.cpp
   native/resource/ModelAsset.cpp
   native/resource/Skeleton.cpp
   native/resource/StaticMeshArtifact.cpp
   native/resource/ResourceCache.cpp
   native/resource/Texture2D.cpp
+  native/resource/TextureImport.cpp
   native/scene/Animation.cpp
   native/scene/Bvh.cpp
   native/scene/Camera.cpp
@@ -57,7 +59,7 @@ target_include_directories(engine PRIVATE
 )
 target_include_directories(engine SYSTEM PRIVATE "${STB_INCLUDE_DIR}")
 target_link_libraries(engine PRIVATE
-  SDL3::SDL3 SDL3_image::SDL3_image cglm::cglm
+  SDL3::SDL3 SDL3_image::SDL3_image zstd::libzstd cglm::cglm
   spdlog::spdlog Tracy::TracyClient yoga::yogacore Freetype::Freetype
   unofficial::node-api-headers::node-api-headers
 )

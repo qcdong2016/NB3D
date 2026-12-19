@@ -92,10 +92,10 @@ struct WindowRuntime::State
 		compositor.setViewport(nullptr);
 		if (booted) App::get()->shutdown();
 		if (claimed) SDL_ReleaseWindowFromGPUDevice(device.get(), window.get());
+		Shader::clearUiShaders();
 		device.reset();
 		window.reset();
 		if (initialized) SDL_Quit();
-		Shader::clearUiShaders();
 	}
 };
 

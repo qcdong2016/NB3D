@@ -10,7 +10,7 @@ const importedResources = new WeakMap<AssetEntry, Map<string, Resource>>();
 
 export const gltfImporter: AssetImporter = {
 	name: "GltfImporter",
-	version: 7,
+	version: 12,
 	extension: "vmodel",
 	dependencies: gltfDependencies,
 	resource(entry, _reference, subasset, database) {

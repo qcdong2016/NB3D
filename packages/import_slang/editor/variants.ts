@@ -67,6 +67,7 @@ export function compileVariants(buffer: typeof Buffer, slang: SlangCompiler, pla
 			// Metal maps b0 and t0 to the same buffer index, so gFrame occupies buffer(0).
 			// D3D12 has a separate SRV range and SDL expects the first vertex buffer SRV at t0.
 			const defines = [...macros, ...extra];
+			if (stage === "compute" && format === "metal") defines.push("METAL_BUFFERS=1");
 			if (id === "instance-vertex")
 				defines.push("INSTANCE_BUFFER=" + (format === "metal" ? "t1" : "t0"));
 			if (id === "instance-fragment" || id === "instance-fade-fragment") {

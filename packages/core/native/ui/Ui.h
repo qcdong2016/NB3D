@@ -129,7 +129,7 @@ public:
 	std::shared_ptr<Node> root;
 
 private:
-	SDL_GPUTexture* imageTexture(const std::string& path);
+	SDL_GPUTexture* imageTexture(const std::string& path, bool baseLevel);
 		void drawNode(Node& node, float parentX, float parentY, const SDL_FRect& clip);
 		void syncDraw(Node& node, const SDL_FRect& rect);
 		void rebuildShape(Node& node);

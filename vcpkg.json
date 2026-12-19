@@ -4,6 +4,7 @@
   "dependencies": [
     "sdl3",
     "sdl3-mixer",
+    "zstd",
     "shader-slang",
     { "name": "directx-dxc", "platform": "windows" },
     "cglm",
@@ -16,6 +17,6 @@
     "tinyobjloader",
     "tinygltf",
     "joltphysics",
-    { "name": "sdl3-image", "default-features": false, "features": ["png"] }
+    { "name": "sdl3-image", "default-features": false, "features": ["png", "jpeg"] }
   ]
 }

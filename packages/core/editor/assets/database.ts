@@ -1,3 +1,4 @@
+import { textureSettings, type TextureSettings } from "./texture-settings";
 import { nativeAssetType, type NativeAsset } from "./native-assets";
 import { t } from "../i18n";
 import { text } from "../text";
@@ -28,6 +29,7 @@ export interface AssetEntry {
 	error?: string;
 	artifact?: string;
 	imported?: ImportInfo;
+	texture?: TextureSettings;
 	nativeAsset?: NativeAsset;
 	nativeHash?: string;
 	material?: MaterialData;
@@ -97,6 +99,7 @@ export class AssetDatabase {
 		if (!entry) return false;
 		const value = readJson(this.root + "/" + path + ".meta");
 		return !isRecord(value) || value.version !== 1 || value.guid !== entry.guid || value.importer !== entry.importer ||
+			(entry.texture && JSON.stringify(textureSettings(value)) !== JSON.stringify(entry.texture)) ||
 			JSON.stringify(value.subassets) !== JSON.stringify(entry.subassetMeta);
 	}
 
@@ -190,7 +193,7 @@ export class AssetDatabase {
 			if (entry.imported?.kind === "texture" && (entry.artifact === path || this.root + "/" + entry.path === path))
 				return assetReference(entry);
 			if (!entry.artifact || !path.startsWith(entry.artifact + ".texture-")) continue;
-			const texture = entry.subassets?.find(item => item.kind === "texture" && path === `${entry.artifact}.texture-${item.index}.png`);
+			const texture = entry.subassets?.find(item => item.kind === "texture" && path === `${entry.artifact}.texture-${item.index}.ktx2`);
 			if (texture) return subassetReference(texture);
 		}
 	}
@@ -257,6 +260,16 @@ export class AssetDatabase {
 			Filesystem.remove(path);
 			throw error;
 		}
+	}
+
+	saveTextureSettings(reference: AssetReference, settings: TextureSettings) {
+		const entry = this.entry(reference);
+		if (!entry?.texture || internalAssetPath(entry.path)) throw new Error(t(text.builtInAssetReadOnly));
+		const path = this.root + "/" + entry.path + ".meta";
+		const meta = readJson(path);
+		if (!isRecord(meta) || this.metadataChanged(entry.path) || !writeJson(path, { ...meta, texture: settings }))
+			throw new Error(t(text.couldNotWriteMeta));
+		this.refreshFiles([entry.path]);
 	}
 
 	saveMaterial(reference: AssetReference, data: MaterialData) {
@@ -328,6 +341,10 @@ export class AssetDatabase {
 			if (importer) {
 				const inputs = importDependencies(importer, file.source);
 				for (const input of inputs) index.dependencies.add(join(parentPath(file.path), input).replaceAll("\\", "/"));
+				if (importer.name === "TextureImporter") {
+					entry.texture = textureSettings(readJson(file.source + ".meta"));
+					context = { ...context, texture: entry.texture };
+				}
 				const result = importAsset(importer, file.source, this.root + "/Library/Imported/" + guid, context, guid, inputs);
 				const fileName = basename(file.path);
 				const name = fileName.slice(0, fileName.lastIndexOf("."));

@@ -2,6 +2,7 @@
 #include "PipelineCache.h"
 #include "ResourceCache.h"
 #include "Texture2D.h"
+#include "TextureImport.h"
 #include "WindowCompositor.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -56,9 +57,10 @@ void App::clearResourceCache()
 	ResourceCache::get().clear();
 }
 
-std::vector<double> App::transcodeImagePng(std::string source, std::string destination)
+std::vector<double> App::transcodeImageKtx(std::string source, std::string destination, bool srgb, bool mipmaps,
+		bool kaiser, bool border, bool preserveCoverage, float alphaCutoff, bool fade, int fadeStart, int fadeEnd)
 {
-	return Texture2D::transcodePng(std::move(source), std::move(destination));
+	return importTexture(source, destination, {srgb, mipmaps, kaiser, border, preserveCoverage, alphaCutoff, fade, fadeStart, fadeEnd});
 }
 
 bool App::setClipboardText(std::string text)

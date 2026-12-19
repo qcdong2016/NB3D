@@ -84,8 +84,8 @@ export const text = {
 		en: "Asset file path",
 	},
 	assetFilePathHint: {
-		cn: "PNG、BMP、OBJ、GLTF、GLB、Slang、WAV、OGG 或 TS 文件路径",
-		en: "Path to a PNG, BMP, OBJ, GLTF, GLB, Slang, WAV, OGG, or TS file",
+		cn: "PNG、BMP、TGA、JPG、JPEG、OBJ、GLTF、GLB、Slang、WAV、OGG 或 TS 文件路径",
+		en: "Path to a PNG, BMP, TGA, JPG, JPEG, OBJ, GLTF, GLB, Slang, WAV, OGG, or TS file",
 	},
 	assetImportFailed: {
 		cn: "资源导入失败",
@@ -1292,8 +1292,8 @@ export const text = {
 		en: "Select a project template",
 	},
 	selectAPngBmpObjSlangWavOggOrTsFile: {
-		cn: "请选择 PNG、BMP、OBJ、GLTF、GLB、Slang、WAV、OGG 或 TS 文件",
-		en: "Select a PNG, BMP, OBJ, GLTF, GLB, Slang, WAV, OGG, or TS file",
+		cn: "请选择 PNG、BMP、TGA、JPG、JPEG、OBJ、GLTF、GLB、Slang、WAV、OGG 或 TS 文件",
+		en: "Select a PNG, BMP, TGA, JPG, JPEG, OBJ, GLTF, GLB, Slang, WAV, OGG, or TS file",
 	},
 	selectASceneFile: {
 		cn: "选择场景文件",

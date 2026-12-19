@@ -1,3 +1,4 @@
+import { defaultTextureSettings, textureFormats, type TextureSettings } from "./texture-settings";
 import { dirname, join } from "node:path";
 import { t } from "../i18n";
 import { text } from "../text";
@@ -41,6 +42,7 @@ interface AudioInfo {
 
 export type ImportInfo = TextureInfo | MeshInfo | ShaderInfo | AudioInfo | ScriptInfo | ModelInfo;
 export interface ImportContext {
+	texture?: TextureSettings;
 	sources: readonly { path: string; source: string }[];
 	scriptArtifact: ReturnType<typeof scriptArtifacts>;
 }
@@ -83,15 +85,19 @@ export interface AssetImporter {
 
 const textureImporter: AssetImporter = {
 	name: "TextureImporter",
-	version: 1,
-	extension: "png",
+	version: 5,
+	extension: "ktx2",
+	cacheKey: (context, _guid, sourceHash) => Bun.SHA256.hash(JSON.stringify([sourceHash(), context.texture]), "hex"),
 	resource({ artifact }) {
 		return artifact ? { type: Texture2D, load: () => ({ value: ResourceCache.load(Texture2D, artifact) }) } : undefined;
 	},
-	run(source, output) {
-		const [width, height] = app.transcodeImagePng(source, output);
-		if (!width || !height) throw new Error(t(text.textureImportFailed));
-		return { kind: "texture", width, height, format: "RGBA8" };
+	run(source, output, { texture: settings = defaultTextureSettings }) {
+		const [width, height, vkFormat] = app.transcodeImageKtx(source, output, settings.sRGB, settings.mipmaps,
+			settings.filter === "kaiser", settings.border, settings.preserveCoverage, settings.alphaCutoff,
+			settings.fade, settings.fadeStart, settings.fadeEnd);
+		const format = textureFormats.get(vkFormat);
+		if (!width || !height || !format) throw new Error(t(text.textureImportFailed));
+		return { kind: "texture", width, height, format };
 	},
 	readInfo(value) {
 		if (!isRecord(value) || typeof value.width !== "number" || value.width <= 0 ||
@@ -125,7 +131,7 @@ export function isProjectImportInput(path: string) {
 	return projectInputs.some(matches => matches(path));
 }
 
-registerAssetImporter(["png", "bmp"], textureImporter);
+registerAssetImporter(["png", "bmp", "tga", "jpg", "jpeg"], textureImporter);
 registerAssetImporter(["ts", "tsx"], scriptImporter);
 
 export function importerFor(path: string) {

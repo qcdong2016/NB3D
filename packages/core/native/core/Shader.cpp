@@ -12,11 +12,14 @@ struct CompiledShader
 {
 	std::string name;
 	std::string entry;
+	bool compute{};
 	SharedPtr<Buffer> code;
 	SDL_GPUShaderCreateInfo info{};
 };
 
 std::vector<CompiledShader> uiShaders;
+SDL_GPUComputePipeline* mipmap = nullptr;
+SDL_GPUDevice* mipmapDevice = nullptr;
 
 SDL_GPUShaderFormat shaderFormat(std::string_view name)
 {
@@ -50,7 +53,7 @@ SharedPtr<Shader> Shader::create(SDL_GPUDevice* device, const SDL_GPUShaderCreat
 	return SharedPtr<Shader>(new Shader(device, shader));
 }
 
-static bool readShaders(Buffer* data, std::vector<CompiledShader>& target)
+static bool readShaders(Buffer* data, std::vector<CompiledShader>& target, bool allowCompute = false)
 {
 	if (!data) return SDL_SetError("Missing shaders");
 	Buffer input;
@@ -68,8 +71,9 @@ static bool readShaders(Buffer* data, std::vector<CompiledShader>& target)
 		shader.info.format = shaderFormat(input.readString());
 		const auto stage = input.readString();
 		shader.code = input.readBytes();
+		shader.compute = stage == "compute";
 		if (shader.name.empty() || shader.entry.empty() || !shader.code->size() || !shader.info.format ||
-			(stage != "vertex" && stage != "fragment"))
+			(stage != "vertex" && stage != "fragment" && !(allowCompute && shader.compute)))
 			return SDL_SetError("Invalid shader %s", shader.name.c_str());
 		shader.info.stage = stage == "vertex" ? SDL_GPU_SHADERSTAGE_VERTEX : SDL_GPU_SHADERSTAGE_FRAGMENT;
 		for (auto* field : {&shader.info.num_samplers, &shader.info.num_storage_textures,
@@ -89,12 +93,38 @@ static bool readShaders(Buffer* data, std::vector<CompiledShader>& target)
 
 bool Shader::setUiShaders(Buffer* data)
 {
-	return readShaders(data, uiShaders);
+	return readShaders(data, uiShaders, true);
 }
 
 void Shader::clearUiShaders()
 {
+	if (mipmap) SDL_ReleaseGPUComputePipeline(mipmapDevice, mipmap);
+	mipmap = nullptr;
+	mipmapDevice = nullptr;
 	uiShaders.clear();
+}
+
+SDL_GPUComputePipeline* Shader::mipmapPipeline(SDL_GPUDevice* device)
+{
+	if (mipmap) return mipmapDevice == device ? mipmap : nullptr;
+	for (const auto& shader : uiShaders)
+	{
+		if (!shader.compute || shader.name != "mipmap" || !(shader.info.format & SDL_GetGPUShaderFormats(device))) continue;
+		SDL_GPUComputePipelineCreateInfo info{};
+		info.format = shader.info.format;
+		info.entrypoint = shader.entry.c_str();
+		info.code = shader.code->buf.data();
+		info.code_size = shader.code->buf.size();
+		info.num_readonly_storage_buffers = 1;
+		info.num_readwrite_storage_buffers = 1;
+		info.num_uniform_buffers = 1;
+		info.threadcount_x = info.threadcount_y = 8;
+		info.threadcount_z = 1;
+		mipmapDevice = device;
+		mipmap = SDL_CreateGPUComputePipeline(device, &info);
+		return mipmap;
+	}
+	return nullptr;
 }
 
 SDL_GPUShaderFormat Shader::formats()
@@ -111,7 +141,7 @@ static SharedPtr<Shader> loadStage(SDL_GPUDevice* device, const std::vector<Comp
 	const auto supported = SDL_GetGPUShaderFormats(device);
 	for (const auto& shader : stages)
 	{
-		if (shader.name != name || !(shader.info.format & supported)) continue;
+		if (shader.compute || shader.name != name || !(shader.info.format & supported)) continue;
 		auto info = shader.info;
 		info.entrypoint = shader.entry.c_str();
 		info.code = shader.code->buf.data();

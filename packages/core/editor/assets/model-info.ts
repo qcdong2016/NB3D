@@ -1,3 +1,4 @@
+import { textureFormats } from "./texture-settings";
 import type { AssetReference } from "./reference";
 import type { SavedDocument } from "../scene/scene-document";
 import { t } from "../i18n";
@@ -28,7 +29,7 @@ type MaterialPart = { name: string; reference: AssetReference; sourceId?: string
 	doubleSided: boolean;
 };
 
-type TexturePart = { name: string; sourceId?: string; width: number; height: number };
+type TexturePart = { format: number; name: string; sourceId?: string; width: number; height: number };
 type SkeletonPart = { name: string; sourceId: string };
 type ClipPart = { name: string; sourceId?: string; duration: number; targets: number[] };
 
@@ -105,6 +106,7 @@ export function readModelInfo(value: unknown): ModelInfo | undefined {
 		!index(material.alphaMode) || material.alphaMode > 2 || typeof material.doubleSided !== "boolean" ||
 		(material.texture !== undefined && (!index(material.texture) || material.texture >= textures.length)))) return;
 	if (textures.some(texture => !isRecord(texture) || typeof texture.name !== "string" ||
+		!index(texture.format) || !textureFormats.has(texture.format) ||
 		!index(texture.width) || !texture.width || !index(texture.height) || !texture.height)) return;
 	const nodes = value.nodes;
 	const hasNode = (id: number) => Object.hasOwn(nodes, id);
@@ -137,7 +139,7 @@ export function readModelInfo(value: unknown): ModelInfo | undefined {
 }
 
 export function modelTexturePath(artifact: string, index: number) {
-	const output = artifact + ".texture-" + index + ".png";
+	const output = artifact + ".texture-" + index + ".ktx2";
 	if (Filesystem.pathKind(output) === "file") return output;
 	const temporary = output + ".tmp-" + Filesystem.randomToken();
 	try {

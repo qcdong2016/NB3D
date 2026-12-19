@@ -1,3 +1,4 @@
+import { TextureInspector } from "./texture-inspector";
 import { nativeAssetType } from "../assets/native-assets";
 import { t } from "../i18n";
 import { text } from "../text";
@@ -62,7 +63,19 @@ export function AssetInspector(props: { entry: AssetEntry; onSaved: () => void }
 	return <DetailSection title={basename(props.entry.path)}>
 		<Show when={shared}><span class="editor-hint">{t(text.builtInAssetReadOnly)}</span></Show>
 		<Show when={props.entry.error}><span class="editor-error" role="alert">{props.entry.error}</span></Show>
-		<Show when={custom && props.entry.nativeAsset} fallback={<Show when={values()} fallback={<Show when={!shared && !props.entry.error}>
+		<Show when={!shared && props.entry.texture} keyed>{settings =>
+			<TextureInspector settings={settings} apply={draft => {
+				try {
+					projects.saveTextureSettings(assetReference(props.entry), draft);
+					setError("");
+					updateProject();
+					props.onSaved();
+				} catch (error) {
+					setError(errorMessage(error));
+				}
+			}} />
+		}</Show>
+		<Show when={custom && props.entry.nativeAsset} fallback={<Show when={values()} fallback={<Show when={!shared && !props.entry.error && !props.entry.texture}>
 			<span class="editor-hint">{t(text.thisAssetHasNoEditableProperties)}</span>
 		</Show>}>{data =>
 			<div {...({ disabled: shared } as JSX.IntrinsicElements["div"])}>
