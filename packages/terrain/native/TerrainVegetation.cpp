@@ -122,13 +122,13 @@ bool Terrain::bindPrefab(int slot, Node* prefab)
 	return true;
 }
 
-std::vector<double> Terrain::nearbyTrees(float worldX, float worldZ, float radius) const
+Float32Array Terrain::nearbyTrees(float worldX, float worldZ, float radius) const
 {
-	std::vector<double> result;
-	if (!m_data || !m_patchSize || !std::isfinite(radius) || radius <= 0.f) return result;
+	std::vector<float> result;
+	if (!m_data || !m_patchSize || !std::isfinite(radius) || radius <= 0.f) return {};
 	const auto base = origin();
 	const float x = worldX - base.x, z = worldZ - base.z;
-	if (!std::isfinite(x) || !std::isfinite(z)) return result;
+	if (!std::isfinite(x) || !std::isfinite(z)) return {};
 	const float size = m_patchSize * m_spacing;
 	const auto cell = [size](float value, int count) {
 		return int(std::clamp(value / size, 0.f, float(count - 1)));
@@ -142,7 +142,7 @@ std::vector<double> Terrain::nearbyTrees(float worldX, float worldZ, float radiu
 				if (dx * dx + dz * dz <= radius * radius)
 					result.insert(result.end(), {base.x + plant.x, base.z + plant.z, plant.scale});
 			}
-	return result;
+	return Float32Array(std::move(result));
 }
 
 bool Terrain::paintVegetation(int slot, float worldX, float worldZ, float radius, float strength)

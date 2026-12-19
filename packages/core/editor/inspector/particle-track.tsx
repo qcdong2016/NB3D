@@ -17,8 +17,9 @@ const hex = (values: number[]) => "#" + values.map(v => Math.round(clamp(v) * 25
 const [custom, setCustom] = createSignal<{ keys: Key[]; segments: Segment[] }[]>([]);
 const row = { "flex-direction": "row", gap: "4px", "align-items": "center" } as const;
 
-function unpack(flat: number[], stride: number): Key[] {
-	return Array.from({ length: Math.floor(flat.length / stride) }, (_, i) => flat.slice(i * stride, (i + 1) * stride));
+function unpack(flat: Float32Array, stride: number): Key[] {
+	return Array.from({ length: Math.floor(flat.length / stride) }, (_, i) =>
+		Array.from({ length: stride }, (_, j) => flat[i * stride + j]));
 }
 
 function sample(keys: Key[], time: number, fixed = false): number[] {
@@ -54,13 +55,13 @@ export function ParticleTrack(props: {
 		return base === props.name ? 1 : Number(props.read(base));
 	};
 	const raw = createMemo(() => {
-		const keys = unpack(props.read(props.name) as number[], gradient ? 5 : 2);
+		const keys = unpack(props.read(props.name) as Float32Array, gradient ? 5 : 2);
 		return keys.length || gradient ? keys : [[0, fallback()], [1, fallback()]];
 	});
 	const tangentField = props.name + "Tangents";
 	const segments = createMemo(() => {
 		if (gradient) return [];
-		const values = unpack(props.read(tangentField) as number[], 5) as Segment[];
+		const values = unpack(props.read(tangentField) as Float32Array, 5) as Segment[];
 		return raw().slice(1).map((_, i) => values[i] ?? segment(raw(), i, Interpolation.Linear));
 	});
 	const [all, setAll] = createSignal(true);
@@ -73,7 +74,7 @@ export function ParticleTrack(props: {
 	});
 	const opacity = createMemo(() => {
 		if (!gradient) return [];
-		const stops = unpack(props.read(opacityName) as number[], 2);
+		const stops = unpack(props.read(opacityName) as Float32Array, 2);
 		return stops.length ? stops : colors().map(key => [key[0], key[4]]);
 	});
 	const keys = (type: Rail) => type === "opacity" ? opacity() : type === "color" ? colors() : raw();
@@ -102,10 +103,26 @@ export function ParticleTrack(props: {
 	});
 	const height = (v: number) => (v - bounds()[0]) / (bounds()[1] - bounds()[0]);
 	const graph = (path: Key[]) => path.map(([x, y]) => clamp(x) + " " + clamp(height(y))).join(" ");
+	// Keep the native array identity. A drag reuses unchanged rows from the memo.
+	function writeKeys(name: string, next: Key[], previous?: Key[]) {
+		let array = props.read(name) as Float32Array;
+		const stride = next[0]?.length ?? 0;
+		const length = next.length * stride;
+		if (array.length !== length) {
+			array = new Float32Array(length);
+			previous = undefined;
+		}
+		for (let i = 0; i < next.length; i++) {
+			const key = next[i];
+			if (previous?.[i] === key) continue;
+			array.set(key, i * stride);
+		}
+		return props.write(name, array);
+	}
 	function saveSegments(next: Segment[]) {
-		if (next.some(s => s[0] !== Interpolation.Linear) && !(props.read(props.name) as number[]).length)
-			props.write(props.name, raw().flat());
-		return props.write(tangentField, next.every(s => s[0] === Interpolation.Linear) ? [] : next.flat());
+		if (next.some(s => s[0] !== Interpolation.Linear) && !(props.read(props.name) as Float32Array).length)
+			writeKeys(props.name, raw());
+		return writeKeys(tangentField, next.every(s => s[0] === Interpolation.Linear) ? [] : next, segments());
 	}
 	function setMode(mode: Interpolation) {
 		saveSegments(segments().map((s, i) => all() || i === segmentIndex() ? segment(raw(), i, mode) : s));
@@ -125,20 +142,22 @@ export function ParticleTrack(props: {
 	});
 	function save(type: Rail, next: Key[]) {
 		// Freeze the original alpha positions before the first independent RGB edit.
-		if (type === "color" && !(props.read(opacityName) as number[]).length &&
-			!props.write(opacityName, opacity().flat())) return false;
+		if (type === "color" && !(props.read(opacityName) as Float32Array).length &&
+			!writeKeys(opacityName, opacity())) return false;
 		const resized = type === "curve" && next.length !== raw().length
 			? resizeSegments(raw(), next, segments()) : undefined;
-		if (!props.write(type === "opacity" ? opacityName : props.name, next.flat())) return false;
+		if (!writeKeys(type === "opacity" ? opacityName : props.name, next, keys(type))) return false;
 		return !resized || saveSegments(resized);
 	}
 	function replace(type: Rail, i: number, value: Key) {
 		const list = keys(type);
+		value[0] = Math.fround(value[0]);
 		if (value[0] <= (list[i - 1]?.[0] ?? -1) || value[0] >= (list[i + 1]?.[0] ?? 2)) return false;
 		return save(type, list.map((old, j) => i === j ? value : old));
 	}
 	function insert(type: Rail, time: number, value?: number) {
 		const list = keys(type);
+		time = Math.fround(time);
 		if (list.length >= 64 || list.some(k => k[0] === time)) return;
 		const next = [time, ...(value === undefined ? sample(type === "curve" ? points() : list, time, fixed()) : [value])];
 		const sorted = [...list, next].sort((a, b) => a[0] - b[0]);
@@ -328,10 +347,10 @@ export function ParticleTrack(props: {
 	}
 	function reset() {
 		if (gradient) {
-			props.write(opacityName, []);
+			writeKeys(opacityName, []);
 			props.write(fixedName, false);
 		} else saveSegments([]);
-		props.write(props.name, []);
+		writeKeys(props.name, []);
 		select(0);
 	}
 	return <>
@@ -372,7 +391,7 @@ export function ParticleTrack(props: {
 								<div class="particle-presets">
 									<For each={choices()}>{item =>
 										<button class="particle-preset" onClick={() => {
-											props.write(props.name, item.keys.flat());
+											writeKeys(props.name, item.keys);
 											saveSegments(item.segments);
 											select(0);
 										}}>

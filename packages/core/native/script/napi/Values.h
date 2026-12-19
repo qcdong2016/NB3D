@@ -1,6 +1,8 @@
 #pragma once
 
 #include <node_api.h>
+#include <array>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -42,13 +44,24 @@ struct Args
 {
 	napi_value self{};
 	void* data{};
-	std::vector<napi_value> values;
+	// Indexed buffer access and other short calls need no argument heap allocation.
+	std::array<napi_value, 4> local;
+	std::vector<napi_value> overflow;
+	std::span<napi_value> values;
+
+	Args(const Args&) = delete;
+	Args& operator=(const Args&) = delete;
 
 	Args(napi_env env, napi_callback_info info)
 	{
 		size_t count = 0;
 		check(napi_get_cb_info(env, info, &count, nullptr, &self, &data));
-		values.resize(count);
+		if (count <= local.size()) values = {local.data(), count};
+		else
+		{
+			overflow.resize(count);
+			values = overflow;
+		}
 		if (count) check(napi_get_cb_info(env, info, &count, values.data(), nullptr, nullptr));
 	}
 };

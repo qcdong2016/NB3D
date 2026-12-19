@@ -287,19 +287,24 @@ bool ParticleSystem::prepareBuffers(SDL_GPUDevice* device, SDL_GPUCommandBuffer*
 	auto& data = m_staging;
 	data.clear();
 	data.resize(20);
-	auto scalar = [&](int slot, const auto& keys, const std::vector<double>& handles, bool fixed = false) {
+	auto scalar = [&](int slot, const Float32Array& track,
+		const Float32Array& tangents, bool fixed = false) {
+		const auto keys = track.values();
 		if (keys.empty() || keys.size()%2) return;
+		const auto handles = tangents.values();
 		const size_t count = keys.size()/2;
 		data[slot] = {float(data.size()), float(count), 0, 0};
 		for (size_t i = 0; i < count; ++i)
 		{
-			const double* h = handles.size() == (count-1)*5 && i+1 < count ? handles.data()+i*5 : nullptr;
+			const float* h = handles.size() == (count-1)*5 && i+1 < count
+				? handles.data() + i*5 : nullptr;
 			data.emplace_back(float(keys[i*2]), fixed ? 2.f : h ? float(h[0]) : 0.f, 0, 0);
 			data.emplace_back(float(keys[i*2+1]), 0, 0, 0);
 			data.push_back(h ? Vector4(float(h[1]), float(h[2]), float(h[3]), float(h[4])) : Vector4{});
 		}
 	};
-	auto colors = [&](int slot, const auto& keys, const auto& alpha, bool fixed) {
+	auto colors = [&](int slot, const auto& track, const auto& alpha, bool fixed) {
+		const auto keys = track.values();
 		if (keys.size()%5 == 0)
 		{
 			data[slot] = {float(data.size()), float(keys.size()/5), 0, 0};

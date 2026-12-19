@@ -248,10 +248,10 @@ export function deserializeDocument(value: unknown, resources = new SceneReferen
 			for (const field of reflectedFields(type, () => true)) {
 				if (!Object.hasOwn(properties, field.name)) continue;
 				const value = properties[field.name];
-				if (type === "ParticleSystem" && field.type === "std::vector<double>") {
-					const keys = list(value).map(number);
+				if (type === "ParticleSystem" && field.type === "Float32Array") {
+					const keys = list(value).map(v => Math.fround(number(v)));
 					if (field.name.endsWith("CurveTangents")) {
-						const curve = Reflect.get(component, field.name.slice(0, -8)) as number[];
+						const curve = list(properties[field.name.slice(0, -8)] ?? []);
 						expect(!keys.length || keys.length === (curve.length / 2 - 1) * 5, t(text.invalidComponentProperties));
 						for (let i = 0; i < keys.length; i += 5) {
 							integer(keys[i], 0, 2);

@@ -171,7 +171,7 @@ float Terrain::layerWeight(int x, int z, int layer) const
 	return validSample(x, z) && layer >= 0 && layer < layerCount ? m_data->m_weights[index(x, z)][layer] : 0.f;
 }
 
-std::vector<double> Terrain::sampleSurface(float worldX, float worldZ) const
+Float32Array Terrain::sampleSurface(float worldX, float worldZ) const
 {
 	if (!brushEditable()) return {};
 	const auto offset = origin();
@@ -183,7 +183,7 @@ std::vector<double> Terrain::sampleSurface(float worldX, float worldZ) const
 	const auto& b = m_data->m_weights[index(i + 1, j)];
 	const auto& c = m_data->m_weights[index(i, j + 1)];
 	const auto& d = m_data->m_weights[index(i + 1, j + 1)];
-	std::vector<double> result(1 + layerCount);
+	Float32Array result(1 + layerCount);
 	result[0] = offset.y + renderedHeight(x, z, i / m_patchSize, j / m_patchSize, 0);
 	for (int k = 0; k < layerCount; ++k)
 		result[k + 1] = std::lerp(std::lerp(a[k], b[k], u), std::lerp(c[k], d[k], u), v);
@@ -410,8 +410,18 @@ bool Terrain::setHeight(int x, int z, float value)
 	return true;
 }
 
-bool Terrain::setHeights(const std::vector<double>& heights)
+// Export snapshots so writes cannot bypass validation and patch invalidation.
+Float32Array Terrain::heights() const
 {
+	if (!m_data) return {};
+	Float32Array result(m_data->m_heights.size());
+	std::ranges::copy(m_data->m_heights, result.values().begin());
+	return result;
+}
+
+bool Terrain::setHeights(const Float32Array& input)
+{
+	const auto heights = input.values();
 	if (!m_patchSize || heights.size() != m_data->m_heights.size() ||
 		!std::all_of(heights.begin(), heights.end(), validHeight)) return false;
 	std::copy(heights.begin(), heights.end(), m_data->m_heights.begin());
@@ -420,20 +430,21 @@ bool Terrain::setHeights(const std::vector<double>& heights)
 	return true;
 }
 
-std::vector<double> Terrain::weights() const
+Float32Array Terrain::weights() const
 {
-	std::vector<double> values;
-	if (!m_data) return values;
-	values.reserve(m_data->m_weights.size() * layerCount);
+	if (!m_data) return {};
+	Float32Array result(m_data->m_weights.size() * layerCount);
+	auto out = result.values().begin();
 	for (const auto& sample : m_data->m_weights)
-		values.insert(values.end(), sample.begin(), sample.end());
-	return values;
+		out = std::copy(sample.begin(), sample.end(), out);
+	return result;
 }
 
-bool Terrain::setWeights(const std::vector<double>& values)
+bool Terrain::setWeights(const Float32Array& input)
 {
+	const auto values = input.values();
 	if (!m_patchSize || values.size() != m_data->m_weights.size() * layerCount ||
-		!std::all_of(values.begin(), values.end(), [](double v) { return v >= 0. && v <= 1.; }))
+		!std::all_of(values.begin(), values.end(), [](float v) { return v >= 0.f && v <= 1.f; }))
 		return false;
 	for (size_t i = 0; i < m_data->m_weights.size(); ++i)
 		std::copy_n(values.begin() + i * layerCount, layerCount, m_data->m_weights[i].begin());
@@ -486,7 +497,7 @@ bool Terrain::brushEditable() const
 	return m_patchSize && getNode() && translated(getNode()->worldMatrix());
 }
 
-std::vector<double> Terrain::raycast(const Vector3& rayOrigin, const Vector3& direction, bool includeNeighbors)
+Float32Array Terrain::raycast(const Vector3& rayOrigin, const Vector3& direction, bool includeNeighbors)
 {
 	if (!brushEditable()) return {};
 	for (int i = 0; i < 3; ++i)
@@ -525,7 +536,9 @@ std::vector<double> Terrain::raycast(const Vector3& rayOrigin, const Vector3& di
 			}
 	}
 	if (hit == 1e30f) return {};
-	return {rayOrigin.x + ray.x * hit, rayOrigin.y + ray.y * hit, rayOrigin.z + ray.z * hit};
+	Float32Array result(3);
+	for (int i = 0; i < 3; ++i) result[i] = rayOrigin.v[i] + ray.v[i] * hit;
+	return result;
 }
 
 bool Terrain::brush(float x, float z, float radius, float amount, Edit edit, int layer, float target)

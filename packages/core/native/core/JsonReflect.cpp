@@ -1,7 +1,9 @@
 #include "JsonReflect.h"
+#include "NumericArray.h"
 #include "GpuObjects.h"
 #include "ResourceCache.h"
 #include "math_types.hpp"
+#include <cmath>
 #include <cstring>
 #include <limits>
 #include <string>
@@ -16,11 +18,20 @@ nlohmann::json VibeJson::properties(const void* obj, const VibeClassInfo* cls)
 		const auto& p = cls->properties[i];
 		// Scene serialization handles reflected object references as asset or node IDs.
 		const std::string_view type(p.type);
-		if (p.offset == VibeProperty::AccessorOffset || type.ends_with("*") || type.starts_with("SharedPtr<") ||
+		if (p.offset == VibeProperty::AccessorOffset || type.ends_with("*") ||
 			type.starts_with("WeakPtr<") || type.starts_with("std::vector<"))
 			continue;
 		const void* addr = static_cast<const char*>(obj) + p.offset;
-		if (std::strcmp(p.type, "float") == 0)
+		if (type == "Float32Array")
+			json[p.name] = static_cast<const Float32Array*>(addr)->values();
+		else if (type == "Int32Array")
+			json[p.name] = static_cast<const Int32Array*>(addr)->values();
+		else if (type == "Uint8Array")
+			json[p.name] = static_cast<const Uint8Array*>(addr)->values();
+		else if (type == "Uint32Array")
+			json[p.name] = static_cast<const Uint32Array*>(addr)->values();
+		else if (type.starts_with("SharedPtr<")) continue;
+		else if (std::strcmp(p.type, "float") == 0)
 		{
 			const auto* values = static_cast<const float*>(addr);
 			if (p.count <= 1) json[p.name] = values[0];
@@ -66,6 +77,27 @@ static void writeSized(void* addr, int size, int value)
 		*static_cast<uint64_t*>(addr) = (uint64_t)value;
 	else
 		*static_cast<uint32_t*>(addr) = (uint32_t)value;
+}
+
+template<class Array>
+static bool loadArray(void* addr, const nlohmann::json& json)
+{
+	if (!json.is_array() || json.size() > INT32_MAX) return false;
+	Array array(json.size());
+	using T = typename Array::Element;
+	auto data = array.values();
+	size_t i = 0;
+	for (const auto& item : json)
+	{
+		if (!item.is_number()) return false;
+		const double v = item.get<double>();
+		if (!(v >= std::numeric_limits<T>::lowest() && v <= std::numeric_limits<T>::max())) return false;
+		if constexpr (std::is_integral_v<T>)
+			if (v != std::trunc(v)) return false;
+		data[i++] = T(v);
+	}
+	*static_cast<Array*>(addr) = std::move(array);
+	return true;
 }
 
 static bool Apply(void* obj, const VibeProperty& p, const nlohmann::json& j, SDL_GPUDevice* device)
@@ -190,6 +222,10 @@ static bool Apply(void* obj, const VibeProperty& p, const nlohmann::json& j, SDL
 			return false;
 		return true;
 	}
+	if (std::string_view(p.type) == "Float32Array") return loadArray<Float32Array>(addr, j);
+	if (std::string_view(p.type) == "Int32Array") return loadArray<Int32Array>(addr, j);
+	if (std::string_view(p.type) == "Uint8Array") return loadArray<Uint8Array>(addr, j);
+	if (std::string_view(p.type) == "Uint32Array") return loadArray<Uint32Array>(addr, j);
 	const auto* typeClass = p.typeClass ? p.typeClass() : nullptr;
 	if (typeClass && typeClass->isReflectedSubclass<Resource>())
 	{

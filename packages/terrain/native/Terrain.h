@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Component.h"
+#include "NumericArray.h"
 #include "TerrainData.h"
 #include "Mesh.h"
 #include "Material.h"
@@ -27,7 +28,7 @@ public:
 	VibeFunction()
 	bool setLod(int levels, float distance);
 	VibeFunction()
-	bool setHeights(const std::vector<double>& heights);
+	bool setHeights(const Float32Array& heights);
 	VibeFunction()
 	bool setHeight(int x, int z, float height);
 	VibeFunction()
@@ -48,11 +49,11 @@ public:
 	TerrainLayer* layer(int index) const { return index >= 0 && index < layerCount ? m_layers[index].get() : nullptr; }
 
 	VibeFunction()
-	std::vector<double> heights() const { return m_data ? std::vector<double>(m_data->m_heights.begin(), m_data->m_heights.end()) : std::vector<double>{}; }
+	Float32Array heights() const;
 	VibeFunction()
-	std::vector<double> weights() const;
+	Float32Array weights() const;
 	VibeFunction()
-	bool setWeights(const std::vector<double>& values);
+	bool setWeights(const Float32Array& values);
 	VibeFunction()
 	int neighborCount() const { return int(m_neighbors.size()); }
 	VibeFunction()
@@ -61,14 +62,14 @@ public:
 	bool brushEditable() const;
 	// The closest hit on this terrain and optionally its connected tiles, as world XYZ. Empty on a miss.
 	VibeFunction()
-	std::vector<double> raycast(const Vector3& rayOrigin, const Vector3& direction, bool includeNeighbors = true);
+	Float32Array raycast(const Vector3& rayOrigin, const Vector3& direction, bool includeNeighbors = true);
 	VibeFunction()
 	bool setLayer(int index, TerrainLayer* layer = nullptr);
 	VibeFunction()
 	float layerWeight(int x, int z, int layer) const;
 	// Full-resolution world height followed by four interpolated layer weights.
 	VibeFunction()
-	std::vector<double> sampleSurface(float worldX, float worldZ) const;
+	Float32Array sampleSurface(float worldX, float worldZ) const;
 
 	// Linked tiles have equal spacing and meet along a complete world-space edge.
 	VibeFunction()
@@ -91,7 +92,7 @@ public:
 	bool bindPrefab(int slot, Node* prefab);
 	// Packed world X, Z and uniform scale triples, independent of render visibility.
 	VibeFunction()
-	std::vector<double> nearbyTrees(float worldX, float worldZ, float radius) const;
+	Float32Array nearbyTrees(float worldX, float worldZ, float radius) const;
 	VibeFunction()
 	bool paintVegetation(int slot, float worldX, float worldZ, float radius, float strength);
 

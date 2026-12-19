@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Buffer.h"
+#include "NumericArray.h"
 #include "Camera.h"
 #include "Node.h"
 #include <cstddef>
@@ -109,6 +110,14 @@ public:
 	virtual void* pinFunc(int i) = 0;
 	virtual void unpinFunc(void* fn) = 0;
 	virtual int argType(int i) = 0;
+	virtual Float32Array argFloat32Array(int i) = 0;
+	virtual Int32Array argInt32Array(int i) = 0;
+	virtual Uint8Array argUint8Array(int i) = 0;
+	virtual Uint32Array argUint32Array(int i) = 0;
+	virtual void retArray(const Float32Array& array) = 0;
+	virtual void retArray(const Int32Array& array) = 0;
+	virtual void retArray(const Uint8Array& array) = 0;
+	virtual void retArray(const Uint32Array& array) = 0;
 	virtual int argLen(int i) = 0;
 	virtual Box* argAtBox(int i, int index) = 0;
 	virtual bool argAtNil(int i, int index) = 0;
@@ -206,6 +215,8 @@ public:
 	{
 		vm->retBox(new T(v), true, typeid(T));
 	}
+	template<class T>
+	void set(const NumericArray<T>& array) { vm->retArray(array); }
 	void set(std::span<const uint8_t> bytes) { vm->retBytes(bytes); }
 	void set(const std::vector<double>& xs)
 	{
@@ -272,7 +283,11 @@ public:
 	template <typename T>
 	T get(int i) const
 	{
-		if constexpr (std::is_same_v<T, bool>)
+		if constexpr (std::is_same_v<T, Float32Array>) return vm->argFloat32Array(i);
+		else if constexpr (std::is_same_v<T, Int32Array>) return vm->argInt32Array(i);
+		else if constexpr (std::is_same_v<T, Uint8Array>) return vm->argUint8Array(i);
+		else if constexpr (std::is_same_v<T, Uint32Array>) return vm->argUint32Array(i);
+		else if constexpr (std::is_same_v<T, bool>)
 		{
 			if (n() <= i)
 				bindFail("missing arg");

@@ -331,8 +331,8 @@ function cppType(s: string) {
 	if (t === "std::pair<int,int>") t = "std::pair<int, int>";
 	const value = t.match(/^(?:const\s+)?(Vector2|Vector3|Vector4|Color|Matrix|AABB)&$/);
 	if (value) t = value[1];
-	const vector = t.match(/^const (std::vector<.+>)&$/);
-	if (vector) t = vector[1];
+	const ref = t.match(/^const (.+)&$/);
+	if (ref && (ref[1].startsWith("std::vector<") || isTypedArray(ref[1]))) t = ref[1];
 	return t;
 }
 
@@ -379,9 +379,14 @@ function bindParams(f: Fn) {
 	return ps.length ? ps : undefined;
 }
 
+export function isTypedArray(type: string) {
+	return type === "Float32Array" || type === "Int32Array" || type === "Uint8Array" || type === "Uint32Array";
+}
+
 function okType(t: string) {
 	const base = t.endsWith("?") ? t.slice(0, -1) : t;
 	return (
+		isTypedArray(base) ||
 		base === "bool" ||
 		base === "int" ||
 		base === "float" ||

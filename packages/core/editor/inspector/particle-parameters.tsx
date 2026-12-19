@@ -67,7 +67,8 @@ export function BirthParameter(props: Parameter) {
 			for (const side of next === 1 ? ["Min"] : ["Min", "Max"]) {
 				const name = props.name + side + "Curve";
 				const value = constant(side);
-				if (!(props.read(name) as number[]).length) props.write(name, [0, value, 1, value]);
+				if (!(props.read(name) as Float32Array).length)
+					props.write(name, new Float32Array([0, value, 1, value]));
 			}
 		}
 		props.write(field, next);

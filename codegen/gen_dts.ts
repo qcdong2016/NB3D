@@ -1,5 +1,5 @@
 import { writeFileSync } from "node:fs";
-import { isRoot, rootOf, type ClassDef, type FuncDef, type ModuleDef, type PropDef } from "./gen_bind.ts";
+import { isRoot, rootOf, isTypedArray, type ClassDef, type FuncDef, type ModuleDef, type PropDef } from "./gen_bind.ts";
 import type { EnumDef } from "./parser.ts";
 
 const jsName = (c: ClassDef) => c.js ?? c.class;
@@ -18,7 +18,7 @@ function tsOf(classes: ClassDef[], raw: string, keys?: [string, string], enums: 
 	const opt = raw.endsWith("?");
 	const t = opt ? raw.slice(0, -1) : raw;
 	let s: string;
-	if (enums.some(e => e.name === t)) s = t;
+	if (isTypedArray(t) || enums.some(e => e.name === t)) s = t;
 	else if (t === "void") s = "void";
 	else if (t === "bool") s = "boolean";
 	else if (t === "int" || t === "float" || t === "double" || t === "uint64_t" || t === "unsigned") s = "number";

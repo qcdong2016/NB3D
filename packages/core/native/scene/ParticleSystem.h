@@ -1,5 +1,6 @@
 #pragma once
 #include "Component.h"
+#include "NumericArray.h"
 #include "StandardMaterial.h"
 #include <random>
 #include "ParticleSystem.generated.h"
@@ -54,60 +55,60 @@ public:
 	// Birth curves use normalized time within the emitter cycle.
 	VibeProperty()
 	int lifetimeMode = -1;
-	VibeProperty({ Name: "lifetimeMinCurve", Type: "std::vector<double>", GetCall: "self->lifetimeMinCurve", SetCall: "self->lifetimeMinCurve = a0" });
-	std::vector<double> lifetimeMinCurve;
-	VibeProperty({ Name: "lifetimeMinCurveTangents", Type: "std::vector<double>", GetCall: "self->lifetimeMinCurveTangents", SetCall: "self->lifetimeMinCurveTangents = a0" });
-	std::vector<double> lifetimeMinCurveTangents;
-	VibeProperty({ Name: "lifetimeMaxCurve", Type: "std::vector<double>", GetCall: "self->lifetimeMaxCurve", SetCall: "self->lifetimeMaxCurve = a0" });
-	std::vector<double> lifetimeMaxCurve;
-	VibeProperty({ Name: "lifetimeMaxCurveTangents", Type: "std::vector<double>", GetCall: "self->lifetimeMaxCurveTangents", SetCall: "self->lifetimeMaxCurveTangents = a0" });
-	std::vector<double> lifetimeMaxCurveTangents;
+	VibeProperty()
+	Float32Array lifetimeMinCurve;
+	VibeProperty()
+	Float32Array lifetimeMinCurveTangents;
+	VibeProperty()
+	Float32Array lifetimeMaxCurve;
+	VibeProperty()
+	Float32Array lifetimeMaxCurveTangents;
 	VibeProperty()
 	int startSpeedMode = -1;
-	VibeProperty({ Name: "startSpeedMinCurve", Type: "std::vector<double>", GetCall: "self->startSpeedMinCurve", SetCall: "self->startSpeedMinCurve = a0" });
-	std::vector<double> startSpeedMinCurve;
-	VibeProperty({ Name: "startSpeedMinCurveTangents", Type: "std::vector<double>", GetCall: "self->startSpeedMinCurveTangents", SetCall: "self->startSpeedMinCurveTangents = a0" });
-	std::vector<double> startSpeedMinCurveTangents;
-	VibeProperty({ Name: "startSpeedMaxCurve", Type: "std::vector<double>", GetCall: "self->startSpeedMaxCurve", SetCall: "self->startSpeedMaxCurve = a0" });
-	std::vector<double> startSpeedMaxCurve;
-	VibeProperty({ Name: "startSpeedMaxCurveTangents", Type: "std::vector<double>", GetCall: "self->startSpeedMaxCurveTangents", SetCall: "self->startSpeedMaxCurveTangents = a0" });
-	std::vector<double> startSpeedMaxCurveTangents;
+	VibeProperty()
+	Float32Array startSpeedMinCurve;
+	VibeProperty()
+	Float32Array startSpeedMinCurveTangents;
+	VibeProperty()
+	Float32Array startSpeedMaxCurve;
+	VibeProperty()
+	Float32Array startSpeedMaxCurveTangents;
 	VibeProperty()
 	int startSizeMode = -1;
-	VibeProperty({ Name: "startSizeMinCurve", Type: "std::vector<double>", GetCall: "self->startSizeMinCurve", SetCall: "self->startSizeMinCurve = a0" });
-	std::vector<double> startSizeMinCurve;
-	VibeProperty({ Name: "startSizeMinCurveTangents", Type: "std::vector<double>", GetCall: "self->startSizeMinCurveTangents", SetCall: "self->startSizeMinCurveTangents = a0" });
-	std::vector<double> startSizeMinCurveTangents;
-	VibeProperty({ Name: "startSizeMaxCurve", Type: "std::vector<double>", GetCall: "self->startSizeMaxCurve", SetCall: "self->startSizeMaxCurve = a0" });
-	std::vector<double> startSizeMaxCurve;
-	VibeProperty({ Name: "startSizeMaxCurveTangents", Type: "std::vector<double>", GetCall: "self->startSizeMaxCurveTangents", SetCall: "self->startSizeMaxCurveTangents = a0" });
-	std::vector<double> startSizeMaxCurveTangents;
+	VibeProperty()
+	Float32Array startSizeMinCurve;
+	VibeProperty()
+	Float32Array startSizeMinCurveTangents;
+	VibeProperty()
+	Float32Array startSizeMaxCurve;
+	VibeProperty()
+	Float32Array startSizeMaxCurveTangents;
 	VibeProperty()
 	int startRotationMode = -1;
-	VibeProperty({ Name: "startRotationMinCurve", Type: "std::vector<double>", GetCall: "self->startRotationMinCurve", SetCall: "self->startRotationMinCurve = a0" });
-	std::vector<double> startRotationMinCurve;
-	VibeProperty({ Name: "startRotationMinCurveTangents", Type: "std::vector<double>", GetCall: "self->startRotationMinCurveTangents", SetCall: "self->startRotationMinCurveTangents = a0" });
-	std::vector<double> startRotationMinCurveTangents;
-	VibeProperty({ Name: "startRotationMaxCurve", Type: "std::vector<double>", GetCall: "self->startRotationMaxCurve", SetCall: "self->startRotationMaxCurve = a0" });
-	std::vector<double> startRotationMaxCurve;
-	VibeProperty({ Name: "startRotationMaxCurveTangents", Type: "std::vector<double>", GetCall: "self->startRotationMaxCurveTangents", SetCall: "self->startRotationMaxCurveTangents = a0" });
-	std::vector<double> startRotationMaxCurveTangents;
+	VibeProperty()
+	Float32Array startRotationMinCurve;
+	VibeProperty()
+	Float32Array startRotationMinCurveTangents;
+	VibeProperty()
+	Float32Array startRotationMaxCurve;
+	VibeProperty()
+	Float32Array startRotationMaxCurveTangents;
 	VibeProperty()
 	int initialColorMode = 0;
 	VibeProperty()
 	Color initialMinColor = Color(1, 1, 1, 1);
-	VibeProperty({ Name: "initialMinGradient", Type: "std::vector<double>", GetCall: "self->initialMinGradient", SetCall: "self->initialMinGradient = a0" });
-	std::vector<double> initialMinGradient;
-	VibeProperty({ Name: "initialMinOpacity", Type: "std::vector<double>", GetCall: "self->initialMinOpacity", SetCall: "self->initialMinOpacity = a0" });
-	std::vector<double> initialMinOpacity;
+	VibeProperty()
+	Float32Array initialMinGradient;
+	VibeProperty()
+	Float32Array initialMinOpacity;
 	VibeProperty()
 	bool initialMinFixed = false;
 	VibeProperty()
 	Color initialMaxColor = Color(1, 1, 1, 1);
-	VibeProperty({ Name: "initialMaxGradient", Type: "std::vector<double>", GetCall: "self->initialMaxGradient", SetCall: "self->initialMaxGradient = a0" });
-	std::vector<double> initialMaxGradient;
-	VibeProperty({ Name: "initialMaxOpacity", Type: "std::vector<double>", GetCall: "self->initialMaxOpacity", SetCall: "self->initialMaxOpacity = a0" });
-	std::vector<double> initialMaxOpacity;
+	VibeProperty()
+	Float32Array initialMaxGradient;
+	VibeProperty()
+	Float32Array initialMaxOpacity;
 	VibeProperty()
 	bool initialMaxFixed = false;
 	VibeProperty()
@@ -198,36 +199,36 @@ public:
 	float speedLimit = 0.f;
 
 	// Normalized time followed by a scalar or RGBA. Empty tracks use the base properties.
-	VibeProperty({ Name: "sizeCurve", Type: "std::vector<double>", GetCall: "self->sizeCurve", SetCall: "self->sizeCurve = a0" });
-	std::vector<double> sizeCurve;
-	VibeProperty({ Name: "speedCurve", Type: "std::vector<double>", GetCall: "self->speedCurve", SetCall: "self->speedCurve = a0" });
-	std::vector<double> speedCurve;
-	VibeProperty({ Name: "spinCurve", Type: "std::vector<double>", GetCall: "self->spinCurve", SetCall: "self->spinCurve = a0" });
-	std::vector<double> spinCurve;
-	VibeProperty({ Name: "forceCurve", Type: "std::vector<double>", GetCall: "self->forceCurve", SetCall: "self->forceCurve = a0" });
-	std::vector<double> forceCurve;
-	VibeProperty({ Name: "gravityCurve", Type: "std::vector<double>", GetCall: "self->gravityCurve", SetCall: "self->gravityCurve = a0" });
-	std::vector<double> gravityCurve;
-	VibeProperty({ Name: "alphaCurve", Type: "std::vector<double>", GetCall: "self->alphaCurve", SetCall: "self->alphaCurve = a0" });
-	std::vector<double> alphaCurve;
+	VibeProperty()
+	Float32Array sizeCurve;
+	VibeProperty()
+	Float32Array speedCurve;
+	VibeProperty()
+	Float32Array spinCurve;
+	VibeProperty()
+	Float32Array forceCurve;
+	VibeProperty()
+	Float32Array gravityCurve;
+	VibeProperty()
+	Float32Array alphaCurve;
 	// Each scalar segment stores mode, two normalized X positions and Y offsets from its endpoints.
-	VibeProperty({ Name: "sizeCurveTangents", Type: "std::vector<double>", GetCall: "self->sizeCurveTangents", SetCall: "self->sizeCurveTangents = a0" });
-	std::vector<double> sizeCurveTangents;
-	VibeProperty({ Name: "speedCurveTangents", Type: "std::vector<double>", GetCall: "self->speedCurveTangents", SetCall: "self->speedCurveTangents = a0" });
-	std::vector<double> speedCurveTangents;
-	VibeProperty({ Name: "spinCurveTangents", Type: "std::vector<double>", GetCall: "self->spinCurveTangents", SetCall: "self->spinCurveTangents = a0" });
-	std::vector<double> spinCurveTangents;
-	VibeProperty({ Name: "forceCurveTangents", Type: "std::vector<double>", GetCall: "self->forceCurveTangents", SetCall: "self->forceCurveTangents = a0" });
-	std::vector<double> forceCurveTangents;
-	VibeProperty({ Name: "gravityCurveTangents", Type: "std::vector<double>", GetCall: "self->gravityCurveTangents", SetCall: "self->gravityCurveTangents = a0" });
-	std::vector<double> gravityCurveTangents;
-	VibeProperty({ Name: "alphaCurveTangents", Type: "std::vector<double>", GetCall: "self->alphaCurveTangents", SetCall: "self->alphaCurveTangents = a0" });
-	std::vector<double> alphaCurveTangents;
-	VibeProperty({ Name: "gradient", Type: "std::vector<double>", GetCall: "self->gradient", SetCall: "self->gradient = a0" });
-	std::vector<double> gradient;
+	VibeProperty()
+	Float32Array sizeCurveTangents;
+	VibeProperty()
+	Float32Array speedCurveTangents;
+	VibeProperty()
+	Float32Array spinCurveTangents;
+	VibeProperty()
+	Float32Array forceCurveTangents;
+	VibeProperty()
+	Float32Array gravityCurveTangents;
+	VibeProperty()
+	Float32Array alphaCurveTangents;
+	VibeProperty()
+	Float32Array gradient;
 	// Independent opacity stops override the RGBA track's alpha before lifetime scaling.
-	VibeProperty({ Name: "opacityStops", Type: "std::vector<double>", GetCall: "self->opacityStops", SetCall: "self->opacityStops = a0" });
-	std::vector<double> opacityStops;
+	VibeProperty()
+	Float32Array opacityStops;
 	VibeProperty({ Name: "facing", Type: "ParticleFacing", Get: "getFacing", GetCall: "static_cast<int>(self->facing)", Set: "setFacing" });
 	ParticleFacing getFacing() const { return facing; }
 	void setFacing(ParticleFacing value) { facing = value; }

@@ -3,6 +3,7 @@
 #include "Viewport.h"
 #include "Scene.h"
 #include "Values.h"
+#include "TypedArray.h"
 #include "bind/bind.h"
 #include <atomic>
 #include <cmath>
@@ -132,7 +133,7 @@ Box* boxOf(napi_env env, napi_value value)
 class BindCall : public ScriptVM
 {
 	napi_env env_;
-	const std::vector<napi_value>& args_;
+	std::span<const napi_value> args_;
 
 	napi_value arg(int index) const
 	{
@@ -144,7 +145,7 @@ class BindCall : public ScriptVM
 public:
 	napi_value result{};
 
-	BindCall(napi_env env, const std::vector<napi_value>& args) : env_(env), args_(args) {}
+	BindCall(napi_env env, std::span<const napi_value> args) : env_(env), args_(args) {}
 
 	int argCount() override { return static_cast<int>(args_.size()); }
 	int argInt(int i) override { return Napi::integerValue(env_, arg(i)); }
@@ -191,6 +192,15 @@ public:
 		}
 		return -1;
 	}
+
+	Float32Array argFloat32Array(int i) override { return Napi::TypedArray<float>::fromJS(env_, arg(i)); }
+	Int32Array argInt32Array(int i) override { return Napi::TypedArray<int32_t>::fromJS(env_, arg(i)); }
+	Uint8Array argUint8Array(int i) override { return Napi::TypedArray<uint8_t>::fromJS(env_, arg(i)); }
+	Uint32Array argUint32Array(int i) override { return Napi::TypedArray<uint32_t>::fromJS(env_, arg(i)); }
+	void retArray(const Float32Array& array) override { result = Napi::TypedArray<float>::toJS(env_, array); }
+	void retArray(const Int32Array& array) override { result = Napi::TypedArray<int32_t>::toJS(env_, array); }
+	void retArray(const Uint8Array& array) override { result = Napi::TypedArray<uint8_t>::toJS(env_, array); }
+	void retArray(const Uint32Array& array) override { result = Napi::TypedArray<uint32_t>::toJS(env_, array); }
 
 	int argLen(int i) override
 	{
