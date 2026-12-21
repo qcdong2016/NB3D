@@ -1,4 +1,4 @@
-import { standardMaterial } from "../assets/materials";
+import { standardMaterial } from "../../../core/editor/assets/materials";
 import { cancelPointerDrag } from "../ui/drag";
 import type { DraggedAsset } from "../assets/drag";
 import { t } from "../i18n";
@@ -19,7 +19,7 @@ import { SceneReferences, type ResourceIssue } from "./scene-references";
 import { sceneComponentExtensions } from "./component-extensions";
 import { editorLayer } from "./layers";
 import { terrainTools } from "./terrain-tools";
-import { instantiateMeshPart, modelBounds } from "../assets/model";
+import { instantiateMeshPart, modelBounds } from "../../../core/editor/assets/model";
 import { TransformGizmo, ViewportCamera } from "./transform-gizmo";
 import { transformTool, viewportInteraction } from "./viewport-state";
 

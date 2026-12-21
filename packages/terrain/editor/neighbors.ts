@@ -1,10 +1,10 @@
 import { batch, createSignal } from "solid-js";
-import { errorMessage } from "../../core/editor/assets/database";
-import { parentPath } from "../../core/editor/assets/files";
-import { t } from "../../core/editor/i18n";
-import { updateProject } from "../../core/editor/project/state";
-import { projects } from "../../core/editor/project/store";
-import { document, editor, locateNode, runtimeDocument, select, setDocumentError } from "../../core/editor/scene/editor-scene";
+import { errorMessage } from "../../editor_app/editor/assets/database";
+import { parentPath } from "../../editor_app/editor/assets/files";
+import { t } from "../../editor_app/editor/i18n";
+import { updateProject } from "../../editor_app/editor/project/state";
+import { projects } from "../../editor_app/editor/project/store";
+import { document, editor, locateNode, runtimeDocument, select, setDocumentError } from "../../editor_app/editor/scene/editor-scene";
 import { connected, currentTile, terrainTiles } from "./runtime";
 import { text } from "./text";
 

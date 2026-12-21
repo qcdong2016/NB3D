@@ -1,10 +1,10 @@
 import { createSignal } from "solid-js";
-import { errorMessage } from "../../core/editor/assets/database";
-import { isAssetReference, type AssetReference } from "../../core/editor/assets/reference";
-import { t } from "../../core/editor/i18n";
-import { projects } from "../../core/editor/project/store";
-import type { SceneReferences, ResourceIssue, SceneAssets } from "../../core/editor/scene/scene-references";
-import { document, editor } from "../../core/editor/scene/editor-scene";
+import { errorMessage } from "../../editor_app/editor/assets/database";
+import { isAssetReference, type AssetReference } from "../../editor_app/editor/assets/reference";
+import { t } from "../../editor_app/editor/i18n";
+import { projects } from "../../editor_app/editor/project/store";
+import type { SceneReferences, ResourceIssue, SceneAssets } from "../../editor_app/editor/scene/scene-references";
+import { document, editor } from "../../editor_app/editor/scene/editor-scene";
 import { text } from "./text";
 
 interface Tile {

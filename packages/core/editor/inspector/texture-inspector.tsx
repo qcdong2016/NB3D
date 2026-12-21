@@ -1,9 +1,11 @@
 import { createSignal, Show } from "solid-js";
 import type { TextureSettings } from "../assets/texture-settings";
-import { t } from "../i18n";
-import { text } from "../text";
-import { Dropdown } from "../ui/dropdown";
-import { Checkbox, NumberInput, PropertyRow } from "../ui/property-fields";
+import { registerAssetInspector } from "../../../editor_app/editor/inspector/asset-inspector";
+import { projects } from "../../../editor_app/editor/project/store";
+import { t } from "../../../editor_app/editor/i18n";
+import { text } from "../../../editor_app/editor/text";
+import { Dropdown } from "../../../editor_app/editor/ui/dropdown";
+import { Checkbox, NumberInput, PropertyRow } from "../../../editor_app/editor/ui/property-fields";
 
 const labels = {
 	sRGB: { cn: "sRGB（颜色贴图）", en: "sRGB (Color Texture)" },
@@ -18,7 +20,13 @@ const labels = {
 	revert: { cn: "还原", en: "Revert" },
 };
 
-export function TextureInspector(props: { settings: TextureSettings; apply: (settings: TextureSettings) => void }) {
+registerAssetInspector("TextureImporter", props =>
+	<Show when={!props.shared && props.entry.texture} keyed>{settings =>
+		<TextureInspector settings={settings} apply={draft =>
+			props.save(reference => projects.saveTextureSettings(reference, draft))} />
+	}</Show>);
+
+function TextureInspector(props: { settings: TextureSettings; apply: (settings: TextureSettings) => void }) {
 	const [draft, setDraft] = createSignal(props.settings);
 	const changed = () => JSON.stringify(draft()) !== JSON.stringify(props.settings);
 	function toggle(key: "sRGB" | "mipmaps" | "border" | "preserveCoverage" | "fade") {

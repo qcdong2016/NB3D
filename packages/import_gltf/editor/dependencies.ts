@@ -1,6 +1,6 @@
 import { closeSync, openSync, readFileSync, readSync } from "node:fs";
-import { isRecord } from "../../core/editor/assets/files";
-import { t } from "../../core/editor/i18n";
+import { isRecord } from "../../editor_app/editor/assets/files";
+import { t } from "../../editor_app/editor/i18n";
 import { text } from "./text";
 
 function sourceJson(path: string): unknown {

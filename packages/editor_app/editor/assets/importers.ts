@@ -1,11 +1,11 @@
-import { defaultTextureSettings, textureFormats, type TextureSettings } from "./texture-settings";
+import type { TextureSettings } from "../../../core/editor/assets/texture-settings";
 import { dirname, join } from "node:path";
 import { t } from "../i18n";
 import { text } from "../text";
 import { importScript, type scriptArtifacts } from "../scripts/import";
 import { readScriptInfo, type ScriptInfo } from "../scripts/schema";
 import { isRecord, readJson, writeJson } from "./files";
-import type { IndexedModelSubasset, ModelInfo } from "./model-info";
+import type { IndexedModelSubasset, ModelInfo } from "../../../core/editor/assets/model-info";
 import type { AssetDatabase, AssetEntry } from "./database";
 import type { AssetReference } from "./reference";
 
@@ -83,29 +83,6 @@ export interface AssetImporter {
 	resource?: ResourceProvider;
 }
 
-const textureImporter: AssetImporter = {
-	name: "TextureImporter",
-	version: 5,
-	extension: "ktx2",
-	cacheKey: (context, _guid, sourceHash) => Bun.SHA256.hash(JSON.stringify([sourceHash(), context.texture]), "hex"),
-	resource({ artifact }) {
-		return artifact ? { type: Texture2D, load: () => ({ value: ResourceCache.load(Texture2D, artifact) }) } : undefined;
-	},
-	run(source, output, { texture: settings = defaultTextureSettings }) {
-		const [width, height, vkFormat] = app.transcodeImageKtx(source, output, settings.sRGB, settings.mipmaps,
-			settings.filter === "kaiser", settings.border, settings.preserveCoverage, settings.alphaCutoff,
-			settings.fade, settings.fadeStart, settings.fadeEnd);
-		const format = textureFormats.get(vkFormat);
-		if (!width || !height || !format) throw new Error(t(text.textureImportFailed));
-		return { kind: "texture", width, height, format };
-	},
-	readInfo(value) {
-		if (!isRecord(value) || typeof value.width !== "number" || value.width <= 0 ||
-			typeof value.height !== "number" || value.height <= 0 || typeof value.format !== "string") return;
-		return { kind: "texture", width: value.width, height: value.height, format: value.format };
-	},
-};
-
 const scriptImporter: AssetImporter = {
 	name: "ScriptImporter",
 	version: 8,
@@ -131,7 +108,6 @@ export function isProjectImportInput(path: string) {
 	return projectInputs.some(matches => matches(path));
 }
 
-registerAssetImporter(["png", "bmp", "tga", "jpg", "jpeg"], textureImporter);
 registerAssetImporter(["ts", "tsx"], scriptImporter);
 
 export function importerFor(path: string) {

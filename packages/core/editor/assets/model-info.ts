@@ -1,9 +1,9 @@
 import { textureFormats } from "./texture-settings";
-import type { AssetReference } from "./reference";
-import type { SavedDocument } from "../scene/scene-document";
-import { t } from "../i18n";
-import { text } from "../text";
-import { isRecord } from "./files";
+import type { AssetReference } from "../../../editor_app/editor/assets/reference";
+import type { SavedDocument } from "../../../editor_app/editor/scene/scene-document";
+import { t } from "../../../editor_app/editor/i18n";
+import { text } from "../../../editor_app/editor/text";
+import { isRecord } from "../../../editor_app/editor/assets/files";
 
 type ModelNode = {
 	name: string;

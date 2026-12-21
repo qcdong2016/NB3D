@@ -1,15 +1,14 @@
 import { clearInterval, setInterval } from "node:timers";
 import { createSignal, For, onCleanup, Show } from "solid-js";
-import { t } from "../i18n";
-import { registerSceneComponent } from "../scene/component-extensions";
-import type { Element, PointerEvent } from "../runtime/vibe-ui";
-import { cancelPointerDrag, startPointerDrag } from "../ui/drag";
-import { Checkbox, NumberInput, PropertyRow } from "../ui/property-fields";
+import { t } from "../../../editor_app/editor/i18n";
+import type { Element, PointerEvent } from "../../../editor_app/editor/runtime/vibe-ui";
+import { cancelPointerDrag, startPointerDrag } from "../../../editor_app/editor/ui/drag";
+import { Checkbox, NumberInput, PropertyRow } from "../../../editor_app/editor/ui/property-fields";
 import { BirthParameter, variations } from "./particle-parameters";
 import { ParticleTrack } from "./particle-track";
-import { ReflectedProperties } from "./property-editors";
-import { reflectedFields, propertyLabel } from "./reflected-fields";
-import { registerInspectorSection, type InspectorSectionProps } from "./sections";
+import { ReflectedProperties } from "../../../editor_app/editor/inspector/property-editors";
+import { reflectedFields, propertyLabel } from "../../../editor_app/editor/inspector/reflected-fields";
+import { registerInspectorSection, type InspectorSectionProps } from "../../../editor_app/editor/inspector/sections";
 
 const groups = [
 	["", "基础", "Main", "playOnAwake looping prewarm duration startDelay simulationSpeed maxParticles randomSeed worldSpace lifetime initialColor startSize startSpeed startRotation gravity gravityCurve"],
@@ -34,14 +33,6 @@ const row = { "flex-direction": "row", gap: "4px", "align-items": "center" } as 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
 // New emitters start with only the modules used by the default effect.
-registerSceneComponent("ParticleSystem", {
-	added(_node, component) {
-		const system = component as ParticleSystem;
-		system.velocityEnabled = system.forceEnabled = system.limitEnabled = false;
-		system.sizeEnabled = system.rotationEnabled = system.sheetEnabled = false;
-	},
-});
-
 registerInspectorSection("ParticleSystem", ParticleInspector,
 	reflectedFields("ParticleSystem", () => true).map(field => field.name));
 

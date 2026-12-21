@@ -1,8 +1,8 @@
 import { writeFileSync } from "node:fs";
-import { t } from "../../core/editor/i18n";
+import { t } from "../../editor_app/editor/i18n";
 import { text } from "./text";
-import { isRecord, writeJson } from "../../core/editor/assets/files";
-import type { AssetImporter, ImportContext } from "../../core/editor/assets/importers";
+import { isRecord, writeJson } from "../../editor_app/editor/assets/files";
+import type { AssetImporter, ImportContext } from "../../editor_app/editor/assets/importers";
 
 import { isShaderSource, shaderSources } from "./slang";
 

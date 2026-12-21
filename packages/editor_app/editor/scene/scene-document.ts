@@ -230,42 +230,12 @@ export function deserializeDocument(value: unknown, resources = new SceneReferen
 		expect(component, t(text.invalidComponentProperties));
 		if (data.properties !== undefined) {
 			const properties = { ...record(data.properties, t(text.componentProperties)) };
-			if (type === "LODGroup") {
-				const mode = properties.fadeMode;
-				expect(mode === undefined || mode === LODFadeMode.None || mode === LODFadeMode.CrossFade,
-					t(text.invalidComponentProperties));
-				const heights = properties.screenHeights ?? (component as LODGroup).screenHeights;
-				const widths = properties.fadeWidths;
-				const lower = properties.lowerMeshes;
-				expect(Array.isArray(heights) && heights.length >= 1 && heights.length <= 8 &&
-					heights.every((v, i) => Number.isFinite(v) && v >= 0 && v < (i ? heights[i - 1] : 1)) &&
-					(widths === undefined || (Array.isArray(widths) && widths.length === heights.length &&
-						widths.every(v => Number.isFinite(v) && v >= 0 && v <= 1))) &&
-					(lower === undefined || (Array.isArray(lower) && lower.length < heights.length)),
-					t(text.invalidComponentProperties));
-			}
+			const fields = reflectedFields(type, () => true);
+			sceneComponentExtensions().get(type)?.validateProperties?.(component, properties, fields);
 			const direct = JSON.parse(node.componentProperties(index)) as Record<string, unknown>;
-			for (const field of reflectedFields(type, () => true)) {
+			for (const field of fields) {
 				if (!Object.hasOwn(properties, field.name)) continue;
 				const value = properties[field.name];
-				if (type === "ParticleSystem" && field.type === "Float32Array") {
-					const keys = list(value).map(v => Math.fround(number(v)));
-					if (field.name.endsWith("CurveTangents")) {
-						const curve = list(properties[field.name.slice(0, -8)] ?? []);
-						expect(!keys.length || keys.length === (curve.length / 2 - 1) * 5, t(text.invalidComponentProperties));
-						for (let i = 0; i < keys.length; i += 5) {
-							integer(keys[i], 0, 2);
-							expect(keys[i + 1] >= 0 && keys[i + 1] <= keys[i + 3] && keys[i + 3] <= 1,
-								t(text.invalidComponentProperties));
-						}
-					} else {
-						const stride = field.name.toLowerCase().endsWith("gradient") ? 5 : 2;
-						expect(keys.length % stride === 0 && keys.length <= 64 * stride &&
-							keys.every((v, i) => i % stride !== 0 || (v >= 0 && v <= 1 && (!i || v > keys[i - stride]))),
-							t(text.invalidComponentProperties));
-					}
-				}
-				if (type === "Camera" && field.name === "cullingMask") integer(value, -0x80000000, 0x7fffffff);
 				if (field.resource) {
 					expect(isAssetProperty(value, field.collection), t(text.invalidComponentProperties));
 					resources.setAsset(node, index, field.name, value);

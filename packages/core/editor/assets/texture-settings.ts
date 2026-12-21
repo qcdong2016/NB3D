@@ -1,4 +1,4 @@
-import { isRecord } from "./files";
+import { isRecord } from "../../../editor_app/editor/assets/files";
 
 // KTX2 vkFormat values returned by the native texture importers.
 export const textureFormats = new Map<number, string>([

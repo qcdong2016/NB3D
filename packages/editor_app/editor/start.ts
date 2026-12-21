@@ -1,9 +1,9 @@
-import { t } from "../../core/editor/i18n";
+import { t } from "./i18n";
 import { text } from "./text";
-import { installUi } from "../../core/editor/runtime/vibe-dom.js";
+import { installUi } from "./runtime/vibe-dom.js";
 import { compileUi } from "./ui-shaders";
 import { loadSlang } from "../../import_slang/editor/slang-compiler";
-import { createEditorMenus } from "../../core/editor/menu/commands";
+import { createEditorMenus } from "./menu/commands";
 
 declare function require(path: string): unknown;
 declare const process: { platform: string };

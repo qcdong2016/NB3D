@@ -1,15 +1,15 @@
 import { batch, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
-import type { AssetReference } from "../assets/reference";
-import { t } from "../i18n";
-import { MenuList, MenuOverlay } from "../menu";
-import type { Element, PointerEvent } from "../runtime/vibe-ui";
-import { editor } from "../scene/editor-scene";
-import { text } from "../text";
-import { cancelPointerDrag, startPointerDrag } from "../ui/drag";
-import { Dropdown } from "../ui/dropdown";
-import { Checkbox, NumberInput, PropertyRow } from "../ui/property-fields";
-import { PropertyEditor } from "./property-editors";
-import { registerInspectorSection, type InspectorSectionProps } from "./sections";
+import type { AssetReference } from "../../../editor_app/editor/assets/reference";
+import { t } from "../../../editor_app/editor/i18n";
+import { MenuList, MenuOverlay } from "../../../editor_app/editor/menu";
+import type { Element, PointerEvent } from "../../../editor_app/editor/runtime/vibe-ui";
+import { editor } from "../../../editor_app/editor/scene/editor-scene";
+import { text } from "../../../editor_app/editor/text";
+import { cancelPointerDrag, startPointerDrag } from "../../../editor_app/editor/ui/drag";
+import { Dropdown } from "../../../editor_app/editor/ui/dropdown";
+import { Checkbox, NumberInput, PropertyRow } from "../../../editor_app/editor/ui/property-fields";
+import { PropertyEditor } from "../../../editor_app/editor/inspector/property-editors";
+import { registerInspectorSection, type InspectorSectionProps } from "../../../editor_app/editor/inspector/sections";
 
 const colors = ["#28689b", "#237768", "#95642d", "#775394", "#98515f", "#467497", "#587731", "#93552e"];
 const labels = {

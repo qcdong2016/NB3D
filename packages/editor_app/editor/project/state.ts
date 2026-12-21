@@ -1,7 +1,7 @@
 import { batch, createSignal } from "solid-js";
 import { assetDirectories, type AssetEntry } from "../assets/database";
 import { parentPath } from "../assets/files";
-import { modelSubassetKey, type IndexedModelSubasset } from "../assets/model-info";
+import { modelSubassetKey, type IndexedModelSubasset } from "../../../core/editor/assets/model-info";
 import type { AssetReference } from "../assets/reference";
 import type { TreeRevealRequest } from "../ui/tree-view";
 import { projects } from "./store";

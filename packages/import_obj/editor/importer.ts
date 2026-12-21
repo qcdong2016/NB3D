@@ -1,9 +1,9 @@
-import { t } from "../../core/editor/i18n";
+import { t } from "../../editor_app/editor/i18n";
 import { text } from "./text";
 import { standardMaterial } from "../../core/editor/assets/materials";
-import { assetReference } from "../../core/editor/assets/reference";
-import { isRecord } from "../../core/editor/assets/files";
-import type { AssetImporter } from "../../core/editor/assets/importers";
+import { assetReference } from "../../editor_app/editor/assets/reference";
+import { isRecord } from "../../editor_app/editor/assets/files";
+import type { AssetImporter } from "../../editor_app/editor/assets/importers";
 
 export const objImporter: AssetImporter = {
 	name: "MeshImporter",

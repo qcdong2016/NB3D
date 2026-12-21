@@ -1,4 +1,4 @@
-import { t } from "../../core/editor/i18n";
+import { t } from "../../editor_app/editor/i18n";
 import { text } from "./text";
 export const editorShaderTargets = ["spirv", "metal"] as const;
 export type SlangTarget = typeof editorShaderTargets[number] | "dxil" | "dxbc";

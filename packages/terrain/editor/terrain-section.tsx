@@ -1,6 +1,6 @@
-import { editor, inspected } from "../../core/editor/scene/editor-scene";
+import { editor, inspected } from "../../editor_app/editor/scene/editor-scene";
 import { TerrainInspector } from "./terrain";
-import { registerInspectorSection } from "../../core/editor/inspector/sections";
+import { registerInspectorSection } from "../../editor_app/editor/inspector/sections";
 
 registerInspectorSection("Terrain", props => {
 	const terrain = props.component as Terrain;

@@ -1,37 +1,4 @@
-export interface GizmoContext {
-	readonly node: Node;
-	readonly aspect: number;
-	readonly handleSize: number;
-}
-
-type SelectedGizmo = (gizmos: Gizmos, component: Component, context: GizmoContext) => void;
-const drawers = new Map<string, Set<SelectedGizmo>>();
-
-export function onDrawGizmosSelected(type: string, draw: SelectedGizmo): () => void {
-	let callbacks = drawers.get(type);
-	if (!callbacks) drawers.set(type, callbacks = new Set());
-	callbacks.add(draw);
-	return () => { callbacks.delete(draw); };
-}
-
-export function drawSelectedGizmos(gizmos: Gizmos, context: GizmoContext) {
-	const { node } = context;
-	const world = node.worldMatrix();
-
-	for (let i = 0; i < node.componentCount(); i++) {
-		const type = node.componentType(i);
-		const callbacks = drawers.get(type);
-		if (!callbacks?.size) continue;
-		const component = node.component(i);
-		if (!component) continue;
-		for (const draw of callbacks) {
-			gizmos.matrix = world;
-			gizmos.color = new Color(1, 0.78, 0.18);
-			gizmos.depthTest = false;
-			draw(gizmos, component, context);
-		}
-	}
-}
+import { onDrawGizmosSelected, type SelectedGizmo } from "../../../editor_app/editor/scene/gizmos";
 
 const drawMeshBounds: SelectedGizmo = (gizmos, component) => {
 	gizmos.drawWireBounds((component as StaticMeshRenderer | SkinnedMeshRenderer).localBounds());
@@ -39,29 +6,6 @@ const drawMeshBounds: SelectedGizmo = (gizmos, component) => {
 onDrawGizmosSelected("LODGroup", drawMeshBounds);
 onDrawGizmosSelected("StaticMeshRenderer", drawMeshBounds);
 onDrawGizmosSelected("SkinnedMeshRenderer", drawMeshBounds);
-
-onDrawGizmosSelected("BoxCollider", (gizmos, component) => {
-	const collider = component as BoxCollider;
-	gizmos.drawWireCube(collider.center, collider.size);
-});
-
-onDrawGizmosSelected("SphereCollider", (gizmos, component) => {
-	const collider = component as SphereCollider;
-	gizmos.drawWireSphere(collider.center, collider.radius);
-});
-
-onDrawGizmosSelected("CapsuleCollider", (gizmos, component) => {
-	const collider = component as CapsuleCollider;
-	const halfCylinder = Math.max(collider.height * 0.5 - collider.radius, 0.001);
-	const bottom = new Vector3(collider.center.x, collider.center.y - halfCylinder, collider.center.z);
-	const top = new Vector3(collider.center.x, collider.center.y + halfCylinder, collider.center.z);
-	gizmos.drawWireSphere(bottom, collider.radius);
-	gizmos.drawWireSphere(top, collider.radius);
-	for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-		gizmos.drawLine(new Vector3(bottom.x + x * collider.radius, bottom.y, bottom.z + z * collider.radius),
-			new Vector3(top.x + x * collider.radius, top.y, top.z + z * collider.radius));
-	}
-});
 
 onDrawGizmosSelected("Camera", (gizmos, component, { aspect }) => {
 	const camera = component as Camera;

@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { text } from "../text";
 import { isRecord, readJson, writeJson } from "./files";
-import type { ModelSubassetWithGuid, ModelSubasset } from "./model-info";
+import type { ModelSubassetWithGuid, ModelSubasset } from "../../../core/editor/assets/model-info";
 
 declare const Bun: { SHA256: { hash(input: string, encoding: "hex"): string } };
 

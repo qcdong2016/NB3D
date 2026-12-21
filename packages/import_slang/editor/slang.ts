@@ -1,8 +1,8 @@
 import { compilePass, compileSurface } from "./variants";
-import type { SurfaceParameter } from "../../core/editor/assets/importers";
-import { t } from "../../core/editor/i18n";
+import type { SurfaceParameter } from "../../editor_app/editor/assets/importers";
+import { t } from "../../editor_app/editor/i18n";
 import { text } from "./text";
-import { basename, parentPath } from "../../core/editor/assets/files";
+import { basename, parentPath } from "../../editor_app/editor/assets/files";
 import { editorShaderTargets, type SlangCompiler } from "./slang-compiler";
 
 declare const Bun: { SHA256: { hash(value: string, encoding: "hex"): string } };

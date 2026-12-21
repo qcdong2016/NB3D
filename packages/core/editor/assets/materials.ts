@@ -1,8 +1,8 @@
-import { t } from "../i18n";
-import { text } from "../text";
-import { registerAssetResource } from "./importers";
-import { isRecord } from "./files";
-import { isAssetReference, type AssetReference } from "./reference";
+import { t } from "../../../editor_app/editor/i18n";
+import { text } from "../../../editor_app/editor/text";
+import { registerAssetResource } from "../../../editor_app/editor/assets/importers";
+import { isRecord } from "../../../editor_app/editor/assets/files";
+import { isAssetReference, type AssetReference } from "../../../editor_app/editor/assets/reference";
 
 export const standardMaterial = "res://Internal/Materials/Standard.material";
 export const materialSuffix = ".material";

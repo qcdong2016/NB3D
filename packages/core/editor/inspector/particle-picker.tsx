@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
-import { t } from "../i18n";
-import { Checker, ColorSurface, hex, parseHex, toHsv, toRgb, type RGBA } from "../ui/color-field";
-import { NumberInput } from "../ui/property-fields";
+import { t } from "../../../editor_app/editor/i18n";
+import { Checker, ColorSurface, hex, parseHex, toHsv, toRgb, type RGBA } from "../../../editor_app/editor/ui/color-field";
+import { NumberInput } from "../../../editor_app/editor/ui/property-fields";
 
 const percent = (value: number) => value * 100 + "%";
 const colors = ["#b54442", "#588444", "#3c77a9", "#55565a"];

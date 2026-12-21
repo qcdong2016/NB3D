@@ -1,13 +1,13 @@
 import { textureFormats } from "./texture-settings";
 import { createMemo, Show } from "solid-js";
-import { t } from "../i18n";
-import { text } from "../text";
-import type { AssetEntry } from "./database";
-import { projects } from "../project/store";
+import { t } from "../../../editor_app/editor/i18n";
+import { text } from "../../../editor_app/editor/text";
+import type { AssetEntry } from "../../../editor_app/editor/assets/database";
+import { projects } from "../../../editor_app/editor/project/store";
 import { MeshViewport } from "./mesh-preview";
 import { modelSubassetName, type IndexedModelSubasset, type ModelSubasset } from "./model-info";
 import { modelTexturePath } from "./model-info";
-import { PreviewLayout } from "./preview-layout";
+import { PreviewLayout } from "../../../editor_app/editor/assets/preview-layout";
 
 export function modelSubassetType(subasset: ModelSubasset) {
 	switch (subasset.kind) {

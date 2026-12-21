@@ -8,7 +8,7 @@ import { projects } from "../project/store";
 import type { PointerEvent } from "../runtime/vibe-ui";
 import { isDocumentPath, type DocumentKind } from "../scene/scene-document";
 import { assetDirectories, errorMessage, internalAssetPath } from "./database";
-import { modelSubassetKey } from "./model-info";
+import { modelSubassetKey } from "../../../core/editor/assets/model-info";
 import { parentPath } from "./files";
 import type { AssetOperation } from "./operations";
 import { ResourceTree, canMove, type ResourceTreeEntry } from "./resource-tree";

@@ -1,11 +1,11 @@
 import { standardMaterial } from "./materials";
-import { t } from "../i18n";
-import { text } from "../text";
-import { documentVersion, type NodeUid, type SavedObject } from "../scene/scene-document";
-import { serializeTransform } from "../scene/document-transform";
-import { SceneReferences } from "../scene/scene-references";
+import { t } from "../../../editor_app/editor/i18n";
+import { text } from "../../../editor_app/editor/text";
+import { documentVersion, type NodeUid, type SavedObject } from "../../../editor_app/editor/scene/scene-document";
+import { serializeTransform } from "../../../editor_app/editor/scene/document-transform";
+import { SceneReferences } from "../../../editor_app/editor/scene/scene-references";
 import { modelSubassetName, type IndexedModelSubasset, type ModelInfo, type ModelSubassetWithGuid } from "./model-info";
-import { subassetReference } from "./reference";
+import { subassetReference } from "../../../editor_app/editor/assets/reference";
 
 // Local IDs only need to be unique within the prefab. Reserve zero for the wrapper root.
 function nodeUid(id: number): NodeUid {

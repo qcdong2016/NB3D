@@ -1,5 +1,5 @@
 import type { AssetEntry } from "./database";
-import type { IndexedModelSubasset } from "./model-info";
+import type { IndexedModelSubasset } from "../../../core/editor/assets/model-info";
 import { assetReference, subassetReference } from "./reference";
 import { dragFormat } from "../ui/drag";
 

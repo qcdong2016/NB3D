@@ -1,4 +1,4 @@
-import type { Message } from "../../core/editor/i18n";
+import type { Message } from "../../editor_app/editor/i18n";
 
 export const text = {
 	invalidParameter: {

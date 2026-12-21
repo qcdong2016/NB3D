@@ -1,13 +1,13 @@
 import { For, Show } from "solid-js";
-import { registerNativeAsset } from "../../core/editor/assets/native-assets";
-import { draggedAssetReference } from "../../core/editor/assets/drag";
-import { assetReference, isAssetReference, type AssetReference } from "../../core/editor/assets/reference";
-import { t } from "../../core/editor/i18n";
-import { projects } from "../../core/editor/project/store";
-import { document } from "../../core/editor/scene/editor-scene";
-import { AssetDropField } from "../../core/editor/ui/asset-drop-field";
-import { ColorField } from "../../core/editor/ui/color-field";
-import { NumberInput, PropertyRow } from "../../core/editor/ui/property-fields";
+import { registerNativeAsset } from "../../editor_app/editor/assets/native-assets";
+import { draggedAssetReference } from "../../editor_app/editor/assets/drag";
+import { assetReference, isAssetReference, type AssetReference } from "../../editor_app/editor/assets/reference";
+import { t } from "../../editor_app/editor/i18n";
+import { projects } from "../../editor_app/editor/project/store";
+import { document } from "../../editor_app/editor/scene/editor-scene";
+import { AssetDropField } from "../../editor_app/editor/ui/asset-drop-field";
+import { ColorField } from "../../editor_app/editor/ui/color-field";
+import { NumberInput, PropertyRow } from "../../editor_app/editor/ui/property-fields";
 import { text } from "./text";
 
 export function reference(value: string): AssetReference | undefined {

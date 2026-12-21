@@ -1,13 +1,13 @@
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
-import { t } from "../i18n";
-import type { Element, PointerEvent } from "../runtime/vibe-ui";
-import { Dropdown } from "../ui/dropdown";
-import { Popover } from "../ui/popover";
+import { t } from "../../../editor_app/editor/i18n";
+import type { Element, PointerEvent } from "../../../editor_app/editor/runtime/vibe-ui";
+import { Dropdown } from "../../../editor_app/editor/ui/dropdown";
+import { Popover } from "../../../editor_app/editor/ui/popover";
 import { ParticlePicker } from "./particle-picker";
-import { Checker, type RGBA } from "../ui/color-field";
-import { cancelPointerDrag, startPointerDrag } from "../ui/drag";
+import { Checker, type RGBA } from "../../../editor_app/editor/ui/color-field";
+import { cancelPointerDrag, startPointerDrag } from "../../../editor_app/editor/ui/drag";
 import { curvePoints, handles, Interpolation, resizeSegments, segment, type Segment } from "./particle-curve";
-import { Checkbox, NumberInput } from "../ui/property-fields";
+import { Checkbox, NumberInput } from "../../../editor_app/editor/ui/property-fields";
 
 type Key = number[];
 type Rail = "color" | "opacity" | "curve";

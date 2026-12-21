@@ -1,8 +1,8 @@
-import { t } from "../../core/editor/i18n";
+import { t } from "../../editor_app/editor/i18n";
 import { text } from "./text";
-import type { AssetEntry } from "../../core/editor/assets/database";
-import { defaultPreview } from "../../core/editor/assets/previews";
-import { PreviewLayout } from "../../core/editor/assets/preview-layout";
+import type { AssetEntry } from "../../editor_app/editor/assets/database";
+import { defaultPreview } from "../../editor_app/editor/assets/previews";
+import { PreviewLayout } from "../../editor_app/editor/assets/preview-layout";
 import { AudioPreviewPlayer } from "./audio-preview";
 
 export function audioPreview(entry: AssetEntry) {

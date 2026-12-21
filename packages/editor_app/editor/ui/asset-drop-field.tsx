@@ -3,7 +3,7 @@ import { text } from "../text";
 import { batch, createMemo, createSignal, onCleanup, Show } from "solid-js";
 import { assetDragFormat, type DraggedAsset } from "../assets/drag";
 import { basename } from "../assets/files";
-import { modelSubassetName } from "../assets/model-info";
+import { modelSubassetName } from "../../../core/editor/assets/model-info";
 import type { AssetReference } from "../assets/reference";
 import { assets, revealAsset } from "../project/state";
 import { projects } from "../project/store";

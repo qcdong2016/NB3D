@@ -1,3 +1,4 @@
+import type { ReflectedField } from "../inspector/reflected-fields";
 import type { NodeUid } from "./scene-document";
 import type { ResourceIssue, SceneAssets, SceneReferences } from "./scene-references";
 
@@ -5,6 +6,7 @@ type ComponentState = Record<string, unknown>;
 
 export interface ComponentExtension {
 	single?: boolean;
+	validateProperties?(component: Component, properties: Readonly<ComponentState>, fields: readonly ReflectedField[]): void;
 	added?(node: Node, component: Component): void;
 	save?(node: Node, index: number, component: Component, context: {
 		assets: SceneAssets;

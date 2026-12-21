@@ -1,11 +1,11 @@
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
-import { t } from "../i18n";
-import { text } from "../text";
-import { projects } from "../project/store";
-import type { Element, PointerEvent } from "../runtime/vibe-ui";
-import { cancelPointerDrag, startPointerDrag } from "../ui/drag";
-import { Dropdown } from "../ui/dropdown";
-import type { AssetEntry } from "./database";
+import { t } from "../../../editor_app/editor/i18n";
+import { text } from "../../../editor_app/editor/text";
+import { projects } from "../../../editor_app/editor/project/store";
+import type { Element, PointerEvent } from "../../../editor_app/editor/runtime/vibe-ui";
+import { cancelPointerDrag, startPointerDrag } from "../../../editor_app/editor/ui/drag";
+import { Dropdown } from "../../../editor_app/editor/ui/dropdown";
+import type { AssetEntry } from "../../../editor_app/editor/assets/database";
 
 const halfTurn = Math.PI;
 const quarterTurn = halfTurn / 2;

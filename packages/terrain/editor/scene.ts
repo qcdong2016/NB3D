@@ -1,10 +1,10 @@
-import { isAssetReference } from "../../core/editor/assets/reference";
-import { t } from "../../core/editor/i18n";
-import { registerSceneComponent } from "../../core/editor/scene/component-extensions";
-import { expect, list } from "../../core/editor/scene/document-values";
-import { registerTerrainTools, terrainTools } from "../../core/editor/scene/terrain-tools";
-import { editor } from "../../core/editor/scene/editor-scene";
-import type { SceneReferences } from "../../core/editor/scene/scene-references";
+import { isAssetReference } from "../../editor_app/editor/assets/reference";
+import { t } from "../../editor_app/editor/i18n";
+import { registerSceneComponent } from "../../editor_app/editor/scene/component-extensions";
+import { expect, list } from "../../editor_app/editor/scene/document-values";
+import { registerTerrainTools, terrainTools } from "../../editor_app/editor/scene/terrain-tools";
+import { editor } from "../../editor_app/editor/scene/editor-scene";
+import type { SceneReferences } from "../../editor_app/editor/scene/scene-references";
 import { applyTerrainBrush, loadDefaultTerrain, resetTerrainTools, terrainBrush } from "./terrain";
 import { activateNeighbor, drawNeighbors, hitNeighbor } from "./neighbors";
 import { terrainLoader } from "./runtime";

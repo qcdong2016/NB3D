@@ -1,9 +1,9 @@
 import { standardMaterial } from "../../core/editor/assets/materials";
-import { t } from "../../core/editor/i18n";
+import { t } from "../../editor_app/editor/i18n";
 import { text } from "./text";
 import { modelTexturePath, readModelInfo } from "../../core/editor/assets/model-info";
-import type { AssetEntry } from "../../core/editor/assets/database";
-import type { AssetImporter } from "../../core/editor/assets/importers";
+import type { AssetEntry } from "../../editor_app/editor/assets/database";
+import type { AssetImporter } from "../../editor_app/editor/assets/importers";
 import { gltfDependencies } from "./dependencies";
 
 const importedResources = new WeakMap<AssetEntry, Map<string, Resource>>();

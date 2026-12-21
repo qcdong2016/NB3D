@@ -1,11 +1,11 @@
 import { createSignal, For, Show } from "solid-js";
-import { t, type Message } from "../i18n";
-import type { Element } from "../runtime/vibe-ui";
-import { ColorField } from "../ui/color-field";
-import { Popover } from "../ui/popover";
-import { NumberInput, PropertyRow } from "../ui/property-fields";
+import { t, type Message } from "../../../editor_app/editor/i18n";
+import type { Element } from "../../../editor_app/editor/runtime/vibe-ui";
+import { ColorField } from "../../../editor_app/editor/ui/color-field";
+import { Popover } from "../../../editor_app/editor/ui/popover";
+import { NumberInput, PropertyRow } from "../../../editor_app/editor/ui/property-fields";
 import { ParticleTrack } from "./particle-track";
-import type { InspectorSectionProps } from "./sections";
+import type { InspectorSectionProps } from "../../../editor_app/editor/inspector/sections";
 
 type Parameter = Pick<InspectorSectionProps, "read" | "write"> & { name: string; label: string };
 

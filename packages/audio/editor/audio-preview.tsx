@@ -1,8 +1,8 @@
-import { t } from "../../core/editor/i18n";
+import { t } from "../../editor_app/editor/i18n";
 import { text } from "./text";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
-import { cancelPointerDrag, startPointerDrag } from "../../core/editor/ui/drag";
-import type { Element, KeyEvent, PointerEvent } from "../../core/editor/runtime/vibe-ui";
+import { cancelPointerDrag, startPointerDrag } from "../../editor_app/editor/ui/drag";
+import type { Element, KeyEvent, PointerEvent } from "../../editor_app/editor/runtime/vibe-ui";
 
 function formatTime(seconds: number, precise: boolean) {
 	const minutes = Math.floor(seconds / 60);

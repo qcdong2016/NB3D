@@ -1,14 +1,14 @@
 import { createEffect, createMemo, onCleanup, onMount, Show } from "solid-js";
-import { t } from "../i18n";
-import { text } from "../text";
-import { assets } from "../project/state";
-import { projects } from "../project/store";
-import type { Element, PointerEvent } from "../runtime/vibe-ui";
-import { cancelPointerDrag, startPointerDrag } from "../ui/drag";
-import type { AssetEntry } from "./database";
+import { t } from "../../../editor_app/editor/i18n";
+import { text } from "../../../editor_app/editor/text";
+import { assets } from "../../../editor_app/editor/project/state";
+import { projects } from "../../../editor_app/editor/project/store";
+import type { Element, PointerEvent } from "../../../editor_app/editor/runtime/vibe-ui";
+import { cancelPointerDrag, startPointerDrag } from "../../../editor_app/editor/ui/drag";
+import type { AssetEntry } from "../../../editor_app/editor/assets/database";
 import { modelSubassetName, type IndexedModelSubasset } from "./model-info";
-import { PreviewLayout } from "./preview-layout";
-import { assetReference, subassetReference } from "./reference";
+import { PreviewLayout } from "../../../editor_app/editor/assets/preview-layout";
+import { assetReference, subassetReference } from "../../../editor_app/editor/assets/reference";
 import { ModelSubassetDetails } from "./subasset-preview";
 
 function MaterialSphere(props: { material: StandardMaterial }) {

@@ -9,7 +9,7 @@ import { TreeView, type TreeItem, type TreeRevealRequest } from "../ui/tree-view
 import { assetDirectories, type AssetEntry } from "./database";
 import { DragData } from "../ui/drag";
 import { assetDragFormat } from "./drag";
-import { modelSubassetKey, modelSubassetName, type IndexedModelSubasset } from "./model-info";
+import { modelSubassetKey, modelSubassetName, type IndexedModelSubasset } from "../../../core/editor/assets/model-info";
 import { parentPath } from "./files";
 
 export type ResourceTreeEntry = { path: string; name: string; directory: boolean; asset?: AssetEntry; subasset?: IndexedModelSubasset };

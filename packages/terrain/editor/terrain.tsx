@@ -1,18 +1,18 @@
-import { errorMessage } from "../../core/editor/assets/database";
-import { draggedAssetReference, type DraggedAsset } from "../../core/editor/assets/drag";
-import { isAssetReference, subassetReference, type AssetReference } from "../../core/editor/assets/reference";
-import { updateProject } from "../../core/editor/project/state";
-import { document, editor, setDocumentError } from "../../core/editor/scene/editor-scene";
-import { documentKind } from "../../core/editor/scene/scene-document";
-import { AssetDropField } from "../../core/editor/ui/asset-drop-field";
+import { errorMessage } from "../../editor_app/editor/assets/database";
+import { draggedAssetReference, type DraggedAsset } from "../../editor_app/editor/assets/drag";
+import { isAssetReference, subassetReference, type AssetReference } from "../../editor_app/editor/assets/reference";
+import { updateProject } from "../../editor_app/editor/project/state";
+import { document, editor, setDocumentError } from "../../editor_app/editor/scene/editor-scene";
+import { documentKind } from "../../editor_app/editor/scene/scene-document";
+import { AssetDropField } from "../../editor_app/editor/ui/asset-drop-field";
 import { LayerFields, reference as assetKey } from "./assets";
 import { addressMode, createTerrainAsset, fillNeighbors, setAddressMode, setFillNeighbors } from "./neighbors";
 import { connected, currentTile, painted, snapshot, stage } from "./runtime";
-import { t, type Message } from "../../core/editor/i18n";
+import { t, type Message } from "../../editor_app/editor/i18n";
 import { text } from "./text";
 import { batch, createSignal, For, Show } from "solid-js";
-import { Dropdown } from "../../core/editor/ui/dropdown";
-import { Checkbox, NumberInput, PropertyRow } from "../../core/editor/ui/property-fields";
+import { Dropdown } from "../../editor_app/editor/ui/dropdown";
+import { Checkbox, NumberInput, PropertyRow } from "../../editor_app/editor/ui/property-fields";
 
 const tabs = ["view", "neighbors", "sculpt", "layer", "grass", "tree"] as const;
 type Tab = typeof tabs[number];

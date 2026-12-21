@@ -1,4 +1,4 @@
-import type { TextureSettings } from "../assets/texture-settings";
+import type { TextureSettings } from "../../../core/editor/assets/texture-settings";
 import { homedir } from "node:os";
 import { relative } from "node:path";
 import type { NativeAsset } from "../assets/native-assets";
@@ -9,7 +9,7 @@ import { assetDirectories, AssetDatabase, errorMessage } from "../assets/databas
 import { basename, isRecord, parentPath, readJson, writeJson } from "../assets/files";
 import { deserializeDocument, documentKind, documentSuffix, serializeDocument, type DocumentKind } from "../scene/scene-document";
 import { SceneReferences, type SceneAssets } from "../scene/scene-references";
-import type { MaterialData } from "../assets/materials";
+import type { MaterialData } from "../../../core/editor/assets/materials";
 import { isAssetReference, parseAssetReference, type AssetReference } from "../assets/reference";
 import { changeAsset, type AssetOperation } from "../assets/operations";
 import { scriptProjectFiles, scriptTemplateFile } from "../scripts/project";

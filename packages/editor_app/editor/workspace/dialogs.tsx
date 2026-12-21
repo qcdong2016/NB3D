@@ -4,7 +4,7 @@ import { batch, createSignal, For, Show } from "solid-js";
 import type { CreatableAssetKind } from "../assets/browser";
 import { errorMessage } from "../assets/database";
 import { basename } from "../assets/files";
-import { materialSuffix } from "../assets/materials";
+import { materialSuffix } from "../../../core/editor/assets/materials";
 import { SaveDocumentDialog } from "../assets/save-dialog";
 import { hasActiveOverlay, MenuOverlay } from "../menu";
 import { ProjectDialog } from "../project/dialog";

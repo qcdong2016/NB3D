@@ -1,5 +1,5 @@
-import type { Message } from "../../core/editor/i18n";
-import { text as shared } from "../../core/editor/text";
+import type { Message } from "../../editor_app/editor/i18n";
+import { text as shared } from "../../editor_app/editor/text";
 
 export const text = {
 	brushRadius: {
