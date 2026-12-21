@@ -62,7 +62,7 @@ function ExampleRow(props: { item: Example; active: boolean; select: () => void 
 	return <button id={`select-${item.id}`} aria-pressed={props.active} onClick={props.select}
 		onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
 		style={{
-			...row, width: "100%", "min-height": "52px", padding: "12px", gap: "12px",
+			...row, width: "100%", "min-height": "52px", "flex-shrink": 0, padding: "12px", gap: "12px",
 			"border-width": "1px", "border-radius": "9px",
 			"background-color": props.active ? item.color + "19" : hover() ? "#1c293d" : "#101929",
 			"border-color": props.active ? item.color : hover() ? "#354862" : "#101929",
@@ -85,23 +85,22 @@ export class Gallery implements GameScript {
 		const [index, setIndex] = createSignal(0);
 		const selected = () => examples[index()];
 		const [hover, setHover] = createSignal(false);
-		return <div id="gallery" style={{ ...screen, "background-color": "#090f1b" }}>
-			<div style={{ "flex-grow": 1 }} />
-			<div style={{ width: "94%", "max-width": "880px", gap: "18px", padding: "12px" }}>
+		return <div id="gallery" style={{ ...screen, "overflow-y": "hidden", "justify-content": "center", "background-color": "#090f1b" }}>
+			<div style={{ width: "94%", "max-width": "880px", "max-height": "100%", gap: "10px", padding: "8px" }}>
 				<div style={{ ...row, gap: "14px" }}>
 					<span style={{ "font-size": "26px" }}>功能示例</span>
 					<div style={{ "flex-grow": 1, height: "1px", "background-color": "#28354b" }} />
 					<span style={{ "font-size": "12px", color: "#899bb6" }}>VIBE  /  EXAMPLES</span>
 				</div>
-				<div style={{ ...row, "align-items": "stretch", gap: "12px" }}>
-					<div aria-label="示例列表" style={{ width: "36%", gap: "5px", padding: "8px",
+				<div style={{ ...row, "align-items": "stretch", "flex-shrink": 1, "min-height": 0, gap: "12px" }}>
+					<div id="example-list" aria-label="示例列表" style={{ width: "36%", "overflow-y": "auto", gap: "5px", padding: "8px",
 						"border-radius": "14px", "background-color": "#101929" }}>
 						<For each={examples}>{(item, i) =>
 							<ExampleRow item={item} active={index() === i()} select={() => setIndex(i())} />
 						}</For>
 					</div>
 					<div id="example-description" style={{
-						width: "0px", "flex-grow": 1, padding: "22px", gap: "12px", "border-radius": "14px",
+						width: "0px", "flex-grow": 1, padding: "12px", gap: "6px", "border-radius": "14px",
 						"background-color": "#142035", "border-color": "#263650", "border-width": "1px",
 					}}>
 						<div style={{ ...row, "justify-content": "space-between" }}>
@@ -111,7 +110,8 @@ export class Gallery implements GameScript {
 							</span>
 						</div>
 						<span style={{ "font-size": "25px", "white-space": "normal" }}>{selected().title}</span>
-						<span style={{ color: "#c3d0e3", "font-size": "15px", "white-space": "normal" }}>{selected().description}</span>
+						<span style={{ color: "#c3d0e3", "font-size": "15px", "white-space": "normal",
+							"flex-shrink": 1, "overflow-y": "hidden" }}>{selected().description}</span>
 						<div style={{ "flex-grow": 1 }} />
 						<div style={{ gap: "5px" }}>
 							<span style={{ color: "#8fa4c1", "font-size": "12px" }}>操作方式</span>
@@ -119,13 +119,12 @@ export class Gallery implements GameScript {
 						</div>
 						<button id="start-example" onClick={() => openScene(selected().scene)}
 							onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-							style={{ ...row, "justify-content": "center", height: "42px", "border-radius": "8px",
+							style={{ ...row, "justify-content": "center", height: "42px", "flex-shrink": 0, "border-radius": "8px",
 								"border-width": "0px", "background-color": hover() ? "#f1f6ff" : selected().color,
 								"font-size": "16px", color: "#0b1725" }}>开始</button>
 					</div>
 				</div>
 			</div>
-			<div style={{ "flex-grow": 1 }} />
 		</div>;
 	}
 }
