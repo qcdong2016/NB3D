@@ -27,7 +27,8 @@ interface OpenProject {
 
 let active: OpenProject | undefined;
 const shared = new AssetDatabase(homedir().replaceAll("\\", "/") + "/.vibe/Shared");
-const registryFile = parentPath(unmanagedRoot) + "/.vibe/projects.json";
+const registryDirectory = Filesystem.preferenceDirectory("Vibe", "Editor");
+const registryFile = registryDirectory && registryDirectory + "projects.json";
 
 interface RegisteredProject {
 	root: string;
@@ -35,6 +36,7 @@ interface RegisteredProject {
 }
 
 function readRegistry(): RegisteredProject[] {
+	if (!registryFile) return [];
 	const data = readJson(registryFile);
 	if (!isRecord(data) || !Array.isArray(data.projects)) return [];
 	return data.projects.flatMap(item => isRecord(item) && typeof item.root === "string"
@@ -42,10 +44,7 @@ function readRegistry(): RegisteredProject[] {
 }
 
 function writeRegistry(entries: RegisteredProject[]) {
-	const directory = parentPath(registryFile);
-	if (Filesystem.pathKind(directory) !== "directory" && !Filesystem.createDirectory(directory, true))
-		throw new Error(t(text.couldNotSaveRecentProjects));
-	if (!writeJson(registryFile, { version: 1, projects: entries }))
+	if (!registryFile || !writeJson(registryFile, { version: 1, projects: entries }))
 		throw new Error(t(text.couldNotSaveRecentProjects));
 }
 
@@ -58,6 +57,13 @@ function projectName(file: string) {
 	const config = readJson(file);
 	return isRecord(config) && config.version === 1 && typeof config.name === "string" && validName(config.name)
 		? config.name : "";
+}
+
+function inspectProject({ root, favorite }: RegisteredProject) {
+	const folderExists = Filesystem.pathKind(root) === "directory";
+	const name = folderExists ? projectName(root + "/" + projectFile) : "";
+	const available = Boolean(name) && Filesystem.pathKind(root + "/" + assetDirectories[0]) === "directory";
+	return { root, favorite: Boolean(favorite), name: name || basename(root), available, folderExists };
 }
 
 function validName(name: string) {
@@ -129,11 +135,13 @@ export const projects = {
 		return active && { name: active.name, root: active.root, file: active.file };
 	},
 	list() {
-		return readRegistry().map(({ root, favorite }) => {
-			const folderExists = Filesystem.pathKind(root) === "directory";
-			const name = folderExists ? projectName(root + "/" + projectFile) : "";
-			const available = Boolean(name) && Filesystem.pathKind(root + "/" + assetDirectories[0]) === "directory";
-			return { root, favorite: Boolean(favorite), name: name || basename(root), available, folderExists };
+		return readRegistry().map(inspectProject);
+	},
+	forgetUnavailable() {
+		return result(() => {
+			const entries = readRegistry();
+			const available = entries.filter(entry => inspectProject(entry).available);
+			if (available.length !== entries.length) writeRegistry(available);
 		});
 	},
 	setFavorite(root: string, favorite: boolean) {

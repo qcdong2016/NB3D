@@ -1155,6 +1155,10 @@ export const text = {
 		cn: "从项目列表移除",
 		en: "Remove from recent projects",
 	},
+	removeUnavailableProjects: {
+		cn: "清理全部不可用项目（{{count}}）",
+		en: "Remove all unavailable projects ({{count}})",
+	},
 	removeScriptComponent: {
 		cn: "移除脚本组件",
 		en: "Remove script component",

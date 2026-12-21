@@ -49,7 +49,14 @@ export function Dashboard(props: { enter: () => void; openSettings: () => void }
 					<DashboardDetails entry={state.selected()} open={state.open} toggleFavorite={state.toggleFavorite}
 						showFolder={state.showFolder} remove={state.remove} />
 				</div>
-				<span class="dashboard-footer">{t(text.dashboardProjectCount, { shown: state.visible().length, total: state.total() })}</span>
+				<div class="dashboard-footer">
+					<span class="dashboard-muted">{t(text.dashboardProjectCount, { shown: state.visible().length, total: state.total() })}</span>
+					<Show when={state.unavailableCount() > 0}>
+						<button id="dashboard-remove-unavailable" class="dashboard-remove" onClick={state.removeUnavailable}>
+							{t(text.removeUnavailableProjects, { count: state.unavailableCount() })}
+						</button>
+					</Show>
+				</div>
 				<Show when={state.error()}><span class="editor-error" role="alert">{state.error()}</span></Show>
 			</div>
 			<Show when={dialog()} keyed>{kind =>

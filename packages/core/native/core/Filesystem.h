@@ -30,6 +30,8 @@ public:
 	VibeFunction()
 	static std::string currentDirectory();
 	VibeFunction()
+	static std::string preferenceDirectory(std::string organization, std::string application);
+	VibeFunction()
 	static bool setCurrentDirectory(std::string path);
 	VibeFunction()
 	static bool createDirectory(std::string path, bool recursive = false);

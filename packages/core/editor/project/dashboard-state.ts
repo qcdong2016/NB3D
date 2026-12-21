@@ -66,6 +66,11 @@ export function createDashboardState(enter: () => void) {
 	}
 
 	return {
+		unavailableCount: createMemo(() => entries.filter(entry => !entry.available).length),
+		removeUnavailable() {
+			setError(projects.forgetUnavailable());
+			refresh();
+		},
 		total: () => entries.length, query, setQuery, sort, setSort, favoritesOnly, setFavoritesOnly,
 		clearFilters() { setQuery(""); setFavoritesOnly(false); },
 		visible, selected, select, error, open, toggleFavorite, showFolder, remove,

@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <mutex>
 #include <random>
 #include <sstream>
@@ -98,6 +99,12 @@ std::string Filesystem::currentDirectory()
 	std::error_code ec;
 	const auto directory = std::filesystem::current_path(ec);
 	return ec ? std::string{} : directory.generic_string();
+}
+
+std::string Filesystem::preferenceDirectory(std::string organization, std::string application)
+{
+	std::unique_ptr<char, decltype(&SDL_free)> path(SDL_GetPrefPath(organization.c_str(), application.c_str()), SDL_free);
+	return path ? std::filesystem::path(path.get()).generic_string() : std::string{};
 }
 
 bool Filesystem::setCurrentDirectory(std::string path)
