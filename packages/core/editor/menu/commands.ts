@@ -1,3 +1,4 @@
+import { text as navigation } from "../../../navigation/editor/text";
 import { text } from "../text";
 import { createMenuRegistry } from "./registry";
 
@@ -17,6 +18,7 @@ interface EditorMenuActions {
 	refreshAssets: () => void;
 	returnToProjects: () => void;
 	openConsole: () => void;
+	openBake: () => void;
 	openSettings: () => void;
 }
 
@@ -59,6 +61,9 @@ export function createEditorMenus(actions: EditorMenuActions) {
 	}
 
 	class WindowMenus {
+		@VibeMenu("window", navigation.navigationBake, { icon: "\uF279", disabled: () => !actions.hasProject() })
+		static navigation() { actions.openBake(); }
+
 		@VibeMenu("window", text.console, { icon: "\uF120" })
 		static console() { actions.openConsole(); }
 

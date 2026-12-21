@@ -128,6 +128,7 @@ class PlaySession {
 				if (this.root.contains(instance.context.node)) this.invoke(instance, "onFixedUpdate", this.fixedDeltaTime);
 			}
 			Input.endFixedStep();
+			NavMeshAgent.step(this.root, this.fixedDeltaTime);
 			physics?.stepFixed();
 			this.dispatchPhysicsEvents(physics?.drainEvents() ?? []);
 			this.fixedAccumulator -= this.fixedDeltaTime;

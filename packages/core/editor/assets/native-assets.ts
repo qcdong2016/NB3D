@@ -8,6 +8,7 @@ export interface NativeAsset extends Resource {
 }
 
 export interface NativeAssetType {
+	generated?: boolean;
 	name: string;
 	title: string;
 	suffix: string;

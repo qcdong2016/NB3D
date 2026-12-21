@@ -1,3 +1,4 @@
+import { text as navigation } from "../../../navigation/editor/text";
 import { t, type Message } from "../i18n";
 import { text } from "../text";
 export interface ReflectedField {
@@ -58,6 +59,14 @@ export function reflectedFields(type: string, include: (meta: ReflectedField["me
 }
 
 const labels: Readonly<Partial<Record<string, Message>>> = {
+	"NavMeshSurface.navMeshData": navigation.navMeshData,
+	"NavMeshSurface.agentRadius": navigation.agentRadius,
+	"NavMeshSurface.agentHeight": navigation.agentHeight,
+	"NavMeshSurface.agentClimb": navigation.agentClimb,
+	"NavMeshSurface.agentSlope": navigation.agentSlope,
+	"NavMeshSurface.voxelSize": navigation.voxelSize,
+	"NavMeshSurface.tiled": navigation.tiled,
+	"NavMeshSurface.tileSize": navigation.tileSize,
 	"ParticleSystem.playOnAwake": { cn: "自动播放", en: "Play on awake" },
 	"ParticleSystem.looping": { cn: "循环", en: "Looping" },
 	"ParticleSystem.prewarm": { cn: "预热", en: "Prewarm" },

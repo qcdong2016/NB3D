@@ -17,6 +17,7 @@
     "tinyobjloader",
     "tinygltf",
     "joltphysics",
+    "recastnavigation",
     { "name": "sdl3-image", "default-features": false, "features": ["png", "jpeg"] }
   ]
 }

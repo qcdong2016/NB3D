@@ -1,0 +1,30 @@
+{
+  "version": 10,
+  "root": "nid://000000000001",
+  "objects": [
+    {"type": "Node", "id": "nid://000000000001", "name": "导航网格 · 选择此节点烘焙"},
+    {"type": "NavMeshSurface", "node": "nid://000000000001", "properties": {"navMeshData": "uid://1266a46b498d46008d858b812e9ad43d", "agentRadius": 0.5, "tiled": true, "tileSize": 64}},
+    {"type": "Script", "node": "nid://000000000001", "script": "uid://c47544d5bc0546d1bd917441a168ca6b", "values": {"agent": {"node": "nid://000000000007", "component": "NavMeshAgent"}}},
+    {"type": "Node", "id": "nid://000000000002", "parent": "nid://000000000001", "name": "相机", "position": [0, 17, -10], "rotation": [59, 0, 0]},
+    {"type": "Camera", "node": "nid://000000000002", "properties": {"fov": 0.79}},
+    {"type": "Node", "id": "nid://000000000003", "parent": "nid://000000000001", "name": "方向光", "rotation": [48, -30, 0]},
+    {"type": "DirectionalLight", "node": "nid://000000000003", "properties": {"illuminance": 1}},
+    {"type": "Node", "id": "nid://000000000004", "parent": "nid://000000000001", "name": "地面", "position": [0, -0.5, 0], "scale": [16, 1, 10]},
+    {"type": "StaticMeshRenderer", "node": "nid://000000000004", "properties": {"mesh": "res://Internal/Models/cube.obj", "materials": ["uid://0d26abe59b5b4fdfb14684a0ffe5b0a2"]}},
+    {"type": "BoxCollider", "node": "nid://000000000004", "properties": {"size": [16, 1, 10]}},
+    {"type": "Node", "id": "nid://000000000005", "parent": "nid://000000000001", "name": "左墙", "position": [-2, 0.75, -1.6], "scale": [0.7, 1.5, 6.8]},
+    {"type": "StaticMeshRenderer", "node": "nid://000000000005", "properties": {"mesh": "res://Internal/Models/cube.obj"}},
+    {"type": "BoxCollider", "node": "nid://000000000005", "properties": {"size": [0.7, 1.5, 6.8]}},
+    {"type": "Node", "id": "nid://000000000006", "parent": "nid://000000000001", "name": "右墙", "position": [2, 0.75, 1.6], "scale": [0.7, 1.5, 6.8]},
+    {"type": "StaticMeshRenderer", "node": "nid://000000000006", "properties": {"mesh": "res://Internal/Models/cube.obj"}},
+    {"type": "BoxCollider", "node": "nid://000000000006", "properties": {"size": [0.7, 1.5, 6.8]}},
+    {"type": "Node", "id": "nid://000000000007", "parent": "nid://000000000001", "name": "巡逻员", "position": [-6, 0.94, 0], "scale": [0.75, 1.7, 0.75]},
+    {"type": "StaticMeshRenderer", "node": "nid://000000000007", "properties": {"mesh": "res://Internal/Models/sphere.obj", "materials": ["uid://6209131962394d94b9bbff01ae422001"]}},
+    {"type": "NavMeshAgent", "node": "nid://000000000007", "properties": {"speed": 3.5}},
+    {"type": "CharacterController", "node": "nid://000000000007", "properties": {"radius": 0.4, "height": 1.8}},
+    {"type": "Node", "id": "nid://000000000008", "parent": "nid://000000000001", "name": "巡逻点 1", "position": [-6, 0.02, 0], "scale": [1.4, 0.04, 1.4]},
+    {"type": "StaticMeshRenderer", "node": "nid://000000000008", "properties": {"mesh": "res://Internal/Models/cylinder.obj"}},
+    {"type": "Node", "id": "nid://000000000009", "parent": "nid://000000000001", "name": "巡逻点 2", "position": [6, 0.02, 0], "scale": [1.4, 0.04, 1.4]},
+    {"type": "StaticMeshRenderer", "node": "nid://000000000009", "properties": {"mesh": "res://Internal/Models/cylinder.obj"}}
+  ]
+}

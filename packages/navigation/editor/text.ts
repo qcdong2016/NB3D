@@ -1,0 +1,25 @@
+import type { Message } from "../../core/editor/i18n";
+
+export const text = {
+	navigationBake: { cn: "导航网格烘焙", en: "Navigation Bake" },
+	polygons: { cn: "导航三角形", en: "NavMesh triangles" },
+	tiles: { cn: "有效区块", en: "Active tiles" },
+	navMeshData: { cn: "导航数据", en: "NavMesh Data" },
+	selectSurface: { cn: "请在编辑模式选中带 NavMeshSurface 的节点。", en: "Select a node with NavMeshSurface in edit mode." },
+	addSurface: { cn: "在根节点添加或选择 NavMeshSurface", en: "Add or select NavMeshSurface on root" },
+	geometry: { cn: "子层级静态盒碰撞体", en: "Static box colliders in hierarchy" },
+	agentRadius: { cn: "角色半径", en: "Agent radius" },
+	agentHeight: { cn: "角色高度", en: "Agent height" },
+	agentClimb: { cn: "最大攀爬高度", en: "Max climb" },
+	agentSlope: { cn: "最大坡度（度）", en: "Max slope (degrees)" },
+	voxelSize: { cn: "体素大小", en: "Voxel size" },
+	tiled: { cn: "方格分块烘焙", en: "Tiled baking" },
+	tileSize: { cn: "方格边长（体素）", en: "Tile size (voxels)" },
+	tileHint: { cn: "每格边长 {{size}} 个世界单位，黑线表示三角形边，白线表示分块边界。", en: "Tile width in world units is {{size}}. Black lines show triangle edges and white lines show tile borders." },
+	bake: { cn: "烘焙", en: "Bake" },
+	rebake: { cn: "重新烘焙", en: "Rebake" },
+	changed: { cn: "参数已更改，请烘焙以应用。", en: "Settings changed. Bake to apply." },
+	shared: { cn: "重新烘焙会更新所有引用此资源的场景。", en: "Rebaking updates this asset for all scenes." },
+	failed: { cn: "烘焙失败，请检查碰撞体、可行走空间和分块大小。", en: "Bake failed. Check colliders, clearance and tile size." },
+	result: { cn: "已烘焙 {{tiles}} 个区块，共 {{count}} 个三角形。", en: "Baked {{tiles}} tiles with {{count}} triangles." },
+} satisfies Record<string, Message>;

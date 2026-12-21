@@ -85,7 +85,7 @@ export function AssetBrowser(props: {
 				{ id: "create-scene", label: t(text.newScene), icon: "\uF15B", run: () => props.createAsset("scene", folder) },
 				{ id: "create-prefab", label: t(text.newPrefabDialog), icon: "\uF12E", run: () => props.createAsset("prefab", folder) },
 				{ id: "create-material", label: t(text.newMaterialDialog), icon: "\uF1FC", run: () => props.createAsset("material", folder) },
-				...nativeAssetTypes.map(type => ({ id: "create-" + type.name, label: type.title, icon: "\uF1BB",
+				...nativeAssetTypes.filter(type => !type.generated).map(type => ({ id: "create-" + type.name, label: type.title, icon: "\uF1BB",
 					run: () => props.createAsset(type, folder) })),
 				{ id: "create-script", label: t(text.newScriptDialog), icon: "\uF121", run: () => props.createAsset("script", folder) },
 				{ id: "create-ui", label: t(text.newUIScript), icon: "\uF2D0", run: () => props.createAsset("ui", folder) },

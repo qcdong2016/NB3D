@@ -141,6 +141,8 @@ button.viewport-tool:disabled {
 .editor-error { color: #ef9a92; padding: 4px 6px; }
 .editor-hint { color: #a8a8a8; padding: 3px 5px; }
 
+#navigation-bake { width: 420px; height: 480px; max-width: 95%; max-height: 90%; }
+#navigation-bake .window-content { gap: 7px; padding: 10px; overflow: auto; }
 #editor-console { width: 780px; height: 360px; max-width: 95%; max-height: 90%; }
 #editor-console .window-content { height: 0; flex-grow: 1; min-height: 0; overflow: hidden; }
 .console-toolbar { gap: 6px; flex-shrink: 0; }

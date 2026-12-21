@@ -1,3 +1,4 @@
+import { BakeWindow } from "../../navigation/editor/bake";
 import { t } from "./i18n";
 import { text } from "./text";
 import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js";
@@ -88,6 +89,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 		}
 	}
 	const [editing, setEditing] = createSignal(Boolean(projectPath));
+	const [bakeOpen, setBakeOpen] = createSignal(false);
 	const [settingsOpen, setSettingsOpen] = createSignal(false);
 	const openSettings = () => setSettingsOpen(true);
 	const menus = createMenus({
@@ -97,6 +99,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 		canInstantiatePrefab, instantiatePrefab: instantiatePrefabDialog,
 		hasPrefabs, hasProject, openFolderDialog, openImportDialog, openPrefabDialog,
 		openSceneDialog, openStartupSceneDialog, refreshAssets: requestRefresh, returnToProjects: () => editor.returnToProjects(),
+		openBake: () => setBakeOpen(true),
 		openConsole: () => setConsoleOpen(true), openSettings,
 	});
 	const dispose = render(() => {
@@ -142,6 +145,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 					<EditorView leave={() => setEditing(false)} refreshAssets={requestRefresh} />
 				</Show>
 				<WindowLayer />
+				<Show when={editing() && bakeOpen()}><BakeWindow close={() => setBakeOpen(false)} /></Show>
 				<Show when={editing() && consoleOpen()}><ConsoleWindow /></Show>
 				<OverlayHost />
 				<DragLayer />

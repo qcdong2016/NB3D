@@ -23,12 +23,16 @@ description: 修改或审查 Vibe 项目代码时遵循架构、TypeScript、C++
 
 ## TypeScript 与脚本
 
+- 多语言文案集中收录到所属模块独立的 `text.ts` 文件，通用文案复用共享文本。界面通过 `t(text.xxx)` 引用，不在组件、菜单或业务逻辑中内联多语言对象。
+
 - 遵循周边 TypeScript 代码风格：使用 Tab 缩进、双引号、在模块边界声明明确类型，并将辅助函数保持小而专一。
 - 只使用生成的绑定声明中存在的引擎 API。不要假设 Vibe 支持 Unity、Cocos 或浏览器的同名接口。
 - 脚本装饰器和反射属性应符合 `assets/project-template/vibe-script.d.ts` 与脚本反射实现。
 - 项目级约定和资源规则放在 TypeScript 层，不要把它们加入原生绑定。
 
 ## C++ 与绑定
+
+- C++ 属性访问函数统一命名为 `getXxx()` 和 `setXxx(...)`，布尔属性也遵循此规则。反射声明的 `Get`、`Set` 对应访问函数名，脚本属性名保持原有语义，例如 `hasPath` 对应 `getHasPath()`。
 
 - C++ 函数中新建并返回 `RefCounted` 派生对象时必须返回 `SharedPtr<T>`，优先使用 `makeShared<T>()`。
 - 裸指针只用于借用由其他对象管理生命周期的对象。

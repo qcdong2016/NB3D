@@ -18,6 +18,13 @@ const examples = [
 		scene: "res://Assets/StarGrid/StarGrid.scene",
 	},
 	{
+		id: "navigation", title: "绕障巡逻", category: "Recast Navigation", color: "#59d6ee",
+		icon: ["01000", "01011", "01010", "11010", "00010"],
+		description: "观察巡逻员在两个端点间穿过交错的墙体。选中场景根节点可在编辑器查看导航网格。",
+		controls: "点击左右巡逻点按钮可中途改变路线，或暂停移动。",
+		scene: "res://Assets/Navigation/Navigation.scene",
+	},
+	{
 		id: "physics", title: "刚体与碰撞器", category: "Jolt Physics", color: "#91baff",
 		icon: ["01100", "11110", "01100", "00001", "11111"],
 		description: "向平台上的球体、方块和胶囊发射小球，观察不同形状的刚体碰撞、滚动和倾倒。",
