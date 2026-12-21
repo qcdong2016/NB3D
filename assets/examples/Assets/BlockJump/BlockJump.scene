@@ -1,6 +1,10 @@
 {
-  "version": 10,
+  "version": 11,
   "root": "nid://000000000001",
+  "renderSettings": {
+    "ambientLight": [0.55, 0.68, 1, 1],
+    "ambientIntensity": 0.38
+  },
   "objects": [
     {
       "type": "Node",
@@ -42,26 +46,6 @@
       "node": "nid://000000000003",
       "properties": {
         "illuminance": 1.05
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000004",
-      "name": "环境光",
-      "parent": "nid://000000000001",
-      "order": 2
-    },
-    {
-      "type": "AmbientLight",
-      "node": "nid://000000000004",
-      "properties": {
-        "brightness": 0.38,
-        "color": [
-          0.55,
-          0.68,
-          1,
-          1
-        ]
       }
     },
     {

@@ -2,6 +2,7 @@ declare module "nb3d:script" {
 	export interface ScriptContext {
 		readonly node: Node;
 		readonly root: Node;
+		readonly renderSettings: RenderSettings;
 		readonly camera: Camera;
 		/** Attach a fresh prefab to the given parent (the scene root by default), including its scripts. */
 		instantiatePrefab(reference: `uid://${string}` | `res://${string}`, parent?: Node): Promise<Node>;

@@ -1,7 +1,7 @@
 import { standardMaterial } from "./materials";
 import { t } from "../../../editor_app/editor/i18n";
 import { text } from "../../../editor_app/editor/text";
-import { documentVersion, type NodeUid, type SavedObject } from "../../../editor_app/editor/scene/scene-document";
+import { prefabVersion, type NodeUid, type SavedObject } from "../../../editor_app/editor/scene/scene-document";
 import { serializeTransform } from "../../../editor_app/editor/scene/document-transform";
 import { SceneReferences } from "../../../editor_app/editor/scene/scene-references";
 import { modelSubassetName, type IndexedModelSubasset, type ModelInfo, type ModelSubassetWithGuid } from "./model-info";
@@ -56,7 +56,7 @@ export function linkModelSubassets(info: ModelInfo, children: ModelSubassetWithG
 				clip: subassetReference(clip), targetNodes: Array.from(targets, bone => ({ node: nodeUid(bone) })), targetBones: [...targets],
 			} });
 		}
-		return { ...child, document: { version: documentVersion, root, objects } };
+		return { ...child, document: { version: prefabVersion, root, objects } };
 	});
 }
 

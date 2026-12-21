@@ -28,6 +28,17 @@ Node* Viewport::sceneRoot() const
 	return scene_.get();
 }
 
+RenderSettings* Viewport::getRenderSettings() const
+{
+	return scene_->renderSettings();
+}
+
+void Viewport::setRenderSettings(RenderSettings* settings)
+{
+	scene_->setRenderSettings(settings);
+	requestUpdate();
+}
+
 void Viewport::setCamera(Camera* camera)
 {
 	camera_ = SharedPtr<Camera>(camera);

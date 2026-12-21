@@ -4,6 +4,13 @@
 #include <cstdint>
 #include "Camera.generated.h"
 
+NB3DEnum()
+enum class CameraClearFlags : uint8_t
+{
+	Skybox,
+	SolidColor,
+};
+
 NB3DClass()
 class Camera : public Component
 {
@@ -15,6 +22,11 @@ public:
 	float nearClip = 0.1f;
 	NB3DProperty()
 	float farClip = 1000.f;
+	NB3DProperty({ Name: "clearFlags", Type: "CameraClearFlags", Get: "getClearFlags", GetCall: "static_cast<int>(self->getClearFlags())", Set: "setClearFlags" });
+	CameraClearFlags getClearFlags() const { return m_clearFlags; }
+	void setClearFlags(CameraClearFlags flags) { m_clearFlags = flags; }
+	NB3DProperty()
+	Color backgroundColor{0.12f, 0.12f, 0.14f};
 	NB3DProperty({ EditAnywhere: false })
 	int cullingMask = 0x7fffffff;
 
@@ -35,6 +47,7 @@ public:
 
 private:
 	friend class Scene;
+	CameraClearFlags m_clearFlags = CameraClearFlags::Skybox;
 	std::array<int, MaxLods> m_lodCounts{};
 	void apply(uint32_t w, uint32_t h);
 	Matrix m_view;

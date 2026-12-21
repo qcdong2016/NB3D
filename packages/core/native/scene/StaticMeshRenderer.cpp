@@ -99,12 +99,11 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 		auto* sampler = (material.sampler ? material.sampler : fallback.sampler)->handle();
 		if (water)
 		{
-			float cb[20]{};
-			const Matrix mvp = viewProj * world;
-			memcpy(cb, mvp.v, 64);
-			cb[16] = float(SDL_GetTicks()) / 1000.f;
-			if (fading) SDL_PushGPUFragmentUniformData(cmd, 0, &coverage, sizeof(coverage));
-			SDL_PushGPUVertexUniformData(cmd, 0, cb, sizeof(cb));
+			const struct { Matrix mvp, world; Vector4 time; } vertex{
+				viewProj * world, world, {float(SDL_GetTicks()) / 1000.f, 0, 0, 0}};
+			const struct { FogUniforms fog; Vector4 fade; } fragment{scene->fog(), {coverage, 0, 0, 0}};
+			SDL_PushGPUFragmentUniformData(cmd, 0, &fragment, sizeof(fragment));
+			SDL_PushGPUVertexUniformData(cmd, 0, &vertex, sizeof(vertex));
 			const SDL_GPUTextureSamplerBinding textures[] = {
 				{ MeshDraw::colorTexture(material, nullptr, fallback), sampler }, { material.map2->handle(), sampler },
 			};
@@ -118,7 +117,7 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 			frame[33] = m_opacity * frame[51];
 			if (fading && !instances) frame[35] = coverage;
 			memcpy(frame + 34, &offset, sizeof(offset));
-			MeshDraw::pushFrame(cmd, frame, material, standard, scene->Eye());
+			MeshDraw::pushFrame(cmd, frame, material, standard, *scene);
 			SDL_GPUTextureSamplerBinding textures[5]{{MeshDraw::colorTexture(material, standard, fallback), sampler}};
 			if (material.kind == MaterialKind::Layered)
 			{

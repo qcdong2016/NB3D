@@ -12,6 +12,7 @@ enum class MaterialKind : uint8_t
 	Debug,
 	Layered,
 	Particle,
+	Skybox,
 };
 
 NB3DEnum()

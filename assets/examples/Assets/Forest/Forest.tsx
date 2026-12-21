@@ -26,8 +26,8 @@ export class Forest implements GameScript {
 	private readonly fps = createSignal("—");
 	private sampleStart = 0;
 	private frames = 0;
-	private yaw = 0;
-	private pitch = 0.28;
+	private yaw = 0.61;
+	private pitch = 0.115;
 	private jumpHeight = 0;
 	private velocity = 0;
 	private zoomDistance = 5.6;

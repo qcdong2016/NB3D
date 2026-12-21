@@ -250,6 +250,7 @@ export async function startPlay(reference: AssetReference, previous?: PlaySessio
 		const view = findCamera(root);
 		if (!view) throw new Error(t(text.gameCameraMissing) + " " + path);
 		session = new PlaySession(root, view.camera);
+		session.viewport.setRenderSettings(resources.environment?.settings);
 		const game = session;
 		batch(() => {
 			setPlayback({ session: game, state: "starting" });

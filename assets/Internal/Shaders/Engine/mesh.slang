@@ -1,4 +1,5 @@
 // @pass Layered
+#include "fog.slangh"
 struct ObjectLight {
     float4 pos;
     float4 color;
@@ -19,6 +20,7 @@ struct FrameCB {
     float4 baseColor;
     column_major float4x4 world;
     ObjectLight lights[4];
+    FogUniforms fog;
 #if defined(PROJECT_SURFACE)
     // Match MeshDraw::pushFrame on Metal as well as HLSL and SPIR-V.
     float4 eyeTime;
@@ -230,11 +232,11 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
                   + layer1.Sample(p * layers.tintScale[1].w).rgb * layers.tintScale[1].rgb * weights.y
                   + layer2.Sample(p * layers.tintScale[2].w).rgb * layers.tintScale[2].rgb * weights.z
                   + layer3.Sample(p * layers.tintScale[3].w).rgb * layers.tintScale[3].rgb * weights.w;
-    return float4(saturate(ground * shade), 1.0);
+    return float4(applyFog(gFrame.fog, i.wpos, saturate(ground * shade)), 1.0);
 #else
     float4 c = surface(i, shade, surfaceParams());
     if (c.a < i.alphaRef)
         discard;
-    return float4(c.rgb, c.a * i.opacity);
+    return float4(applyFog(gFrame.fog, i.wpos, c.rgb), c.a * i.opacity);
 #endif
 }

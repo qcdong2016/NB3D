@@ -130,20 +130,6 @@ void SpotLight::onSceneSet(Scene* scene)
 		scene->volumes()->insert(this);
 }
 
-void AmbientLight::onSceneSet(Scene* scene)
-{
-	Scene* cur = getScene();
-	if (cur && cur != scene)
-		cur->removeAmbient(this);
-	if (!scene)
-	{
-		if (cur)
-			cur->removeAmbient(this);
-		return;
-	}
-	scene->addAmbient(this);
-}
-
 void writeGpuLight(const Scene* scene, float* dst)
 {
 	dst[0] = dst[1] = dst[2] = 0.3f;
@@ -158,14 +144,10 @@ void writeGpuLight(const Scene* scene, float* dst)
 	dst[11] = 0.f;
 	if (!scene)
 		return;
-	for (auto* a : scene->Ambients())
-	{
-		if (!scene->includes(a->getNode())) continue;
-		dst[0] = a->color.r * a->brightness;
-		dst[1] = a->color.g * a->brightness;
-		dst[2] = a->color.b * a->brightness;
-		break;
-	}
+	const auto& settings = *scene->renderSettings();
+	dst[0] = settings.ambientLight.r * settings.ambientIntensity;
+	dst[1] = settings.ambientLight.g * settings.ambientIntensity;
+	dst[2] = settings.ambientLight.b * settings.ambientIntensity;
 	for (auto* d : scene->Directionals())
 	{
 		if (!scene->includes(d->getNode())) continue;

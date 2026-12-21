@@ -1,6 +1,7 @@
 #pragma once
 #include "GpuObjects.h"
 #include "Light.h"
+#include "Scene.h"
 #include "Mesh.h"
 #include "RenderStats.h"
 #include "StandardMaterial.h"
@@ -61,15 +62,18 @@ inline Uint32 bindSurfaceTextures(SDL_GPUTextureSamplerBinding* bindings, const 
 }
 
 // FrameCB has a common lighting block followed by optional project surface uniforms.
-constexpr size_t LightingFloats = 132;
+constexpr size_t FogOffset = 132;
+constexpr size_t LightingFloats = FogOffset + sizeof(FogUniforms) / sizeof(float);
 using Frame = float[LightingFloats + 4 + 16];
 
-inline void pushFrame(SDL_GPUCommandBuffer* cmd, Frame& frame, const Material& material, const StandardMaterial* standard, const Vector3& eye)
+inline void pushFrame(SDL_GPUCommandBuffer* cmd, Frame& frame, const Material& material, const StandardMaterial* standard, const Scene& scene)
 {
+	memcpy(frame + FogOffset, &scene.fog(), sizeof(FogUniforms));
 	Uint32 bytes = LightingFloats * sizeof(float);
 	if (material.kind == MaterialKind::Lit)
 	{
 		bytes = sizeof(frame);
+		const auto& eye = scene.Eye();
 		auto* surface = frame + LightingFloats;
 		surface[0] = eye.x;
 		surface[1] = eye.y;

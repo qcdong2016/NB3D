@@ -9,7 +9,8 @@ import { ReflectedProperties } from "./property-editors";
 import { inspectorSections, type InspectorContext } from "./sections";
 import { ComponentReferenceDrag } from "./component-reference-drag";
 import { nativeComponentReference } from "../scripts/references";
-import { inspected, setBrushPreview } from "../scene/editor-scene";
+import { EnvironmentInspector } from "./environment";
+import { document, inspected, setBrushPreview } from "../scene/editor-scene";
 import { ScriptComponents } from "./script-components";
 import { isAssetProperty, type SceneReferences } from "../scene/scene-references";
 
@@ -120,6 +121,9 @@ export function Inspector(props: {
 				<NodeLayerField node={props.node} onEdit={props.onEdit} />
 			</div>
 			<TransformFields node={props.node} onEdit={props.onEdit} />
+			<Show when={props.node.id() === document().root.id() && props.resources.environment} keyed>{environment =>
+				<EnvironmentInspector environment={environment} onEdit={props.onEdit} onResourceEdit={props.onResourceEdit} />
+			}</Show>
 			<For each={props.resourceErrors}>{error => <span class="editor-error" role="alert">{error}</span>}</For>
 			<For each={components()}>{(item, index) => {
 				const component = item.value;

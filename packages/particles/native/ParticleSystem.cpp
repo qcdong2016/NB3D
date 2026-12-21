@@ -191,7 +191,9 @@ void ParticleSystem::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, co
 	SDL_BindGPUGraphicsPipeline(pass, pipeline);
 	SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
 	SDL_BindGPUFragmentSamplers(pass, 0, &sampler, 1);
-	const struct { Matrix vp; Vector4 tile; } frame{vp, {1.f/std::clamp(sheetEnabled ? columns : 1, 1, 1024), 1.f/std::clamp(sheetEnabled ? rows : 1, 1, 1024), 0, 0}};
+	const struct { Matrix vp; Vector4 tile; FogUniforms fog; } frame{
+		vp, {1.f / std::clamp(sheetEnabled ? columns : 1, 1, 1024),
+			1.f / std::clamp(sheetEnabled ? rows : 1, 1, 1024), additive ? 1.f : 0.f, 0}, getScene()->fog()};
 	SDL_PushGPUVertexUniformData(cmd, 0, &frame, sizeof(frame));
 	SDL_DrawGPUPrimitivesIndirect(pass, m_indirect->handle(), 0, 1);
 	RenderStats::draw(RenderStats::Pass::Transparent, 6, m_count);

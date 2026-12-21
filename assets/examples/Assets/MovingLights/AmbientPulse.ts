@@ -1,11 +1,8 @@
-import { NB3DComponent, NB3DProperty, type GameScript } from "nb3d:script";
+import { NB3DComponent, NB3DProperty, type GameScript, type ScriptContext } from "nb3d:script";
 import { timeScale } from "./LightMotion";
 
 @NB3DComponent({ label: "环境光呼吸" })
 export class AmbientPulse implements GameScript {
-	@NB3DProperty(AmbientLight, { label: "环境光" })
-	light: AmbientLight | null = null;
-
 	@NB3DProperty(Number, { label: "亮度变化幅度", min: 0, max: 1, step: 0.05 })
 	depth = 0.25;
 
@@ -15,18 +12,17 @@ export class AmbientPulse implements GameScript {
 	private initial = 0;
 	private elapsed = 0;
 
-	onStart() {
-		if (this.light) this.initial = this.light.brightness;
+	onStart({ renderSettings }: ScriptContext) {
+		this.initial = renderSettings.ambientIntensity;
 	}
 
-	onUpdate(deltaTime: number) {
-		if (!this.light) return;
+	onUpdate(deltaTime: number, { renderSettings }: ScriptContext) {
 		this.elapsed += deltaTime * timeScale();
 		const wave = Math.sin(this.elapsed * 2 * Math.PI / this.period);
-		this.light.brightness = this.initial * (1 + this.depth * wave);
+		renderSettings.ambientIntensity = this.initial * (1 + this.depth * wave);
 	}
 
-	onExit() {
-		if (this.light) this.light.brightness = this.initial;
+	onExit({ renderSettings }: ScriptContext) {
+		renderSettings.ambientIntensity = this.initial;
 	}
 }

@@ -26,6 +26,7 @@ target_sources(engine PRIVATE
   native/scene/Camera.cpp
   native/scene/Component.cpp
   native/scene/DebugRenderer.cpp
+  native/scene/Environment.cpp
   native/scene/Gizmos.cpp
   native/scene/Light.cpp
   native/scene/LODGroup.cpp

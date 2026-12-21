@@ -3,8 +3,21 @@ import { text } from "../../../editor_app/editor/text";
 import { registerSceneComponent } from "../../../editor_app/editor/scene/component-extensions";
 import { expect, integer } from "../../../editor_app/editor/scene/document-values";
 
+registerSceneComponent("Skybox", {
+	single: true,
+	added(node) {
+		for (let i = 0; i < node.componentCount(); i++)
+			if (node.componentType(i) === "Camera") return;
+		node.createComponent(Camera);
+	},
+});
+
 registerSceneComponent("Camera", {
+	single: true,
 	validateProperties(_component, properties) {
+		const flags = properties.clearFlags;
+		expect(flags === undefined || flags === CameraClearFlags.Skybox || flags === CameraClearFlags.SolidColor,
+			t(text.invalidComponentProperties));
 		if (Object.hasOwn(properties, "cullingMask")) integer(properties.cullingMask, -0x80000000, 0x7fffffff);
 	},
 });

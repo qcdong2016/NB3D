@@ -1,6 +1,23 @@
 {
-  "version": 10,
+  "version": 11,
   "root": "nid://000000000001",
+  "renderSettings": {
+    "ambientLight": [0.76, 0.87, 1, 1],
+    "ambientIntensity": 0.5,
+    "skyboxEnabled": true,
+    "skybox": {
+      "zenith": [0.18, 0.46, 0.8, 1],
+      "horizon": [0.82, 0.87, 0.9, 1],
+      "ground": [0.34, 0.44, 0.49, 1],
+      "sunIntensity": 1.25,
+      "cloudCover": 0.46
+    },
+    "fog": true,
+    "fogMode": 2,
+    "fogColor": [0.82, 0.87, 0.9, 1],
+    "fogDensity": 0.0045,
+    "skyFogHeight": 44
+  },
   "objects": [
     {
       "type": "Node",
@@ -12,13 +29,13 @@
       "id": "nid://000000000002",
       "name": "相机",
       "position": [
-        4,
-        3.8,
-        -20
+        0.79,
+        2.28,
+        -18.59
       ],
       "rotation": [
-        16,
-        0,
+        9,
+        35,
         0
       ],
       "parent": "nid://000000000001"
@@ -47,14 +64,8 @@
       "type": "DirectionalLight",
       "node": "nid://000000000003",
       "properties": {
-        "illuminance": 1.05
-      }
-    },
-    {
-      "type": "AmbientLight",
-      "node": "nid://000000000003",
-      "properties": {
-        "brightness": 0.44
+        "illuminance": 1.12,
+        "color": [1, 0.93, 0.8, 1]
       }
     },
     {

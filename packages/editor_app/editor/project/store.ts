@@ -338,7 +338,7 @@ export const projects = {
 		if (!edited?.path || edited.path !== database.assetPath(reference)) return this.readDocument(reference, "scene");
 		const assets = documentAssets(database);
 		const snapshot = serializeDocument(edited.root, assets, edited.resources, false);
-		const resources = new SceneReferences();
+		const resources = new SceneReferences("scene");
 		for (const [key, edit] of edited.resources.edits) {
 			const value = edit.read();
 			resources.edits.set(key, { hash: edit.hash, read: () => value });
@@ -365,7 +365,7 @@ export const projects = {
 			if (!hash) throw new Error(t(text.couldNotReadDocument) + " " + path);
 			value = readJson(absolute);
 		}
-		const resources = new SceneReferences();
+		const resources = new SceneReferences(kind);
 		const root = deserializeDocument(value, resources);
 		const issues = resources.apply(root, documentAssets(database));
 		if (absolute && Filesystem.contentHash(absolute) !== hash) throw new Error(t(text.theDocumentChangedWhileItWasBeingRead) + " " + path);
@@ -380,7 +380,7 @@ export const projects = {
 			kindOnDisk !== "missing" || Filesystem.pathKind(absolute + ".meta") !== "missing")
 			throw new Error(hash ? t(text.theDocumentHasChangedOnDisk) + " " + path : t(text.fileOrMetaExists) + " " + path);
 
-		const value = serializeDocument(root, documentAssets(database), resources);
+		const value = serializeDocument(root, documentAssets(database), resources ?? new SceneReferences(kind));
 		for (const [key, edit] of resources?.edits ?? []) {
 			edit.hash = database.saveNativeAsset(key, edit.read(), edit.hash);
 		}

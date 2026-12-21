@@ -1,0 +1,25 @@
+struct FogUniforms {
+    float4 colorDensity;
+    float4 eyeStart;
+    float4 modeEndHeightFar;
+};
+
+float distanceFog(FogUniforms fog, float pathLength) {
+    float mode = fog.modeEndHeightFar.x;
+    if (mode == 0.0) return 0.0;
+    if (mode == 1.0) {
+        float span = max(0.0001, fog.modeEndHeightFar.y - fog.eyeStart.w);
+        return saturate((pathLength - fog.eyeStart.w) / span);
+    }
+    float d = pathLength * fog.colorDensity.w;
+    return 1.0 - exp(mode == 3.0 ? -d * d : -d);
+}
+
+float fogAmount(FogUniforms fog, float3 worldPosition) {
+    if (fog.modeEndHeightFar.x == 0.0) return 0.0;
+    return distanceFog(fog, distance(worldPosition, fog.eyeStart.xyz));
+}
+
+float3 applyFog(FogUniforms fog, float3 position, float3 color) {
+    return lerp(color, fog.colorDensity.rgb, fogAmount(fog, position));
+}

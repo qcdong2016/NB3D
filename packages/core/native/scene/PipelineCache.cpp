@@ -134,6 +134,13 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 		}
 		color.blend_state = b;
 	}
+	else
+	{
+		// Opaque and cutout fragments cover the pixel. Preserve the scene's opaque
+		// clear alpha so the UI doesn't blend the texture's coverage a second time.
+		color.blend_state.enable_color_write_mask = true;
+		color.blend_state.color_write_mask = SDL_GPU_COLORCOMPONENT_R | SDL_GPU_COLORCOMPONENT_G | SDL_GPU_COLORCOMPONENT_B;
+	}
 
 	SDL_GPUVertexAttribute gpuAttrs[8]{};
 	if (!layout.write(attrs, nattr, gpuAttrs))

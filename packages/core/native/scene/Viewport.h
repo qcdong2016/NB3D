@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Environment.h"
 #include "RenderTarget.h"
 #include "Viewport.generated.h"
 #include <functional>
@@ -25,6 +26,10 @@ public:
 	void shareScene(Viewport* source);
 	NB3DFunction()
 	Node* sceneRoot() const;
+	NB3DFunction()
+	RenderSettings* getRenderSettings() const;
+	NB3DFunction()
+	void setRenderSettings(RenderSettings* settings);
 	NB3DFunction()
 	void setCamera(Camera* camera = nullptr);
 	NB3DFunction()

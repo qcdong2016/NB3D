@@ -28,10 +28,6 @@ function useLightTransform(gizmos: Gizmos) {
 	}
 }
 
-onDrawGizmosSelected("AmbientLight", (gizmos, _light, { handleSize }) => {
-	useLightTransform(gizmos);
-	gizmos.drawWireSphere(new Vector3(), handleSize * 0.35);
-});
 onDrawGizmosSelected("DirectionalLight", (gizmos, _light, { handleSize }) => {
 	useLightTransform(gizmos);
 	gizmos.drawRay(new Vector3(), new Vector3(0, 0, handleSize * 1.6));

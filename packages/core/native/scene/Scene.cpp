@@ -79,8 +79,6 @@ void Scene::addPoint(PointLight* l) { AddLight(m_point, l); }
 void Scene::removePoint(PointLight* l) { RemoveLight(m_point, l); }
 void Scene::addSpot(SpotLight* l) { AddLight(m_spot, l); }
 void Scene::removeSpot(SpotLight* l) { RemoveLight(m_spot, l); }
-void Scene::addAmbient(AmbientLight* l) { AddLight(m_ambient, l); }
-void Scene::removeAmbient(AmbientLight* l) { RemoveLight(m_ambient, l); }
 void Scene::updateRenderComponents(double seconds)
 {
 	for (auto* component : m_renderPreparation) component->updateRender(seconds);
@@ -144,7 +142,7 @@ bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUText
 	m_cullingMask = static_cast<uint32_t>(cam->cullingMask);
 	SDL_GPUColorTargetInfo ct{};
 	ct.texture = color;
-	ct.clear_color = { 0.12f, 0.12f, 0.14f, 1.f };
+	ct.clear_color = {cam->backgroundColor.r, cam->backgroundColor.g, cam->backgroundColor.b, 1.f};
 	ct.load_op = SDL_GPU_LOADOP_CLEAR;
 	ct.store_op = SDL_GPU_STOREOP_STORE;
 	SDL_GPUDepthStencilTargetInfo dt{};
@@ -157,6 +155,16 @@ bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUText
 	writeGpuLight(this, m_gpuLight);
 	if (m_volumes) m_volumes->sync();
 	prepare(cam->position());
+	m_fog = {};
+	const auto& settings = *m_settings;
+	if (settings.fog)
+	{
+		const auto& c = settings.fogColor;
+		m_fog.colorDensity = {c.r, c.g, c.b, std::max(0.f, settings.fogDensity)};
+		m_fog.eyeStart = {m_eye, std::max(0.f, settings.fogStartDistance)};
+		m_fog.modeEndHeightFar = {float(settings.fogMode), settings.fogEndDistance,
+			std::max(0.f, settings.skyFogHeight), cam->farClip};
+	}
 	for (auto* component : m_renderPreparation) component->prepareRender(*this, device);
 	collectVisible(cam);
 	NB3D_PROFILE_COUNTER(visible, m_visible.size());
@@ -174,6 +182,13 @@ bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUText
 		NB3D_PROFILE_COUNTER(batches, m_instances.stats().batches);
 		NB3D_PROFILE_COUNTER(meshInstances, m_instances.stats().instances);
 		NB3D_PROFILE_COUNTER(instanceDrawsSaved, m_instances.stats().unbatchedDraws - m_instances.stats().draws);
+	}
+	// Only shade pixels still at the clear depth, before blending transparent surfaces.
+	if (cam->getClearFlags() == CameraClearFlags::Skybox)
+	{
+		const auto* sky = cam->getNode() ? cam->getNode()->getComponent<Skybox>() : nullptr;
+		if (!sky && settings.skyboxEnabled) sky = settings.getSkybox();
+		if (sky) sky->draw(cmd, pass, *cam, *this);
 	}
 	{
 		ZoneScopedN("Transparent");

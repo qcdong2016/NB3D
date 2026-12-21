@@ -43,7 +43,7 @@ export function createDocument(kind: DocumentKind): Document {
 		camera.createComponent(Camera);
 		root.addChild(camera);
 	}
-	return { kind, root, resources: new SceneReferences() };
+	return { kind, root, resources: new SceneReferences(kind) };
 }
 
 const [editDocument, setDocument] = createSignal(createDocument("scene"));
@@ -328,6 +328,7 @@ class EditorScene {
 
 	private showDocument(next: Document) {
 		if (document() !== next) document().root.removeFromParent();
+		this.editView.setRenderSettings(next.resources.environment?.settings);
 		const scene = app.mainViewport()?.sceneRoot();
 		if (scene && !scene.contains(next.root)) scene.addChild(next.root);
 		this.gizmos?.clear();

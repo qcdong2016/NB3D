@@ -32,10 +32,8 @@ function MaterialSphere(props: { material: StandardMaterial }) {
 	key.lookAt(new Vector3(-3, 4, -2), new Vector3());
 	const sunlight = new DirectionalLight();
 	sunlight.illuminance = 0.84;
-	const ambient = new AmbientLight();
-	ambient.brightness = 0.16;
+	viewport.getRenderSettings()!.ambientIntensity = 0.16;
 	key.addComponent(sunlight);
-	key.addComponent(ambient);
 	scene.addChild(key);
 
 	const ground = new Node();

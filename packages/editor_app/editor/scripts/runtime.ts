@@ -140,7 +140,8 @@ export async function prepareScripts(projectRoot: string, root: Node, camera: Ca
 			const script = new Type();
 			scripts.set(attachment, script);
 			return { script, attachment, source, context: {
-				root: game.root, node, camera, openScene: game.openScene, instantiatePrefab: game.instantiatePrefab,
+				root: game.root, node, camera, renderSettings: game.viewport.getRenderSettings()!,
+				openScene: game.openScene, instantiatePrefab: game.instantiatePrefab,
 			} };
 		});
 		// Resolve forward and cyclic references before any component enters onStart.

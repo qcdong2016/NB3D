@@ -65,19 +65,5 @@ protected:
 	void onSceneSet(Scene* scene) override;
 };
 
-NB3DClass({ Group: "Lighting" })
-class AmbientLight : public Component
-{
-	GENERATED_BODY()
-public:
-	NB3DProperty()
-	Color color{1.f, 1.f, 1.f};
-	NB3DProperty()
-	float brightness = 0.3f;
-
-protected:
-	void onSceneSet(Scene* scene) override;
-};
-
 void writeGpuLight(const Scene* scene, float* dst);
 void writeObjectLights(Scene* scene, const AABB& box, float* dst);

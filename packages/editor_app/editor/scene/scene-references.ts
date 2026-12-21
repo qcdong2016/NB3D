@@ -1,7 +1,8 @@
 import type { NativeAsset } from "../assets/native-assets";
 import { sceneComponentExtensions } from "./component-extensions";
 import type { ResourceResult } from "../assets/importers";
-import type { NodeUid } from "./scene-document";
+import { SceneEnvironment } from "./render-settings";
+import type { DocumentKind, NodeUid } from "./scene-document";
 import { t } from "../i18n";
 import { text } from "../text";
 import { isAssetReference, type AssetReference } from "../assets/reference";
@@ -35,6 +36,12 @@ type NodeReferences = {
 };
 
 export class SceneReferences {
+	readonly environment?: SceneEnvironment;
+
+	constructor(kind: DocumentKind = "prefab") {
+		if (kind === "scene") this.environment = new SceneEnvironment();
+	}
+
 	readonly edits = new Map<AssetReference, { hash: string; read(): NativeAsset }>();
 	readonly documentIds = new Map<number, NodeUid>();
 	private readonly entries = new Map<number, NodeReferences>();
@@ -149,6 +156,7 @@ export class SceneReferences {
 				if (child?.editorVisible()) visit(child);
 			}
 		};
+		this.environment?.apply(root, assets, issues);
 		visit(root);
 		for (const resolve of deferred) resolve();
 		for (const id of this.entries.keys()) if (!liveNodes.has(id)) this.entries.delete(id);

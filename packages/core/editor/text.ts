@@ -1,6 +1,11 @@
 import type { Message } from "../../editor_app/editor/i18n";
 import { text } from "../../editor_app/editor/text";
 
+export const environmentText = {
+	sky: { cn: "默认天空盒", en: "Default Skybox" },
+	fog: { cn: "雾效", en: "Fog" },
+};
+
 export const propertyLabels = {
 	"AnimationPlayer.clip": text.modelAnimationClip,
 	"AnimationClip": text.modelAnimationClip,
@@ -17,8 +22,30 @@ export const propertyLabels = {
 	"MeshRenderer.materials": text.materialSlots,
 	"DirectionalLight.color": text.color,
 	"DirectionalLight.illuminance": text.illuminance,
-	"AmbientLight.color": text.color,
-	"AmbientLight.brightness": text.brightness,
+	"Camera.clearFlags": { cn: "背景模式", en: "Clear Flags" },
+	"Camera.backgroundColor": { cn: "背景色", en: "Background" },
+	"CameraClearFlags.Skybox": { cn: "天空盒", en: "Skybox" },
+	"CameraClearFlags.SolidColor": { cn: "纯色", en: "Solid Color" },
+	"RenderSettings.skyboxEnabled": { cn: "启用天空盒", en: "Use Skybox" },
+	"RenderSettings.ambientLight": text.color,
+	"RenderSettings.ambientIntensity": text.brightness,
+	"RenderSettings.fog": { cn: "启用雾效", en: "Enable Fog" },
+	"RenderSettings.fogMode": { cn: "雾模式", en: "Mode" },
+	"RenderSettings.fogColor": text.color,
+	"RenderSettings.fogStartDistance": { cn: "起始距离", en: "Start Distance" },
+	"RenderSettings.fogEndDistance": { cn: "结束距离", en: "End Distance" },
+	"RenderSettings.skyFogHeight": { cn: "天空雾层厚度", en: "Sky Fog Thickness" },
+	"RenderSettings.fogDensity": { cn: "雾密度", en: "Fog Density" },
+	"FogMode.Linear": { cn: "线性", en: "Linear" },
+	"FogMode.Exponential": { cn: "指数", en: "Exponential" },
+	"FogMode.ExponentialSquared": { cn: "指数平方", en: "Exponential Squared" },
+	"Skybox.zenith": { cn: "天顶颜色", en: "Zenith Color" },
+	"Skybox.horizon": { cn: "地平线颜色", en: "Horizon Color" },
+	"Skybox.ground": { cn: "地面颜色", en: "Ground Color" },
+	"Skybox.cloudCover": { cn: "云量", en: "Cloud Cover" },
+	"Skybox.sunIntensity": { cn: "太阳亮度", en: "Sun Intensity" },
+	"Skybox.panorama": { cn: "全景贴图", en: "Panorama" },
+	"Skybox.rotation": { cn: "全景旋转角度", en: "Panorama Rotation (°)" },
 	"PointLight.color": text.color,
 	"PointLight.intensity": text.intensity,
 	"PointLight.range": text.range,

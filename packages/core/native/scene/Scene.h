@@ -1,4 +1,5 @@
 #pragma once
+#include "Environment.h"
 #include "PipelineCache.h"
 #include "MeshInstanceBatches.h"
 #include "Node.h"
@@ -10,7 +11,6 @@ class Camera;
 class DirectionalLight;
 class PointLight;
 class SpotLight;
-class AmbientLight;
 class Bvh;
 class Drawable;
 class SkinnedMeshRenderer;
@@ -66,8 +66,13 @@ public:
 	const std::vector<DirectionalLight*>& Directionals() const { return m_dir; }
 	const std::vector<PointLight*>& Points() const { return m_point; }
 	const std::vector<SpotLight*>& Spots() const { return m_spot; }
-	const std::vector<AmbientLight*>& Ambients() const { return m_ambient; }
 	const Vector3& Eye() const { return m_eye; }
+	RenderSettings* renderSettings() const { return m_settings.get(); }
+	void setRenderSettings(RenderSettings* settings)
+	{
+		m_settings = settings ? SharedPtr<RenderSettings>(settings) : makeShared<RenderSettings>();
+	}
+	const FogUniforms& fog() const { return m_fog; }
 	const float* gpuLight() const { return m_gpuLight; }
 	void setFrustum(const Matrix& vp);
 	bool sees(const AABB& box) const;
@@ -77,7 +82,6 @@ private:
 	friend class DirectionalLight;
 	friend class PointLight;
 	friend class SpotLight;
-	friend class AmbientLight;
 	friend class SkinnedMeshRenderer;
 	void addDirectional(DirectionalLight* l);
 	void removeDirectional(DirectionalLight* l);
@@ -85,8 +89,6 @@ private:
 	void removePoint(PointLight* l);
 	void addSpot(SpotLight* l);
 	void removeSpot(SpotLight* l);
-	void addAmbient(AmbientLight* l);
-	void removeAmbient(AmbientLight* l);
 	void addSkinnedRenderer(SkinnedMeshRenderer* drawable);
 	void removeSkinnedRenderer(SkinnedMeshRenderer* drawable);
 	void sort();
@@ -103,10 +105,11 @@ private:
 	std::vector<DirectionalLight*> m_dir;
 	std::vector<PointLight*> m_point;
 	std::vector<SpotLight*> m_spot;
-	std::vector<AmbientLight*> m_ambient;
 	std::vector<Component*> m_renderPreparation;
 	std::vector<SkinnedMeshRenderer*> m_skinned;
 	Vector3 m_eye{ 0.f, 0.f, 0.f };
+	SharedPtr<RenderSettings> m_settings = makeShared<RenderSettings>();
+	FogUniforms m_fog{};
 	float m_gpuLight[12]{};
 	vec4 m_frustum[6]{};
 	uint32_t m_cullingMask = ~0u;

@@ -136,7 +136,7 @@ void SkinnedMeshRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pas
 		frame[33] = m_tint[0];
 		frame[34] = m_tint[1];
 		frame[35] = m_tint[2];
-		MeshDraw::pushFrame(cmd, frame, material, standard, scene->Eye());
+		MeshDraw::pushFrame(cmd, frame, material, standard, *scene);
 		auto* sampler = (material.sampler ? material.sampler : fallback.sampler)->handle();
 		SDL_GPUTextureSamplerBinding textures[5]{{ MeshDraw::colorTexture(material, standard, fallback), sampler }};
 		SDL_BindGPUFragmentSamplers(pass, 0, textures, MeshDraw::bindSurfaceTextures(textures, standard, fallback));

@@ -71,10 +71,10 @@ export function shaderSources(files: readonly ShaderSource[]) {
 			const virtualPath = root + "/" + path;
 			const code = snapshot.find(file => file.path === virtualPath)!.text;
 			const searchPaths = [parentPath(virtualPath), root + "/Assets", root];
-			const pass = code.match(/^\s*\/\/\s*@pass\s+(Debug|Water|Layered|Particle)\s*$/m);
+			const pass = code.match(/^\s*\/\/\s*@pass\s+(Debug|Water|Layered|Particle|Skybox)\s*$/m);
 			if (pass) {
 				const compiled = compilePass(buffer, slang, platform, snapshot, searchPaths,
-					basename(path).slice(0, -6), pass[1] !== "Debug" && pass[1] !== "Particle");
+					basename(path).slice(0, -6), pass[1] === "Layered" || pass[1] === "Water");
 				return { ...compiled, pass: pass[1] };
 			}
 			if (/^\s*\/\/\s*@surface\s*$/m.test(code)) {

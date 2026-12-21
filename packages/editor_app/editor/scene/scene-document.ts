@@ -11,7 +11,8 @@ import { composeTransform, serializeTransform, type DocumentTransform } from "./
 
 export const documentSuffix = { scene: ".scene", prefab: ".prefab" } as const;
 export type DocumentKind = keyof typeof documentSuffix;
-export const documentVersion = 10;
+export const prefabVersion = 10;
+const sceneVersion = 11;
 export type NodeUid = `nid://${string}`;
 
 function isNodeUid(value: unknown): value is NodeUid {
@@ -65,6 +66,7 @@ function children(node: Node) {
 
 export interface SavedDocument {
 	version: number;
+	renderSettings?: Record<string, unknown>;
 	root: NodeUid;
 	objects: SavedObject[];
 }
@@ -184,7 +186,10 @@ export function serializeDocument(root: Node, assets: SceneAssets, resources = n
 		}
 	}
 	if (rememberIds) for (const [id, uid] of ids) resources.documentIds.set(id, uid);
-	return { version: documentVersion, root: ids.get(root.id())!, objects };
+	return {
+		version: resources.environment ? sceneVersion : prefabVersion,
+		root: ids.get(root.id())!, renderSettings: resources.environment?.save(), objects,
+	};
 }
 
 interface SavedNode extends DocumentTransform {
@@ -202,7 +207,8 @@ export type SavedObject = SavedNode
 
 export function deserializeDocument(value: unknown, resources = new SceneReferences()) {
 	const data = record(value, t(text.document));
-	expect(data.version === documentVersion, t(text.unsupportedDocumentVersion));
+	expect(data.version === (resources.environment ? sceneVersion : prefabVersion), t(text.unsupportedDocumentVersion));
+	if (resources.environment && data.renderSettings !== undefined) resources.environment.load(data.renderSettings);
 	const types = componentTypes();
 	const nodes = new Map<NodeUid, Node>();
 	const resolveReferences: (() => void)[] = [];
