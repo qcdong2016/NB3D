@@ -27,7 +27,7 @@ bool generate(const uint8_t* pixels, const std::vector<Level>& levels, const Tex
 {
 	auto* device = ResourceCache::get().device();
 	if (!device) return false;
-	auto* pipeline = Shader::mipmapPipeline(device);
+	auto* pipeline = Shader::computePipeline(device, "mipmap", 1, 8, 8);
 	if (!pipeline) return false;
 	const auto size = levels.back().offset + levels.back().bytes();
 	SDL_GPUTransferBufferCreateInfo info{};

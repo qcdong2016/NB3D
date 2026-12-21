@@ -143,7 +143,7 @@ class PlaySession {
 		} finally {
 			if (this.profiling) Profiler.setScriptsActive(false);
 		}
-		this.viewport.updateParticles(deltaTime);
+		this.viewport.updateRenderComponents(deltaTime);
 		this.checkScene();
 	}
 
@@ -283,7 +283,7 @@ let lastPreview = performance.now();
 export function updatePlay() {
 	const current = playback();
 	const now = performance.now();
-	if (!current) editor.editView?.updateParticles(Math.min(0.25, (now - lastPreview) / 1000));
+	if (!current) editor.editView?.updateRenderComponents(Math.min(0.25, (now - lastPreview) / 1000));
 	lastPreview = now;
 	if (current?.state !== "playing") return;
 	try {

@@ -25,9 +25,9 @@ ParticleSystem::ParticleSystem()
 
 void ParticleSystem::onSceneSet(Scene* scene)
 {
-	if (auto* old = getScene(); old && old != scene) std::erase(old->m_particles, this);
+	if (auto* old = getScene(); old && old != scene) old->removeRenderPreparation(this);
 	Drawable::onSceneSet(scene);
-	if (scene) scene->m_particles.push_back(this);
+	if (scene) scene->addRenderPreparation(this);
 }
 
 float ParticleSystem::random()
@@ -165,7 +165,7 @@ void ParticleSystem::simulate(double seconds)
 		step(tick, add(start, scale(sub(target, start), float(i)/steps)));
 }
 
-void ParticleSystem::advance(double seconds)
+void ParticleSystem::updateRender(double seconds)
 {
 	pollCount();
 	if (!m_initialized)
@@ -181,7 +181,7 @@ void ParticleSystem::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, co
 {
 	if (!m_ready) return;
 	auto& cache = PipelineCache::get();
-	auto* pipeline = cache.particlePipeline(additive);
+	auto* pipeline = particlePipeline(cache, additive);
 	if (!pipeline) return;
 	const auto& fallback = cache.defaultMaterial();
 	auto* sprite = texture.get();
@@ -360,7 +360,7 @@ bool ParticleSystem::prepareBuffers(SDL_GPUDevice* device, SDL_GPUCommandBuffer*
 bool ParticleSystem::dispatch(SDL_GPUCommandBuffer* cmd, const Matrix* view)
 {
 	auto* device = PipelineCache::get().device();
-	auto* pipeline = Shader::particleCompute(device);
+	auto* pipeline = Shader::computePipeline(device, "particles", 4, 128, 1);
 	Warmup warmup{};
 	if (!pipeline || !prepareBuffers(device, cmd, warmup)) return false;
 	// No particle can occupy a slot past the previous span plus requested births.
@@ -500,8 +500,9 @@ void ParticleSystem::runSimulation()
 	SDL_SubmitGPUCommandBuffer(cmd);
 }
 
-void ParticleSystem::prepareParticles(SDL_GPUCommandBuffer* cmd, const Matrix& view)
+void ParticleSystem::prepareView(Scene& scene, SDL_GPUCommandBuffer* cmd, const Matrix& view)
 {
+	if (!scene.includes(getNode()) || !scene.sees(worldBounds())) return;
 	m_ready = false;
 	pollCount();
 	runSimulation();

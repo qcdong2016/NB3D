@@ -15,22 +15,11 @@ struct CompiledShader
 	bool compute{};
 	SharedPtr<Buffer> code;
 	SDL_GPUShaderCreateInfo info{};
+	SDL_GPUComputePipeline* pipeline{};
+	SDL_GPUDevice* device{};
 };
 
 std::vector<CompiledShader> uiShaders;
-struct ComputePipeline
-{
-	SDL_GPUComputePipeline* handle{};
-	SDL_GPUDevice* device{};
-
-	void clear()
-	{
-		if (handle) SDL_ReleaseGPUComputePipeline(device, handle);
-		*this = {};
-	}
-};
-ComputePipeline mipmap, particles;
-
 SDL_GPUShaderFormat shaderFormat(std::string_view name)
 {
 	if (name == "spirv") return SDL_GPU_SHADERFORMAT_SPIRV;
@@ -97,6 +86,7 @@ static bool readShaders(Buffer* data, std::vector<CompiledShader>& target, bool 
 		loaded.push_back(std::move(shader));
 	}
 	if (input.pos != input.size()) return SDL_SetError("Trailing data in shaders");
+	if (allowCompute) Shader::clearUiShaders();
 	target = std::move(loaded);
 	return true;
 }
@@ -108,18 +98,18 @@ bool Shader::setUiShaders(Buffer* data)
 
 void Shader::clearUiShaders()
 {
-	mipmap.clear();
-	particles.clear();
+	for (const auto& shader : uiShaders)
+		if (shader.pipeline) SDL_ReleaseGPUComputePipeline(shader.device, shader.pipeline);
 	uiShaders.clear();
 }
 
-static SDL_GPUComputePipeline* computePipeline(SDL_GPUDevice* device, ComputePipeline& cache,
+SDL_GPUComputePipeline* Shader::computePipeline(SDL_GPUDevice* device,
 	std::string_view name, unsigned outputs, unsigned x, unsigned y)
 {
-	if (cache.handle) return cache.device == device ? cache.handle : nullptr;
-	for (const auto& shader : uiShaders)
+	for (auto& shader : uiShaders)
 	{
 		if (!shader.compute || shader.name != name || !(shader.info.format & SDL_GetGPUShaderFormats(device))) continue;
+		if (shader.pipeline) return shader.device == device ? shader.pipeline : nullptr;
 		SDL_GPUComputePipelineCreateInfo info{};
 		info.format = shader.info.format;
 		info.entrypoint = shader.entry.c_str();
@@ -131,21 +121,11 @@ static SDL_GPUComputePipeline* computePipeline(SDL_GPUDevice* device, ComputePip
 		info.threadcount_x = x;
 		info.threadcount_y = y;
 		info.threadcount_z = 1;
-		cache.device = device;
-		cache.handle = SDL_CreateGPUComputePipeline(device, &info);
-		return cache.handle;
+		shader.device = device;
+		shader.pipeline = SDL_CreateGPUComputePipeline(device, &info);
+		return shader.pipeline;
 	}
 	return nullptr;
-}
-
-SDL_GPUComputePipeline* Shader::mipmapPipeline(SDL_GPUDevice* device)
-{
-	return computePipeline(device, mipmap, "mipmap", 1, 8, 8);
-}
-
-SDL_GPUComputePipeline* Shader::particleCompute(SDL_GPUDevice* device)
-{
-	return computePipeline(device, particles, "particles", 4, 128, 1);
 }
 
 SDL_GPUShaderFormat Shader::formats()

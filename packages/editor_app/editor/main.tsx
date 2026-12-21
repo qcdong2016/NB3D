@@ -28,6 +28,7 @@ import { parentPath } from "./assets/files";
 import { watchAssets } from "./assets/watch";
 import baseStyles from "./ui/base.uss?raw";
 import editorStyles from "./workspace/styles.uss?raw";
+import particleStyles from "../../particles/editor/styles.uss?raw";
 
 export { exitRequested } from "./scene/editor-scene";
 export const dismissActiveOverlay = () => handleEditorEscape() || stopPlay();
@@ -41,7 +42,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 	projects.initialize(projectPath);
 	updateProject();
 	loadUiFonts(editorAsset("fonts/fa-solid-900.ttf"));
-	setStyleSheet(baseStyles + "\n" + editorStyles);
+	setStyleSheet(baseStyles + "\n" + editorStyles + "\n" + particleStyles);
 	editor.start();
 	const [refreshPhase, setRefreshPhase] = createSignal<"idle" | "pending" | "draining">("idle");
 	const inputBlocked = () => refreshPhase() !== "idle";

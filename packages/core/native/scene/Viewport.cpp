@@ -40,9 +40,9 @@ void Viewport::setUpdateOnDemand(bool enabled)
 	requestUpdate();
 }
 
-void Viewport::updateParticles(double seconds)
+void Viewport::updateRenderComponents(double seconds)
 {
-	if (scene_) scene_->updateParticles(seconds);
+	if (scene_) scene_->updateRenderComponents(seconds);
 }
 
 void Viewport::requestUpdate()

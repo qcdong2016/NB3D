@@ -5,6 +5,8 @@
 #include <random>
 #include "ParticleSystem.generated.h"
 
+class PipelineCache;
+
 VibeEnum()
 enum class ParticleShape : uint8_t
 {
@@ -286,11 +288,12 @@ public:
 	double elapsed() const { return m_elapsed; }
 
 	void onSceneSet(Scene* scene) override;
-	void advance(double seconds);
-	void prepareParticles(SDL_GPUCommandBuffer* cmd, const Matrix& view);
+	void updateRender(double seconds) override;
+	void prepareView(Scene& scene, SDL_GPUCommandBuffer* cmd, const Matrix& view) override;
 	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& vp, RenderPassKind bucket) override;
 
 private:
+	static SDL_GPUGraphicsPipeline* particlePipeline(PipelineCache& cache, bool additive);
 	struct Step
 	{
 		uint32_t count, distributed, seed, integrate;

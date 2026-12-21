@@ -25,7 +25,9 @@ public:
 	Scene* getScene() const;
 	void remove();
 	void propertyChanged(const char* field = "");
+	virtual void updateRender(double) {}
 	virtual void prepareRender(Scene&, SDL_GPUDevice*) {}
+	virtual void prepareView(Scene&, SDL_GPUCommandBuffer*, const Matrix&) {}
 
 protected:
 	friend class Node;

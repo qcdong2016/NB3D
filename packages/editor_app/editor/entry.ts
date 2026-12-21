@@ -10,11 +10,13 @@ import { textureImporter } from "../../core/editor/assets/texture-importer";
 import "../../core/editor/assets/resource-previews";
 import "../../core/editor/scene/components";
 import "../../core/editor/scene/component-gizmos";
-import "../../physics/editor/gizmos";
 import "../../core/editor/inspector/lod-inspector";
 import "../../core/editor/inspector/material-inspector";
-import "../../core/editor/inspector/particle-inspector";
 import "../../core/editor/inspector/texture-inspector";
+import "../../particles/editor/gizmos";
+import "../../particles/editor/scene";
+import "../../particles/editor/particle-inspector";
+import "../../physics/editor/gizmos";
 import "../../terrain/editor/scene";
 import "../../terrain/editor/terrain-section";
 

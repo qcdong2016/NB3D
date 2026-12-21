@@ -1,14 +1,14 @@
 import { clearInterval, setInterval } from "node:timers";
 import { createSignal, For, onCleanup, Show } from "solid-js";
-import { t } from "../../../editor_app/editor/i18n";
-import type { Element, PointerEvent } from "../../../editor_app/editor/runtime/vibe-ui";
-import { cancelPointerDrag, startPointerDrag } from "../../../editor_app/editor/ui/drag";
-import { Checkbox, NumberInput, PropertyRow } from "../../../editor_app/editor/ui/property-fields";
+import { t } from "../../editor_app/editor/i18n";
+import type { Element, PointerEvent } from "../../editor_app/editor/runtime/vibe-ui";
+import { cancelPointerDrag, startPointerDrag } from "../../editor_app/editor/ui/drag";
+import { Checkbox, NumberInput, PropertyRow } from "../../editor_app/editor/ui/property-fields";
 import { BirthParameter, variations } from "./particle-parameters";
 import { ParticleTrack } from "./particle-track";
-import { ReflectedProperties } from "../../../editor_app/editor/inspector/property-editors";
-import { reflectedFields, propertyLabel } from "../../../editor_app/editor/inspector/reflected-fields";
-import { registerInspectorSection, type InspectorSectionProps } from "../../../editor_app/editor/inspector/sections";
+import { ReflectedProperties } from "../../editor_app/editor/inspector/property-editors";
+import { reflectedFields, propertyLabel } from "../../editor_app/editor/inspector/reflected-fields";
+import { registerInspectorSection, type InspectorSectionProps } from "../../editor_app/editor/inspector/sections";
 
 const groups = [
 	["", "基础", "Main", "playOnAwake looping prewarm duration startDelay simulationSpeed maxParticles randomSeed worldSpace lifetime initialColor startSize startSpeed startRotation gravity gravityCurve"],

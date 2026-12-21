@@ -32,7 +32,7 @@ public:
 	VibeFunction()
 	void requestUpdate();
 	VibeFunction()
-	void updateParticles(double seconds);
+	void updateRenderComponents(double seconds);
 
 	bool updateOnDemand() const { return updateOnDemand_; }
 	SDL_GPUTexture* render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* command,
