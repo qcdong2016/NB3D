@@ -1,3 +1,4 @@
+#include "Profiler.h"
 #include "Texture2D.h"
 #include "Ktx2.h"
 #include "ResourceCache.h"
@@ -17,6 +18,7 @@ Texture2D::Texture2D(SDL_GPUDevice* device, SDL_GPUTexture* tex, uint32_t w, uin
 
 Texture2D::~Texture2D()
 {
+	VIBE_PROFILE_FREE(texture, bytes_);
 	if (tex_)
 		SDL_ReleaseGPUTexture(device_, tex_);
 }
@@ -36,6 +38,8 @@ bool Texture2D::load(const std::string& path)
 	}
 	if (tex_)
 		SDL_ReleaseGPUTexture(device_, tex_);
+	VIBE_PROFILE_FREE(texture, bytes_);
+	bytes_ = std::exchange(made->bytes_, 0);
 	device_ = made->device_;
 	tex_ = made->tex_;
 	w_ = made->w_;
@@ -55,7 +59,9 @@ SharedPtr<Texture2D> Texture2D::create(SDL_GPUDevice* device, const SDL_GPUTextu
 		LOG_ERROR("贴图上传失败 Create {}x{} {}", info.width, info.height, SDL_GetError());
 		return nullptr;
 	}
-	return SharedPtr<Texture2D>(new Texture2D(device, tex, info.width, info.height, std::move(path)));
+	auto result = SharedPtr<Texture2D>(new Texture2D(device, tex, info.width, info.height, std::move(path)));
+	VIBE_PROFILE_TEXTURE(result->bytes_, info);
+	return result;
 }
 
 SharedPtr<Texture2D> Texture2D::uploadKtx(SDL_GPUDevice* device, const uint8_t* bytes, size_t size)

@@ -1,11 +1,14 @@
+option(VIBE_ENABLE_PROFILER "Enable frame timing and resource tracking" ON)
+target_compile_definitions(engine PRIVATE VIBE_ENABLE_PROFILER=$<BOOL:${VIBE_ENABLE_PROFILER}>)
+
 target_sources(engine PRIVATE
   native/core/Buffer.cpp
+  native/core/Profiler.cpp
   native/core/Ptr.cpp
   native/core/Reflect.cpp
   native/script/Vm.cpp
   native/script/napi/Addon.cpp
   native/embed.cpp
-  native/editor_support/EditorLog.cpp
   native/core/Filesystem.cpp
   native/core/GpuObjects.cpp
   native/core/JsonReflect.cpp
@@ -36,32 +39,22 @@ target_sources(engine PRIVATE
   native/scene/StaticMeshRenderer.cpp
   native/scene/Viewport.cpp
   native/backend/RenderTarget.cpp
-  native/backend/UiPipeline.cpp
-  native/ui/FontAtlas.cpp
-  native/ui/GpuPainter.cpp
-  native/ui/RenderBatcher.cpp
-  native/ui/ScrollBox.cpp
-  native/ui/StyleSheet.cpp
-  native/ui/TextField.cpp
-  native/ui/TextLayout.cpp
-  native/ui/Ui.cpp
   native/runtime/App.cpp
   native/runtime/Input.cpp
   native/runtime/WindowCompositor.cpp
   native/runtime/WindowRuntime.cpp
-  native/ui/UiJs.cpp
   "${VIBE_GENERATED}/reflect.cpp"
   "${VIBE_GENERATED}/binding.cpp"
 )
 target_compile_features(engine PRIVATE cxx_std_20)
 target_include_directories(engine PRIVATE
-  native/core native/resource native/scene native/backend native/ui native/runtime
-  native/script native/script/napi native/editor_support "${VIBE_GENERATED}"
+  native/core native/resource native/scene native/backend native/runtime
+  native/script native/script/napi "${VIBE_GENERATED}"
 )
 target_include_directories(engine SYSTEM PRIVATE "${STB_INCLUDE_DIR}")
 target_link_libraries(engine PRIVATE
   SDL3::SDL3 SDL3_image::SDL3_image zstd::libzstd cglm::cglm
-  spdlog::spdlog Tracy::TracyClient yoga::yogacore Freetype::Freetype
+  spdlog::spdlog Tracy::TracyClient
   unofficial::node-api-headers::node-api-headers
 )
 if(APPLE)

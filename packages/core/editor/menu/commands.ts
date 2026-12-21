@@ -1,3 +1,4 @@
+import { text as profiler } from "../profiler/text";
 import { text as navigation } from "../../../navigation/editor/text";
 import { text } from "../text";
 import { createMenuRegistry } from "./registry";
@@ -17,6 +18,7 @@ interface EditorMenuActions {
 	openFolderDialog: () => void;
 	refreshAssets: () => void;
 	returnToProjects: () => void;
+	openProfiler: () => void;
 	openConsole: () => void;
 	openBake: () => void;
 	openSettings: () => void;
@@ -61,6 +63,9 @@ export function createEditorMenus(actions: EditorMenuActions) {
 	}
 
 	class WindowMenus {
+		@VibeMenu("window", profiler.title, { icon: "\uF201", disabled: () => !Profiler.isAvailable() })
+		static profilerWindow() { actions.openProfiler(); }
+
 		@VibeMenu("window", navigation.navigationBake, { icon: "\uF279", disabled: () => !actions.hasProject() })
 		static navigation() { actions.openBake(); }
 

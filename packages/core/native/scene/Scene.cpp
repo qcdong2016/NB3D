@@ -1,3 +1,4 @@
+#include "Profiler.h"
 #include "ParticleSystem.h"
 #include "Scene.h"
 #include "Bvh.h"
@@ -159,6 +160,7 @@ bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUText
 	prepare(cam->position());
 	for (auto* component : m_renderPreparation) component->prepareRender(*this, device);
 	collectVisible(cam);
+	VIBE_PROFILE_COUNTER(visible, m_visible.size());
 	if (!m_particles.empty())
 	{
 		const Matrix view = cam->view();
@@ -172,6 +174,9 @@ bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUText
 	{
 		ZoneScopedN("Opaque");
 		m_instances.draw(cmd, pass, vp, m_visible);
+		VIBE_PROFILE_COUNTER(batches, m_instances.stats().batches);
+		VIBE_PROFILE_COUNTER(meshInstances, m_instances.stats().instances);
+		VIBE_PROFILE_COUNTER(instanceDrawsSaved, m_instances.stats().unbatchedDraws - m_instances.stats().draws);
 	}
 	{
 		ZoneScopedN("Transparent");

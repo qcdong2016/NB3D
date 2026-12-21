@@ -21,6 +21,7 @@
 | `padding` `margin` `gap` | 数字，四边 / 全部间距 |
 | `flex-grow` `flex-shrink` | 数字 |
 | `flex-direction` | `row`、`column`（其余当 `column`） |
+| `flex-wrap` | `nowrap`、`wrap`、`wrap-reverse`（默认 `nowrap`） |
 | `align-items` | `flex-start` `flex-end` `center` `stretch` `baseline`（其余 `stretch`） |
 | `align-self` | 同上（其余 `auto`） |
 | `justify-content` | `flex-start` `flex-end` `center` `space-between` `space-around` `space-evenly`（其余 `flex-start`） |

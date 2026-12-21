@@ -1,3 +1,4 @@
+#include "Profiler.h"
 #include "WindowRuntime.h"
 #include "WindowCompositor.h"
 #include "Shader.h"
@@ -97,6 +98,7 @@ struct WindowRuntime::State
 		if (removeClickMonitor) removeClickMonitor();
 #endif
 		if (hitTest) SDL_SetWindowHitTest(window.get(), nullptr, nullptr);
+		VIBE_PROFILE_SHUTDOWN();
 		if (device) SDL_WaitForGPUIdle(device.get());
 		ui.reset();
 		compositor.setViewport(nullptr);
@@ -182,6 +184,7 @@ bool WindowRuntime::step(const PrepareScene& prepareScene, const HandleEscape& h
 	const CanClose& canClose, bool inputBlocked)
 {
 	auto& state = *state_;
+	VIBE_PROFILE_BEGIN_EVENTS();
 	if (inputBlocked && !state.inputBlocked) state.ui->cancelInput();
 	state.inputBlocked = inputBlocked;
 	if (!handleEvents(*state.ui, handleEscape, canClose, inputBlocked)) return false;
@@ -190,6 +193,7 @@ bool WindowRuntime::step(const PrepareScene& prepareScene, const HandleEscape& h
 	auto& app = *App::get();
 	if (!state.compositor.render(state.window.get(), state.device.get(), *state.ui, app.mainViewport(), prepareScene))
 		throw std::runtime_error(std::string("Could not render frame: ") + SDL_GetError());
+	VIBE_PROFILE_END_FRAME();
 	FrameMark;
 	if (!state.frameLimit || ++state.frameCount != state.frameLimit) return true;
 

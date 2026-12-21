@@ -149,6 +149,7 @@ void MeshInstanceBatches::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pas
 				m_gpu->handle(), batch.offset, batch.count, item.secondary);
 			if (draws)
 			{
+				++m_stats.batches;
 				m_stats.instances += batch.count;
 				m_stats.draws += draws;
 				m_stats.unbatchedDraws += draws * batch.count;

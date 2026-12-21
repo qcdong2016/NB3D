@@ -669,6 +669,8 @@ void Node::set(std::string_view name, std::string_view value)
 	else if (name == "flex-shrink") YGNodeStyleSetFlexShrink(layout, number);
 	else if (name == "flex-direction")
 		YGNodeStyleSetFlexDirection(layout, value == "row" ? YGFlexDirectionRow : YGFlexDirectionColumn);
+	else if (name == "flex-wrap")
+		YGNodeStyleSetFlexWrap(layout, value == "wrap" ? YGWrapWrap : value == "wrap-reverse" ? YGWrapWrapReverse : YGWrapNoWrap);
 	else if (name == "align-items") YGNodeStyleSetAlignItems(layout, align(value, YGAlignStretch));
 	else if (name == "align-self") YGNodeStyleSetAlignSelf(layout, align(value, YGAlignAuto));
 	else if (name == "justify-content") YGNodeStyleSetJustifyContent(layout, justify(value));

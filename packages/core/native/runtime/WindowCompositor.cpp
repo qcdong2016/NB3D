@@ -1,3 +1,4 @@
+#include "Profiler.h"
 #include "WindowCompositor.h"
 #include "Ui.h"
 #include <algorithm>
@@ -53,11 +54,16 @@ std::vector<View> collectViews(VibeUI::Ui& ui, Extent screen, const SharedPtr<Vi
 bool WindowCompositor::render(SDL_Window* window, SDL_GPUDevice* device, VibeUI::Ui& ui,
 	Viewport* mainViewport, const Viewport::PrepareScene& prepareScene)
 {
+	VIBE_PROFILE_SCOPE(Render);
 	auto* command = SDL_AcquireGPUCommandBuffer(device);
 	if (!command) return false;
 	SDL_GPUTexture* swapchain = nullptr;
 	Extent screen;
-	const bool acquired = SDL_WaitAndAcquireGPUSwapchainTexture(command, window, &swapchain, &screen.width, &screen.height);
+	bool acquired;
+	{
+		VIBE_PROFILE_SCOPE(Wait);
+		acquired = SDL_WaitAndAcquireGPUSwapchainTexture(command, window, &swapchain, &screen.width, &screen.height);
+	}
 	if (!acquired || !swapchain)
 	{
 		SDL_CancelGPUCommandBuffer(command);
@@ -94,5 +100,5 @@ bool WindowCompositor::render(SDL_Window* window, SDL_GPUDevice* device, VibeUI:
 		screenRendered = true;
 	}
 	if (!ui.render(command, swapchain, screen.width, screen.height, !screenRendered)) return false;
-	return SDL_SubmitGPUCommandBuffer(frame.release());
+	return VIBE_PROFILE_SUBMIT(device, frame.release());
 }

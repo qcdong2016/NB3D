@@ -116,6 +116,8 @@ class PlaySession {
 		this.setViews([...this.active.values()].filter(instance => instance.script.render));
 	}
 
+	private readonly profiling = Profiler.isAvailable();
+
 	update() {
 		if (this.uiError) throw this.uiError;
 		const now = performance.now();
@@ -123,18 +125,23 @@ class PlaySession {
 		this.lastUpdate = now;
 		const physics = PhysicsWorld.forScene(this.scene);
 		this.fixedAccumulator = Math.min(this.fixedAccumulator + deltaTime, this.fixedDeltaTime * 5);
-		while (this.fixedAccumulator >= this.fixedDeltaTime) {
-			for (const instance of this.active.values()) {
-				if (this.root.contains(instance.context.node)) this.invoke(instance, "onFixedUpdate", this.fixedDeltaTime);
+		if (this.profiling) Profiler.setScriptsActive(true);
+		try {
+			while (this.fixedAccumulator >= this.fixedDeltaTime) {
+				for (const instance of this.active.values()) {
+					if (this.root.contains(instance.context.node)) this.invoke(instance, "onFixedUpdate", this.fixedDeltaTime);
+				}
+				Input.endFixedStep();
+				NavMeshAgent.step(this.root, this.fixedDeltaTime);
+				physics?.stepFixed();
+				this.dispatchPhysicsEvents(physics?.drainEvents() ?? []);
+				this.fixedAccumulator -= this.fixedDeltaTime;
 			}
-			Input.endFixedStep();
-			NavMeshAgent.step(this.root, this.fixedDeltaTime);
-			physics?.stepFixed();
-			this.dispatchPhysicsEvents(physics?.drainEvents() ?? []);
-			this.fixedAccumulator -= this.fixedDeltaTime;
-		}
-		for (const instance of this.active.values()) {
-			if (this.root.contains(instance.context.node)) this.invoke(instance, "onUpdate", deltaTime);
+			for (const instance of this.active.values()) {
+				if (this.root.contains(instance.context.node)) this.invoke(instance, "onUpdate", deltaTime);
+			}
+		} finally {
+			if (this.profiling) Profiler.setScriptsActive(false);
 		}
 		this.viewport.updateParticles(deltaTime);
 		this.checkScene();

@@ -12,6 +12,7 @@ class StaticMeshRenderer;
 
 struct MeshInstanceStats
 {
+	uint32_t batches = 0;
 	uint32_t instances = 0;
 	uint32_t draws = 0;
 	uint32_t unbatchedDraws = 0;

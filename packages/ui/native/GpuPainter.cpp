@@ -1,5 +1,5 @@
 #include "GpuPainter.h"
-#include "../core/RenderStats.h"
+#include "RenderStats.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>

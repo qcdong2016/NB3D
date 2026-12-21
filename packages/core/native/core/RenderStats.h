@@ -21,9 +21,7 @@ struct Counts
 struct Frame
 {
 	std::array<Counts, static_cast<std::size_t>(Pass::Count)> passes{};
-	uint64_t meshInstances = 0, instanceDrawsSaved = 0;
-	uint32_t width = 0, height = 0;
-	double milliseconds = 0;
+	uint64_t visible = 0, batches = 0, meshInstances = 0, instanceDrawsSaved = 0;
 	const Counts& operator[](Pass pass) const { return passes[static_cast<std::size_t>(pass)]; }
 	Counts scene() const { return (*this)[Pass::Opaque] + (*this)[Pass::Transparent] + (*this)[Pass::Debug]; }
 	Counts ui() const { return (*this)[Pass::VibeUI]; }
@@ -31,7 +29,6 @@ struct Frame
 
 // SDL_GPU recording for the client and its UI runs on the render thread.
 inline thread_local Frame recording;
-inline thread_local Frame completed;
 
 inline void draw(Pass pass, uint32_t elements, uint32_t instances = 1, Primitive primitive = Primitive::Triangles)
 {

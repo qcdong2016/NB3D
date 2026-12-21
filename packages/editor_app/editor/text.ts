@@ -2,8 +2,8 @@ import type { Message } from "../../core/editor/i18n";
 
 export const text = {
 	editorUsage: {
-		cn: "用法: [--frames 帧数] [--project 项目目录]",
-		en: "Usage: [--frames count] [--project directory]",
+		cn: "用法: [--profiler] [--frames 帧数] [--project 项目目录]",
+		en: "Usage: [--profiler] [--frames count] [--project directory]",
 	},
 	openEditorAssetsFailed: {
 		cn: "无法打开编辑器资源目录",

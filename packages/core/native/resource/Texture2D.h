@@ -28,4 +28,5 @@ private:
 	SDL_GPUTexture* tex_;
 	uint32_t w_;
 	uint32_t h_;
+	uint64_t bytes_ = 0;
 };

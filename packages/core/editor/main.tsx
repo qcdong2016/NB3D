@@ -1,3 +1,4 @@
+import { ProfilerWindow } from "./profiler/window";
 import { BakeWindow } from "../../navigation/editor/bake";
 import { t } from "./i18n";
 import { text } from "./text";
@@ -34,7 +35,7 @@ export { canCloseEditor } from "./workspace/dialogs";
 export const prepareScene = (width: number, height: number) => editor.prepare(width, height);
 
 export function mountEditor(projectPath: string, assetsDirectory: string, createMenus: typeof createEditorMenus,
-	enginePath: string, observeScene: ObserveScene) {
+	enginePath: string, observeScene: ObserveScene, showProfiler = false) {
 	const { document, setStyleSheet } = globalThis.__vibeUI;
 	setEditorAssets(assetsDirectory, enginePath);
 	projects.initialize(projectPath);
@@ -89,6 +90,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 		}
 	}
 	const [editing, setEditing] = createSignal(Boolean(projectPath));
+	const [profilerOpen, setProfilerOpen] = createSignal(showProfiler);
 	const [bakeOpen, setBakeOpen] = createSignal(false);
 	const [settingsOpen, setSettingsOpen] = createSignal(false);
 	const openSettings = () => setSettingsOpen(true);
@@ -99,6 +101,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 		canInstantiatePrefab, instantiatePrefab: instantiatePrefabDialog,
 		hasPrefabs, hasProject, openFolderDialog, openImportDialog, openPrefabDialog,
 		openSceneDialog, openStartupSceneDialog, refreshAssets: requestRefresh, returnToProjects: () => editor.returnToProjects(),
+		openProfiler: () => setProfilerOpen(true),
 		openBake: () => setBakeOpen(true),
 		openConsole: () => setConsoleOpen(true), openSettings,
 	});
@@ -145,6 +148,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 					<EditorView leave={() => setEditing(false)} refreshAssets={requestRefresh} />
 				</Show>
 				<WindowLayer />
+				<Show when={editing() && profilerOpen()}><ProfilerWindow close={() => setProfilerOpen(false)} /></Show>
 				<Show when={editing() && bakeOpen()}><BakeWindow close={() => setBakeOpen(false)} /></Show>
 				<Show when={editing() && consoleOpen()}><ConsoleWindow /></Show>
 				<OverlayHost />

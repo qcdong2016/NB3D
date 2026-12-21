@@ -15,9 +15,11 @@ declare const Bun: {
 
 function options(args: string[]) {
 	let frames = 0;
+	let profiler = false;
 	let project = "";
 	for (let index = 0; index < args.length; index++) {
 		const option = args[index];
+		if (option === "--profiler") { profiler = true; continue; }
 		const value = args[++index];
 		if (option === "--frames" && /^\d+$/.test(value ?? "") && Number(value) <= 0xffffffff) {
 			frames = Number(value);
@@ -27,7 +29,7 @@ function options(args: string[]) {
 			throw new Error(t(text.editorUsage));
 		}
 	}
-	return { frames, project };
+	return { frames, project, profiler };
 }
 
 export async function startEditor(
@@ -35,7 +37,7 @@ export async function startEditor(
 	assetsPath: string,
 	loadEditor: () => Promise<typeof import("./entry")>,
 ) {
-	const { frames, project } = options(Bun.argv.slice(2));
+	const { frames, project, profiler } = options(Bun.argv.slice(2));
 	const engine = require(enginePath) as typeof import("../../../build-xcode/bin/engine.node").default;
 	engine.EditorLog.start();
 	const previousDirectory = engine.Filesystem.currentDirectory();
@@ -58,9 +60,11 @@ export async function startEditor(
 			throw new Error(t(text.openEditorAssetsFailed) + " " + assets);
 		const { configureSlang, mountEditor, prepareScene, dismissActiveOverlay, canCloseEditor, exitRequested } = await loadEditor();
 		configureSlang(slang, engine.Buffer, process.platform);
-		const { dispose, updatePlay, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, nativePath, engine.observeScene);
+		const profiling = engine.Profiler.isAvailable();
+		const { dispose, updatePlay, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, nativePath, engine.observeScene, profiling && profiler);
 		try {
 			while (!exitRequested()) {
+				if (profiling) Profiler.beginFrame();
 				updatePlay();
 				const blocked = inputBlocked();
 				if (!engine.step(prepareScene, dismissActiveOverlay, canCloseEditor, blocked)) break;
@@ -74,5 +78,9 @@ export async function startEditor(
 	} finally {
 		engine.stop();
 		engine.Filesystem.setCurrentDirectory(previousDirectory);
+		if (profiler && frames) {
+			const last = engine.Profiler.drain().at(-1);
+			if (last) console.info("Profiler", last);
+		}
 	}
 }
