@@ -1,4 +1,4 @@
-declare module "vibe:script" {
+declare module "nb3d:script" {
 	export interface ScriptContext {
 		readonly node: Node;
 		readonly root: Node;
@@ -41,9 +41,9 @@ declare module "vibe:script" {
 		Type extends typeof Vector2 | typeof Vector3 | typeof Vector4 | typeof Color ? InstanceType<Type> :
 		InstanceType<Type> | null;
 
-	export function VibeComponent(options?: { label?: string }):
+	export function NB3DComponent(options?: { label?: string }):
 		(value: Function, context: ClassDecoratorContext) => void;
 
-	export function VibeProperty<Type extends Constructor>(type: Type, options?: PropertyOptions):
+	export function NB3DProperty<Type extends Constructor>(type: Type, options?: PropertyOptions):
 		<This, Value extends FieldValue<NoInfer<Type>>>(value: undefined, context: ClassFieldDecoratorContext<This, Value>) => void;
 }

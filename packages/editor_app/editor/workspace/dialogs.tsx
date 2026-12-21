@@ -86,7 +86,7 @@ export function EditorDialogs() {
 	const closePicker = () => {
 		setPicker(undefined);
 		setStartupPicker(undefined);
-		globalThis.__vibeUI.document.getElementById("editor-menu-file")?.focus();
+		globalThis.__nb3dUI.document.getElementById("editor-menu-file")?.focus();
 	};
 	return (
 		<div class="editor-dialog-slot">

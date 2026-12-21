@@ -6,7 +6,7 @@
 #include <cmath>
 #include <unordered_map>
 
-namespace VibeUI {
+namespace NB3DUI {
 namespace {
 
 using Handle = std::shared_ptr<Node>;
@@ -87,7 +87,7 @@ NodeObject* getObject(napi_env env, napi_value value)
 	if (tagged) Napi::check(napi_unwrap(env, value, &data));
 	auto* object = static_cast<NodeObject*>(data);
 	if (object && object->node && object->registry == bindings(env).nodes) return object;
-	Napi::typeError(env, "Expected a live Vibe UI node");
+	Napi::typeError(env, "Expected a live NB3D UI node");
 	return nullptr;
 }
 
@@ -546,7 +546,7 @@ bool dispatch(Bindings& state, int id, const char* event, const std::string& val
 	if (!node) return false;
 
 	const auto global = Napi::global(env);
-	const auto callback = Napi::get(env, global, "__vibeDispatch");
+	const auto callback = Napi::get(env, global, "__nb3dDispatch");
 	if (Napi::type(env, callback) != napi_function) return false;
 	const napi_value args[]{target, Napi::string(env, event), Napi::string(env, value)};
 	return Napi::truthy(env, Napi::call(env, global, callback, std::size(args), args));

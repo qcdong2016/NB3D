@@ -4,47 +4,47 @@
 #include <vector>
 #include "Filesystem.generated.h"
 
-VibeClass()
+NB3DClass()
 class Filesystem
 {
 	GENERATED_BODY()
 public:
-	VibeFunction()
+	NB3DFunction()
 	static std::string readText(std::string path);
-	VibeFunction()
+	NB3DFunction()
 	static bool writeText(std::string path, std::string text);
-	VibeFunction()
+	NB3DFunction()
 	static SharedPtr<Buffer> readBytes(std::string path);
-	VibeFunction()
+	NB3DFunction()
 	// With markDirectories, directory paths end in a slash.
 	static std::vector<std::string> list(std::string path, bool markDirectories = false);
-	VibeFunction()
+	NB3DFunction()
 	static bool isDirectory(std::string path);
-	VibeFunction()
+	NB3DFunction()
 	static bool isEmptyDirectory(std::string path);
 
-	VibeFunction()
+	NB3DFunction()
 	static std::string absolutePath(std::string path);
-	VibeFunction()
+	NB3DFunction()
 	static std::string pathKind(std::string path);
-	VibeFunction()
+	NB3DFunction()
 	static std::string currentDirectory();
-	VibeFunction()
+	NB3DFunction()
 	static std::string preferenceDirectory(std::string organization, std::string application);
-	VibeFunction()
+	NB3DFunction()
 	static bool setCurrentDirectory(std::string path);
-	VibeFunction()
+	NB3DFunction()
 	static bool createDirectory(std::string path, bool recursive = false);
-	VibeFunction()
+	NB3DFunction()
 	static bool copyFile(std::string source, std::string destination);
-	VibeFunction()
+	NB3DFunction()
 	static bool rename(std::string source, std::string destination);
-	VibeFunction()
+	NB3DFunction()
 	static bool remove(std::string path);
-	VibeFunction()
+	NB3DFunction()
 	static std::string contentHash(std::string path);
-	VibeFunction()
+	NB3DFunction()
 	static std::string randomToken();
-	VibeFunction()
+	NB3DFunction()
 	static std::string chooseDirectory();
 };

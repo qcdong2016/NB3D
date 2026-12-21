@@ -9,7 +9,7 @@
 #include <vector>
 #include "AnimationClip.generated.h"
 
-VibeClass()
+NB3DClass()
 class AnimationClip : public Resource
 {
 	GENERATED_BODY()

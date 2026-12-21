@@ -4,7 +4,7 @@
 #include <array>
 #include <unordered_map>
 
-namespace VibeUI {
+namespace NB3DUI {
 namespace {
 
 using View = std::string_view;

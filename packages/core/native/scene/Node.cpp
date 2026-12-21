@@ -10,14 +10,14 @@
 std::string Node::componentProperties(int i) const
 {
 	const auto* item = component(i);
-	return item ? VibeJson::properties(item, item->getClass()).dump() : "";
+	return item ? NB3DJson::properties(item, item->getClass()).dump() : "";
 }
 
 bool Node::setComponentProperties(int i, std::string json)
 {
 	auto* item = component(i);
 	if (!item) return false;
-	const bool loaded = VibeJson::load(item, item->getClass(), std::string_view(json));
+	const bool loaded = NB3DJson::load(item, item->getClass(), std::string_view(json));
 	item->propertyChanged();
 	return loaded;
 }

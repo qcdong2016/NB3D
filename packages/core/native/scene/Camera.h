@@ -4,18 +4,18 @@
 #include <cstdint>
 #include "Camera.generated.h"
 
-VibeClass()
+NB3DClass()
 class Camera : public Component
 {
 	GENERATED_BODY()
 public:
-	VibeProperty()
+	NB3DProperty()
 	float fov = 0.78539816f;
-	VibeProperty()
+	NB3DProperty()
 	float nearClip = 0.1f;
-	VibeProperty()
+	NB3DProperty()
 	float farClip = 1000.f;
-	VibeProperty({ EditAnywhere: false })
+	NB3DProperty({ EditAnywhere: false })
 	int cullingMask = 0x7fffffff;
 
 	static void orbit(Node* node, const Vector3& at, float yaw, float pitch, float dist);
@@ -28,7 +28,7 @@ public:
 	uint32_t height() const { return m_h; }
 	bool ready() const { return m_ready; }
 
-	VibeFunction()
+	NB3DFunction()
 	int visibleLODCount(int level) const { return level >= 0 && level < int(MaxLods) ? m_lodCounts[level] : 0; }
 
 	static constexpr size_t MaxLods = 8;

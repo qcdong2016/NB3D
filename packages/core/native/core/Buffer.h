@@ -6,7 +6,7 @@
 #include "Ptr.h"
 #include "Buffer.generated.h"
 
-VibeClass()
+NB3DClass()
 class Buffer : public RefCounted
 {
 	GENERATED_BODY()
@@ -14,30 +14,30 @@ public:
 	std::vector<uint8_t> buf;
 	size_t pos = 0;
 	bool err = false;
-	VibeFunction()
+	NB3DFunction()
 	void writeVarint(uint64_t v);
-	VibeFunction()
+	NB3DFunction()
 	uint64_t readVarint();
-	VibeFunction()
+	NB3DFunction()
 	void writeString(std::string_view s);
-	VibeFunction()
+	NB3DFunction()
 	std::string readString();
-	VibeFunction()
+	NB3DFunction()
 	SharedPtr<Buffer> readBytes();
-	VibeFunction()
+	NB3DFunction()
 	void writeBytes(Buffer* other);
-	VibeFunction()
+	NB3DFunction()
 	void append(Buffer* other);
-	VibeFunction()
+	NB3DFunction()
 	void writeU16(unsigned v);
-	VibeFunction()
+	NB3DFunction()
 	void writeU32(unsigned v);
-	VibeFunction()
+	NB3DFunction()
 	uint64_t readU16();
-	VibeFunction()
+	NB3DFunction()
 	uint64_t readU32();
-	VibeFunction()
+	NB3DFunction()
 	uint64_t size() const;
-	VibeFunction({ Name: "toBytes", Return: "std::span<const uint8_t>",
+	NB3DFunction({ Name: "toBytes", Return: "std::span<const uint8_t>",
 		Call: "std::span<const uint8_t>(self->buf)" });
 };

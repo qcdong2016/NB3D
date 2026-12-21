@@ -1,5 +1,5 @@
 #include "Profiler.h"
-#if VIBE_ENABLE_PROFILER
+#if NB3D_ENABLE_PROFILER
 #include "RenderStats.h"
 #include <algorithm>
 #include "json.hpp"
@@ -183,7 +183,7 @@ uint64_t Profiler::trackTexture(const SDL_GPUTextureCreateInfo& info)
 		if (info.type == SDL_GPU_TEXTURETYPE_3D) layers = std::max(1u, layers / 2);
 	}
 	bytes *= 1u << info.sample_count;
-	VIBE_PROFILE_ALLOC(texture, bytes);
+	NB3D_PROFILE_ALLOC(texture, bytes);
 	return bytes;
 }
 #else

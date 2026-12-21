@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <utility>
 
-namespace VibeUI {
+namespace NB3DUI {
 namespace {
 
 struct TextBuffer {

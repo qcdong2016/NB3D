@@ -10,23 +10,23 @@
 class Scene;
 class AnimationPlayer;
 
-VibeClass()
+NB3DClass()
 class Node : public RefCounted
 {
 	GENERATED_BODY()
 public:
 	~Node() override;
-	VibeFunction()
+	NB3DFunction()
 	void addChild(Node* child);
 	// Move an existing node before the given slot in the destination's current child list.
 	// The last slot appends the node. Moving between parents preserves world space.
-	VibeFunction()
+	NB3DFunction()
 	bool moveTo(Node* parent, int index);
-	VibeFunction()
+	NB3DFunction()
 	bool contains(Node* node) const;
-	VibeFunction()
+	NB3DFunction()
 	uint64_t id() const { return m_id; }
-	VibeProperty({ Name: "layer", Type: "int", Get: "layer", Set: "setLayer", EditAnywhere: false });
+	NB3DProperty({ Name: "layer", Type: "int", Get: "layer", Set: "setLayer", EditAnywhere: false });
 	int layer() const { return m_layer; }
 	void setLayer(int index)
 	{
@@ -34,69 +34,69 @@ public:
 		m_layer = index;
 		notifyTarget("layer");
 	}
-	VibeFunction()
+	NB3DFunction()
 	bool editorVisible() const { return m_editorVisible; }
-	VibeFunction()
+	NB3DFunction()
 	void setEditorVisible(bool visible);
-	VibeFunction()
+	NB3DFunction()
 	void removeFromParent();
-	VibeFunction()
+	NB3DFunction()
 	void addComponent(Component* component);
 	void removeComponent(Component* component);
-	VibeFunction()
+	NB3DFunction()
 	int componentCount() const { return (int)m_components.size(); }
-	VibeFunction()
+	NB3DFunction()
 	Component* component(int i) const { return i >= 0 && i < componentCount() ? m_components[i].get() : nullptr; }
-	VibeFunction()
+	NB3DFunction()
 	std::string componentProperties(int i) const;
-	VibeFunction()
+	NB3DFunction()
 	bool setComponentProperties(int i, std::string json);
-	VibeFunction()
+	NB3DFunction()
 	std::string componentType(int i) const
 	{
 		const auto* item = component(i);
 		return item ? item->getClass()->name : "";
 	}
-	VibeFunction({ Type: "Component", New: true, Call: "self->createComponent<@type>()" })
+	NB3DFunction({ Type: "Component", New: true, Call: "self->createComponent<@type>()" })
 	template <class T> SharedPtr<T> createComponent();
 	template <class T> T* getComponent() const;
-	VibeFunction()
+	NB3DFunction()
 	void setLocal(const Matrix& m);
-	VibeFunction()
+	NB3DFunction()
 	const Matrix& local() const { return m_local; }
 	void aim(const Vector3& dir, const Vector3& pos);
-	VibeFunction()
+	NB3DFunction()
 	void lookAt(const Vector3& eye, const Vector3& target, const Vector3& up = Vector3(0.f, 1.f, 0.f));
-	VibeFunction()
+	NB3DFunction()
 	Matrix worldMatrix() const;
-	VibeFunction()
+	NB3DFunction()
 	Node* parent() const { return Parent(); }
 	Node* Parent() const { return m_parent; }
-	VibeFunction()
+	NB3DFunction()
 	void setName(const std::string& name)
 	{
 		if (m_name == name) return;
 		m_name = name;
 		notify("name");
 	}
-	VibeFunction()
+	NB3DFunction()
 	const std::string& name() const { return m_name; }
 	Node* find(const char* path) const;
 	Node* FindChild(const char* name) const { return find(name); }
 	Scene* getScene() const { return m_scene; }
 	int ChildCount() const { return (int)m_children.size(); }
-	VibeFunction()
+	NB3DFunction()
 	int childCount() const { return ChildCount(); }
-	VibeFunction()
+	NB3DFunction()
 	Node* child(int i) const { return i >= 0 && i < (int)m_children.size() ? m_children[i].get() : nullptr; }
 	// The local matrix is authoritative for script writes, gizmos and reparenting.
-	VibeProperty({ Name: "position", Type: "Vector3", Get: "position", Set: "setPosition" });
+	NB3DProperty({ Name: "position", Type: "Vector3", Get: "position", Set: "setPosition" });
 	Vector3 position() const { return {m_local._41, m_local._42, m_local._43}; }
 	void setPosition(const Vector3& position);
-	VibeProperty({ Name: "euler", Type: "Vector3", Get: "euler", Set: "setEuler" });
+	NB3DProperty({ Name: "euler", Type: "Vector3", Get: "euler", Set: "setEuler" });
 	Vector3 euler() const;
 	void setEuler(const Vector3& radians);
-	VibeProperty({ Name: "scale", Type: "Vector3", Get: "scale", Set: "setScale" });
+	NB3DProperty({ Name: "scale", Type: "Vector3", Get: "scale", Set: "setScale" });
 	Vector3 scale() const;
 	void setScale(const Vector3& scale);
 

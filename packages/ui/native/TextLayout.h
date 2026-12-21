@@ -4,7 +4,7 @@
 #include <string_view>
 #include <vector>
 
-namespace VibeUI {
+namespace NB3DUI {
 
 enum class WhiteSpace { Legacy, Normal, NoWrap, Pre, PreWrap, PreLine };
 

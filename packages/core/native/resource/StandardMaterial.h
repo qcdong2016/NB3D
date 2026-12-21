@@ -5,42 +5,42 @@
 #include "Texture2D.h"
 #include "StandardMaterial.generated.h"
 
-VibeClass()
+NB3DClass()
 class StandardMaterial : public Material
 {
 	GENERATED_BODY()
 public:
-	VibeProperty({ EditAnywhere: true })
+	NB3DProperty({ EditAnywhere: true })
 	SharedPtr<MeshShader> shader;
-	VibeFunction()
+	NB3DFunction()
 	void setShader(MeshShader* value = nullptr) { shader = value; }
-	VibeFunction()
+	NB3DFunction()
 	MeshShader* getShader() const { return shader.get(); }
 	std::array<SharedPtr<Texture2D>, 4> textures;
-	VibeFunction()
+	NB3DFunction()
 	void setParameterTexture(int index, Texture2D* texture = nullptr)
 	{
 		if (index >= 0 && index < static_cast<int>(textures.size())) textures[index] = texture;
 	}
 	std::array<float, 16> parameters{};
-	VibeFunction()
+	NB3DFunction()
 	void setParameter(int index, float value)
 	{
 		if (index >= 0 && index < static_cast<int>(parameters.size())) parameters[index] = value;
 	}
 
-	VibeProperty({ EditAnywhere: true, AlphaWhen: "alphaMode=Blend" })
+	NB3DProperty({ EditAnywhere: true, AlphaWhen: "alphaMode=Blend" })
 	Color baseColor{ 1.f, 1.f, 1.f, 1.f };
-	VibeProperty({ EditAnywhere: true })
+	NB3DProperty({ EditAnywhere: true })
 	SharedPtr<Texture2D> baseColorTexture;
-	VibeFunction()
+	NB3DFunction()
 	void setBaseColorTexture(Texture2D* texture = nullptr) { baseColorTexture = texture; }
-	VibeFunction()
+	NB3DFunction()
 	Texture2D* getBaseColorTexture() const { return baseColorTexture.get(); }
-	VibeFunction()
+	NB3DFunction()
 	void setDoubleSided(bool value) { doubleSided = value; }
-	VibeProperty({ EditAnywhere: true })
+	NB3DProperty({ EditAnywhere: true })
 	AlphaMode alphaMode = AlphaMode::Opaque;
-	VibeProperty({ EditAnywhere: true, EditCondition: "alphaMode=Mask", Range: [0, 1], Step: 0.01 })
+	NB3DProperty({ EditAnywhere: true, EditCondition: "alphaMode=Mask", Range: [0, 1], Step: 0.01 })
 	float alphaCutoff = 0.5f;
 };

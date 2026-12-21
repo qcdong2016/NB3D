@@ -1,5 +1,5 @@
 import { createSignal, Show } from "solid-js";
-import { VibeComponent, VibeProperty, type GameScript, type ScriptContext } from "vibe:script";
+import { NB3DComponent, NB3DProperty, type GameScript, type ScriptContext } from "nb3d:script";
 import { Action, Back, row } from "../Common";
 import { RunnerMotion } from "../RunnerMotion";
 
@@ -8,18 +8,18 @@ const totalStars = 6;
 
 const [score, setScore] = createSignal(0);
 
-@VibeComponent({ label: "方块角色控制" })
+@NB3DComponent({ label: "方块角色控制" })
 export class BlockPlayer implements GameScript {
-	@VibeProperty(RunnerMotion, { label: "角色动作" })
+	@NB3DProperty(RunnerMotion, { label: "角色动作" })
 	motion: RunnerMotion | null = null;
 
-	@VibeProperty(CharacterController, { label: "角色控制器" })
+	@NB3DProperty(CharacterController, { label: "角色控制器" })
 	controller: CharacterController | null = null;
 
-	@VibeProperty(Number, { label: "移动速度", min: 0, step: 0.1 })
+	@NB3DProperty(Number, { label: "移动速度", min: 0, step: 0.1 })
 	speed = 6;
 
-	@VibeProperty(Number, { label: "跳跃速度", min: 0, step: 0.1 })
+	@NB3DProperty(Number, { label: "跳跃速度", min: 0, step: 0.1 })
 	jumpSpeed = 6.2;
 
 	private cameraNode?: Node;

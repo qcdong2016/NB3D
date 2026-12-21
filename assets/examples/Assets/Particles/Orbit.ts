@@ -1,6 +1,6 @@
-import { VibeComponent, type GameScript, type ScriptContext } from "vibe:script";
+import { NB3DComponent, type GameScript, type ScriptContext } from "nb3d:script";
 
-@VibeComponent({ label: "移动火星发射器" })
+@NB3DComponent({ label: "移动火星发射器" })
 export class Orbit implements GameScript {
 	onUpdate(_delta: number, { node }: ScriptContext) {
 		const system = node.component(0);

@@ -6,14 +6,14 @@
 #include <typeinfo>
 #include <unordered_map>
 
-VibeClass()
+NB3DClass()
 class ResourceCache
 {
 	GENERATED_BODY()
 public:
 	static ResourceCache& get();
 
-	VibeFunction({ Type: "Resource" })
+	NB3DFunction({ Type: "Resource" })
 	SharedPtr<Resource> load(const std::type_info& type, const std::string& path);
 
 	template<class T>

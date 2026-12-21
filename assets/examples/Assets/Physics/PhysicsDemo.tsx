@@ -1,7 +1,7 @@
-import { VibeComponent, VibeProperty, type GameScript, type ScriptContext } from "vibe:script";
+import { NB3DComponent, NB3DProperty, type GameScript, type ScriptContext } from "nb3d:script";
 import { Action, Back, row } from "../Common";
 
-@VibeComponent({ label: "刚体与碰撞器演示" })
+@NB3DComponent({ label: "刚体与碰撞器演示" })
 export class PhysicsDemo implements GameScript {
 	private cameraNode?: Node;
 	private cameraPose?: Matrix;
@@ -10,22 +10,22 @@ export class PhysicsDemo implements GameScript {
 	private pitch = 0.3;
 	private readonly cameraDistance = 4.6;
 
-	@VibeProperty(Rigidbody, { label: "球体刚体" })
+	@NB3DProperty(Rigidbody, { label: "球体刚体" })
 	ball: Rigidbody | null = null;
 
-	@VibeProperty(Rigidbody, { label: "方块刚体" })
+	@NB3DProperty(Rigidbody, { label: "方块刚体" })
 	box: Rigidbody | null = null;
 
-	@VibeProperty(Rigidbody, { label: "胶囊刚体" })
+	@NB3DProperty(Rigidbody, { label: "胶囊刚体" })
 	capsule: Rigidbody | null = null;
 
-	@VibeProperty(Rigidbody, { label: "发射球体 1" })
+	@NB3DProperty(Rigidbody, { label: "发射球体 1" })
 	projectile1: Rigidbody | null = null;
 
-	@VibeProperty(Rigidbody, { label: "发射球体 2" })
+	@NB3DProperty(Rigidbody, { label: "发射球体 2" })
 	projectile2: Rigidbody | null = null;
 
-	@VibeProperty(Rigidbody, { label: "发射球体 3" })
+	@NB3DProperty(Rigidbody, { label: "发射球体 3" })
 	projectile3: Rigidbody | null = null;
 
 	private launchCount = 0;

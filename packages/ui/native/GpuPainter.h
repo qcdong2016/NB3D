@@ -4,7 +4,7 @@
 #include <SDL3/SDL.h>
 #include <vector>
 
-namespace VibeUI {
+namespace NB3DUI {
 
 struct PaintRect {
 	SDL_GPUTexture* texture{};

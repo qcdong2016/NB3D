@@ -1,15 +1,15 @@
-import { VibeComponent, VibeProperty, type GameScript } from "vibe:script";
+import { NB3DComponent, NB3DProperty, type GameScript } from "nb3d:script";
 import { timeScale } from "./LightMotion";
 
-@VibeComponent({ label: "环境光呼吸" })
+@NB3DComponent({ label: "环境光呼吸" })
 export class AmbientPulse implements GameScript {
-	@VibeProperty(AmbientLight, { label: "环境光" })
+	@NB3DProperty(AmbientLight, { label: "环境光" })
 	light: AmbientLight | null = null;
 
-	@VibeProperty(Number, { label: "亮度变化幅度", min: 0, max: 1, step: 0.05 })
+	@NB3DProperty(Number, { label: "亮度变化幅度", min: 0, max: 1, step: 0.05 })
 	depth = 0.25;
 
-	@VibeProperty(Number, { label: "呼吸周期（秒）", min: 0.5, step: 0.1 })
+	@NB3DProperty(Number, { label: "呼吸周期（秒）", min: 0.5, step: 0.1 })
 	period = 10;
 
 	private initial = 0;

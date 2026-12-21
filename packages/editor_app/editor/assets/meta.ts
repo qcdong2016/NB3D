@@ -9,7 +9,7 @@ export function internalAssetGuid(path: string, source: string) {
 	const { guid } = readMeta(source + ".meta");
 	if (isGuid(guid)) return guid;
 	// Shared assets without sidecars retain their deterministic IDs.
-	const hash = Bun.SHA256.hash("vibe:internal:" + path, "hex");
+	const hash = Bun.SHA256.hash("nb3d:internal:" + path, "hex");
 	return hash.slice(0, 12) + "8" + hash.slice(13, 16) + "8" + hash.slice(17, 32);
 }
 

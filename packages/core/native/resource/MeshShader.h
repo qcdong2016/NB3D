@@ -10,7 +10,7 @@ struct MeshShaderStages
 	SharedPtr<Shader> fadeFs;
 };
 
-VibeClass()
+NB3DClass()
 class MeshShader : public Resource
 {
 	GENERATED_BODY()
@@ -23,7 +23,7 @@ public:
 	std::unordered_map<uint64_t, SharedPtr<GpuPipeline>> pipelines;
 };
 
-VibeClass()
+NB3DClass()
 class PassShader : public Resource
 {
 	GENERATED_BODY()

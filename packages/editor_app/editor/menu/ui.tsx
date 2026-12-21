@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { createSignal, For, onCleanup, onMount, Show, type JSX } from "solid-js";
-import type { Element } from "../runtime/vibe-ui";
+import type { Element } from "../runtime/nb3d-ui";
 import type { MenuGroup } from "./registry";
 
 const overlays: (() => void)[] = [];
@@ -33,11 +33,11 @@ export function MenuOverlay(props: {
 		</div>
 	) as unknown as Element;
 	onMount(() => {
-		const host = globalThis.__vibeUI.document.getElementById("editor-overlays");
+		const host = globalThis.__nb3dUI.document.getElementById("editor-overlays");
 		if (!host) return;
 		host.appendChild(overlay);
 		overlays.push(dismiss);
-		if (props.initialFocus) globalThis.__vibeUI.document.getElementById(props.initialFocus)?.focus();
+		if (props.initialFocus) globalThis.__nb3dUI.document.getElementById(props.initialFocus)?.focus();
 		onCleanup(() => {
 			overlays.splice(overlays.indexOf(dismiss), 1);
 			host.removeChild(overlay);
@@ -71,7 +71,7 @@ export function MenuList(props: {
 }) {
 	const [submenu, setSubmenu] = createSignal<{ item: MenuEntry; left: number; top: number }>();
 	const width = () => props.width ?? 256;
-	const bounds = () => globalThis.__vibeUI.document.getElementById("editor-overlays")?.getBoundingClientRect();
+	const bounds = () => globalThis.__nb3dUI.document.getElementById("editor-overlays")?.getBoundingClientRect();
 	const menuHeight = () => props.items.length * 32 +
 		props.items.filter(item => item.separatorBefore).length * 10 + 12;
 	const maxHeight = () => {
@@ -136,7 +136,7 @@ export function MenuBar(props: { menus: readonly MenuGroup[]; disabled?: boolean
 	};
 	function show(menu: MenuGroup, trigger: Element) {
 		const anchor = trigger.getBoundingClientRect();
-		const host = globalThis.__vibeUI.document.getElementById("editor-overlays")?.getBoundingClientRect();
+		const host = globalThis.__nb3dUI.document.getElementById("editor-overlays")?.getBoundingClientRect();
 		setOpen({ menu, trigger, left: anchor.x - (host?.x ?? 0), top: Math.max(4, anchor.bottom - (host?.y ?? 0)) });
 	}
 	const entries = (items: readonly MenuGroup["items"][number][]): MenuEntry[] => items.map(item => ({
@@ -166,7 +166,7 @@ export function MenuBar(props: { menus: readonly MenuGroup[]; disabled?: boolean
 				<MenuOverlay dismiss={close} initialFocus={popup.menu.items[0]?.id}>
 					<MenuList left={popup.left} top={popup.top} width={256} class="editor-menu-popup"
 						id="editor-menu-popup" items={entries(popup.menu.items)}
-						maxHeight={Math.max(0, (globalThis.__vibeUI.document.getElementById("editor-overlays")?.getBoundingClientRect().height ?? 500) - 8)}
+						maxHeight={Math.max(0, (globalThis.__nb3dUI.document.getElementById("editor-overlays")?.getBoundingClientRect().height ?? 500) - 8)}
 						select={close} />
 				</MenuOverlay>
 			)}</Show>

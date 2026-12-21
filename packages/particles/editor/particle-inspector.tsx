@@ -1,7 +1,7 @@
 import { clearInterval, setInterval } from "node:timers";
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { t } from "../../editor_app/editor/i18n";
-import type { Element, PointerEvent } from "../../editor_app/editor/runtime/vibe-ui";
+import type { Element, PointerEvent } from "../../editor_app/editor/runtime/nb3d-ui";
 import { cancelPointerDrag, startPointerDrag } from "../../editor_app/editor/ui/drag";
 import { Checkbox, NumberInput, PropertyRow } from "../../editor_app/editor/ui/property-fields";
 import { BirthParameter, variations } from "./particle-parameters";

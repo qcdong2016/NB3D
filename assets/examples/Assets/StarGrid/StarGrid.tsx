@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { VibeComponent, type GameScript, type ScriptContext } from "vibe:script";
+import { NB3DComponent, type GameScript, type ScriptContext } from "nb3d:script";
 import { Action, Back, row, screen } from "../Common";
 
 const full = 0b111111111;
@@ -14,7 +14,7 @@ function toggle(board: number, cell: number) {
 	return (board ^ mask) & full;
 }
 
-@VibeComponent({ label: "SolidJS 网格交互" })
+@NB3DComponent({ label: "SolidJS 网格交互" })
 export class StarGrid implements GameScript {
 	render({ openScene }: ScriptContext) {
 		const [level, setLevel] = createSignal(0);

@@ -6,12 +6,12 @@
 GpuBuffer::GpuBuffer(SDL_GPUDevice* device, SDL_GPUBuffer* buf, uint32_t size) :
 	GpuObject(device), buf_(buf), size_(size)
 {
-	VIBE_PROFILE_ALLOC(buffer, size_);
+	NB3D_PROFILE_ALLOC(buffer, size_);
 }
 
 GpuBuffer::~GpuBuffer()
 {
-	VIBE_PROFILE_FREE(buffer, size_);
+	NB3D_PROFILE_FREE(buffer, size_);
 	if (buf_)
 		SDL_ReleaseGPUBuffer(device_, buf_);
 }
@@ -119,12 +119,12 @@ SharedPtr<GpuPipeline> GpuPipeline::create(SDL_GPUDevice* device, const SDL_GPUG
 GpuTransferBuffer::GpuTransferBuffer(SDL_GPUDevice* device, SDL_GPUTransferBuffer* xfer, uint32_t size) :
 	GpuObject(device), xfer_(xfer), size_(size)
 {
-	VIBE_PROFILE_ALLOC(transfer, size_);
+	NB3D_PROFILE_ALLOC(transfer, size_);
 }
 
 GpuTransferBuffer::~GpuTransferBuffer()
 {
-	VIBE_PROFILE_FREE(transfer, size_);
+	NB3D_PROFILE_FREE(transfer, size_);
 	if (xfer_)
 		SDL_ReleaseGPUTransferBuffer(device_, xfer_);
 }

@@ -25,54 +25,54 @@ interface EditorMenuActions {
 }
 
 export function createEditorMenus(actions: EditorMenuActions) {
-	const { VibeMenu, menuGroups } = createMenuRegistry();
+	const { NB3DMenu, menuGroups } = createMenuRegistry();
 
 	class FileMenus {
-		@VibeMenu("file", text.newScene, { icon: "\uF0FE", disabled: () => !actions.hasProject() })
+		@NB3DMenu("file", text.newScene, { icon: "\uF0FE", disabled: () => !actions.hasProject() })
 		static newScene() { actions.newScene(); }
 
-		@VibeMenu("file", text.newPrefab, { icon: "\uF0FE", disabled: () => !actions.hasProject() })
+		@NB3DMenu("file", text.newPrefab, { icon: "\uF0FE", disabled: () => !actions.hasProject() })
 		static newPrefab() { actions.newPrefab(); }
 
-		@VibeMenu("file", text.openPrefabDialog, { icon: "\uF1B3", disabled: () => !actions.hasPrefabs() })
+		@NB3DMenu("file", text.openPrefabDialog, { icon: "\uF1B3", disabled: () => !actions.hasPrefabs() })
 		static openPrefab() { actions.openPrefabDialog(); }
 
-		@VibeMenu("file", text.openSceneDialog, { icon: "\uF07C", disabled: () => !actions.hasProject() })
+		@NB3DMenu("file", text.openSceneDialog, { icon: "\uF07C", disabled: () => !actions.hasProject() })
 		static openScene() { actions.openSceneDialog(); }
 
-		@VibeMenu("file", text.setStartupScene, { icon: "\uF04B", disabled: () => !actions.hasProject() })
+		@NB3DMenu("file", text.setStartupScene, { icon: "\uF04B", disabled: () => !actions.hasProject() })
 		static startupScene() { actions.openStartupSceneDialog(); }
 
-		@VibeMenu("file", text.save, { icon: "\uF0C7", disabled: () => !actions.hasProject() })
+		@NB3DMenu("file", text.save, { icon: "\uF0C7", disabled: () => !actions.hasProject() })
 		static save() { actions.saveDocument(); }
 
-		@VibeMenu("file", text.instantiatePrefabDialog, { icon: "\uF0C5", disabled: () => !actions.canInstantiatePrefab() })
+		@NB3DMenu("file", text.instantiatePrefabDialog, { icon: "\uF0C5", disabled: () => !actions.canInstantiatePrefab() })
 		static instantiatePrefab() { actions.instantiatePrefab(); }
 
-		@VibeMenu("file", text.importAssetsDialog, { icon: "\uF03E", disabled: () => !actions.hasProject() })
+		@NB3DMenu("file", text.importAssetsDialog, { icon: "\uF03E", disabled: () => !actions.hasProject() })
 		static importResource() { actions.openImportDialog(); }
 
-		@VibeMenu("file", text.newAssetFolderDialog, { icon: "\uF07B", disabled: () => !actions.hasProject() })
+		@NB3DMenu("file", text.newAssetFolderDialog, { icon: "\uF07B", disabled: () => !actions.hasProject() })
 		static newFolder() { actions.openFolderDialog(); }
 
-		@VibeMenu("file", text.refreshAssetDatabase, { icon: "\uF021", disabled: () => !actions.hasProject() })
+		@NB3DMenu("file", text.refreshAssetDatabase, { icon: "\uF021", disabled: () => !actions.hasProject() })
 		static refresh() { actions.refreshAssets(); }
 
-		@VibeMenu("file", text.projectList, { icon: "\uF060" })
+		@NB3DMenu("file", text.projectList, { icon: "\uF060" })
 		static projects() { actions.returnToProjects(); }
 	}
 
 	class WindowMenus {
-		@VibeMenu("window", profiler.title, { icon: "\uF201", disabled: () => !Profiler.isAvailable() })
+		@NB3DMenu("window", profiler.title, { icon: "\uF201", disabled: () => !Profiler.isAvailable() })
 		static profilerWindow() { actions.openProfiler(); }
 
-		@VibeMenu("window", navigation.navigationBake, { icon: "\uF279", disabled: () => !actions.hasProject() })
+		@NB3DMenu("window", navigation.navigationBake, { icon: "\uF279", disabled: () => !actions.hasProject() })
 		static navigation() { actions.openBake(); }
 
-		@VibeMenu("window", text.console, { icon: "\uF120" })
+		@NB3DMenu("window", text.console, { icon: "\uF120" })
 		static console() { actions.openConsole(); }
 
-		@VibeMenu("window", text.editorSettings, { icon: "\uF013" })
+		@NB3DMenu("window", text.editorSettings, { icon: "\uF013" })
 		static settings() { actions.openSettings(); }
 	}
 

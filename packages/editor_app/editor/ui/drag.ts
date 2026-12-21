@@ -1,8 +1,8 @@
 import { createSignal, type JSX } from "solid-js";
-import type { Element, PointerEvent } from "../runtime/vibe-ui";
+import type { Element, PointerEvent } from "../runtime/nb3d-ui";
 
 export interface DragFormat<T> {
-	readonly mime: `application/x-vibe-${string}`;
+	readonly mime: `application/x-nb3d-${string}`;
 	readonly valueType?: T;
 }
 
@@ -164,7 +164,7 @@ function findDrop(meta: DragMeta, context: DropContext) {
 	const { clientX, clientY } = context.pointer;
 	let rejected: DropTarget | undefined;
 	let accepted: { target: DropTarget; drop: Drop } | undefined;
-	for (let node = globalThis.__vibeUI.document.elementFromPoint(clientX, clientY); node; node = node.parentNode) {
+	for (let node = globalThis.__nb3dUI.document.elementFromPoint(clientX, clientY); node; node = node.parentNode) {
 		for (const target of targets.get(node) ?? []) {
 			const drop = target.match(meta.data, context);
 			if (drop === undefined) continue;
@@ -194,7 +194,7 @@ export function startDrag(event: PointerEvent, source: Element, capture: Element
 		move(pointer, final) {
 			drop = findDrop(meta, { source, pointer, final });
 			if (final) return;
-			const body = globalThis.__vibeUI.document.body.getBoundingClientRect();
+			const body = globalThis.__nb3dUI.document.body.getBoundingClientRect();
 			setPreview({
 				meta, accepted: Boolean(drop),
 				x: pointer.clientX - body.left - (meta.hotspot?.x ?? 0),

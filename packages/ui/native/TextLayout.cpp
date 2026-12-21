@@ -2,7 +2,7 @@
 #include <SDL3/SDL_stdinc.h>
 #include <algorithm>
 
-namespace VibeUI {
+namespace NB3DUI {
 namespace {
 
 bool space(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f'; }

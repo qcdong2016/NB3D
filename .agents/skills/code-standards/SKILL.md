@@ -1,9 +1,9 @@
 ---
 name: code-standards
-description: 修改或审查 Vibe 项目代码时遵循架构、TypeScript、C++、资源和验证规范。
+description: 修改或审查 NB3D 项目代码时遵循架构、TypeScript、C++、资源和验证规范。
 ---
 
-# Vibe 代码规范
+# NB3D 代码规范
 
 在本仓库实现或审查代码时使用此 Skill。任务指令和用户明确要求优先于本 Skill。
 
@@ -26,8 +26,8 @@ description: 修改或审查 Vibe 项目代码时遵循架构、TypeScript、C++
 - 多语言文案集中收录到所属模块独立的 `text.ts` 文件，通用文案复用共享文本。界面通过 `t(text.xxx)` 引用，不在组件、菜单或业务逻辑中内联多语言对象。
 
 - 遵循周边 TypeScript 代码风格：使用 Tab 缩进、双引号、在模块边界声明明确类型，并将辅助函数保持小而专一。
-- 只使用生成的绑定声明中存在的引擎 API。不要假设 Vibe 支持 Unity、Cocos 或浏览器的同名接口。
-- 脚本装饰器和反射属性应符合 `assets/project-template/vibe-script.d.ts` 与脚本反射实现。
+- 只使用生成的绑定声明中存在的引擎 API。不要假设 NB3D 支持 Unity、Cocos 或浏览器的同名接口。
+- 脚本装饰器和反射属性应符合 `assets/project-template/nb3d-script.d.ts` 与脚本反射实现。
 - 项目级约定和资源规则放在 TypeScript 层，不要把它们加入原生绑定。
 
 ## C++ 与绑定

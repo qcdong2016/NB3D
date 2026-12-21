@@ -1,9 +1,9 @@
 import { For } from "solid-js";
-import { VibeComponent, type GameScript, type ScriptContext } from "vibe:script";
+import { NB3DComponent, type GameScript, type ScriptContext } from "nb3d:script";
 import { Action, Back, row } from "../Common";
 import { setTimeScale, timeScale } from "./LightMotion";
 
-@VibeComponent({ label: "多灯光控制" })
+@NB3DComponent({ label: "多灯光控制" })
 export class Controls implements GameScript {
 	render({ openScene }: ScriptContext) {
 		return <div id="light-controls" style={{ ...row, "justify-content": "space-between", "overflow-x": "auto", gap: "6px", padding: "8px" }}>

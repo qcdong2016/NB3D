@@ -125,13 +125,13 @@ export function installUi(native) {
 	};
 
 	// Solid Router resolves the client's in-memory locations without a browser URL object.
-	globalThis.__vibeUI = Object.freeze({
+	globalThis.__nb3dUI = Object.freeze({
 		document,
 		loadFont: native.loadFont,
 		setStyleSheet: native.setStyleSheet,
 		createSolidRenderer: factory => factory(solidHost),
 	});
-	globalThis.__vibeDispatch = (target, type, value) => {
+	globalThis.__nb3dDispatch = (target, type, value) => {
 		if (pointerEvents.has(type))
 			return !target.dispatchEvent(new PointerEvent(type, target, value.split(" ").map(Number)));
 		if (type === "keydown") {

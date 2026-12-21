@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { VibeComponent, type GameScript, type ScriptContext } from "vibe:script";
+import { NB3DComponent, type GameScript, type ScriptContext } from "nb3d:script";
 import { Action, Back, row } from "../Common";
 
 const effects = [
@@ -19,7 +19,7 @@ function emitters(node: Node, systems: ParticleSystem[] = []) {
 	return systems;
 }
 
-@VibeComponent({ label: "粒子示例导航" })
+@NB3DComponent({ label: "粒子示例导航" })
 export class ParticleControls implements GameScript {
 	private current?: Node;
 	private request = 0;

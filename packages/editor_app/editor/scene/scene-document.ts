@@ -30,8 +30,8 @@ export function isDocumentPath(path: string) {
 
 export function componentTypes() {
 	const types: Record<string, new () => Component> = Object.create(null);
-	for (let i = 0; i < VibeRegistry.count(); i++) {
-		const type = VibeRegistry.at(i);
+	for (let i = 0; i < NB3DRegistry.count(); i++) {
+		const type = NB3DRegistry.at(i);
 		if (!type || !type.editorComponent || !assignable(type, "Component")) continue;
 		const constructor = Reflect.get(globalThis, type.name);
 		if (typeof constructor === "function") types[type.name] = constructor;
@@ -248,10 +248,10 @@ export function deserializeDocument(value: unknown, resources = new SceneReferen
 								t(text.invalidComponentProperties));
 							const targetType = field.sceneObject!;
 							if (!target.component) {
-								expect(assignable(VibeRegistry.find(targetType), "Node"), t(text.invalidComponentProperties));
+								expect(assignable(NB3DRegistry.find(targetType), "Node"), t(text.invalidComponentProperties));
 								return target.node;
 							}
-							expect(assignable(VibeRegistry.find(target.component), targetType), t(text.invalidComponentProperties));
+							expect(assignable(NB3DRegistry.find(target.component), targetType), t(text.invalidComponentProperties));
 							return referencedComponent(target);
 						};
 						const resolved = field.collection ? list(value).map(restoreObject) : restoreObject(value);

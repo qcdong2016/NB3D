@@ -1,9 +1,9 @@
-import { VibeComponent, VibeProperty, type GameScript, type ScriptContext } from "vibe:script";
+import { NB3DComponent, NB3DProperty, type GameScript, type ScriptContext } from "nb3d:script";
 import { Action, Back, row } from "../Common";
 
-@VibeComponent({ label: "导航巡逻" })
+@NB3DComponent({ label: "导航巡逻" })
 export class Patrol implements GameScript {
-	@VibeProperty(NavMeshAgent, { label: "巡逻员" })
+	@NB3DProperty(NavMeshAgent, { label: "巡逻员" })
 	agent: NavMeshAgent | null = null;
 
 	private target = 6;

@@ -7,72 +7,72 @@
 #include <vector>
 #include "Ptr.h"
 
-#define VibeClass(...)
-#define VibeStruct(...)
-#define VibeEnum(...)
-#define VibeFunction(...)
-#define VibeProperty(...)
+#define NB3DClass(...)
+#define NB3DStruct(...)
+#define NB3DEnum(...)
+#define NB3DFunction(...)
+#define NB3DProperty(...)
 
-#define VIBEreflect_CAT_INNER(a, b) a##b
-#define VIBEreflect_CAT(a, b) VIBEreflect_CAT_INNER(a, b)
-#define VIBEreflect_BODY_3(file, line) VIBEreflect_CAT(VIBEreflect_CAT(VIBEreflect_, file), VIBEreflect_CAT(_, VIBEreflect_CAT(line, _GENERATED_BODY)))
-#define VIBEreflect_BODY_2(file, line) VIBEreflect_BODY_3(file, line)
-#define GENERATED_BODY() VIBEreflect_BODY_2(VIBEreflect_FILE_ID, __LINE__)
+#define NB3Dreflect_CAT_INNER(a, b) a##b
+#define NB3Dreflect_CAT(a, b) NB3Dreflect_CAT_INNER(a, b)
+#define NB3Dreflect_BODY_3(file, line) NB3Dreflect_CAT(NB3Dreflect_CAT(NB3Dreflect_, file), NB3Dreflect_CAT(_, NB3Dreflect_CAT(line, _GENERATED_BODY)))
+#define NB3Dreflect_BODY_2(file, line) NB3Dreflect_BODY_3(file, line)
+#define GENERATED_BODY() NB3Dreflect_BODY_2(NB3Dreflect_FILE_ID, __LINE__)
 
 #include "Reflect.generated.h"
 
-namespace VibeProp {
+namespace NB3DProp {
 constexpr uint32_t EditAnywhere = 1u << 0;
 constexpr uint32_t VisibleAnywhere = 1u << 1;
 constexpr uint32_t BlueprintReadWrite = 1u << 2;
 constexpr uint32_t BlueprintReadOnly = 1u << 3;
 }
 
-struct VibeMeta {
+struct NB3DMeta {
 	const char* key;
 	const char* value;
 };
 
-struct VibeParam {
+struct NB3DParam {
 	const char* name;
 	const char* type;
 };
 
-using VibeInvoke = void (*)(void* self, void** args, void* ret);
+using NB3DInvoke = void (*)(void* self, void** args, void* ret);
 
-struct VibeFunction {
+struct NB3DFunction {
 	const char* name;
 	const char* displayName;
 	const char* ret;
-	const VibeParam* params;
+	const NB3DParam* params;
 	int paramCount;
-	const VibeMeta* script;
+	const NB3DMeta* script;
 	int scriptCount;
-	const VibeMeta* meta;
+	const NB3DMeta* meta;
 	int metaCount;
-	const VibeMeta* editor;
+	const NB3DMeta* editor;
 	int editorCount;
-	VibeInvoke invoke;
+	NB3DInvoke invoke;
 };
 
-class VibeClassInfo;
+class NB3DClassInfo;
 
-struct VibeProperty {
+struct NB3DProperty {
 	static constexpr size_t AccessorOffset = size_t(-1);
 	const char* name;
 	const char* type;
 	const char* displayName;
 	uint32_t flags;
-	const VibeMeta* meta;
+	const NB3DMeta* meta;
 	int metaCount;
 	size_t offset;
 	int count;
-	VibeClassInfo* (*typeClass)();
+	NB3DClassInfo* (*typeClass)();
 	void (*get)(void* self, void* value);
 	void (*set)(void* self, const void* value);
 };
 
-struct VibeEnum {
+struct NB3DEnum {
 	const char* name;
 	const char* const* names;
 	const int* values;
@@ -81,49 +81,49 @@ struct VibeEnum {
 };
 
 template<class T, class M>
-size_t VibeMemberOffset(M T::* member)
+size_t NB3DMemberOffset(M T::* member)
 {
 	alignas(T) unsigned char storage[sizeof(T)];
 	auto* obj = reinterpret_cast<T*>(storage);
 	return (size_t)(reinterpret_cast<const char*>(&(obj->*member)) - reinterpret_cast<const char*>(obj));
 }
 
-VibeClass({ Constructible: false })
-class VibeClassInfo : public RefCounted
+NB3DClass({ Constructible: false })
+class NB3DClassInfo : public RefCounted
 {
 	GENERATED_BODY()
 public:
-	VibeClassInfo(const char* name, const char* superName, const VibeFunction* functions, int functionCount,
-		const VibeProperty* properties, int propertyCount, const VibeMeta* meta, int metaCount,
+	NB3DClassInfo(const char* name, const char* superName, const NB3DFunction* functions, int functionCount,
+		const NB3DProperty* properties, int propertyCount, const NB3DMeta* meta, int metaCount,
 		const std::type_info* type, const std::type_info* superType, SharedPtr<RefCounted> (*create)());
 	const char* name;
 	const char* superName;
-	const VibeFunction* functions;
+	const NB3DFunction* functions;
 	int functionCount;
-	const VibeProperty* properties;
+	const NB3DProperty* properties;
 	int propertyCount;
-	const VibeMeta* meta;
+	const NB3DMeta* meta;
 	int metaCount;
 	const std::type_info* type;
 	const std::type_info* superType;
 	SharedPtr<RefCounted> (*create)();
 
-	VibeProperty({ Name: "name", Type: "std::string", GetCall: "std::string(self->name)", ScriptOnly: true });
-	VibeProperty({ Name: "superName", Type: "std::string", GetCall: "std::string(self->superName ? self->superName : \"\")", ScriptOnly: true });
-	VibeProperty({ Name: "propertyCount", Type: "int", GetCall: "self->propertyCount", ScriptOnly: true });
-	VibeProperty({ Name: "editorComponent", Type: "bool", Get: "editorComponent", ScriptOnly: true });
+	NB3DProperty({ Name: "name", Type: "std::string", GetCall: "std::string(self->name)", ScriptOnly: true });
+	NB3DProperty({ Name: "superName", Type: "std::string", GetCall: "std::string(self->superName ? self->superName : \"\")", ScriptOnly: true });
+	NB3DProperty({ Name: "propertyCount", Type: "int", GetCall: "self->propertyCount", ScriptOnly: true });
+	NB3DProperty({ Name: "editorComponent", Type: "bool", Get: "editorComponent", ScriptOnly: true });
 	bool editorComponent() const;
-	VibeFunction()
+	NB3DFunction()
 	std::string propertyName(int index) const;
-	VibeFunction()
+	NB3DFunction()
 	std::string propertyType(int index) const;
-	VibeFunction()
+	NB3DFunction()
 	int propertyFlags(int index) const;
-	VibeFunction()
-	VibeClassInfo* propertyTypeClass(int index) const;
-	VibeFunction()
+	NB3DFunction()
+	NB3DClassInfo* propertyTypeClass(int index) const;
+	NB3DFunction()
 	std::string propertyMeta(int index, std::string key) const;
-	VibeFunction()
+	NB3DFunction()
 	std::string classMeta(std::string key) const;
 
 	template<class T>
@@ -134,35 +134,35 @@ public:
 
 	template<class T>
 	bool isReflectedSubclass() const;
-	const VibeFunction* findFunction(const char* name) const;
+	const NB3DFunction* findFunction(const char* name) const;
 };
 
-VibeClass()
-class VibeRegistry
+NB3DClass()
+class NB3DRegistry
 {
 	GENERATED_BODY()
 public:
-	static void add(VibeClassInfo* c);
-	static void addEnum(const VibeEnum* e);
-	static VibeClassInfo* find(const char* name);
-	VibeFunction()
-	static VibeClassInfo* find(std::string name);
-	static const VibeClassInfo* find(const std::type_info& type);
-	static const VibeEnum* findEnum(const char* name);
-	VibeFunction()
+	static void add(NB3DClassInfo* c);
+	static void addEnum(const NB3DEnum* e);
+	static NB3DClassInfo* find(const char* name);
+	NB3DFunction()
+	static NB3DClassInfo* find(std::string name);
+	static const NB3DClassInfo* find(const std::type_info& type);
+	static const NB3DEnum* findEnum(const char* name);
+	NB3DFunction()
 	static int count();
-	VibeFunction()
-	static VibeClassInfo* at(int i);
-	VibeFunction()
+	NB3DFunction()
+	static NB3DClassInfo* at(int i);
+	NB3DFunction()
 	static std::vector<std::string> enumNames(std::string name);
-	VibeFunction()
+	NB3DFunction()
 	static std::vector<double> enumValues(std::string name);
 };
 
 template<class T>
-bool VibeClassInfo::isReflectedSubclass() const
+bool NB3DClassInfo::isReflectedSubclass() const
 {
-	for (const VibeClassInfo* c = this; c; c = c->superName ? VibeRegistry::find(c->superName) : nullptr)
+	for (const NB3DClassInfo* c = this; c; c = c->superName ? NB3DRegistry::find(c->superName) : nullptr)
 	{
 		if (c->isReflectedType<T>())
 			return true;

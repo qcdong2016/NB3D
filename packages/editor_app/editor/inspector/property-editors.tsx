@@ -111,7 +111,7 @@ function AssetReferenceEditor(props: EditorProps) {
 	const resource = props.resource!;
 	return <AssetDropField typeLabel={reflectedLabel(resource)} reference={reference()} accepts={entry => {
 		const type = projects.resourceType(draggedAssetReference(entry));
-		return Boolean(type && assignable(VibeRegistry.find(type), resource));
+		return Boolean(type && assignable(NB3DRegistry.find(type), resource));
 	}} onDrop={entry => props.write(draggedAssetReference(entry))}
 		onClear={props.clearable === false ? undefined : () => props.write(null)} />;
 }
@@ -127,13 +127,13 @@ function SceneReferenceEditor(props: EditorProps) {
 	};
 	function resolve(reference: ScriptReference) {
 		if (reference.script || !document().root.contains(reference.node)) return;
-		if (assignable(VibeRegistry.find(type), "Node"))
+		if (assignable(NB3DRegistry.find(type), "Node"))
 			return reference.component ? undefined : reference.node;
 		if (!reference.component) {
 			const candidate = matchingComponents(reference.node, type)[0];
 			return candidate && referencedComponent(candidate);
 		}
-		if (assignable(VibeRegistry.find(reference.component), type)) return referencedComponent(reference);
+		if (assignable(NB3DRegistry.find(reference.component), type)) return referencedComponent(reference);
 	}
 	return <DropField typeLabel={label()} value={targetNode()?.name() || (targetNode() ? t(text.node) : undefined)}
 		onLocate={targetNode() ? () => { const node = targetNode(); if (node) locateNode(node); } : undefined}

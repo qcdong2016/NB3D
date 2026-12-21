@@ -1,5 +1,5 @@
 import { createSignal, For } from "solid-js";
-import { VibeComponent, type GameScript, type ScriptContext } from "vibe:script";
+import { NB3DComponent, type GameScript, type ScriptContext } from "nb3d:script";
 import { row, screen } from "./Common";
 
 const examples = [
@@ -79,7 +79,7 @@ function ExampleRow(props: { item: Example; active: boolean; select: () => void 
 	</button>;
 }
 
-@VibeComponent({ label: "功能示例列表" })
+@NB3DComponent({ label: "功能示例列表" })
 export class Gallery implements GameScript {
 	render({ openScene }: ScriptContext) {
 		const [index, setIndex] = createSignal(0);
@@ -90,7 +90,7 @@ export class Gallery implements GameScript {
 				<div style={{ ...row, gap: "14px" }}>
 					<span style={{ "font-size": "26px" }}>功能示例</span>
 					<div style={{ "flex-grow": 1, height: "1px", "background-color": "#28354b" }} />
-					<span style={{ "font-size": "12px", color: "#899bb6" }}>VIBE  /  EXAMPLES</span>
+					<span style={{ "font-size": "12px", color: "#899bb6" }}>NB3D  /  EXAMPLES</span>
 				</div>
 				<div style={{ ...row, "align-items": "stretch", "flex-shrink": 1, "min-height": 0, gap: "12px" }}>
 					<div id="example-list" aria-label="示例列表" style={{ width: "36%", "overflow-y": "auto", gap: "5px", padding: "8px",

@@ -6,64 +6,64 @@
 #include <vector>
 #include "Animation.generated.h"
 
-VibeClass()
+NB3DClass()
 class AnimationPlayer : public Component
 {
 	GENERATED_BODY()
 public:
 	~AnimationPlayer() override;
-	VibeProperty({ Name: "clip", Type: "AnimationClip*", Get: "getClip", Set: "setClip", Optional: true });
-	VibeProperty({ Name: "step", Type: "double", Get: "frameStep", Set: "setFrameStep", EditAnywhere: false });
-	VibeProperty({ Name: "hold", Type: "double", Get: "frameHold", Set: "setFrameHold", EditAnywhere: false });
-	VibeProperty({ Name: "targetNodes", Type: "std::vector<Node*>", Get: "getTargetNodes", Set: "setTargetNodes", EditAnywhere: false });
-	VibeProperty({ Name: "targetBones", Type: "std::vector<double>", Get: "getTargetBones", Set: "setTargetBones", EditAnywhere: false });
+	NB3DProperty({ Name: "clip", Type: "AnimationClip*", Get: "getClip", Set: "setClip", Optional: true });
+	NB3DProperty({ Name: "step", Type: "double", Get: "frameStep", Set: "setFrameStep", EditAnywhere: false });
+	NB3DProperty({ Name: "hold", Type: "double", Get: "frameHold", Set: "setFrameHold", EditAnywhere: false });
+	NB3DProperty({ Name: "targetNodes", Type: "std::vector<Node*>", Get: "getTargetNodes", Set: "setTargetNodes", EditAnywhere: false });
+	NB3DProperty({ Name: "targetBones", Type: "std::vector<double>", Get: "getTargetBones", Set: "setTargetBones", EditAnywhere: false });
 	void setFrameHold(double hold);
 	std::vector<Node*> getTargetNodes() const;
 	void setTargetNodes(const std::vector<Node*>& nodes);
 	std::vector<double> getTargetBones() const;
 	void setTargetBones(const std::vector<double>& bones);
 	AnimationClip* getClip() const { return m_clip.get(); }
-	VibeFunction()
+	NB3DFunction()
 	void setClip(AnimationClip* clip = nullptr);
-	VibeFunction()
+	NB3DFunction()
 	double duration() const { return m_clip ? m_clip->duration() : 0; }
-	VibeFunction()
+	NB3DFunction()
 	void seek(double seconds);
-	VibeFunction()
+	NB3DFunction()
 	void stopPose();
 	void setStep(uint32_t step);
 	void setHold(uint32_t hold);
 	void advance(uint64_t ms);
-	VibeFunction()
+	NB3DFunction()
 	void restart();
 	void setTargets(Node* const* nodes, const uint32_t* boneIds, int count);
-	VibeFunction()
+	NB3DFunction()
 	void apply();
-	VibeFunction()
+	NB3DFunction()
 	void setHold(int hold);
-	VibeFunction()
+	NB3DFunction()
 	void advance(double ms);
-	VibeFunction()
+	NB3DFunction()
 	void addTarget(Node* node, double boneId);
-	VibeFunction()
+	NB3DFunction()
 	void clearTargets();
-	VibeFunction()
+	NB3DFunction()
 	bool load(std::string path);
-	VibeFunction()
+	NB3DFunction()
 	void clearClip() { setClip(nullptr); }
-	VibeFunction()
+	NB3DFunction()
 	std::string clipPath() const { return m_clip ? m_clip->Path() : ""; }
-	VibeFunction()
+	NB3DFunction()
 	double frameStep() const { return m_step; }
-	VibeFunction()
+	NB3DFunction()
 	double frameHold() const { return m_hold; }
-	VibeFunction()
+	NB3DFunction()
 	void setFrameStep(double step);
-	VibeFunction()
+	NB3DFunction()
 	int targetCount() const { return int(m_targets.size()); }
-	VibeFunction()
+	NB3DFunction()
 	Node* targetNode(int index) const;
-	VibeFunction()
+	NB3DFunction()
 	double targetBone(int index) const;
 	uint32_t tick() const;
 	uint32_t count() const;

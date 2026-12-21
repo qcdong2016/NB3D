@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace VibeUI {
+namespace NB3DUI {
 
 class TextField;
 

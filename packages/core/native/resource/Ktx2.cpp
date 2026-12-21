@@ -189,7 +189,7 @@ std::vector<uint8_t> encodeRgba(uint32_t w, uint32_t h, Format format, std::span
 	return file;
 }
 
-// This parser accepts the KTX2 subset used by Vibe's texture importer.
+// This parser accepts the KTX2 subset used by NB3D's texture importer.
 // - Single 2D images up to 16384 pixels per axis. RGB8 sources are stored as RGBA8.
 // - R8 (gray), RG8 (gray and alpha), RGBA8 in UNORM or sRGB, plus the packed
 //   565, 4444 and 5551/1555 UNORM channel orders listed in layout().

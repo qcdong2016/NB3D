@@ -10,7 +10,7 @@ struct SDL_GPUDevice;
 struct SDL_Window;
 class WindowCompositor;
 
-VibeClass({ Singleton: true })
+NB3DClass({ Singleton: true })
 class App
 {
 	GENERATED_BODY()
@@ -21,31 +21,31 @@ public:
 	void shutdown();
 	void addShutdownHook(void (*hook)());
 
-	VibeFunction()
+	NB3DFunction()
 	Viewport* mainViewport() const { return mainViewport_.get(); }
-	VibeFunction()
+	NB3DFunction()
 	void setWindowViewport(Viewport* viewport = nullptr);
-	VibeFunction()
+	NB3DFunction()
 	void clearResourceCache();
-	VibeFunction()
+	NB3DFunction()
 	void setDefaultMaterial(StandardMaterial* material);
-	VibeFunction()
+	NB3DFunction()
 	void setPassShader(MaterialKind kind, PassShader* shader);
-	VibeFunction()
+	NB3DFunction()
 	std::vector<double> transcodeImageKtx(std::string source, std::string destination, bool srgb, bool mipmaps,
 		bool kaiser, bool border, bool preserveCoverage, float alphaCutoff, bool fade, int fadeStart, int fadeEnd);
-	VibeFunction()
+	NB3DFunction()
 	bool setClipboardText(std::string text);
-	VibeFunction()
+	NB3DFunction()
 	void setWindowDragRegion(std::string elementId);
 	const std::string& windowDragRegion() const { return dragRegion_; }
-	VibeFunction()
+	NB3DFunction()
 	bool minimizeWindow();
-	VibeFunction()
+	NB3DFunction()
 	bool toggleWindowMaximized();
-	VibeFunction()
+	NB3DFunction()
 	bool windowMaximized() const;
-	VibeFunction()
+	NB3DFunction()
 	bool requestWindowClose();
 
 private:

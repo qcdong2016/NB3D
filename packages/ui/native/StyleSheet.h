@@ -5,7 +5,7 @@
 #include <string_view>
 #include <vector>
 
-namespace VibeUI {
+namespace NB3DUI {
 
 struct Node;
 

@@ -1,6 +1,6 @@
-import { VibeComponent, type GameScript, type ScriptContext } from "vibe:script";
+import { NB3DComponent, type GameScript, type ScriptContext } from "nb3d:script";
 
-@VibeComponent({ label: "百组粒子压力测试" })
+@NB3DComponent({ label: "百组粒子压力测试" })
 export class StressGrid implements GameScript {
 	onStart({ node }: ScriptContext) {
 		const first = node.child(0)!;

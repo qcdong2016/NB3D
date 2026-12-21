@@ -140,7 +140,7 @@ export class AssetDatabase {
 		const path = this.assetPath(reference);
 		if (this.shared && path.startsWith(internalDirectory + "/")) return this.shared.loadResource(reference, type);
 		const resource = this.resource(reference);
-		if (!resource || !assignable(VibeRegistry.find(resource.type.name), type)) return {};
+		if (!resource || !assignable(NB3DRegistry.find(resource.type.name), type)) return {};
 		try {
 			const key = this.modelSubasset(reference)?.guid ?? path;
 			const cached = this.sharedResources.get(key);

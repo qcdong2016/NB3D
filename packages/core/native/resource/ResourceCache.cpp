@@ -43,7 +43,7 @@ SharedPtr<Resource> ResourceCache::load(const std::type_info& type, const std::s
 			return res;
 		}
 	}
-	const VibeClassInfo* cls = VibeRegistry::find(type);
+	const NB3DClassInfo* cls = NB3DRegistry::find(type);
 	if (!cls || !cls->create)
 		return nullptr;
 	auto res = dynamicCast<Resource>(cls->create());

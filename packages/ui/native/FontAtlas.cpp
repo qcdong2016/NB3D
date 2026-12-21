@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace VibeUI {
+namespace NB3DUI {
 
 namespace {
 constexpr int AtlasSize = 1024;

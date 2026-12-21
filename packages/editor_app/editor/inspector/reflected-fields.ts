@@ -17,11 +17,11 @@ export interface ReflectedField {
 	step?: number;
 }
 
-function baseClass(type: VibeClassInfo) {
-	return type.superName ? VibeRegistry.find(type.superName) : undefined;
+function baseClass(type: NB3DClassInfo) {
+	return type.superName ? NB3DRegistry.find(type.superName) : undefined;
 }
 
-export function assignable(type: VibeClassInfo | undefined, base: string) {
+export function assignable(type: NB3DClassInfo | undefined, base: string) {
 	for (let current = type; current; current = baseClass(current)) {
 		if (current.name === base || current.superName === base) return true;
 	}
@@ -31,7 +31,7 @@ export function assignable(type: VibeClassInfo | undefined, base: string) {
 export function reflectedFields(type: string, include: (meta: ReflectedField["meta"]) => boolean) {
 	const fields: ReflectedField[] = [];
 	const names = new Set<string>();
-	for (let current = VibeRegistry.find(type); current; current = baseClass(current)) {
+	for (let current = NB3DRegistry.find(type); current; current = baseClass(current)) {
 		for (let index = 0; index < current.propertyCount; index++) {
 			const name = current.propertyName(index);
 			if (names.has(name)) continue;
@@ -41,8 +41,8 @@ export function reflectedFields(type: string, include: (meta: ReflectedField["me
 			if (!include(meta)) continue;
 			const type = current.propertyType(index);
 			const typeClass = current.propertyTypeClass(index);
-			const enumNames = VibeRegistry.enumNames(type);
-			const enumValues = enumNames.length ? VibeRegistry.enumValues(type) : [];
+			const enumNames = NB3DRegistry.enumNames(type);
+			const enumValues = enumNames.length ? NB3DRegistry.enumValues(type) : [];
 			const limits = meta("Range").split(",").map(value => value.trim());
 			const [min, max] = limits.map(Number);
 			const step = Number(meta("Step"));

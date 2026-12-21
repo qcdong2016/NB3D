@@ -5,7 +5,7 @@
 
 class Viewport;
 
-namespace VibeUI {
+namespace NB3DUI {
 
 class Ui;
 

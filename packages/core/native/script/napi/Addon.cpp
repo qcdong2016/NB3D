@@ -46,7 +46,7 @@ struct Addon
 	napi_ref prototypes[kBindClassCount]{};
 	napi_ref constructors[kBindClassCount]{};
 	std::unique_ptr<WindowRuntime> window;
-	std::unique_ptr<VibeUI::UiJs> ui;
+	std::unique_ptr<NB3DUI::UiJs> ui;
 	bool stepping{};
 	SharedPtr<Scene> observed;
 	Scene::Observer observer;
@@ -460,7 +460,7 @@ napi_value start(napi_env env, napi_callback_info info)
 		{
 			state.window = std::make_unique<WindowRuntime>();
 			state.window->start(title.c_str(), width, height, limit, borderless);
-			state.ui = std::make_unique<VibeUI::UiJs>(env, state.window->ui(), [](napi_env env, napi_value value) {
+			state.ui = std::make_unique<NB3DUI::UiJs>(env, state.window->ui(), [](napi_env env, napi_value value) {
 				const auto* box = boxOf(env, value);
 				return boxIs(box, typeid(Viewport)) ? static_cast<Viewport*>(box->ptr) : nullptr;
 			});

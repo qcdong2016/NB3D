@@ -3,10 +3,10 @@
 #include <%= inc %>
 <% } -%>
 <% for (const id of externs) { -%>
-extern ::VibeClassInfo* <%= id %>_Class();
+extern ::NB3DClassInfo* <%= id %>_Class();
 <% } -%>
 <% for (const id of regs) { -%>
-extern ::VibeClassInfo* <%= id %>();
+extern ::NB3DClassInfo* <%= id %>();
 <% } -%>
 <% for (const h of headers) { -%>
 <% for (const e of h.enums) { -%>
@@ -20,11 +20,11 @@ static const int <%= e.id %>_Values[] = {
 	<%= v %>,
 <% } -%>
 };
-static const ::VibeEnum <%= e.id %>_Enum{<%= e.name %>, <%= e.id %>_Names, <%= e.id %>_Values, <%= e.count %>, <%= e.size %>};
-static const bool <%= e.id %>_Enum_Reg = (::VibeRegistry::addEnum(&<%= e.id %>_Enum), true);
+static const ::NB3DEnum <%= e.id %>_Enum{<%= e.name %>, <%= e.id %>_Names, <%= e.id %>_Values, <%= e.count %>, <%= e.size %>};
+static const bool <%= e.id %>_Enum_Reg = (::NB3DRegistry::addEnum(&<%= e.id %>_Enum), true);
 <% } -%>
 <% for (const c of h.classes) { -%>
-static const ::VibeParam <%= c.id %>_Params[] = {
+static const ::NB3DParam <%= c.id %>_Params[] = {
 <% if (!c.params.length) { -%>
 	{nullptr, nullptr},
 <% } -%>
@@ -32,7 +32,7 @@ static const ::VibeParam <%= c.id %>_Params[] = {
 	{<%= p.name %>, <%= p.type %>},
 <% } -%>
 };
-static const ::VibeMeta <%= c.id %>_Meta[] = {
+static const ::NB3DMeta <%= c.id %>_Meta[] = {
 <% if (!c.meta.length) { -%>
 	{nullptr, nullptr},
 <% } -%>
@@ -43,7 +43,7 @@ static const ::VibeMeta <%= c.id %>_Meta[] = {
 <% for (const f of c.invokes) { -%>
 <%- include("invoke", f) -%>
 <% } -%>
-static const ::VibeFunction <%= c.id %>_Fns[] = {
+static const ::NB3DFunction <%= c.id %>_Fns[] = {
 <% if (!c.fns.length) { -%>
 	{nullptr, nullptr, nullptr, nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0, nullptr},
 <% } -%>
@@ -52,7 +52,7 @@ static const ::VibeFunction <%= c.id %>_Fns[] = {
 <% } -%>
 };
 <% if (c.props.length) { -%>
-static const ::VibeProperty <%= c.id %>_Props[] = {
+static const ::NB3DProperty <%= c.id %>_Props[] = {
 <% for (const p of c.props) { -%>
 	{<%= p.name %>, <%= p.type %>, <%= p.disp %>, <%= p.flags %>, <%= p.ms %>, <%= p.nmeta %>, <%= p.offset %>, <%= p.count %>, <%= p.typeClass %>, <%= p.get %>, <%= p.set %>},
 <% } -%>
@@ -61,17 +61,17 @@ static const ::VibeProperty <%= c.id %>_Props[] = {
 <% if (c.create) { -%>
 static SharedPtr<RefCounted> <%= c.id %>_New() { return makeShared<<%= c.q %>>(); }
 <% } -%>
-::VibeClassInfo* <%= c.id %>_Class()
+::NB3DClassInfo* <%= c.id %>_Class()
 {
-	static const auto descriptor = makeShared<::VibeClassInfo>(<%= c.name %>, <%= c.super %>, <%= c.fnPtr %>, <%= c.fnCount %>, <%= c.propPtr %>, <%= c.propCount %>, <%= c.metaPtr %>, <%= c.metaCount %>, &typeid(<%= c.q %>), <%= c.superType %>, <%= c.create ? c.id + "_New" : "nullptr" %>);
+	static const auto descriptor = makeShared<::NB3DClassInfo>(<%= c.name %>, <%= c.super %>, <%= c.fnPtr %>, <%= c.fnCount %>, <%= c.propPtr %>, <%= c.propCount %>, <%= c.metaPtr %>, <%= c.metaCount %>, &typeid(<%= c.q %>), <%= c.superType %>, <%= c.create ? c.id + "_New" : "nullptr" %>);
 	return descriptor.get();
 }
-const ::VibeClassInfo* <%= c.q %>::staticClass() { return <%= c.id %>_Class(); }
+const ::NB3DClassInfo* <%= c.q %>::staticClass() { return <%= c.id %>_Class(); }
 <% if (c.kind === "class") { -%>
-const ::VibeClassInfo* <%= c.q %>::getClass() const { return <%= c.id %>_Class(); }
+const ::NB3DClassInfo* <%= c.q %>::getClass() const { return <%= c.id %>_Class(); }
 <% } -%>
 <% } -%>
 <% } -%>
 <% for (const id of regs) { -%>
-static const bool <%= id %>_Reg = (::VibeRegistry::add(<%= id %>()), true);
+static const bool <%= id %>_Reg = (::NB3DRegistry::add(<%= id %>()), true);
 <% } -%>

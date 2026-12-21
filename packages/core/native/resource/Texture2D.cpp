@@ -18,7 +18,7 @@ Texture2D::Texture2D(SDL_GPUDevice* device, SDL_GPUTexture* tex, uint32_t w, uin
 
 Texture2D::~Texture2D()
 {
-	VIBE_PROFILE_FREE(texture, bytes_);
+	NB3D_PROFILE_FREE(texture, bytes_);
 	if (tex_)
 		SDL_ReleaseGPUTexture(device_, tex_);
 }
@@ -38,7 +38,7 @@ bool Texture2D::load(const std::string& path)
 	}
 	if (tex_)
 		SDL_ReleaseGPUTexture(device_, tex_);
-	VIBE_PROFILE_FREE(texture, bytes_);
+	NB3D_PROFILE_FREE(texture, bytes_);
 	bytes_ = std::exchange(made->bytes_, 0);
 	device_ = made->device_;
 	tex_ = made->tex_;
@@ -60,7 +60,7 @@ SharedPtr<Texture2D> Texture2D::create(SDL_GPUDevice* device, const SDL_GPUTextu
 		return nullptr;
 	}
 	auto result = SharedPtr<Texture2D>(new Texture2D(device, tex, info.width, info.height, std::move(path)));
-	VIBE_PROFILE_TEXTURE(result->bytes_, info);
+	NB3D_PROFILE_TEXTURE(result->bytes_, info);
 	return result;
 }
 
@@ -79,7 +79,7 @@ SharedPtr<Texture2D> Texture2D::uploadKtx(SDL_GPUDevice* device, const uint8_t* 
 
 	SDL_GPUTextureCreateInfo info{};
 	info.type = SDL_GPU_TEXTURETYPE_2D;
-	// Preserve display-encoded RGB for Vibe's current material and swapchain outputs.
+	// Preserve display-encoded RGB for NB3D's current material and swapchain outputs.
 	info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
 	info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
 	info.width = image.levels.front().width;

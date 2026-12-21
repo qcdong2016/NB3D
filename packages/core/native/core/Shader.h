@@ -6,13 +6,13 @@
 
 class Buffer;
 
-VibeClass()
+NB3DClass()
 class Shader : public GpuObject
 {
 	GENERATED_BODY()
 public:
 	static SharedPtr<Shader> create(SDL_GPUDevice* device, const SDL_GPUShaderCreateInfo& info);
-	VibeFunction()
+	NB3DFunction()
 	static bool setUiShaders(Buffer* data);
 	static void clearUiShaders();
 	static SDL_GPUComputePipeline* computePipeline(SDL_GPUDevice* device, std::string_view name,

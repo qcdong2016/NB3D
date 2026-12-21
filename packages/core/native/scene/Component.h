@@ -12,15 +12,15 @@ struct SDL_GPUDevice;
 struct SDL_GPUCommandBuffer;
 struct SDL_GPURenderPass;
 
-VibeClass({ EditorHidden: true })
+NB3DClass({ EditorHidden: true })
 class Component : public RefCounted
 {
 	GENERATED_BODY()
 public:
 	~Component() override;
-	VibeFunction()
+	NB3DFunction()
 	Node* getNode() const { return m_node; }
-	VibeFunction()
+	NB3DFunction()
 	int nodeIndex() const;
 	Scene* getScene() const;
 	void remove();
@@ -38,7 +38,7 @@ protected:
 	Node* m_node = nullptr;
 };
 
-VibeClass({ EditorHidden: true })
+NB3DClass({ EditorHidden: true })
 class Drawable : public Component
 {
 	GENERATED_BODY()

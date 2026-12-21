@@ -1,6 +1,6 @@
 import { onCleanup, type JSX } from "solid-js";
 import { MenuOverlay } from "../menu";
-import type { Element, KeyEvent } from "../runtime/vibe-ui";
+import type { Element, KeyEvent } from "../runtime/nb3d-ui";
 
 const edge = 8;
 const gap = 4;
@@ -18,7 +18,7 @@ export function Popover(props: {
 	children: (close: () => void) => JSX.Element;
 }) {
 	let panel!: Element;
-	const document = globalThis.__vibeUI.document;
+	const document = globalThis.__nb3dUI.document;
 
 	function close() {
 		const anchor = props.anchor;

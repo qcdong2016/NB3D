@@ -2,7 +2,7 @@
 #include "Reflect.h"
 #include <cstdint>
 
-VibeEnum()
+NB3DEnum()
 enum class RenderPassKind : uint8_t
 {
 	Opaque = 0,

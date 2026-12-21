@@ -58,7 +58,7 @@ export function SceneTree(props: { node: Node }) {
 	const [context, setContext] = createSignal<{ item: SceneTreeItem; x: number; y: number }>();
 	const close = () => setContext(undefined);
 	const components = Object.entries(componentTypes()).map(([name, ctor]) => ({
-		name, ctor, group: VibeRegistry.find(name)?.classMeta("Group") ?? "",
+		name, ctor, group: NB3DRegistry.find(name)?.classMeta("Group") ?? "",
 	}));
 	const componentGroups = [...new Set(components.map(component => component.group).filter(Boolean))].sort();
 	const scripts = () => runtimeDocument() ? [] : assets().flatMap(entry => {
@@ -114,8 +114,8 @@ export function SceneTree(props: { node: Node }) {
 					aria-hidden="true">{icon().glyph}</span>;
 			}} />
 		<Show when={context()} keyed fallback={<div />}>{menu => {
-			const frame = globalThis.__vibeUI.document.getElementById("editor-overlays")?.getBoundingClientRect() ??
-				globalThis.__vibeUI.document.body.getBoundingClientRect();
+			const frame = globalThis.__nb3dUI.document.getElementById("editor-overlays")?.getBoundingClientRect() ??
+				globalThis.__nb3dUI.document.body.getBoundingClientRect();
 			const models = createMemo(modelLibrary);
 			const scriptComponents = scripts();
 			const componentItems: MenuEntry[] = [

@@ -10,7 +10,7 @@
 struct MIX_Audio;
 struct MIX_Track;
 
-VibeClass()
+NB3DClass()
 class AudioClip : public Resource
 {
 	GENERATED_BODY()
@@ -18,13 +18,13 @@ public:
 	AudioClip() : Resource({}) {}
 	~AudioClip() override;
 
-	VibeFunction()
+	NB3DFunction()
 	static SharedPtr<AudioClip> load(std::string path, bool predecode);
-	VibeFunction()
+	NB3DFunction()
 	static double probeDuration(std::string path);
-	VibeFunction()
+	NB3DFunction()
 	double duration() const;
-	VibeFunction()
+	NB3DFunction()
 	std::string path() const { return Path(); }
 
 private:
@@ -35,59 +35,59 @@ private:
 	std::uint64_t generation_ = 0;
 };
 
-VibeClass()
+NB3DClass()
 class AudioMixer
 {
 	GENERATED_BODY()
 public:
-	VibeFunction()
+	NB3DFunction()
 	static void setMasterVolume(float volume);
-	VibeFunction()
+	NB3DFunction()
 	static float masterVolume();
 	static void shutdown();
 };
 
-VibeClass()
+NB3DClass()
 class AudioSource : public Component
 {
 	GENERATED_BODY()
 public:
 	~AudioSource() override;
 
-	VibeProperty({ Range: [0, 1], Step: 0.01, GetCall: "self->volume", SetCall: "self->setVolume((float)a0)" })
+	NB3DProperty({ Range: [0, 1], Step: 0.01, GetCall: "self->volume", SetCall: "self->setVolume((float)a0)" })
 	float volume = 1.f;
-	VibeProperty({ GetCall: "self->loop", SetCall: "self->setLoop(a0)" })
+	NB3DProperty({ GetCall: "self->loop", SetCall: "self->setLoop(a0)" })
 	bool loop = false;
-	VibeProperty({ Name: "clip", Type: "AudioClip*", Get: "getClip", Set: "setClip", Optional: true });
+	NB3DProperty({ Name: "clip", Type: "AudioClip*", Get: "getClip", Set: "setClip", Optional: true });
 	AudioClip* getClip() const { return clip_.get(); }
 	void setVolume(float volume);
 	void setLoop(bool value);
 
-	VibeFunction()
+	NB3DFunction()
 	void setClip(AudioClip* clip);
-	VibeFunction()
+	NB3DFunction()
 	std::string clipPath() const;
-	VibeFunction()
+	NB3DFunction()
 	bool play();
-	VibeFunction()
+	NB3DFunction()
 	bool playFrom(double seconds);
-	VibeFunction()
+	NB3DFunction()
 	bool pause();
-	VibeFunction()
+	NB3DFunction()
 	bool resume();
-	VibeFunction()
+	NB3DFunction()
 	bool isPaused() const;
-	VibeFunction()
+	NB3DFunction()
 	double playbackTime() const;
-	VibeFunction()
+	NB3DFunction()
 	bool seek(double seconds);
-	VibeFunction()
+	NB3DFunction()
 	bool playOneShot(AudioClip* clip);
-	VibeFunction()
+	NB3DFunction()
 	void setOneShotsPaused(bool paused);
-	VibeFunction()
+	NB3DFunction()
 	void stop();
-	VibeFunction()
+	NB3DFunction()
 	bool isPlaying() const;
 
 protected:

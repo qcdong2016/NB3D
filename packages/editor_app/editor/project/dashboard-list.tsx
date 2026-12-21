@@ -1,7 +1,7 @@
 import { For, Show } from "solid-js";
 import { t } from "../i18n";
 import { text } from "../text";
-import type { Element, KeyEvent } from "../runtime/vibe-ui";
+import type { Element, KeyEvent } from "../runtime/nb3d-ui";
 import { Dropdown } from "../ui/dropdown";
 import type { DashboardSort, DashboardState } from "./dashboard-state";
 
@@ -18,7 +18,7 @@ export function DashboardList(props: { state: DashboardState }) {
 
 	function focusRow(index: number) {
 		const entry = visible()[index];
-		const row = globalThis.__vibeUI.document.getElementById("dashboard-row-" + index);
+		const row = globalThis.__nb3dUI.document.getElementById("dashboard-row-" + index);
 		if (!entry || !row) return;
 		select(entry.root);
 		row.focus();

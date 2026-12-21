@@ -391,7 +391,7 @@ void NavMeshAgent::onSceneSet(Scene* scene)
 
 void NavMeshAgent::step(Node* root, float deltaTime)
 {
-	VIBE_PROFILE_SCOPE(Navigation);
+	NB3D_PROFILE_SCOPE(Navigation);
 	if (!root || !(deltaTime > 0)) return;
 	for (auto* agent : agents)
 		if (root->contains(agent->getNode())) agent->advance(deltaTime);

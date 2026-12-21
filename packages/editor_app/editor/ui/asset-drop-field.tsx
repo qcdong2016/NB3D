@@ -9,7 +9,7 @@ import { assets, revealAsset } from "../project/state";
 import { projects } from "../project/store";
 import { activateDockTab } from "./docking";
 import { registerDropTarget, type DropFeedback } from "./drag";
-import type { Element } from "../runtime/vibe-ui";
+import type { Element } from "../runtime/nb3d-ui";
 
 type FieldProps = {
 	typeLabel: string;

@@ -15,7 +15,7 @@ import { changeAsset, type AssetOperation } from "../assets/operations";
 import { scriptProjectFiles, scriptTemplateFile } from "../scripts/project";
 import { editorAsset } from "../runtime/paths";
 
-const projectFile = "vibe.project.json";
+const projectFile = "nb3d.project.json";
 const unmanagedRoot = Filesystem.currentDirectory();
 
 interface OpenProject {
@@ -26,8 +26,8 @@ interface OpenProject {
 }
 
 let active: OpenProject | undefined;
-const shared = new AssetDatabase(homedir().replaceAll("\\", "/") + "/.vibe/Shared");
-const registryDirectory = Filesystem.preferenceDirectory("Vibe", "Editor");
+const shared = new AssetDatabase(homedir().replaceAll("\\", "/") + "/.nb3d/Shared");
+const registryDirectory = Filesystem.preferenceDirectory("NB3D", "Editor");
 const registryFile = registryDirectory && registryDirectory + "projects.json";
 
 interface RegisteredProject {

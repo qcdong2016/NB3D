@@ -4,11 +4,11 @@
 #include <string>
 #include <vector>
 
-VibeClass()
+NB3DClass()
 class ObjImport
 {
 	GENERATED_BODY()
 public:
-	VibeFunction()
+	NB3DFunction()
 	static std::vector<double> cook(std::string source, std::string output);
 };

@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { text } from "../text";
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
-import type { Element, PointerEvent } from "../runtime/vibe-ui";
+import type { Element, PointerEvent } from "../runtime/nb3d-ui";
 import {
 	activateDockTab, dockGuides, dockLayout, finishDock, previewRect, registerDockWindow, resizeDock,
 	setDockArea, updateDockDrag, type Divider, type Guide, type Point, type Rect,
@@ -29,7 +29,7 @@ function rectangleStyle(rect: Point | Rect) {
 
 function measureLayer() {
 	const viewport = layer.getBoundingClientRect();
-	const work = globalThis.__vibeUI.document.getElementById("dock-area")?.getBoundingClientRect() ?? viewport;
+	const work = globalThis.__nb3dUI.document.getElementById("dock-area")?.getBoundingClientRect() ?? viewport;
 	setDockArea(work.width > 0 && work.height > 0 ? {
 		x: work.x - viewport.x, y: work.y - viewport.y, width: work.width, height: work.height,
 	} : undefined);
@@ -98,7 +98,7 @@ export function WindowLayer() {
 	const overlay = createMemo(() => dockGuides(layout().panes));
 	const preview = createMemo(() => previewRect(overlay().target));
 	onMount(() => {
-		const { document } = globalThis.__vibeUI;
+		const { document } = globalThis.__nb3dUI;
 		const fit = () => { measureLayer(); };
 		fit();
 		document.body.addEventListener("resize", fit);

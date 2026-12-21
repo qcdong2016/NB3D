@@ -6,10 +6,10 @@ export default defineConfig(({ command }) => ({
 	plugins: [solid({
 		dev: false,
 		hot: false,
-		solid: { generate: "universal", moduleName: "vibe-renderer" },
+		solid: { generate: "universal", moduleName: "nb3d-renderer" },
 	})],
 	resolve: {
-		alias: { "vibe-renderer": fileURLToPath(new URL("./packages/editor_app/editor/runtime/renderer.js", import.meta.url)) },
+		alias: { "nb3d-renderer": fileURLToPath(new URL("./packages/editor_app/editor/runtime/renderer.js", import.meta.url)) },
 	},
 	ssr: {
 		noExternal: command === "build" ? true : ["solid-js"],
@@ -21,7 +21,7 @@ export default defineConfig(({ command }) => ({
 		target: "esnext",
 		emptyOutDir: false,
 		minify: true,
-		rollupOptions: { output: { entryFileNames: "vibe-editor.js", codeSplitting: false } },
+		rollupOptions: { output: { entryFileNames: "nb3d-editor.js", codeSplitting: false } },
 	},
 	server: { middlewareMode: true, ws: false, watch: null },
 	appType: "custom",

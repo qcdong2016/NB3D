@@ -1,7 +1,7 @@
 import { onCleanup } from "solid-js";
 import { t } from "../i18n";
 import { text } from "../text";
-import type { Element, PointerEvent } from "../runtime/vibe-ui";
+import type { Element, PointerEvent } from "../runtime/nb3d-ui";
 import type { ScriptReference } from "../scripts/references";
 import { scriptReferenceFormat } from "../scripts/reference-drag";
 import { cancelPointerDrag, DragData, startDrag } from "../ui/drag";

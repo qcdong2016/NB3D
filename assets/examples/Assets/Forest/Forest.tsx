@@ -1,25 +1,25 @@
 import { createSignal } from "solid-js";
-import { VibeComponent, VibeProperty, type GameScript, type ScriptContext } from "vibe:script";
+import { NB3DComponent, NB3DProperty, type GameScript, type ScriptContext } from "nb3d:script";
 import { Understory } from "./Understory";
 import { RunnerMotion } from "../RunnerMotion";
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-@VibeComponent({ label: "森林角色" })
+@NB3DComponent({ label: "森林角色" })
 export class Forest implements GameScript {
-	@VibeProperty(RunnerMotion, { label: "角色动作" })
+	@NB3DProperty(RunnerMotion, { label: "角色动作" })
 	motion: RunnerMotion | null = null;
 
-	@VibeProperty(Terrain, { label: "地形" })
+	@NB3DProperty(Terrain, { label: "地形" })
 	terrain: Terrain | null = null;
 
-	@VibeProperty(LODGroup, { label: "溪石" })
+	@NB3DProperty(LODGroup, { label: "溪石" })
 	cobble: LODGroup | null = null;
 
-	@VibeProperty(LODGroup, { label: "断岩" })
+	@NB3DProperty(LODGroup, { label: "断岩" })
 	crag: LODGroup | null = null;
 
-	@VibeProperty(LODGroup, { label: "羊茅草" })
+	@NB3DProperty(LODGroup, { label: "羊茅草" })
 	fescue: LODGroup | null = null;
 
 	private understory?: Understory;

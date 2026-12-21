@@ -16,7 +16,7 @@ xcuserdata/
 *.dSYM/
 
 # Local dependencies and editor state
-/.vibe/
+/.nb3d/
 node_modules/
 .cache/
 .DS_Store

@@ -40,7 +40,7 @@ export function ProjectDialog(props: {
 		props.kind === "create" ? t(text.parentFolder) : t(text.projectPath);
 	const placeholder = () => props.kind === "import" ? t(text.assetFilePathHint)
 		: props.kind === "folder" ? "Assets/Textures"
-		: props.kind === "open" ? t(text.projectFolderOrVibeProjectJson) : t(text.parentFolderHint);
+		: props.kind === "open" ? t(text.projectFolderOrNB3DProjectJson) : t(text.parentFolderHint);
 
 	function submit() {
 		const input = path().trim();

@@ -4,7 +4,7 @@
 #include <functional>
 #include <memory>
 
-namespace VibeUI { class Ui; }
+namespace NB3DUI { class Ui; }
 
 class WindowRuntime
 {
@@ -18,7 +18,7 @@ public:
 	void start(const char* title, int width, int height, unsigned frameLimit, bool borderless = false);
 	bool step(const PrepareScene& prepareScene, const HandleEscape& handleEscape, const CanClose& canClose,
 		bool inputBlocked = false);
-	VibeUI::Ui& ui();
+	NB3DUI::Ui& ui();
 
 private:
 	struct State;

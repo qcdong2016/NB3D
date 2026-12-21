@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <limits>
 
-namespace VibeUI {
+namespace NB3DUI {
 namespace {
 constexpr float minThumb = 20.f;
 

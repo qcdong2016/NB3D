@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const targets = {
-	"mac-arm64": { platform: "darwin", arch: "arm64", triplet: "vibe-arm64-osx" },
-	"mac-x64": { platform: "darwin", arch: "x86_64", triplet: "vibe-x64-osx" },
+	"mac-arm64": { platform: "darwin", arch: "arm64", triplet: "nb3d-arm64-osx" },
+	"mac-x64": { platform: "darwin", arch: "x86_64", triplet: "nb3d-x64-osx" },
 	"windows-x64": { platform: "win32", arch: "x64", triplet: "x64-windows" },
 } as const;
 
@@ -37,5 +37,5 @@ function run(args: string[]) {
 }
 
 run(["--preset", "ninja", "-B", build, "-DVCPKG_TARGET_TRIPLET=" + triplet, ...macOptions,
-	"-DVIBE_EMBED_BUN=" + (embedBun ? "ON" : "OFF"), ...options]);
+	"-DNB3D_EMBED_BUN=" + (embedBun ? "ON" : "OFF"), ...options]);
 run(["--build", build, "--config", "Release", "--target", "package-editor"]);

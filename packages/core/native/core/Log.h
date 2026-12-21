@@ -8,7 +8,7 @@ inline void initializeLogging()
 {
 	static std::once_flag initialized;
 	std::call_once(initialized, [] {
-		spdlog::set_default_logger(spdlog::stderr_color_mt("vibe"));
+		spdlog::set_default_logger(spdlog::stderr_color_mt("nb3d"));
 		spdlog::set_pattern("[%H:%M:%S] [%^%l%$] [%s:%#] %v");
 	});
 }

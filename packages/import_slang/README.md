@@ -4,7 +4,7 @@ The editor recursively shares [assets/Internal](../../assets/Internal) with ever
 
 Every project sees [shared materials](../../assets/Internal/Materials) under `Internal/Materials` and [shared shaders](../../assets/Internal/Shaders) under `Internal/Shaders`. New materials use the Standard template. Unlit ignores lights and MeshPreview supplies the editor's model preview. Drag shared materials onto mesh material slots or assign Standard and Unlit shaders to a project material. Copy a shared file into `Assets` for an editable version with its own GUID. Files under `Internal/Shaders/Engine` contain renderer entry points for dedicated passes.
 
-The editor compiles [UI shaders](../../assets/ui/vibe_ui.slang) before device creation. It then imports shared assets into `~/.vibe/Shared/Library/Imported`, even without an open project. Projects use the same imported resources. The editor assigns Standard to imported meshes with empty material slots. glTF materials keep their own colors and textures and share the Standard shader.
+The editor compiles [UI shaders](../../assets/ui/nb3d_ui.slang) before device creation. It then imports shared assets into `~/.nb3d/Shared/Library/Imported`, even without an open project. Projects use the same imported resources. The editor assigns Standard to imported meshes with empty material slots. glTF materials keep their own colors and textures and share the Standard shader.
 
 Create a `.slang` file under the project's `Assets` directory. Put `// @surface` on its own line. After import, drag the file into the Shader field of a material. Clear that field to use standard lighting. The inspector generates controls from the declarations in the file.
 

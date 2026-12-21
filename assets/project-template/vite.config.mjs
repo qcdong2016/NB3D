@@ -33,8 +33,8 @@ export default defineConfig({
 		ssr: true,
 		manifest: true,
 		rollupOptions: {
-			input: input.length ? input : "vibe-script.d.ts",
-			external: ["vibe:script", "vibe-renderer", "solid-js", "solid-js/store"],
+			input: input.length ? input : "nb3d-script.d.ts",
+			external: ["nb3d:script", "nb3d-renderer", "solid-js", "solid-js/store"],
 			output: { format: "cjs", preserveModules: true, preserveModulesRoot: "Assets", entryFileNames: "[name].cjs" },
 		},
 	},

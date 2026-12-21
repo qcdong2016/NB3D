@@ -4,21 +4,21 @@
 #include "Mesh.h"
 #include "MeshRenderer.generated.h"
 
-VibeClass({ EditorHidden: true })
+NB3DClass({ EditorHidden: true })
 class MeshRenderer : public Drawable
 {
 	GENERATED_BODY()
 public:
-	VibeProperty({ Name: "mesh", Type: "Mesh*", Get: "GetMesh", Set: "setMesh", Optional: true });
-	VibeProperty({ Name: "materials", Type: "std::vector<Material*>", Get: "getMaterials", Set: "setMaterials" });
+	NB3DProperty({ Name: "mesh", Type: "Mesh*", Get: "GetMesh", Set: "setMesh", Optional: true });
+	NB3DProperty({ Name: "materials", Type: "std::vector<Material*>", Get: "getMaterials", Set: "setMaterials" });
 	Mesh* GetMesh() const { return m_mesh.get(); }
-	VibeFunction()
+	NB3DFunction()
 	virtual void setMesh(Mesh* mesh = nullptr) { assignMesh(mesh); }
-	VibeFunction()
+	NB3DFunction()
 	void setMaterial(int slot, Material* material = nullptr);
-	VibeFunction()
+	NB3DFunction()
 	Material* material(int slot) const;
-	VibeFunction()
+	NB3DFunction()
 	void clearMaterials();
 	virtual std::vector<Material*> getMaterials() const;
 	void setMaterials(const std::vector<Material*>& materials);

@@ -3,7 +3,7 @@ import { text } from "../text";
 import { createSignal, For, onCleanup, Show, type JSX } from "solid-js";
 import { cancelPointerDrag, startPointerDrag } from "./drag";
 import { Popover } from "./popover";
-import type { Element, PointerEvent } from "../runtime/vibe-ui";
+import type { Element, PointerEvent } from "../runtime/nb3d-ui";
 import { NumberInput } from "./property-fields";
 
 export type RGBA = [number, number, number, number];

@@ -1,15 +1,15 @@
-<h1 align="center">Vibe</h1>
+<h1 align="center">NB3D</h1>
 
 <p align="center">
-  <a href="https://github.com/qcdong2016/Vibe/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/qcdong2016/Vibe?style=flat-square&amp;color=e3a008"></a>
-  <a href="https://github.com/qcdong2016/Vibe/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/qcdong2016/Vibe?style=flat-square"></a>
-  <a href="https://github.com/qcdong2016/Vibe/commits/main/"><img alt="Last commit" src="https://img.shields.io/github/last-commit/qcdong2016/Vibe/main?style=flat-square"></a>
-  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/qcdong2016/Vibe?style=flat-square"></a>
+  <a href="https://github.com/qcdong2016/NB3D/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/qcdong2016/NB3D?style=flat-square&amp;color=e3a008"></a>
+  <a href="https://github.com/qcdong2016/NB3D/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/qcdong2016/NB3D?style=flat-square"></a>
+  <a href="https://github.com/qcdong2016/NB3D/commits/main/"><img alt="Last commit" src="https://img.shields.io/github/last-commit/qcdong2016/NB3D/main?style=flat-square"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/qcdong2016/NB3D?style=flat-square"></a>
 </p>
 
 <p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
 
-**Vibe 是一款由 AI 辅助开发的 3D 游戏引擎，主打简单好用的编辑器。** 在同一个窗口里搭建场景、绘制地形、调整组件，按下 ▶ 就能试玩。
+**NB3D（全称 Not Bad 3D）是一款由 AI 辅助开发的 3D 游戏引擎，主打简单好用的编辑器。** 在同一个窗口里搭建场景、绘制地形、调整组件，按下 ▶ 就能试玩。
 
 ## 编辑器截图
 
@@ -27,7 +27,7 @@
 - **组件式开发** — 在场景节点上组合内置组件和自定义脚本。以图中的平台为例，`Transform` 控制位置、旋转和缩放，`BoxCollider` 定义碰撞范围。
 - **边玩边调** — 自由停靠场景、游戏、检查器和控制台面板。暂停时仍能调整运行中的物体，停止后回到原来的编辑场景。
 - **用笔刷搭建地形** — 抬高、降低、平滑或设定高度，混合地表图层，用预制体种草、种树。点击边缘的空位就能扩展相邻地块。
-- **用 TypeScript 写玩法** — 把脚本挂到场景节点上，用 `@VibeProperty` 将参数暴露给检查器，调节跳跃力度等数值时无需改代码。
+- **用 TypeScript 写玩法** — 把脚本挂到场景节点上，用 `@NB3DProperty` 将参数暴露给检查器，调节跳跃力度等数值时无需改代码。
 - **用 SolidJS 写游戏界面** — 用 TSX 和响应式状态制作计分板、菜单或完整的解谜游戏。编辑器和游戏 UI 共用一套原生界面系统。
 - **复用场景资源** — 导入 OBJ 和 glTF 模型，预览网格、材质和音频。将节点保存为预制体，在多个场景中复用。
 
@@ -56,4 +56,4 @@ bun run editor --project assets/examples
 
 点击 **试玩**，在左侧选择示例，再点击 **开始**。
 
-[示例源码](assets/examples/Assets/) · [反馈问题](https://github.com/qcdong2016/Vibe/issues) · [MIT 许可证](LICENSE)
+[示例源码](assets/examples/Assets/) · [反馈问题](https://github.com/qcdong2016/NB3D/issues) · [MIT 许可证](LICENSE)

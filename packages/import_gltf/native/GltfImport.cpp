@@ -15,7 +15,7 @@
 
 namespace
 {
-using namespace VibeGltf;
+using namespace NB3DGltf;
 using Json = nlohmann::json;
 using Vec2 = std::array<float, 2>;
 using Vec3 = std::array<float, 3>;

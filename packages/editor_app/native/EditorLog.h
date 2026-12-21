@@ -3,13 +3,13 @@
 #include <string>
 #include <vector>
 
-VibeClass()
+NB3DClass()
 class EditorLog
 {
 	GENERATED_BODY()
 public:
-	VibeFunction()
+	NB3DFunction()
 	static void start();
-	VibeFunction()
+	NB3DFunction()
 	static std::vector<std::string> drain();
 };

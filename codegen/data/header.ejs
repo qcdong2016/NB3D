@@ -1,9 +1,9 @@
 #pragma once
 #include "Reflect.h"
-#undef VIBEreflect_FILE_ID
-#define VIBEreflect_FILE_ID <%= fileId %>
+#undef NB3Dreflect_FILE_ID
+#define NB3Dreflect_FILE_ID <%= fileId %>
 <% for (const c of classes) { -%>
-#define VIBEreflect_<%= fileId %>_<%= c.line %>_GENERATED_BODY \
+#define NB3Dreflect_<%= fileId %>_<%= c.line %>_GENERATED_BODY \
 public: \
 <% if (c.superName) { -%>
 	using Super = <%= c.superName %>; \
@@ -14,8 +14,8 @@ public: \
 <% } else { -%>
 	template<class T> static constexpr bool isInherit() { return std::is_same_v<T, <%= c.name %>>; } \
 <% } -%>
-	static const ::VibeClassInfo* staticClass();<% if (c.kind === "class") { -%> \
-	virtual const ::VibeClassInfo* getClass() const<% if (c.reflectedSuper) { %> override<% } %>;<% } %>
+	static const ::NB3DClassInfo* staticClass();<% if (c.kind === "class") { -%> \
+	virtual const ::NB3DClassInfo* getClass() const<% if (c.reflectedSuper) { %> override<% } %>;<% } %>
 <% if (c !== classes.at(-1)) { %>
 <% } -%>
 <% } -%>

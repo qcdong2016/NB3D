@@ -37,7 +37,7 @@ export const prepareScene = (width: number, height: number) => editor.prepare(wi
 
 export function mountEditor(projectPath: string, assetsDirectory: string, createMenus: typeof createEditorMenus,
 	enginePath: string, observeScene: ObserveScene, showProfiler = false) {
-	const { document, setStyleSheet } = globalThis.__vibeUI;
+	const { document, setStyleSheet } = globalThis.__nb3dUI;
 	setEditorAssets(assetsDirectory, enginePath);
 	projects.initialize(projectPath);
 	updateProject();

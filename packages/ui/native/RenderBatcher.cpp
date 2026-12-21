@@ -1,7 +1,7 @@
 #include "RenderBatcher.h"
 #include <cmath>
 
-namespace VibeUI {
+namespace NB3DUI {
 namespace {
 
 constexpr size_t MaxLookback = 16;

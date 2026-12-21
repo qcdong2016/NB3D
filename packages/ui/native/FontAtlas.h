@@ -9,7 +9,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace VibeUI {
+namespace NB3DUI {
 
 class FontAtlas {
 public:

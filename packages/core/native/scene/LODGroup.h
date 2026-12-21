@@ -3,26 +3,26 @@
 #include "Camera.h"
 #include "LODGroup.generated.h"
 
-VibeEnum()
+NB3DEnum()
 enum class LODFadeMode : uint8_t
 {
 	None,
 	CrossFade,
 };
 
-VibeClass()
+NB3DClass()
 class LODGroup : public StaticMeshRenderer
 {
 	GENERATED_BODY()
 public:
 	// The inherited mesh is level zero. Each height is the lower bound of a level.
-	VibeProperty({ Name: "lowerMeshes", Type: "std::vector<Mesh*>", Get: "lowerMeshes", Set: "setLowerMeshes" });
-	VibeProperty({ Name: "screenHeights", Type: "std::vector<double>", Get: "screenHeights", Set: "setScreenHeights" });
-	VibeProperty({ Name: "fadeWidths", Type: "std::vector<double>", Get: "fadeWidths", Set: "setFadeWidths" });
-	VibeProperty({ Name: "fadeMode", Type: "LODFadeMode", Get: "fadeMode", GetCall: "static_cast<int>(self->fadeMode())", Set: "setFadeMode" });
+	NB3DProperty({ Name: "lowerMeshes", Type: "std::vector<Mesh*>", Get: "lowerMeshes", Set: "setLowerMeshes" });
+	NB3DProperty({ Name: "screenHeights", Type: "std::vector<double>", Get: "screenHeights", Set: "setScreenHeights" });
+	NB3DProperty({ Name: "fadeWidths", Type: "std::vector<double>", Get: "fadeWidths", Set: "setFadeWidths" });
+	NB3DProperty({ Name: "fadeMode", Type: "LODFadeMode", Get: "fadeMode", GetCall: "static_cast<int>(self->fadeMode())", Set: "setFadeMode" });
 	LODFadeMode fadeMode() const { return m_fadeMode; }
 	void setFadeMode(LODFadeMode mode) { m_fadeMode = mode; }
-	VibeProperty()
+	NB3DProperty()
 	bool animateCrossFade = true;
 
 	std::vector<Mesh*> lowerMeshes() const;
@@ -33,15 +33,15 @@ public:
 	void setFadeWidths(const std::vector<double>& values);
 	void setMesh(Mesh* mesh = nullptr) override;
 	std::vector<Material*> getMaterials() const override;
-	VibeFunction()
+	NB3DFunction()
 	void recalculateBounds();
-	VibeFunction()
+	NB3DFunction()
 	static double crossFadeAnimationDuration();
-	VibeFunction()
+	NB3DFunction()
 	static bool setCrossFadeAnimationDuration(double seconds);
-	VibeFunction()
+	NB3DFunction()
 	void previewHeight(Camera* camera, double height);
-	VibeFunction()
+	NB3DFunction()
 	int currentLOD() const { return m_level; }
 	AABB localBounds() const override { return m_bounds; }
 	Mesh* renderMesh() const override { return levelMesh(m_level); }

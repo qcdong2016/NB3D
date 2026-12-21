@@ -10,7 +10,7 @@ export function Dashboard(props: { enter: () => void; openSettings: () => void }
 	const state = createDashboardState(() => props.enter());
 	const [dialog, setDialog] = createSignal<"create" | "open">();
 	const [compact, setCompact] = createSignal(false);
-	const document = globalThis.__vibeUI.document;
+	const document = globalThis.__nb3dUI.document;
 
 	onMount(() => {
 		const updateLayout = () => setCompact(document.body.getBoundingClientRect().width < 740);
@@ -32,7 +32,7 @@ export function Dashboard(props: { enter: () => void; openSettings: () => void }
 					<div class="dashboard-brand">
 						<span class="dashboard-emblem dashboard-icon" aria-hidden="true">{"\uF1B2"}</span>
 						<div class="dashboard-heading">
-							<span class="dashboard-wordmark">Vibe</span>
+							<span class="dashboard-wordmark">NB3D</span>
 							<span class="dashboard-title">{t(text.projects)}</span>
 						</div>
 					</div>

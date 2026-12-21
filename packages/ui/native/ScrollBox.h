@@ -3,7 +3,7 @@
 #include <SDL3/SDL.h>
 #include <string_view>
 
-namespace VibeUI {
+namespace NB3DUI {
 
 enum class Overflow { Visible, Hidden, Clip, Auto, Scroll };
 enum class ScrollAxis { None, X, Y };

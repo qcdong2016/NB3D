@@ -5,7 +5,7 @@ import { createMemo, createSignal, Show } from "solid-js";
 import { MenuList, MenuOverlay, type MenuEntry } from "../menu";
 import { assetError, assetReveal, project, refreshAssets, selectAsset, selectedAsset, selectedModelSubasset, setAssetError } from "../project/state";
 import { projects } from "../project/store";
-import type { PointerEvent } from "../runtime/vibe-ui";
+import type { PointerEvent } from "../runtime/nb3d-ui";
 import { isDocumentPath, type DocumentKind } from "../scene/scene-document";
 import { assetDirectories, errorMessage, internalAssetPath } from "./database";
 import { modelSubassetKey } from "../../../core/editor/assets/model-info";
@@ -141,8 +141,8 @@ export function AssetBrowser(props: {
 					openContext({ path: assetRoot, name: assetRoot, directory: true }, event)} />
 			</Show>
 			<Show when={context()} keyed>{menu => {
-				const bounds = globalThis.__vibeUI.document.getElementById("editor-overlays")?.getBoundingClientRect() ??
-					globalThis.__vibeUI.document.body.getBoundingClientRect();
+				const bounds = globalThis.__nb3dUI.document.getElementById("editor-overlays")?.getBoundingClientRect() ??
+					globalThis.__nb3dUI.document.body.getBoundingClientRect();
 				const items: MenuEntry[] = menu.actions.map((action, index) => ({
 					id: "editor-asset-" + action.id,
 					label: action.label,

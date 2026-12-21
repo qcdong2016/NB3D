@@ -1,4 +1,4 @@
-option(VIBE_EMBED_BUN "Compile the editor into a standalone Bun executable" OFF)
+option(NB3D_EMBED_BUN "Compile the editor into a standalone Bun executable" OFF)
 set(editor_package_stage "${CMAKE_CURRENT_BINARY_DIR}/editor-package/$<CONFIG>")
 
 if(APPLE)
@@ -23,7 +23,7 @@ install(TARGETS engine RUNTIME_DEPENDENCY_SET editor_dependencies
 )
 install(RUNTIME_DEPENDENCY_SET editor_dependencies
   DIRECTORIES "$<TARGET_FILE_DIR:slang::slang>" "$<TARGET_FILE_DIR:SDL3::SDL3>"
-    "$<TARGET_FILE_DIR:SDL3_image::SDL3_image>" "$<TARGET_FILE_DIR:${VIBE_SDL_MIXER}>"
+    "$<TARGET_FILE_DIR:SDL3_image::SDL3_image>" "$<TARGET_FILE_DIR:${NB3D_SDL_MIXER}>"
     ${editor_runtime_dirs}
   PRE_EXCLUDE_REGEXES "^[Nn][Oo][Dd][Ee]\\.exe$" "^(api-ms-|ext-ms-)"
   POST_EXCLUDE_REGEXES "^(/System/Library/|/usr/lib/)" "[/\\\\][Ss]ystem32[/\\\\]"
@@ -37,11 +37,11 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets"
   PATTERN "examples/Library" EXCLUDE
   PATTERN "examples/node_modules" EXCLUDE
   PATTERN "examples/dist" EXCLUDE)
-install(FILES "${VIBE_PROJECT_TEMPLATE}/bind.d.ts" DESTINATION assets/project-template COMPONENT Editor)
+install(FILES "${NB3D_PROJECT_TEMPLATE}/bind.d.ts" DESTINATION assets/project-template COMPONENT Editor)
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/solid-js/LICENSE"
   DESTINATION licenses/solid-js COMPONENT Editor)
 if(WIN32)
-  install(FILES ${VIBE_DXC_LIBRARIES} DESTINATION . COMPONENT Editor)
+  install(FILES ${NB3D_DXC_LIBRARIES} DESTINATION . COMPONENT Editor)
 endif()
 if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)
   install(DIRECTORY "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/"
@@ -68,8 +68,8 @@ elseif(VCPKG_TARGET_TRIPLET MATCHES "^x64-windows")
   set(editor_package_arch x86_64)
 endif()
 
-set(editor_bundle "${editor_package_stage}/vibe-editor.js")
-if(VIBE_EMBED_BUN)
+set(editor_bundle "${editor_package_stage}/nb3d-editor.js")
+if(NB3D_EMBED_BUN)
   if(WIN32)
     set(bun_target bun-windows-x64)
   elseif(editor_package_arch STREQUAL "arm64")
@@ -77,7 +77,7 @@ if(VIBE_EMBED_BUN)
   else()
     set(bun_target bun-darwin-x64)
   endif()
-  set(editor_executable "${editor_package_stage}/Vibe${CMAKE_EXECUTABLE_SUFFIX}")
+  set(editor_executable "${editor_package_stage}/NB3D${CMAKE_EXECUTABLE_SUFFIX}")
   set(editor_vite_options --mode embedded)
   set(editor_compile_command COMMAND "${BUN_EXECUTABLE}" build --compile "--target=${bun_target}"
     "${editor_bundle}" --outfile "${editor_executable}")
@@ -93,7 +93,7 @@ endif()
 
 set(CPACK_GENERATOR ZIP)
 set(CPACK_COMPONENTS_ALL Editor)
-set(CPACK_PACKAGE_FILE_NAME "Vibe-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${editor_package_arch}${editor_package_suffix}")
+set(CPACK_PACKAGE_FILE_NAME "NB3D-${PROJECT_VERSION}-${CMAKE_SYSTEM_NAME}-${editor_package_arch}${editor_package_suffix}")
 set(CPACK_PACKAGE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/packages")
 include(CPack)
 

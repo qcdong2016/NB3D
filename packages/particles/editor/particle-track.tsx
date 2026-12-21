@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { t } from "../../editor_app/editor/i18n";
-import type { Element, PointerEvent } from "../../editor_app/editor/runtime/vibe-ui";
+import type { Element, PointerEvent } from "../../editor_app/editor/runtime/nb3d-ui";
 import { Dropdown } from "../../editor_app/editor/ui/dropdown";
 import { Popover } from "../../editor_app/editor/ui/popover";
 import { ParticlePicker } from "./particle-picker";

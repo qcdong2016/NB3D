@@ -28,7 +28,7 @@ export function createMenuRegistry() {
 	const groups = new Map<string, MenuGroup & { items: MenuItem[] }>();
 	let itemCount = 0;
 
-	function VibeMenu(groupName: "file" | "window", label: Message, options?: MenuOptions) {
+	function NB3DMenu(groupName: "file" | "window", label: Message, options?: MenuOptions) {
 
 		return function<This>(method: (this: This) => void, context: ClassMethodDecoratorContext<This>) {
 			if (!context.static) throw new Error(t(text.staticMenuMethodsOnly));
@@ -51,5 +51,5 @@ export function createMenuRegistry() {
 		};
 	}
 
-	return { VibeMenu, menuGroups: (): readonly MenuGroup[] => [...groups.values()] };
+	return { NB3DMenu, menuGroups: (): readonly MenuGroup[] => [...groups.values()] };
 }

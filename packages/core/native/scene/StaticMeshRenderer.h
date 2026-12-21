@@ -4,7 +4,7 @@
 #include "StaticMeshRenderer.generated.h"
 
 // Static meshes participate in per-frame instancing after individual scene culling.
-VibeClass()
+NB3DClass()
 class StaticMeshRenderer : public MeshRenderer
 {
 	GENERATED_BODY()
@@ -12,7 +12,7 @@ public:
 	void setOpacity(float v) { m_opacity = v; }
 	float Opacity() const { return m_opacity; }
 	void setInstancingEnabled(bool enabled) { m_instancing = enabled; }
-	VibeFunction()
+	NB3DFunction()
 	AABB localBounds() const override;
 	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket) override;
 

@@ -67,8 +67,8 @@ inline bool boxIs(const Box* b, const std::type_info& type)
 void freeBox(Box* b);
 Box* bindWrap(void* ptr, const std::type_info& type);
 bool bindDerives(const std::type_info& type, const std::type_info& base);
-struct VibeClassInfo;
-const VibeClassInfo* bindClass(int index);
+struct NB3DClassInfo;
+const NB3DClassInfo* bindClass(int index);
 const std::type_info& bindComponentType(const Component& component);
 
 struct BindError : std::runtime_error
@@ -162,7 +162,7 @@ public:
 	std::string str(int i) const { return vm->argStr(i); }
 	Box* box(int i) const { return vm->argBox(i); }
 	int typeArg(int i) const { return vm->argType(i); }
-	const VibeClassInfo* typeClass(int i) const { return bindClass(vm->argType(i)); }
+	const NB3DClassInfo* typeClass(int i) const { return bindClass(vm->argType(i)); }
 
 	void box(void* p, const std::type_info& type)
 	{

@@ -1,5 +1,5 @@
-option(VIBE_ENABLE_PROFILER "Enable frame timing and resource tracking" ON)
-target_compile_definitions(engine PRIVATE VIBE_ENABLE_PROFILER=$<BOOL:${VIBE_ENABLE_PROFILER}>)
+option(NB3D_ENABLE_PROFILER "Enable frame timing and resource tracking" ON)
+target_compile_definitions(engine PRIVATE NB3D_ENABLE_PROFILER=$<BOOL:${NB3D_ENABLE_PROFILER}>)
 
 target_sources(engine PRIVATE
   native/core/Buffer.cpp
@@ -42,13 +42,13 @@ target_sources(engine PRIVATE
   native/runtime/Input.cpp
   native/runtime/WindowCompositor.cpp
   native/runtime/WindowRuntime.cpp
-  "${VIBE_GENERATED}/reflect.cpp"
-  "${VIBE_GENERATED}/binding.cpp"
+  "${NB3D_GENERATED}/reflect.cpp"
+  "${NB3D_GENERATED}/binding.cpp"
 )
 target_compile_features(engine PRIVATE cxx_std_20)
 target_include_directories(engine PRIVATE
   native/core native/resource native/scene native/backend native/runtime
-  native/script native/script/napi "${VIBE_GENERATED}"
+  native/script native/script/napi "${NB3D_GENERATED}"
 )
 target_include_directories(engine SYSTEM PRIVATE "${STB_INCLUDE_DIR}")
 target_link_libraries(engine PRIVATE

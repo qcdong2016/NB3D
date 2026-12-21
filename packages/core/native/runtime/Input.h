@@ -5,7 +5,7 @@
 #include "math_types.hpp"
 #include "Input.generated.h"
 
-VibeEnum()
+NB3DEnum()
 enum class KeyCode : uint16_t
 {
 	A = 4, B, C, D, E, F, G, H, I, J, K, L, M,
@@ -23,44 +23,44 @@ enum class KeyCode : uint16_t
 	LeftControl = 224, LeftShift, LeftAlt, LeftMeta, RightControl, RightShift, RightAlt, RightMeta,
 };
 
-VibeEnum()
+NB3DEnum()
 enum class MouseButton : uint8_t
 {
 	Left = 1, Middle, Right, X1, X2,
 };
 
-VibeClass({ EditorHidden: true })
+NB3DClass({ EditorHidden: true })
 class Input
 {
 	GENERATED_BODY()
 public:
-	VibeFunction()
+	NB3DFunction()
 	static bool isKeyDown(KeyCode key);
-	VibeFunction()
+	NB3DFunction()
 	static bool isKeyPressed(KeyCode key);
-	VibeFunction()
+	NB3DFunction()
 	static bool isKeyReleased(KeyCode key);
-	VibeFunction()
+	NB3DFunction()
 	static bool isMouseButtonDown(MouseButton button);
-	VibeFunction()
+	NB3DFunction()
 	static bool isMouseButtonPressed(MouseButton button);
-	VibeFunction()
+	NB3DFunction()
 	static bool isMouseButtonReleased(MouseButton button);
-	VibeFunction()
+	NB3DFunction()
 	static Vector2 mouseDelta();
-	VibeFunction()
+	NB3DFunction()
 	static bool hasFocus();
-	VibeFunction()
+	NB3DFunction()
 	static float getAxis(const std::string& name);
-	VibeFunction()
+	NB3DFunction()
 	static bool getButton(const std::string& name);
-	VibeFunction()
+	NB3DFunction()
 	static bool getButtonDown(const std::string& name);
-	VibeFunction()
+	NB3DFunction()
 	static bool getButtonUp(const std::string& name);
 	static void setActive(bool active);
 	static void beginFrame();
-	VibeFunction()
+	NB3DFunction()
 	static void endFixedStep();
 	static void keyEvent(uint16_t key, bool down);
 	static void mouseButtonEvent(uint8_t button, bool down);

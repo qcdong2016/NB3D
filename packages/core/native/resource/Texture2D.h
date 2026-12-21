@@ -5,7 +5,7 @@
 #include <string>
 #include "Texture2D.generated.h"
 
-VibeClass()
+NB3DClass()
 class Texture2D : public Resource
 {
 	GENERATED_BODY()

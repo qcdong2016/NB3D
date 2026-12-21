@@ -60,7 +60,7 @@ function params(classes: ClassDef[], ps?: FuncDef["params"], enums: EnumDef[] = 
 
 function typeSig(classes: ClassDef[], f: FuncDef, stat: boolean, enums: EnumDef[]): string {
 	const base = lookup(classes, f.typeBase!) ?? "object";
-	const rest = (f.params ?? []).filter((p) => p.type !== "VibeType");
+	const rest = (f.params ?? []).filter((p) => p.type !== "NB3DType");
 	const tail = rest.length ? ", " + params(classes, rest, enums) : "";
 	return `\t${stat ? "static " : ""}${f.name}<T extends ${base}>(type: new () => T${tail}): T | undefined;`;
 }

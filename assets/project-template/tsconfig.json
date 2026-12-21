@@ -11,5 +11,5 @@
     "noEmit": true,
     "types": []
   },
-  "include": ["Assets/**/*.ts", "Assets/**/*.tsx", "vibe-script.d.ts", "bind.d.ts"]
+  "include": ["Assets/**/*.ts", "Assets/**/*.tsx", "nb3d-script.d.ts", "bind.d.ts"]
 }

@@ -2,16 +2,16 @@
 #include "Buffer.h"
 #include "EditorSlang.generated.h"
 
-VibeClass()
+NB3DClass()
 class EditorSlang
 {
 	GENERATED_BODY()
 public:
-	VibeFunction()
+	NB3DFunction()
 	static std::string version();
 
-	VibeFunction()
+	NB3DFunction()
 	static SharedPtr<Buffer> compile(Buffer* request);
-	VibeFunction()
+	NB3DFunction()
 	static void setDxcDirectory(std::string directory);
 };

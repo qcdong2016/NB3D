@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { errorMessage } from "../assets/database";
 import { t } from "../i18n";
-import type { Element } from "../runtime/vibe-ui";
+import type { Element } from "../runtime/nb3d-ui";
 import { inspected, runtimeDocument } from "../scene/editor-scene";
 import { gameLayers, gameMask, layerName, layerNames, saveLayerNames, sceneLayers, userLayers } from "../scene/layers";
 import { text } from "../text";

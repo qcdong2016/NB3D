@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "vibe-editor",
+      "name": "nb3d-editor",
       "dependencies": {
         "@babel/core": "7.29.17",
         "babel-preset-solid": "1.9.19",

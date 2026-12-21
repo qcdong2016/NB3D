@@ -17,7 +17,7 @@ export function matchingComponents(node: Node, type: string) {
 		const component = node.componentType(i);
 		const occurrence = instances.get(component) ?? 0;
 		instances.set(component, occurrence + 1);
-		if (component === type || assignable(VibeRegistry.find(component), type))
+		if (component === type || assignable(NB3DRegistry.find(component), type))
 			matches.push({ node, component, occurrence });
 	}
 	return matches;
@@ -70,7 +70,7 @@ export function resolveScriptFields(root: Node, definition: ScriptComponent, val
 				resolved = scriptInstance?.(value.script);
 			else if (field.kind === "native") {
 				if (field.type === "Node" && !value.component && !value.script) resolved = value.node;
-				else if (value.component && assignable(VibeRegistry.find(value.component), field.type))
+				else if (value.component && assignable(NB3DRegistry.find(value.component), field.type))
 					resolved = referencedComponent(value);
 			}
 		}

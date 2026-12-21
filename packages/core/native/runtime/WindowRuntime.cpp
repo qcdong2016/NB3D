@@ -35,7 +35,7 @@ SDL_HitTestResult resizeHit(SDL_Window* window, const SDL_Point& point)
 	return left ? SDL_HITTEST_RESIZE_LEFT : right ? SDL_HITTEST_RESIZE_RIGHT : SDL_HITTEST_NORMAL;
 }
 
-bool handleEvents(VibeUI::Ui& ui, const WindowRuntime::HandleEscape& handleEscape,
+bool handleEvents(NB3DUI::Ui& ui, const WindowRuntime::HandleEscape& handleEscape,
 	const WindowRuntime::CanClose& canClose, bool inputBlocked)
 {
 	Input::beginFrame();
@@ -79,7 +79,7 @@ struct WindowRuntime::State
 {
 	Window window{nullptr, SDL_DestroyWindow};
 	Device device{nullptr, SDL_DestroyGPUDevice};
-	std::unique_ptr<VibeUI::Ui> ui;
+	std::unique_ptr<NB3DUI::Ui> ui;
 	WindowCompositor compositor;
 	unsigned frameLimit{};
 	unsigned frameCount{};
@@ -98,7 +98,7 @@ struct WindowRuntime::State
 		if (removeClickMonitor) removeClickMonitor();
 #endif
 		if (hitTest) SDL_SetWindowHitTest(window.get(), nullptr, nullptr);
-		VIBE_PROFILE_SHUTDOWN();
+		NB3D_PROFILE_SHUTDOWN();
 		if (device) SDL_WaitForGPUIdle(device.get());
 		ui.reset();
 		compositor.setViewport(nullptr);
@@ -153,8 +153,8 @@ void WindowRuntime::start(const char* title, int width, int height, unsigned fra
 	state->claimed = true;
 	state->booted = true;
 	if (!App::get()->boot(device, window, state->compositor)) fail("Could not initialize scene");
-	state->ui = std::make_unique<VibeUI::Ui>(window, device);
-	if (!VibeUI::initPipeline(*state->ui, device, SDL_GetGPUSwapchainTextureFormat(device, window)))
+	state->ui = std::make_unique<NB3DUI::Ui>(window, device);
+	if (!NB3DUI::initPipeline(*state->ui, device, SDL_GetGPUSwapchainTextureFormat(device, window)))
 		fail("Could not initialize UI");
 	const SDL_HitTest hitTest = [](SDL_Window* window, const SDL_Point* point, void* userdata) {
 		const auto& state = *static_cast<const State*>(userdata);
@@ -175,7 +175,7 @@ void WindowRuntime::start(const char* title, int width, int height, unsigned fra
 	state_ = std::move(state);
 }
 
-VibeUI::Ui& WindowRuntime::ui()
+NB3DUI::Ui& WindowRuntime::ui()
 {
 	return *state_->ui;
 }
@@ -184,7 +184,7 @@ bool WindowRuntime::step(const PrepareScene& prepareScene, const HandleEscape& h
 	const CanClose& canClose, bool inputBlocked)
 {
 	auto& state = *state_;
-	VIBE_PROFILE_BEGIN_EVENTS();
+	NB3D_PROFILE_BEGIN_EVENTS();
 	if (inputBlocked && !state.inputBlocked) state.ui->cancelInput();
 	state.inputBlocked = inputBlocked;
 	if (!handleEvents(*state.ui, handleEscape, canClose, inputBlocked)) return false;
@@ -193,7 +193,7 @@ bool WindowRuntime::step(const PrepareScene& prepareScene, const HandleEscape& h
 	auto& app = *App::get();
 	if (!state.compositor.render(state.window.get(), state.device.get(), *state.ui, app.mainViewport(), prepareScene))
 		throw std::runtime_error(std::string("Could not render frame: ") + SDL_GetError());
-	VIBE_PROFILE_END_FRAME();
+	NB3D_PROFILE_END_FRAME();
 	FrameMark;
 	if (!state.frameLimit || ++state.frameCount != state.frameLimit) return true;
 

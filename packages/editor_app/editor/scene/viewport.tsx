@@ -4,7 +4,7 @@ import { For, onCleanup, onMount, Show } from "solid-js";
 import { LayerMaskField } from "../inspector/layers";
 import { assetDragFormat } from "../assets/drag";
 import { cancelPointerDrag, pointerDragActive, registerDropTarget, startPointerDrag } from "../ui/drag";
-import type { Element, PointerEvent } from "../runtime/vibe-ui";
+import type { Element, PointerEvent } from "../runtime/nb3d-ui";
 import { document, documentError, editor, markDirty, sceneError, selection, setBrushPreview, viewportId } from "./editor-scene";
 import { terrainTools } from "./terrain-tools";
 import type { TransformDrag, TransformTool } from "./transform-gizmo";
@@ -98,7 +98,7 @@ export function SceneViewport() {
 
 	onMount(() => {
 		viewport.setViewport(app.mainViewport());
-		const body = globalThis.__vibeUI.document.body;
+		const body = globalThis.__nb3dUI.document.body;
 		const outside = (event: PointerEvent) => {
 			if (event.target !== viewport) {
 				setBrushPreview(undefined);

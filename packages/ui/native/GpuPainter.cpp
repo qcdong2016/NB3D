@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstring>
 
-namespace VibeUI {
+namespace NB3DUI {
 namespace {
 Uint32 alignUp(Uint32 n, Uint32 alignment)
 {
@@ -355,7 +355,7 @@ bool GpuPainter::submit(SDL_GPUCommandBuffer* command, SDL_GPUTexture* target, b
 				const Frame frame{float(width_), float(height_), batch.originX, batch.originY, scale_, 0, 0, 0};
 				SDL_PushGPUVertexUniformData(command, 0, &frame, sizeof(frame));
 				SDL_DrawGPUPrimitives(pass, batch.meshVerts, 1, 0, 0);
-				RenderStats::draw(RenderStats::Pass::VibeUI, batch.meshVerts);
+				RenderStats::draw(RenderStats::Pass::NB3DUI, batch.meshVerts);
 				continue;
 			}
 			bindPipeline(pipeline_);
@@ -370,7 +370,7 @@ bool GpuPainter::submit(SDL_GPUCommandBuffer* command, SDL_GPUTexture* target, b
 			const Frame frame{float(width_), float(height_), 0, 0, 1, 0, 0, 0};
 			SDL_PushGPUVertexUniformData(command, 0, &frame, sizeof(frame));
 			SDL_DrawGPUPrimitives(pass, 6, batch.count, 0, first);
-			RenderStats::draw(RenderStats::Pass::VibeUI, 6, batch.count);
+			RenderStats::draw(RenderStats::Pass::NB3DUI, 6, batch.count);
 			first += batch.count;
 		}
 	}

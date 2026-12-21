@@ -34,12 +34,12 @@ type Symbol =
 	| { kind: "constant"; module: ScriptModule; tokens: Token[] }
 	| { kind: "sdk" | "global"; name: string };
 
-const sdk = "vibe:script";
+const sdk = "nb3d:script";
 const primitives: Record<string, string> = { Number: "number", Boolean: "boolean", String: "string" };
 const nativeTypes = () => {
 	const types = new Set(["Node", ...Object.keys(vectorLengths)]);
-	for (let i = 0; i < VibeRegistry.count(); i++) {
-		const info = VibeRegistry.at(i);
+	for (let i = 0; i < NB3DRegistry.count(); i++) {
+		const info = NB3DRegistry.at(i);
 		if (info && assignable(info, "Component")) types.add(info.name);
 	}
 	const bindings = readFileSync(editorBindings(), "utf8");
@@ -198,7 +198,7 @@ export class ScriptReflection {
 			let registered = false;
 			for (const declaration of module.classes.values()) {
 				if (!module.guid) continue;
-				const decorators = declaration.decorators.filter(item => decoratorIs(module, item.name, "VibeComponent"));
+				const decorators = declaration.decorators.filter(item => decoratorIs(module, item.name, "NB3DComponent"));
 				if (!decorators.length) continue;
 				const [call] = decorators;
 				if (decorators.length > 1) fail(module, call.token, t(text.componentRegisteredTwice));
@@ -249,7 +249,7 @@ export class ScriptReflection {
 				let call;
 				while (body[i]?.text === "@") {
 					const { end, decorator } = readDecorator(body, i);
-					if (decorator && decoratorIs(module, decorator.name, "VibeProperty")) {
+					if (decorator && decoratorIs(module, decorator.name, "NB3DProperty")) {
 						if (call) fail(module, decorator.token, t(text.scriptReflectionDuplicateProperty));
 						call = decorator;
 					}

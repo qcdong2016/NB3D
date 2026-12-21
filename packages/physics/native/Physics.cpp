@@ -346,7 +346,7 @@ void PhysicsWorld::step(float deltaTime) {
 }
 
 void PhysicsWorld::stepFixed() {
-	VIBE_PROFILE_SCOPE(Physics);
+	NB3D_PROFILE_SCOPE(Physics);
 	constexpr float fixedStep = 1.f / 60.f;
 	m_impl->listener.beginStep();
 	m_impl->system.Update(fixedStep, 1, &m_impl->allocator, &m_impl->jobs);

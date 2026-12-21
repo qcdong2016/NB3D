@@ -6,7 +6,7 @@ export function checkScriptSyntax(root: string, files: readonly string[]) {
 	if (!files.length) return;
 	// Bun 1.4.3 dispatches a package.json "check" script before its built-in checker.
 	const base = realpathSync(root);
-	const cwd = mkdtempSync(join(realpathSync(tmpdir()), "vibe-script-check-"));
+	const cwd = mkdtempSync(join(realpathSync(tmpdir()), "nb3d-script-check-"));
 	try {
 		writeFileSync(join(cwd, "package.json"), "{}");
 		writeFileSync(join(cwd, "files.txt"), files.map(file => JSON.stringify(join(base, file).replaceAll("\\", "/"))).join("\n"));

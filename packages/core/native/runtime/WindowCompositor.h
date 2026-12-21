@@ -3,13 +3,13 @@
 #include "Viewport.h"
 
 struct SDL_Window;
-namespace VibeUI { class Ui; }
+namespace NB3DUI { class Ui; }
 
 class WindowCompositor
 {
 public:
 	void setViewport(Viewport* viewport) { viewport_ = SharedPtr<Viewport>(viewport); }
-	bool render(SDL_Window* window, SDL_GPUDevice* device, VibeUI::Ui& ui,
+	bool render(SDL_Window* window, SDL_GPUDevice* device, NB3DUI::Ui& ui,
 		Viewport* mainViewport, const Viewport::PrepareScene& prepareScene);
 
 private:

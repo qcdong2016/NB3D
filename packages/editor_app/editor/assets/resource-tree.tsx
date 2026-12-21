@@ -3,7 +3,7 @@ import { text } from "../text";
 import { createMemo } from "solid-js";
 import { assets, flashingAssets, project } from "../project/state";
 import { editorAsset } from "../runtime/paths";
-import type { PointerEvent } from "../runtime/vibe-ui";
+import type { PointerEvent } from "../runtime/nb3d-ui";
 import { documentKind } from "../scene/scene-document";
 import { TreeView, type TreeItem, type TreeRevealRequest } from "../ui/tree-view";
 import { assetDirectories, type AssetEntry } from "./database";

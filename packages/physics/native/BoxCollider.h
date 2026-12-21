@@ -2,12 +2,12 @@
 #include "Physics.h"
 #include "BoxCollider.generated.h"
 
-VibeClass({ Group: "Physics" })
+NB3DClass({ Group: "Physics" })
 class BoxCollider : public Collider
 {
 	GENERATED_BODY()
 public:
-	VibeFunction()
+	NB3DFunction()
 	void refreshShape();
 protected:
 	JPH::RefConst<JPH::Shape> createShape() const override;

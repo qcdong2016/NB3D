@@ -1,14 +1,14 @@
-import { VibeComponent, VibeProperty, type GameScript } from "vibe:script";
+import { NB3DComponent, NB3DProperty, type GameScript } from "nb3d:script";
 
-@VibeComponent({ label: "角色动作" })
+@NB3DComponent({ label: "角色动作" })
 export class RunnerMotion implements GameScript {
-	@VibeProperty(AnimationPlayer, { label: "待机" })
+	@NB3DProperty(AnimationPlayer, { label: "待机" })
 	idle: AnimationPlayer | null = null;
 
-	@VibeProperty(AnimationPlayer, { label: "跑动" })
+	@NB3DProperty(AnimationPlayer, { label: "跑动" })
 	run: AnimationPlayer | null = null;
 
-	@VibeProperty(AnimationPlayer, { label: "跳跃" })
+	@NB3DProperty(AnimationPlayer, { label: "跳跃" })
 	jump: AnimationPlayer | null = null;
 
 	private current?: AnimationPlayer;

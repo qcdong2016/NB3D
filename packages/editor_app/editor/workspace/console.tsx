@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { text } from "../text";
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import { clearTimeout, setTimeout } from "node:timers";
-import type { Element } from "../runtime/vibe-ui";
+import type { Element } from "../runtime/nb3d-ui";
 import { FloatingWindow } from "../ui/floating-window";
 import { consoleEntries, setConsoleEntries, setConsoleOpen, type LogEntry } from "./console-log";
 

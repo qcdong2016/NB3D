@@ -46,7 +46,7 @@ export interface Element {
 }
 
 declare global {
-	var __vibeUI: {
+	var __nb3dUI: {
 		readonly document: {
 			body: Element;
 			getElementById(id: string): Element | null;

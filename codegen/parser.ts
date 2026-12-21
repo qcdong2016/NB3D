@@ -19,8 +19,8 @@ export type Klass = {
 };
 export type Header = { path: string; include: string; fileId: string; classes: Klass[]; enums: EnumDef[] };
 
-/** VibeFunction({ ... }) */
-export interface VibeFunctionSpec {
+/** NB3DFunction({ ... }) */
+export interface NB3DFunctionSpec {
 	/** 仅有注解、没有 C++ 声明时，指定脚本方法名和返回类型 */
 	Name?: string;
 	Return?: string;
@@ -36,8 +36,8 @@ export interface VibeFunctionSpec {
 	Keys?: string;
 }
 
-/** VibeClass({ ... }) */
-export interface VibeClassSpec {
+/** NB3DClass({ ... }) */
+export interface NB3DClassSpec {
 	Constructible?: boolean;
 	EditorHidden?: boolean;
 	Group?: string;
@@ -45,8 +45,8 @@ export interface VibeClassSpec {
 	Value?: boolean;
 }
 
-/** VibeProperty({ ... }) */
-export interface VibePropertySpec {
+/** NB3DProperty({ ... }) */
+export interface NB3DPropertySpec {
 	EditAnywhere?: boolean;
 	Range?: [number, number];
 	Step?: number;
@@ -284,21 +284,21 @@ function applySpec(spec: object = {}): SpecBag {
 	return { meta };
 }
 
-function VibeFunction(spec?: VibeFunctionSpec): SpecBag {
+function NB3DFunction(spec?: NB3DFunctionSpec): SpecBag {
 	return applySpec(spec);
 }
 
-function VibeProperty(spec?: VibePropertySpec): SpecBag {
+function NB3DProperty(spec?: NB3DPropertySpec): SpecBag {
 	return applySpec(spec);
 }
 
-function VibeClass(spec?: VibeClassSpec): SpecBag {
+function NB3DClass(spec?: NB3DClassSpec): SpecBag {
 	return applySpec(spec);
 }
 
 function execMacro(text: string, where: string): SpecBag {
 	try {
-		return new Function("VibeClass", "VibeFunction", "VibeProperty", `"use strict"; return (${text});`)(VibeClass, VibeFunction, VibeProperty) as SpecBag;
+		return new Function("NB3DClass", "NB3DFunction", "NB3DProperty", `"use strict"; return (${text});`)(NB3DClass, NB3DFunction, NB3DProperty) as SpecBag;
 	} catch (e) {
 		throw new SyntaxError(`${where}: ${e instanceof Error ? e.message : e}`);
 	}
@@ -373,7 +373,7 @@ function enumSize(t: string): number {
 }
 
 export function parseHeaderText(src: string, path: string, root: string): Header | null {
-	if (!src.includes("VibeClass") && !src.includes("VibeStruct") && !src.includes("VibeEnum") && !src.includes("GENERATED_BODY")) return null;
+	if (!src.includes("NB3DClass") && !src.includes("NB3DStruct") && !src.includes("NB3DEnum") && !src.includes("GENERATED_BODY")) return null;
 	const inc = src.match(/#include\s+"([^"]+\.generated\.h)"/);
 	const toks = lex(src);
 	const classes: Klass[] = [];
@@ -414,7 +414,7 @@ export function parseHeaderText(src: string, path: string, root: string): Header
 			i += 2;
 			continue;
 		}
-		if (t.t === "VibeEnum") {
+		if (t.t === "NB3DEnum") {
 			const spec = parseArgs(toks, i + 1);
 			i = spec.next;
 			while (i < toks.length && toks[i].t !== "enum" && toks[i].t !== ";") i++;
@@ -463,7 +463,7 @@ export function parseHeaderText(src: string, path: string, root: string): Header
 			if (ename && values.length) enums.push({ name: ename, size: esize, values });
 			continue;
 		}
-		if ((t.t === "VibeClass" || t.t === "VibeStruct") && (toks[i + 1]?.t === "(" || toks[i + 1]?.t === "class" || toks[i + 1]?.t === "struct")) {
+		if ((t.t === "NB3DClass" || t.t === "NB3DStruct") && (toks[i + 1]?.t === "(" || toks[i + 1]?.t === "class" || toks[i + 1]?.t === "struct")) {
 			let spec: SpecBag = { meta: [] };
 			i++;
 			if (toks[i]?.t === "(") {
@@ -532,7 +532,7 @@ export function parseHeaderText(src: string, path: string, root: string): Header
 					}
 					continue;
 				}
-				if (depth === 1 && toks[i + 1]?.t === "(" && (x.t === "VibeFunction" || x.t === "VibeProperty")) {
+				if (depth === 1 && toks[i + 1]?.t === "(" && (x.t === "NB3DFunction" || x.t === "NB3DProperty")) {
 					const kindTag = x.t;
 					const where = `${path}:${x.line}`;
 					i++;
@@ -542,7 +542,7 @@ export function parseHeaderText(src: string, path: string, root: string): Header
 						a = execMacro(src.slice(x.at, close + 1), where);
 						while (i < toks.length && toks[i].at <= close) i++;
 					}
-					if (kindTag === "VibeFunction" && toks[i]?.t === "template") {
+					if (kindTag === "NB3DFunction" && toks[i]?.t === "template") {
 						i++;
 						if (toks[i]?.t === "<") {
 							let d = 0;
@@ -559,17 +559,17 @@ export function parseHeaderText(src: string, path: string, root: string): Header
 							}
 						}
 					}
-					if (kindTag === "VibeFunction" && toks[i]?.t === ";") {
+					if (kindTag === "NB3DFunction" && toks[i]?.t === ";") {
 						const name = a.meta.find((m) => m.key === "Name")?.value;
 						const ret = a.meta.find((m) => m.key === "Return")?.value ?? "void";
 						if (!name || !/^[A-Za-z_]\w*$/.test(name) || !a.meta.some((m) => m.key === "Call" && m.value))
-							throw new SyntaxError(`${where}: script-only VibeFunction requires a Name and Call`);
+							throw new SyntaxError(`${where}: script-only NB3DFunction requires a Name and Call`);
 						fns.push({ name, ret, params: [], isStatic: false, script: [], editor: [],
 							meta: [...a.meta, { key: "ScriptOnly", value: "true" }] });
 						i++;
 						continue;
 					}
-					if (kindTag === "VibeProperty" && toks[i]?.t === ";") {
+					if (kindTag === "NB3DProperty" && toks[i]?.t === ";") {
 						i++;
 						const meta = (key: string) => a.meta.find((m) => m.key === key)?.value;
 						props.push({
@@ -583,7 +583,7 @@ export function parseHeaderText(src: string, path: string, root: string): Header
 					}
 					const head: Tok[] = [];
 					while (i < toks.length && toks[i].t !== "(" && toks[i].t !== ";") head.push(toks[i++]);
-					if (kindTag === "VibeFunction" && toks[i]?.t === "(") {
+					if (kindTag === "NB3DFunction" && toks[i]?.t === "(") {
 						i++;
 						const raw: string[] = [];
 						let d = 1;

@@ -1,4 +1,4 @@
-const { loadFont } = globalThis.__vibeUI;
+const { loadFont } = globalThis.__nb3dUI;
 
 function first(family: string, paths: string[]) {
 	for (const path of paths) if (loadFont(family, path)) return;

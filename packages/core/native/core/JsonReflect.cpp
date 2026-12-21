@@ -9,16 +9,16 @@
 #include <string>
 #include <stdexcept>
 
-nlohmann::json VibeJson::properties(const void* obj, const VibeClassInfo* cls)
+nlohmann::json NB3DJson::properties(const void* obj, const NB3DClassInfo* cls)
 {
-	const auto* super = cls->superName ? VibeRegistry::find(cls->superName) : nullptr;
+	const auto* super = cls->superName ? NB3DRegistry::find(cls->superName) : nullptr;
 	auto json = super ? properties(obj, super) : nlohmann::json::object();
 	for (int i = 0; i < cls->propertyCount; i++)
 	{
 		const auto& p = cls->properties[i];
 		// Scene serialization handles reflected object references as asset or node IDs.
 		const std::string_view type(p.type);
-		if (p.offset == VibeProperty::AccessorOffset || type.ends_with("*") ||
+		if (p.offset == NB3DProperty::AccessorOffset || type.ends_with("*") ||
 			type.starts_with("WeakPtr<") || type.starts_with("std::vector<"))
 			continue;
 		const void* addr = static_cast<const char*>(obj) + p.offset;
@@ -100,10 +100,10 @@ static bool loadArray(void* addr, const nlohmann::json& json)
 	return true;
 }
 
-static bool Apply(void* obj, const VibeProperty& p, const nlohmann::json& j, SDL_GPUDevice* device)
+static bool Apply(void* obj, const NB3DProperty& p, const nlohmann::json& j, SDL_GPUDevice* device)
 {
 	void* addr = static_cast<char*>(obj) + p.offset;
-	if (const VibeEnum* e = VibeRegistry::findEnum(p.type))
+	if (const NB3DEnum* e = NB3DRegistry::findEnum(p.type))
 	{
 		int v = 0;
 		bool ok = false;
@@ -249,27 +249,27 @@ static bool Apply(void* obj, const VibeProperty& p, const nlohmann::json& j, SDL
 	return false;
 }
 
-bool VibeJson::load(void* obj, const VibeClassInfo* cls, const nlohmann::json& j, SDL_GPUDevice* device)
+bool NB3DJson::load(void* obj, const NB3DClassInfo* cls, const nlohmann::json& j, SDL_GPUDevice* device)
 {
 	if (!obj || !cls || !j.is_object())
 		return false;
 	bool ok = true;
 	if (cls->superName)
 	{
-		if (const VibeClassInfo* super = VibeRegistry::find(cls->superName))
+		if (const NB3DClassInfo* super = NB3DRegistry::find(cls->superName))
 			ok = load(obj, super, j, device) && ok;
 	}
 	for (int i = 0; i < cls->propertyCount; i++)
 	{
-		const VibeProperty& p = cls->properties[i];
-		if (p.offset == VibeProperty::AccessorOffset || !p.name || !j.contains(p.name))
+		const NB3DProperty& p = cls->properties[i];
+		if (p.offset == NB3DProperty::AccessorOffset || !p.name || !j.contains(p.name))
 			continue;
 		ok = Apply(obj, p, j.at(p.name), device) && ok;
 	}
 	return ok;
 }
 
-bool VibeJson::load(void* obj, const VibeClassInfo* cls, std::string_view text, SDL_GPUDevice* device)
+bool NB3DJson::load(void* obj, const NB3DClassInfo* cls, std::string_view text, SDL_GPUDevice* device)
 {
 	try
 	{

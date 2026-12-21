@@ -1,5 +1,5 @@
 import { createSignal, type JSX } from "solid-js";
-import type { ScriptContext } from "vibe:script";
+import type { ScriptContext } from "nb3d:script";
 
 export const screen: JSX.CSSProperties = {
 	width: "100%", height: "100%", "overflow-y": "auto",

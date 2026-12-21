@@ -1,6 +1,6 @@
 import { createEffect, createMemo, ErrorBoundary, For, onCleanup, Show } from "solid-js";
 import { t } from "../i18n";
-import type { Element } from "../runtime/vibe-ui";
+import type { Element } from "../runtime/nb3d-ui";
 import { text } from "../text";
 import { editDocument, editor, findCamera, hierarchy } from "./editor-scene";
 import { playback } from "./play";

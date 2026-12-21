@@ -22,7 +22,7 @@ struct View
 };
 
 // Snapshot the bindings because the scene callback can detach or replace UI elements.
-std::vector<View> collectViews(VibeUI::Ui& ui, Extent screen, const SharedPtr<Viewport>& windowViewport)
+std::vector<View> collectViews(NB3DUI::Ui& ui, Extent screen, const SharedPtr<Viewport>& windowViewport)
 {
 	const auto surfaces = ui.visibleViewports();
 	const auto scale = ui.displayScale();
@@ -51,17 +51,17 @@ std::vector<View> collectViews(VibeUI::Ui& ui, Extent screen, const SharedPtr<Vi
 
 }
 
-bool WindowCompositor::render(SDL_Window* window, SDL_GPUDevice* device, VibeUI::Ui& ui,
+bool WindowCompositor::render(SDL_Window* window, SDL_GPUDevice* device, NB3DUI::Ui& ui,
 	Viewport* mainViewport, const Viewport::PrepareScene& prepareScene)
 {
-	VIBE_PROFILE_SCOPE(Render);
+	NB3D_PROFILE_SCOPE(Render);
 	auto* command = SDL_AcquireGPUCommandBuffer(device);
 	if (!command) return false;
 	SDL_GPUTexture* swapchain = nullptr;
 	Extent screen;
 	bool acquired;
 	{
-		VIBE_PROFILE_SCOPE(Wait);
+		NB3D_PROFILE_SCOPE(Wait);
 		acquired = SDL_WaitAndAcquireGPUSwapchainTexture(command, window, &swapchain, &screen.width, &screen.height);
 	}
 	if (!acquired || !swapchain)
@@ -100,5 +100,5 @@ bool WindowCompositor::render(SDL_Window* window, SDL_GPUDevice* device, VibeUI:
 		screenRendered = true;
 	}
 	if (!ui.render(command, swapchain, screen.width, screen.height, !screenRendered)) return false;
-	return VIBE_PROFILE_SUBMIT(device, frame.release());
+	return NB3D_PROFILE_SUBMIT(device, frame.release());
 }

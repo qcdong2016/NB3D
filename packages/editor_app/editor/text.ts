@@ -204,12 +204,12 @@ export const text = {
 		en: "component",
 	},
 	componentLabelRequired: {
-		cn: "@VibeComponent 需要有效的标签",
-		en: "@VibeComponent requires a valid label",
+		cn: "@NB3DComponent 需要有效的标签",
+		en: "@NB3DComponent requires a valid label",
 	},
 	invalidComponentOptions: {
-		cn: "@VibeComponent 只接受可选的 label；每个脚本只能登记一个组件",
-		en: "@VibeComponent only accepts an optional label; each script can register one component",
+		cn: "@NB3DComponent 只接受可选的 label；每个脚本只能登记一个组件",
+		en: "@NB3DComponent only accepts an optional label; each script can register one component",
 	},
 	singleComponentPerScript: {
 		cn: "一个脚本只能登记一个组件，请将其他组件拆分到独立脚本",
@@ -220,8 +220,8 @@ export const text = {
 		en: "component properties",
 	},
 	componentRegisteredTwice: {
-		cn: "一个类只能使用一次 @VibeComponent",
-		en: "A class can use @VibeComponent only once",
+		cn: "一个类只能使用一次 @NB3DComponent",
+		en: "A class can use @NB3DComponent only once",
 	},
 	cone: {
 		cn: "圆锥",
@@ -360,8 +360,8 @@ export const text = {
 		en: "Cylinder",
 	},
 	dashboardEmptyHint: {
-		cn: "新建项目，或导入已有的 Vibe 项目。",
-		en: "Create a project or import an existing Vibe project.",
+		cn: "新建项目，或导入已有的 NB3D 项目。",
+		en: "Create a project or import an existing NB3D project.",
 	},
 	dashboardProjectCount: {
 		cn: "显示 {{shown}} / {{total}} 个项目",
@@ -652,12 +652,12 @@ export const text = {
 		en: "Invalid project package.json: {{path}}",
 	},
 	invalidPropertyOptions: {
-		cn: "VibeProperty 的检查器配置无效",
-		en: "Invalid VibeProperty inspector options",
+		cn: "NB3DProperty 的检查器配置无效",
+		en: "Invalid NB3DProperty inspector options",
 	},
 	invalidPropertyType: {
-		cn: "VibeProperty 需要基础类型、引擎类型或已登记的脚本类构造器",
-		en: "VibeProperty requires a primitive, engine, or registered script constructor",
+		cn: "NB3DProperty 需要基础类型、引擎类型或已登记的脚本类构造器",
+		en: "NB3DProperty requires a primitive, engine, or registered script constructor",
 	},
 	invalidRecord: {
 		cn: "无效的{{label}}",
@@ -1083,9 +1083,9 @@ export const text = {
 		cn: "父目录中已存在同名文件或文件夹",
 		en: "A file or folder with that name already exists in the parent folder",
 	},
-	projectFolderOrVibeProjectJson: {
-		cn: "项目目录或 vibe.project.json",
-		en: "Project folder or vibe.project.json",
+	projectFolderOrNB3DProjectJson: {
+		cn: "项目目录或 nb3d.project.json",
+		en: "Project folder or nb3d.project.json",
 	},
 	projectList: {
 		cn: "项目列表",
@@ -1120,12 +1120,12 @@ export const text = {
 		en: "Unavailable",
 	},
 	propertyLabelRequired: {
-		cn: "@VibeProperty 标签不能为空",
-		en: "@VibeProperty requires a nonempty label",
+		cn: "@NB3DProperty 标签不能为空",
+		en: "@NB3DProperty requires a nonempty label",
 	},
 	propertyMustBePublic: {
-		cn: "@VibeProperty 只能用于公开的实例字段",
-		en: "@VibeProperty can only be used on public instance fields",
+		cn: "@NB3DProperty 只能用于公开的实例字段",
+		en: "@NB3DProperty can only be used on public instance fields",
 	},
 	radius: {
 		cn: "半径",
@@ -1288,8 +1288,8 @@ export const text = {
 		en: "Script class inheritance contains a cycle",
 	},
 	scriptReflectionDuplicateProperty: {
-		cn: "同一个属性只能声明一次 VibeProperty。",
-		en: "A field can only declare VibeProperty once.",
+		cn: "同一个属性只能声明一次 NB3DProperty。",
+		en: "A field can only declare NB3DProperty once.",
 	},
 	scriptReflectionLiteralOptions: {
 		cn: "装饰器配置需要使用可静态读取的对象和常量",
@@ -1388,8 +1388,8 @@ export const text = {
 		en: "Static Mesh Renderer",
 	},
 	staticMenuMethodsOnly: {
-		cn: "@VibeMenu 只能注册静态方法",
-		en: "@VibeMenu can only register static methods",
+		cn: "@NB3DMenu 只能注册静态方法",
+		en: "@NB3DMenu can only register static methods",
 	},
 	setStartupScene: {
 		cn: "设置启动场景",

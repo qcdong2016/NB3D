@@ -4,11 +4,11 @@
 #include <string>
 #include "GltfImport.generated.h"
 
-VibeClass()
+NB3DClass()
 class GltfImport : public RefCounted
 {
 	GENERATED_BODY()
 public:
-	VibeFunction()
+	NB3DFunction()
 	static void cook(std::string source, std::string output);
 };

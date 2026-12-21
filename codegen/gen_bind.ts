@@ -93,7 +93,7 @@ function parseType(tok: string, keys?: [string, string]): Type {
 		tok = tok.slice(0, -1);
 	}
 	if (tok === "...") return { cpp: "...", optional: false, varargs: true };
-	if (tok === "VibeType") return { cpp: "VibeType", optional, typeArg: true };
+	if (tok === "NB3DType") return { cpp: "NB3DType", optional, typeArg: true };
 	if (tok === "std::string" || tok === "std::string_view" || tok === "const std::string&") return { cpp: "std::string", optional };
 	const value = tok.match(/^(?:const\s+)?(Vector2|Vector3|Vector4|Color|Matrix|AABB)\s*&$/);
 	if (value) tok = value[1];
@@ -220,7 +220,7 @@ function fillTypes(items: Item[]) {
 	for (const it of items) {
 		if (!it.typeBase) continue;
 		const idx = it.params.findIndex((p) => p.type.typeArg);
-		if (idx < 0) throw new Error(`${it.scope}.${it.name} Type needs a VibeType parameter`);
+		if (idx < 0) throw new Error(`${it.scope}.${it.name} Type needs a NB3DType parameter`);
 		it.typeIndex = idx;
 		it.typeCases = [];
 	}
@@ -375,7 +375,7 @@ function bindParams(f: Fn) {
 			name: p.name,
 			def: p.def,
 		}));
-	if (typeBase) ps.unshift({ type: "VibeType", name: "type", def: undefined });
+	if (typeBase) ps.unshift({ type: "NB3DType", name: "type", def: undefined });
 	return ps.length ? ps : undefined;
 }
 

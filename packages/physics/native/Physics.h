@@ -12,27 +12,27 @@
 
 class PhysicsWorld;
 
-VibeEnum()
+NB3DEnum()
 enum class PhysicsEventType : uint8_t { CollisionEnter, CollisionExit, TriggerEnter, TriggerExit };
 
-VibeClass({ EditorHidden: true })
+NB3DClass({ EditorHidden: true })
 class Collider : public Component
 {
 	GENERATED_BODY()
 public:
-	VibeProperty({ Range: [0, 10], Step: 0.1 })
+	NB3DProperty({ Range: [0, 10], Step: 0.1 })
 	Vector3 center{};
-	VibeProperty({ Range: [0.001, 1000], Step: 0.1 })
+	NB3DProperty({ Range: [0.001, 1000], Step: 0.1 })
 	Vector3 size{1.f, 1.f, 1.f};
-	VibeProperty({ Name: "isTrigger", Type: "bool", Get: "isTrigger", Set: "setTrigger" });
+	NB3DProperty({ Name: "isTrigger", Type: "bool", Get: "isTrigger", Set: "setTrigger" });
 	bool isTrigger() const { return m_isTrigger; }
 	void setTrigger(bool value);
-	VibeProperty({ Name: "collisionLayer", Type: "int", Get: "collisionLayer", Set: "setCollisionLayer", Range: [0, 15], Step: 1 });
+	NB3DProperty({ Name: "collisionLayer", Type: "int", Get: "collisionLayer", Set: "setCollisionLayer", Range: [0, 15], Step: 1 });
 	int collisionLayer() const { return m_collisionLayer; }
 	void setCollisionLayer(int value);
-	VibeProperty({ Range: [0, 1], Step: 0.05 })
+	NB3DProperty({ Range: [0, 1], Step: 0.05 })
 	float friction = 0.5f;
-	VibeProperty({ Range: [0, 1], Step: 0.05 })
+	NB3DProperty({ Range: [0, 1], Step: 0.05 })
 	float restitution = 0.f;
 
 protected:
@@ -45,29 +45,29 @@ protected:
 	int m_collisionLayer{};
 };
 
-VibeClass({ Group: "Physics" })
+NB3DClass({ Group: "Physics" })
 class Rigidbody : public Component
 {
 	GENERATED_BODY()
 public:
-	VibeProperty({ Range: [0.001, 10000], Step: 0.1 })
+	NB3DProperty({ Range: [0.001, 10000], Step: 0.1 })
 	float mass = 1.f;
-	VibeProperty({ Range: [0, 10], Step: 0.1 })
+	NB3DProperty({ Range: [0, 10], Step: 0.1 })
 	float linearDamping = 0.05f;
-	VibeProperty({ Range: [0, 10], Step: 0.1 })
+	NB3DProperty({ Range: [0, 10], Step: 0.1 })
 	float angularDamping = 0.05f;
-	VibeProperty({})
+	NB3DProperty({})
 	bool useGravity = true;
-	VibeProperty({})
+	NB3DProperty({})
 	bool isKinematic = false;
-	VibeProperty({ Name: "linearVelocity", Type: "Vector3", Get: "getLinearVelocity", Set: "setLinearVelocity" })
+	NB3DProperty({ Name: "linearVelocity", Type: "Vector3", Get: "getLinearVelocity", Set: "setLinearVelocity" })
 	Vector3 getLinearVelocity() const;
 	void setLinearVelocity(const Vector3& velocity);
-	VibeFunction()
+	NB3DFunction()
 	void teleport(const Vector3& position);
-	VibeFunction()
+	NB3DFunction()
 	void addForce(const Vector3& force);
-	VibeFunction()
+	NB3DFunction()
 	void addImpulse(const Vector3& impulse);
 
 protected:
@@ -78,48 +78,48 @@ protected:
 	PhysicsWorld* m_world{};
 };
 
-VibeClass({ Group: "Physics" })
+NB3DClass({ Group: "Physics" })
 class CharacterController : public Component
 {
 	GENERATED_BODY()
 public:
-	VibeProperty({ Range: [0.05, 5], Step: 0.05 })
+	NB3DProperty({ Range: [0.05, 5], Step: 0.05 })
 	float radius = 0.4f;
-	VibeProperty({ Range: [0.2, 5], Step: 0.05 })
+	NB3DProperty({ Range: [0.2, 5], Step: 0.05 })
 	float height = 1.8f;
-	VibeProperty({ Range: [0, 89], Step: 1 })
+	NB3DProperty({ Range: [0, 89], Step: 1 })
 	float maxSlopeAngle = 50.f;
-	VibeProperty({})
+	NB3DProperty({})
 	Vector3 upDirection{0.f, 1.f, 0.f};
-	VibeProperty({ Range: [0, 2], Step: 0.05 })
+	NB3DProperty({ Range: [0, 2], Step: 0.05 })
 	float stepOffset = 0.3f;
-	VibeProperty({ Range: [0, 1], Step: 0.01 })
+	NB3DProperty({ Range: [0, 1], Step: 0.01 })
 	float floorSnapLength = 0.1f;
-	VibeProperty({ Range: [0, 0.2], Step: 0.001 })
+	NB3DProperty({ Range: [0, 0.2], Step: 0.001 })
 	float safeMargin = 0.02f;
-	VibeProperty({ Range: [0, 5], Step: 0.1 })
+	NB3DProperty({ Range: [0, 5], Step: 0.1 })
 	float gravityScale = 1.f;
-	VibeProperty({ Range: [1, 10], Step: 1 })
+	NB3DProperty({ Range: [1, 10], Step: 1 })
 	int maxSlideIterations = 6;
-	VibeProperty({})
+	NB3DProperty({})
 	bool floorStopOnSlope = true;
-	VibeProperty({ Name: "collisionLayer", Type: "int", Get: "collisionLayer", Set: "setCollisionLayer", Range: [0, 15], Step: 1 });
+	NB3DProperty({ Name: "collisionLayer", Type: "int", Get: "collisionLayer", Set: "setCollisionLayer", Range: [0, 15], Step: 1 });
 	int collisionLayer() const { return m_collisionLayer; }
 	void setCollisionLayer(int value);
-	VibeProperty({ Name: "isGrounded", Type: "bool", Get: "isGrounded", EditAnywhere: false });
+	NB3DProperty({ Name: "isGrounded", Type: "bool", Get: "isGrounded", EditAnywhere: false });
 	bool isGrounded() const;
-	VibeProperty({ Name: "isOnWall", Type: "bool", Get: "isOnWall", EditAnywhere: false });
+	NB3DProperty({ Name: "isOnWall", Type: "bool", Get: "isOnWall", EditAnywhere: false });
 	bool isOnWall() const;
-	VibeProperty({ Name: "isOnCeiling", Type: "bool", Get: "isOnCeiling", EditAnywhere: false });
+	NB3DProperty({ Name: "isOnCeiling", Type: "bool", Get: "isOnCeiling", EditAnywhere: false });
 	bool isOnCeiling() const;
-	VibeProperty({ Name: "velocity", Type: "Vector3", Get: "velocity", Set: "setVelocity", EditAnywhere: false });
+	NB3DProperty({ Name: "velocity", Type: "Vector3", Get: "velocity", Set: "setVelocity", EditAnywhere: false });
 	Vector3 velocity() const;
 	void setVelocity(const Vector3& value);
-	VibeFunction()
+	NB3DFunction()
 	void move(const Vector3& displacement);
-	VibeFunction()
+	NB3DFunction()
 	void jump(float speed = 6.f);
-	VibeFunction()
+	NB3DFunction()
 	void teleport(const Vector3& position);
 protected:
 	friend class PhysicsWorld;
@@ -131,24 +131,24 @@ protected:
 	int m_collisionLayer{};
 };
 
-VibeClass({ EditorHidden: true })
+NB3DClass({ EditorHidden: true })
 class PhysicsWorld : public RefCounted
 {
 	GENERATED_BODY()
 public:
-	VibeFunction()
+	NB3DFunction()
 	static SharedPtr<PhysicsWorld> forScene(Node* root);
-	VibeFunction()
+	NB3DFunction()
 	static void releaseScene(Node* root);
 	explicit PhysicsWorld(Scene* scene);
 	~PhysicsWorld() override;
-	VibeFunction()
+	NB3DFunction()
 	void step(float deltaTime);
-	VibeFunction()
+	NB3DFunction()
 	void stepFixed();
-	VibeFunction()
+	NB3DFunction()
 	static void setLayerCollision(int layerA, int layerB, bool enabled);
-	VibeFunction()
+	NB3DFunction()
 	std::vector<double> drainEvents();
 	void registerBody(Rigidbody* body);
 	void unregisterBody(Rigidbody* body);

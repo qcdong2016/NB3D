@@ -1,6 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import { t, type Message } from "../../editor_app/editor/i18n";
-import type { Element } from "../../editor_app/editor/runtime/vibe-ui";
+import type { Element } from "../../editor_app/editor/runtime/nb3d-ui";
 import { ColorField } from "../../editor_app/editor/ui/color-field";
 import { Popover } from "../../editor_app/editor/ui/popover";
 import { NumberInput, PropertyRow } from "../../editor_app/editor/ui/property-fields";

@@ -115,7 +115,7 @@ struct VsOut {
 };
 
 #if defined(PROJECT_SURFACE)
-#include "vibe-surface.slangh"
+#include "nb3d-surface.slangh"
 #endif
 
 [shader("vertex")]

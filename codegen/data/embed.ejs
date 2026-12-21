@@ -4,7 +4,7 @@
 static const char <%= f.id %>[] = <%= f.text %>;
 <% } -%>
 <% for (const s of symbols) { -%>
-extern const VibeEmbed <%= s.name %> {<%= s.base %>, <%= s.id %>, sizeof(<%= s.id %>) - 1};
-static VibeEmbedNode <%= s.name %>_Node{&<%= s.name %>, nullptr};
-static const bool <%= s.name %>_Reg = (vibeEmbedAdd(&<%= s.name %>_Node), true);
+extern const NB3DEmbed <%= s.name %> {<%= s.base %>, <%= s.id %>, sizeof(<%= s.id %>) - 1};
+static NB3DEmbedNode <%= s.name %>_Node{&<%= s.name %>, nullptr};
+static const bool <%= s.name %>_Reg = (nb3dEmbedAdd(&<%= s.name %>_Node), true);
 <% } -%>

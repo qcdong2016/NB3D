@@ -1,5 +1,5 @@
 {
-  "name": "vibe",
+  "name": "nb3d",
   "version-string": "0.0.1",
   "dependencies": [
     "sdl3",

@@ -19,7 +19,7 @@ void <%= sym %>(Call& c)
 	<%= s %>
 <% } -%>
 <% if (typeNew) { -%>
-	const VibeClassInfo* cls = c.typeClass(<%= typeIndex %>);
+	const NB3DClassInfo* cls = c.typeClass(<%= typeIndex %>);
 	if (!cls || !cls->create || !cls->isReflectedSubclass<<%= typeBase %>>() || cls->isReflectedType<<%= typeBase %>>()) {
 		c.nil();
 		return;
@@ -33,7 +33,7 @@ void <%= sym %>(Call& c)
 	self->addComponent(component);
 	c.box(dynamic_cast<void*>(component), *cls->type);
 <% } else if (typeCases) { -%>
-	const VibeClassInfo* cls = c.typeClass(<%= typeIndex %>);
+	const NB3DClassInfo* cls = c.typeClass(<%= typeIndex %>);
 	if (!cls || !cls->type || !cls->isReflectedSubclass<<%= typeBase %>>() || cls->isReflectedType<<%= typeBase %>>()) {
 		c.nil();
 		return;

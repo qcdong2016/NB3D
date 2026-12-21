@@ -7,7 +7,7 @@ import { text } from "../text";
 export type Message = Readonly<{ cn: string; en: string }>;
 export type Locale = "zh-CN" | "en";
 
-const settingsDirectory = join(homedir(), ".vibe");
+const settingsDirectory = join(homedir(), ".nb3d");
 const languageFile = join(settingsDirectory, "language");
 
 function initialLocale(): Locale {

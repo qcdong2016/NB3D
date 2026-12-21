@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace VibeUI {
+namespace NB3DUI {
 
 class TextField {
 public:

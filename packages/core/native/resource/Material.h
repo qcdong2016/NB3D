@@ -4,7 +4,7 @@
 #include "math_types.hpp"
 #include "Material.generated.h"
 
-VibeEnum()
+NB3DEnum()
 enum class MaterialKind : uint8_t
 {
 	Lit,
@@ -14,7 +14,7 @@ enum class MaterialKind : uint8_t
 	Particle,
 };
 
-VibeEnum()
+NB3DEnum()
 enum class AlphaMode : uint8_t
 {
 	Opaque,
@@ -22,30 +22,30 @@ enum class AlphaMode : uint8_t
 	Blend,
 };
 
-VibeClass()
+NB3DClass()
 class Material : public Resource
 {
 	GENERATED_BODY()
 public:
 	Material() : Resource({}) {}
 	bool load(const std::string&) override { return false; }
-	VibeProperty()
+	NB3DProperty()
 	SharedPtr<Texture2D> map;
-	VibeProperty()
+	NB3DProperty()
 	SharedPtr<Texture2D> map2;
 	SharedPtr<GpuSampler> sampler;
-	VibeProperty()
+	NB3DProperty()
 	RenderPassKind pass = RenderPassKind::Opaque;
-	VibeProperty()
+	NB3DProperty()
 	MaterialKind kind = MaterialKind::Lit;
-	VibeProperty({ EditAnywhere: true })
+	NB3DProperty({ EditAnywhere: true })
 	bool doubleSided = false;
 	bool depthTest = true;
 	bool depthWrite = true;
 	bool transparent = false;
 	bool wireframe = false;
-	VibeProperty()
+	NB3DProperty()
 	float alphaRef = 221.f / 255.f;
-	VibeProperty()
+	NB3DProperty()
 	Color color{ 1.f, 1.f, 1.f, 1.f };
 };

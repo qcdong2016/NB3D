@@ -16,7 +16,7 @@ export interface ScriptIndex {
 }
 
 export function scriptIndexKey(configuration: string, inputs: readonly ScriptSource[]) {
-	const sdk = Filesystem.contentHash(editorAsset("project-template/vibe-script.d.ts"));
+	const sdk = Filesystem.contentHash(editorAsset("project-template/nb3d-script.d.ts"));
 	const bindings = Filesystem.contentHash(editorBindings());
 	return Bun.SHA256.hash(JSON.stringify([version, "bun-scan-v2", Bun.version, sdk, bindings, configuration, inputs]), "hex");
 }

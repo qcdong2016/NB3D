@@ -2,7 +2,7 @@ import { batch, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 import type { AssetReference } from "../../../editor_app/editor/assets/reference";
 import { t } from "../../../editor_app/editor/i18n";
 import { MenuList, MenuOverlay } from "../../../editor_app/editor/menu";
-import type { Element, PointerEvent } from "../../../editor_app/editor/runtime/vibe-ui";
+import type { Element, PointerEvent } from "../../../editor_app/editor/runtime/nb3d-ui";
 import { editor } from "../../../editor_app/editor/scene/editor-scene";
 import { text } from "../../../editor_app/editor/text";
 import { cancelPointerDrag, startPointerDrag } from "../../../editor_app/editor/ui/drag";
@@ -181,8 +181,8 @@ function LodInspector(props: InspectorSectionProps) {
 			<button disabled={levels().length === 1} onClick={() => restructure(false)}>{t(labels.remove)}</button>
 		</div>
 		<Show when={menu()} keyed>{point => {
-			const frame = globalThis.__vibeUI.document.getElementById("editor-overlays")?.getBoundingClientRect() ??
-				globalThis.__vibeUI.document.body.getBoundingClientRect();
+			const frame = globalThis.__nb3dUI.document.getElementById("editor-overlays")?.getBoundingClientRect() ??
+				globalThis.__nb3dUI.document.body.getBoundingClientRect();
 			const close = () => setMenu(undefined);
 			return <MenuOverlay dismiss={close} initialFocus="lod-insert">
 				<MenuList id="lod-menu" ariaLabel={t(labels.level)} class="editor-node-menu"

@@ -6,20 +6,20 @@
 #include <vector>
 #include "Profiler.generated.h"
 
-VibeClass()
+NB3DClass()
 class Profiler
 {
 	GENERATED_BODY()
 public:
-	VibeFunction()
-	static bool isAvailable() { return VIBE_ENABLE_PROFILER != 0; }
-	VibeFunction()
+	NB3DFunction()
+	static bool isAvailable() { return NB3D_ENABLE_PROFILER != 0; }
+	NB3DFunction()
 	static void setRecording(bool enabled);
-	VibeFunction()
+	NB3DFunction()
 	static void beginFrame();
-	VibeFunction()
+	NB3DFunction()
 	static void setScriptsActive(bool active);
-	VibeFunction()
+	NB3DFunction()
 	static std::vector<std::string> drain();
 
 	enum class Stage { Update, Scripts, Events, Physics, Navigation, Audio, Render, Wait, Count };
@@ -43,26 +43,26 @@ public:
 };
 
 // Disabled builds discard instrumentation arguments, but must still submit the command buffer.
-#if VIBE_ENABLE_PROFILER
-#define VIBE_PROFILE_JOIN_INNER(a, b) a##b
-#define VIBE_PROFILE_JOIN(a, b) VIBE_PROFILE_JOIN_INNER(a, b)
-#define VIBE_PROFILE_SCOPE(stage) ::Profiler::Scope VIBE_PROFILE_JOIN(vibeProfileScope_, __COUNTER__)(::Profiler::Stage::stage)
-#define VIBE_PROFILE_ALLOC(kind, bytes) (::Profiler::kind##Bytes.fetch_add((bytes), std::memory_order_relaxed))
-#define VIBE_PROFILE_FREE(kind, bytes) (::Profiler::kind##Bytes.fetch_sub((bytes), std::memory_order_relaxed))
-#define VIBE_PROFILE_TEXTURE(target, info) ((target) = ::Profiler::trackTexture(info))
-#define VIBE_PROFILE_COUNTER(name, value) (::RenderStats::recording.name += (value))
-#define VIBE_PROFILE_BEGIN_EVENTS() ::Profiler::beginEvents()
-#define VIBE_PROFILE_END_FRAME() ::Profiler::endFrame()
-#define VIBE_PROFILE_SUBMIT(device, cmd) ::Profiler::submit((device), (cmd))
-#define VIBE_PROFILE_SHUTDOWN() ::Profiler::shutdown()
+#if NB3D_ENABLE_PROFILER
+#define NB3D_PROFILE_JOIN_INNER(a, b) a##b
+#define NB3D_PROFILE_JOIN(a, b) NB3D_PROFILE_JOIN_INNER(a, b)
+#define NB3D_PROFILE_SCOPE(stage) ::Profiler::Scope NB3D_PROFILE_JOIN(nb3dProfileScope_, __COUNTER__)(::Profiler::Stage::stage)
+#define NB3D_PROFILE_ALLOC(kind, bytes) (::Profiler::kind##Bytes.fetch_add((bytes), std::memory_order_relaxed))
+#define NB3D_PROFILE_FREE(kind, bytes) (::Profiler::kind##Bytes.fetch_sub((bytes), std::memory_order_relaxed))
+#define NB3D_PROFILE_TEXTURE(target, info) ((target) = ::Profiler::trackTexture(info))
+#define NB3D_PROFILE_COUNTER(name, value) (::RenderStats::recording.name += (value))
+#define NB3D_PROFILE_BEGIN_EVENTS() ::Profiler::beginEvents()
+#define NB3D_PROFILE_END_FRAME() ::Profiler::endFrame()
+#define NB3D_PROFILE_SUBMIT(device, cmd) ::Profiler::submit((device), (cmd))
+#define NB3D_PROFILE_SHUTDOWN() ::Profiler::shutdown()
 #else
-#define VIBE_PROFILE_SCOPE(stage) ((void)0)
-#define VIBE_PROFILE_ALLOC(kind, bytes) ((void)0)
-#define VIBE_PROFILE_FREE(kind, bytes) ((void)0)
-#define VIBE_PROFILE_TEXTURE(target, info) ((void)0)
-#define VIBE_PROFILE_COUNTER(name, value) ((void)0)
-#define VIBE_PROFILE_BEGIN_EVENTS() ((void)0)
-#define VIBE_PROFILE_END_FRAME() ((void)0)
-#define VIBE_PROFILE_SUBMIT(device, cmd) SDL_SubmitGPUCommandBuffer(cmd)
-#define VIBE_PROFILE_SHUTDOWN() ((void)0)
+#define NB3D_PROFILE_SCOPE(stage) ((void)0)
+#define NB3D_PROFILE_ALLOC(kind, bytes) ((void)0)
+#define NB3D_PROFILE_FREE(kind, bytes) ((void)0)
+#define NB3D_PROFILE_TEXTURE(target, info) ((void)0)
+#define NB3D_PROFILE_COUNTER(name, value) ((void)0)
+#define NB3D_PROFILE_BEGIN_EVENTS() ((void)0)
+#define NB3D_PROFILE_END_FRAME() ((void)0)
+#define NB3D_PROFILE_SUBMIT(device, cmd) SDL_SubmitGPUCommandBuffer(cmd)
+#define NB3D_PROFILE_SHUTDOWN() ((void)0)
 #endif

@@ -6,7 +6,7 @@
 #include "json.hpp"
 #include "ModelAsset.generated.h"
 
-VibeClass()
+NB3DClass()
 class ModelAsset
 {
 	GENERATED_BODY()
@@ -15,16 +15,16 @@ public:
 		const nlohmann::json& meshes, const nlohmann::json& clips, const nlohmann::json& textures,
 		const nlohmann::json& skeletons);
 	static nlohmann::json readSkeleton(const std::string& path);
-	VibeFunction()
+	NB3DFunction()
 	static SharedPtr<Skeleton> loadSkeleton(std::string path, int index);
-	VibeFunction()
+	NB3DFunction()
 	static std::string info(std::string path);
-	VibeFunction()
+	NB3DFunction()
 	static SharedPtr<Mesh> loadMesh(std::string path, int part, bool asStatic = false);
-	VibeFunction()
+	NB3DFunction()
 	static SharedPtr<AnimationClip> loadClip(std::string path, int index);
-	VibeFunction()
+	NB3DFunction()
 	static SharedPtr<StandardMaterial> loadMaterial(std::string path, int index);
-	VibeFunction()
+	NB3DFunction()
 	static bool exportTexture(std::string path, int index, std::string output);
 };

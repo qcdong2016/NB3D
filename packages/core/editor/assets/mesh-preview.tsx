@@ -2,7 +2,7 @@ import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { t } from "../../../editor_app/editor/i18n";
 import { text } from "../../../editor_app/editor/text";
 import { projects } from "../../../editor_app/editor/project/store";
-import type { Element, PointerEvent } from "../../../editor_app/editor/runtime/vibe-ui";
+import type { Element, PointerEvent } from "../../../editor_app/editor/runtime/nb3d-ui";
 import { cancelPointerDrag, startPointerDrag } from "../../../editor_app/editor/ui/drag";
 import { Dropdown } from "../../../editor_app/editor/ui/dropdown";
 import type { AssetEntry } from "../../../editor_app/editor/assets/database";

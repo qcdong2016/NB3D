@@ -17,12 +17,12 @@ export function scriptTemplate(fileName: string) {
 		!/^[$_\p{ID_Start}][$_\u200c\u200d\p{ID_Continue}]*$/u.test(name) || reservedClassNames.has(name)) {
 		throw new Error(t(text.invalidScriptClassName));
 	}
-	const sdk = name === "Vibe" ? "VibeScript" : "Vibe";
+	const sdk = name === "NB3D" ? "NB3DScript" : "NB3D";
 	const solid = name === "Solid" ? "UI" : "Solid";
-	if (isUI) return `import * as ${sdk} from "vibe:script";
+	if (isUI) return `import * as ${sdk} from "nb3d:script";
 import * as ${solid} from "solid-js";
 
-@${sdk}.VibeComponent()
+@${sdk}.NB3DComponent()
 export class ${name} implements ${sdk}.GameScript {
 	render() {
 		const [count, setCount] = ${solid}.createSignal(0);
@@ -32,9 +32,9 @@ export class ${name} implements ${sdk}.GameScript {
 	}
 }
 `;
-	return `import * as ${sdk} from "vibe:script";
+	return `import * as ${sdk} from "nb3d:script";
 
-@${sdk}.VibeComponent()
+@${sdk}.NB3DComponent()
 export class ${name} implements ${sdk}.GameScript {
 	onStart(context: ${sdk}.ScriptContext) {
 	}

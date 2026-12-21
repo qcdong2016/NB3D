@@ -77,7 +77,7 @@ struct SubMesh
 	uint32_t count = 0;
 };
 
-VibeClass()
+NB3DClass()
 class Mesh : public Resource
 {
 	GENERATED_BODY()
@@ -85,19 +85,19 @@ public:
 	Mesh() : Resource({}) {}
 	bool load(const std::string& path) override;
 
-	VibeFunction()
+	NB3DFunction()
 	static SharedPtr<Mesh> loadImported(std::string source, std::string artifact);
 
 	std::vector<SubMesh> subMeshes;
-	VibeFunction()
+	NB3DFunction()
 	int subMeshCount() const { return int(subMeshes.size()); }
 	SharedPtr<GpuBuffer> vb;
 	SharedPtr<GpuBuffer> ib;
 
 	const MeshVertexBufferLayout& layout() const { return m_layout; }
-	VibeFunction()
+	NB3DFunction()
 	bool skinned() const;
-	VibeFunction()
+	NB3DFunction()
 	AABB bounds() const;
 	void setBounds(const AABB& box) { m_box = box; }
 	int jointCount() const { return m_jointCount; }

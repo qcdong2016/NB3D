@@ -1,6 +1,6 @@
 ---
 name: git-commit
-description: Use when GPT or Codex creates or amends Git commits in Vibe. Write commit messages in English and use the configured Git identity.
+description: Use when GPT or Codex creates or amends Git commits in NB3D. Write commit messages in English and use the configured Git identity.
 ---
 
 # Git 提交规范

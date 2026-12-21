@@ -12,7 +12,7 @@
     "skipLibCheck": true
   },
   "include": [
-    "assets/project-template/vibe-script.d.ts",
+    "assets/project-template/nb3d-script.d.ts",
     "packages/*/editor/**/*.ts",
     "packages/*/editor/**/*.tsx",
     "build/types/bind.d.ts"

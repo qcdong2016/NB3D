@@ -9,6 +9,6 @@ export function compileSolid(source, filename) {
 		configFile: false,
 		retainLines: true,
 		parserOpts: { plugins: ["typescript", "jsx", "decorators"] },
-		presets: [[solid, { generate: "universal", moduleName: "vibe-renderer", builtIns: [] }]],
+		presets: [[solid, { generate: "universal", moduleName: "nb3d-renderer", builtIns: [] }]],
 	}).code;
 }

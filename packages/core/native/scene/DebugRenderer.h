@@ -8,7 +8,7 @@
 
 class Scene;
 
-VibeClass()
+NB3DClass()
 class DebugRenderer : public Drawable
 {
 	GENERATED_BODY()
@@ -17,18 +17,18 @@ public:
 	bool init(SDL_GPUDevice* device, SDL_GPUTextureFormat color);
 	void shutdown();
 	void clear();
-	VibeFunction()
+	NB3DFunction()
 	void setPersistent(bool enabled) { m_persistent = enabled; }
-	VibeFunction()
+	NB3DFunction()
 	void addLine(const Vector3& a, const Vector3& b, const Color& color, bool depthTest = true);
-	VibeFunction()
+	NB3DFunction()
 	void addTriangle(const Vector3& a, const Vector3& b, const Vector3& c, const Color& color, bool depthTest = true);
-	VibeFunction()
+	NB3DFunction()
 	void addBox(const Vector3& mn, const Vector3& mx, const Color& color, bool depthTest = true);
 	void addBox(const AABB& box, const Color& color, bool depthTest = true);
-	VibeFunction()
+	NB3DFunction()
 	void addGrid(float half, float step = 1.f, const Color& color = Color::bytes(48, 48, 48), bool depthTest = true);
-	VibeFunction()
+	NB3DFunction()
 	void addAxes(float length, bool depthTest = true);
 	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket) override;
 

@@ -5,7 +5,7 @@
 #include <limits>
 #include <stdexcept>
 
-namespace VibeGltf
+namespace NB3DGltf
 {
 inline void require(bool valid, const char* message)
 {

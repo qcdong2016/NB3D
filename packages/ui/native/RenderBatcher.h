@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-namespace VibeUI {
+namespace NB3DUI {
 
 class RenderBatcher {
 public:

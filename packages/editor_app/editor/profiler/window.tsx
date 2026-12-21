@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { clearInterval, setInterval } from "node:timers";
 import { t } from "../i18n";
-import type { Element } from "../runtime/vibe-ui";
+import type { Element } from "../runtime/nb3d-ui";
 import { FloatingWindow } from "../ui/floating-window";
 import { text } from "./text";
 

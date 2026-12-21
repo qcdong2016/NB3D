@@ -8,7 +8,7 @@ class Camera;
 class Node;
 class Scene;
 
-VibeClass()
+NB3DClass()
 class Viewport : public RefCounted
 {
 	GENERATED_BODY()
@@ -19,19 +19,19 @@ public:
 	explicit Viewport(SharedPtr<Scene> scene);
 	~Viewport() override;
 
-	VibeFunction()
+	NB3DFunction()
 	SharedPtr<Viewport> createView() const;
-	VibeFunction()
+	NB3DFunction()
 	void shareScene(Viewport* source);
-	VibeFunction()
+	NB3DFunction()
 	Node* sceneRoot() const;
-	VibeFunction()
+	NB3DFunction()
 	void setCamera(Camera* camera = nullptr);
-	VibeFunction()
+	NB3DFunction()
 	void setUpdateOnDemand(bool enabled);
-	VibeFunction()
+	NB3DFunction()
 	void requestUpdate();
-	VibeFunction()
+	NB3DFunction()
 	void updateRenderComponents(double seconds);
 
 	bool updateOnDemand() const { return updateOnDemand_; }

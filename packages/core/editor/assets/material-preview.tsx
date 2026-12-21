@@ -3,7 +3,7 @@ import { t } from "../../../editor_app/editor/i18n";
 import { text } from "../../../editor_app/editor/text";
 import { assets } from "../../../editor_app/editor/project/state";
 import { projects } from "../../../editor_app/editor/project/store";
-import type { Element, PointerEvent } from "../../../editor_app/editor/runtime/vibe-ui";
+import type { Element, PointerEvent } from "../../../editor_app/editor/runtime/nb3d-ui";
 import { cancelPointerDrag, startPointerDrag } from "../../../editor_app/editor/ui/drag";
 import type { AssetEntry } from "../../../editor_app/editor/assets/database";
 import { modelSubassetName, type IndexedModelSubasset } from "./model-info";

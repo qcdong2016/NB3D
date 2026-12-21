@@ -12,7 +12,7 @@
 #include <limits>
 #include <sstream>
 
-namespace VibeUI {
+namespace NB3DUI {
 namespace {
 
 constexpr SDL_Color placeholderColor{155, 155, 155, 255};

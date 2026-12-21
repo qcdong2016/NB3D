@@ -24,7 +24,7 @@ function PlayControls() {
 export function TitleBar(props: { menus?: readonly MenuGroup[]; projectName?: string }) {
 	const [maximized, setMaximized] = createSignal(app.windowMaximized());
 	onMount(() => {
-		const { body } = globalThis.__vibeUI.document;
+		const { body } = globalThis.__nb3dUI.document;
 		const update = () => setMaximized(app.windowMaximized());
 		app.setWindowDragRegion("editor-window-drag");
 		body.addEventListener("windowstatechange", update);
@@ -34,7 +34,7 @@ export function TitleBar(props: { menus?: readonly MenuGroup[]; projectName?: st
 		<Show when={props.menus}>{menus => <MenuBar menus={menus()} disabled={Boolean(playback())} />}</Show>
 		<Show when={props.projectName}><PlayControls /></Show>
 		<div id="editor-window-drag" class="editor-window-drag">
-			<span class="editor-window-title">{props.projectName ? `${props.projectName} · Vibe Editor` : "Vibe Editor"}</span>
+			<span class="editor-window-title">{props.projectName ? `${props.projectName} · NB3D Editor` : "NB3D Editor"}</span>
 		</div>
 		<div class="editor-window-controls">
 			<button id="editor-window-minimize" class="editor-window-control" aria-label={t(text.minimize)} title={t(text.minimize)}

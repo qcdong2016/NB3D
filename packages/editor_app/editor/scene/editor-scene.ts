@@ -184,7 +184,7 @@ class EditorScene {
 		const size = Math.max(depth, this.lens.nearClip) * Math.tan(this.lens.fov / 2) * 0.16;
 		drawSelectedGizmos(gizmos, { node, aspect: width / height, handleSize: Number.isFinite(size) && size > 0 ? size : 1 });
 		if (!brushPoint && !this.brushing()) {
-			const rect = globalThis.__vibeUI.document.getElementById(viewportId)?.getBoundingClientRect();
+			const rect = globalThis.__nb3dUI.document.getElementById(viewportId)?.getBoundingClientRect();
 			if (rect) this.transformGizmo(rect.width, rect.height)?.draw(gizmos, viewportInteraction.highlightedHandle);
 		}
 		const placement = terrainTools.placement;
@@ -403,7 +403,7 @@ class EditorScene {
 
 		const { center, radius } = modelBounds(node, true);
 		if (radius > 0) {
-			const rect = globalThis.__vibeUI.document.getElementById(viewportId)?.getBoundingClientRect();
+			const rect = globalThis.__nb3dUI.document.getElementById(viewportId)?.getBoundingClientRect();
 			const aspect = rect && rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 1;
 			// Fit the bounding sphere inside the narrower axis with a little space around it.
 			const halfAngle = Math.atan(Math.tan(this.lens.fov / 2) * Math.min(1, aspect));
@@ -425,7 +425,7 @@ class EditorScene {
 		this.pitch = 0.65;
 		this.distance = focus.distance;
 		if (terrainTools.placement?.active() && this.lens) {
-			const rect = globalThis.__vibeUI.document.getElementById(viewportId)?.getBoundingClientRect();
+			const rect = globalThis.__nb3dUI.document.getElementById(viewportId)?.getBoundingClientRect();
 			const aspect = rect && rect.height > 0 ? rect.width / rect.height : 1;
 			this.yaw = Math.PI;
 			this.pitch = 1.25;
@@ -649,7 +649,7 @@ export function canCloseEditor(assetDialogOpen: boolean) {
 	cancelPointerDrag();
 	if (exitRequested()) return true;
 	if (confirmChange() || saveRequest() || assetDialogOpen) return false;
-	globalThis.__vibeUI.document.getElementById("editor-menu-file")?.focus();
+	globalThis.__nb3dUI.document.getElementById("editor-menu-file")?.focus();
 	if (!dirty()) return true;
 	dismissActiveOverlay();
 	beforeLeaving(() => setExitRequested(true));

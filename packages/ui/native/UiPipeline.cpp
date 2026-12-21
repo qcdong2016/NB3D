@@ -2,7 +2,7 @@
 #include "Shader.h"
 #include "Ui.h"
 
-bool VibeUI::initPipeline(Ui& ui, SDL_GPUDevice* device, SDL_GPUTextureFormat format)
+bool NB3DUI::initPipeline(Ui& ui, SDL_GPUDevice* device, SDL_GPUTextureFormat format)
 {
 	auto vertex = Shader::loadUi(device, "ui-vertex");
 	auto mesh = Shader::loadUi(device, "ui-mesh");

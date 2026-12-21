@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { text } from "../text";
 import { clearTimeout, setTimeout } from "node:timers";
 import { createEffect, createMemo, createSelector, createSignal, For, on, onCleanup, onMount, Show, type JSX } from "solid-js";
-import type { Element, PointerEvent } from "../runtime/vibe-ui";
+import type { Element, PointerEvent } from "../runtime/nb3d-ui";
 import { cancelPointerDrag, dragFormat, pointerDragActive, registerDropTarget, startDrag, type DragAction, type DragData, type DragFormat } from "./drag";
 
 export interface TreeItem<T> {
@@ -75,7 +75,7 @@ export function TreeView<T, External = never>(props: TreeViewProps<T, External>)
 	const [scrollTop, setScrollTop] = createSignal(props.state?.scrollTop ?? 0);
 	const [viewportRows, setViewportRows] = createSignal(48);
 	const [dropTarget, setDropTarget] = createSignal<{ key: string; placement: TreeDropPlacement }>();
-	const rowFormat = dragFormat<{ tree: Element; item: TreeItem<T> }>("application/x-vibe-tree-row");
+	const rowFormat = dragFormat<{ tree: Element; item: TreeItem<T> }>("application/x-nb3d-tree-row");
 	const childCache = new WeakMap<NonNullable<TreeItem<T>["children"]>, TreeItem<T>[]>();
 	const rowCache = new WeakMap<TreeItem<T>, TreeRow<T>>();
 	let viewport!: Element;
@@ -107,7 +107,7 @@ export function TreeView<T, External = never>(props: TreeViewProps<T, External>)
 				state.scrollTop = scrollTop();
 			});
 		}
-		const body = globalThis.__vibeUI.document.body;
+		const body = globalThis.__nb3dUI.document.body;
 		const measure = () => setViewportRows(Math.max(1, Math.ceil(body.getBoundingClientRect().height / rowHeight)));
 		measure();
 		body.addEventListener("resize", measure);

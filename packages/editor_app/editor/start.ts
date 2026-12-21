@@ -1,6 +1,6 @@
 import { t } from "./i18n";
 import { text } from "./text";
-import { installUi } from "./runtime/vibe-dom.js";
+import { installUi } from "./runtime/nb3d-dom.js";
 import { compileUi } from "./ui-shaders";
 import { loadSlang } from "../../import_slang/editor/slang-compiler";
 import { createEditorMenus } from "./menu/commands";
@@ -50,11 +50,11 @@ export async function startEditor(
 		engine.EditorSlang.setDxcDirectory(nativePath.replace(/[/\\][^/\\]+$/, ""));
 	const shaders = compileUi(engine, slang, assets + "/ui", process.platform);
 	if (!engine.Shader.setUiShaders(shaders)) throw new Error(t(text.registerUiShadersFailed));
-	const nativeUi = engine.start("Vibe Editor", 1280, 720, frames, true);
+	const nativeUi = engine.start("NB3D Editor", 1280, 720, frames, true);
 	try {
 		// Preserve the editor's binding names while leaving Bun's own Buffer available.
 		const { Buffer: _buffer, ...bindings } = engine;
-		Object.assign(globalThis, bindings, { vibe: engine });
+		Object.assign(globalThis, bindings, { nb3d: engine });
 		installUi(nativeUi);
 		if (!engine.Filesystem.setCurrentDirectory(assets))
 			throw new Error(t(text.openEditorAssetsFailed) + " " + assets);

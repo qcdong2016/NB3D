@@ -6,7 +6,7 @@
 
 namespace RenderStats {
 
-enum class Pass : uint8_t { Opaque, Transparent, Debug, VibeUI, Count };
+enum class Pass : uint8_t { Opaque, Transparent, Debug, NB3DUI, Count };
 enum class Primitive : uint8_t { Triangles, Lines };
 
 struct Counts
@@ -24,7 +24,7 @@ struct Frame
 	uint64_t visible = 0, batches = 0, meshInstances = 0, instanceDrawsSaved = 0;
 	const Counts& operator[](Pass pass) const { return passes[static_cast<std::size_t>(pass)]; }
 	Counts scene() const { return (*this)[Pass::Opaque] + (*this)[Pass::Transparent] + (*this)[Pass::Debug]; }
-	Counts ui() const { return (*this)[Pass::VibeUI]; }
+	Counts ui() const { return (*this)[Pass::NB3DUI]; }
 };
 
 // SDL_GPU recording for the client and its UI runs on the render thread.

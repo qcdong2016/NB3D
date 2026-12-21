@@ -40,7 +40,7 @@ SharedPtr<AudioClip> AudioClip::load(std::string path, bool predecode)
 
 bool AudioClip::open(const std::string& path, bool predecode)
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	if (!initialize()) return false;
 	auto* audio = MIX_LoadAudio(nullptr, path.c_str(), predecode);
 	if (!audio) return false;
@@ -53,7 +53,7 @@ bool AudioClip::open(const std::string& path, bool predecode)
 
 double AudioClip::duration() const
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	if (!audio_ || generation_ != generation) return 0;
 	const auto frames = MIX_GetAudioDuration(audio_);
 	return frames > 0 ? MIX_AudioFramesToMS(audio_, frames) / 1000.0 : 0;
@@ -67,7 +67,7 @@ double AudioClip::probeDuration(std::string path)
 
 void AudioMixer::setMasterVolume(float volume)
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	App::get()->addShutdownHook(AudioMixer::shutdown);
 	masterGain = normalizedVolume(volume);
 	if (mixer) MIX_SetMixerGain(mixer, masterGain);
@@ -80,7 +80,7 @@ float AudioMixer::masterVolume()
 
 void AudioMixer::shutdown()
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	if (initialized) MIX_Quit();
 	initialized = false;
 	mixer = nullptr;
@@ -100,7 +100,7 @@ void AudioSource::onSceneSet(Scene* scene)
 
 void AudioSource::setClip(AudioClip* clip)
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	if (clip_.get() == clip) return;
 	if (track_ && generation_ == generation) MIX_DestroyTrack(track_);
 	track_ = nullptr;
@@ -114,7 +114,7 @@ std::string AudioSource::clipPath() const
 
 void AudioSource::setVolume(float value)
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	volume = normalizedVolume(value);
 	if (generation_ != generation) return;
 	if (track_) MIX_SetTrackGain(track_, volume);
@@ -129,7 +129,7 @@ void AudioSource::setLoop(bool value)
 
 MIX_Track* AudioSource::startTrack(AudioClip* clip, bool repeat, std::int64_t startMs)
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	if (!clip || !clip->audio_ || clip->generation_ != generation) return nullptr;
 	if (generation_ != generation)
 	{
@@ -164,7 +164,7 @@ bool AudioSource::play()
 
 bool AudioSource::playFrom(double seconds)
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	if (!clip_ || !std::isfinite(seconds) || seconds < 0 || (seconds > 0 && seconds >= clip_->duration()))
 		return false;
 	if (track_ && generation_ == generation) MIX_DestroyTrack(track_);
@@ -174,25 +174,25 @@ bool AudioSource::playFrom(double seconds)
 
 bool AudioSource::pause()
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	return track_ && generation_ == generation && MIX_PauseTrack(track_);
 }
 
 bool AudioSource::resume()
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	return isPaused() && MIX_ResumeTrack(track_);
 }
 
 bool AudioSource::isPaused() const
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	return track_ && generation_ == generation && MIX_TrackPaused(track_);
 }
 
 double AudioSource::playbackTime() const
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	if (!track_ || generation_ != generation) return 0;
 	const auto frames = MIX_GetTrackPlaybackPosition(track_);
 	return frames > 0 ? MIX_TrackFramesToMS(track_, frames) / 1000.0 : 0;
@@ -200,7 +200,7 @@ double AudioSource::playbackTime() const
 
 bool AudioSource::seek(double seconds)
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	if (!track_ || generation_ != generation || !clip_ || !std::isfinite(seconds) || seconds < 0 ||
 		seconds > clip_->duration()) return false;
 	const auto frames = MIX_TrackMSToFrames(track_, static_cast<std::int64_t>(seconds * 1000));
@@ -209,7 +209,7 @@ bool AudioSource::seek(double seconds)
 
 bool AudioSource::playOneShot(AudioClip* clip)
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	if (generation_ == generation)
 	{
 		std::erase_if(oneShots_, [](MIX_Track* track) {
@@ -228,7 +228,7 @@ bool AudioSource::playOneShot(AudioClip* clip)
 
 void AudioSource::setOneShotsPaused(bool paused)
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	if (generation_ != generation) return;
 	for (auto* track : oneShots_)
 	{
@@ -239,7 +239,7 @@ void AudioSource::setOneShotsPaused(bool paused)
 
 void AudioSource::stop()
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	if (generation_ == generation)
 	{
 		if (track_) MIX_DestroyTrack(track_);
@@ -251,7 +251,7 @@ void AudioSource::stop()
 
 bool AudioSource::isPlaying() const
 {
-	VIBE_PROFILE_SCOPE(Audio);
+	NB3D_PROFILE_SCOPE(Audio);
 	return generation_ == generation && ((track_ && MIX_TrackPlaying(track_)) ||
 		std::any_of(oneShots_.begin(), oneShots_.end(), MIX_TrackPlaying));
 }

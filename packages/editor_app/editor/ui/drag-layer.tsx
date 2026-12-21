@@ -1,5 +1,5 @@
 import { createMemo, onCleanup, onMount, Show } from "solid-js";
-import type { Element } from "../runtime/vibe-ui";
+import type { Element } from "../runtime/nb3d-ui";
 import { dragPreview, mountDragInput } from "./drag";
 
 export function DragLayer() {
@@ -15,7 +15,7 @@ export function DragLayer() {
 		)}</Show>
 	</div> as unknown as Element;
 	onMount(() => {
-		const body = globalThis.__vibeUI.document.body;
+		const body = globalThis.__nb3dUI.document.body;
 		const removeInput = mountDragInput(body);
 		body.appendChild(layer);
 		onCleanup(() => {

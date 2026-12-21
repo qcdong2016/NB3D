@@ -5,7 +5,7 @@
 #include "Skeleton.generated.h"
 
 // Shared rig data in vertex joint-index order. Scene nodes and poses belong to each instance.
-VibeClass()
+NB3DClass()
 class Skeleton : public Resource
 {
 	GENERATED_BODY()
@@ -15,21 +15,21 @@ public:
 	Skeleton() : Resource({}) {}
 	bool load(const std::string& path) override;
 
-	VibeFunction()
+	NB3DFunction()
 	std::string name() const { return m_name; }
-	VibeFunction()
+	NB3DFunction()
 	int rootNode() const { return m_root; }
-	VibeFunction()
+	NB3DFunction()
 	int jointCount() const { return int(m_joints.size()); }
-	VibeFunction()
+	NB3DFunction()
 	int jointNode(int index) const { return valid(index) ? m_joints[index].node : -1; }
-	VibeFunction()
+	NB3DFunction()
 	std::string jointName(int index) const { return valid(index) ? m_joints[index].name : ""; }
-	VibeFunction()
+	NB3DFunction()
 	int parentJoint(int index) const { return valid(index) ? m_joints[index].parent : -1; }
-	VibeFunction()
+	NB3DFunction()
 	Matrix restPose(int index) const { return valid(index) ? m_joints[index].rest : Matrix::identity(); }
-	VibeFunction()
+	NB3DFunction()
 	Matrix inverseBind(int index) const { return valid(index) ? m_joints[index].inverseBind : Matrix::identity(); }
 
 private:

@@ -23,16 +23,16 @@ bool bindDerives(const std::type_info& type, const std::type_info& base)
 	return false;
 }
 
-const VibeClassInfo* bindClass(int index)
+const NB3DClassInfo* bindClass(int index)
 {
 	if (index < 0 || index >= kBindClassCount)
 		return nullptr;
-	return VibeRegistry::find(kBindClasses[index].type);
+	return NB3DRegistry::find(kBindClasses[index].type);
 }
 
 const std::type_info& bindComponentType(const Component& component)
 {
-	for (auto* cls = component.getClass(); cls; cls = VibeRegistry::find(cls->superName))
+	for (auto* cls = component.getClass(); cls; cls = NB3DRegistry::find(cls->superName))
 	{
 		for (const auto& binding : kBindClasses)
 			if (cls->type && binding.type == *cls->type)

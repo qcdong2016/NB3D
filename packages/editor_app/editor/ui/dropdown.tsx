@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { text } from "../text";
 import { createSignal, For, Show } from "solid-js";
-import type { Element, KeyEvent } from "../runtime/vibe-ui";
+import type { Element, KeyEvent } from "../runtime/nb3d-ui";
 import { Popover } from "./popover";
 
 interface Option<T extends string> {

@@ -51,7 +51,7 @@ export function isShaderSource(path: string) {
 
 export function shaderSources(files: readonly ShaderSource[]) {
 	const sources = new Map(files.map(file => [file.source, file.path]));
-	const root = "/vibe-project";
+	const root = "/nb3d-project";
 	let snapshot: { path: string; text: string }[] | undefined;
 	let fingerprint: string | undefined;
 
@@ -80,7 +80,7 @@ export function shaderSources(files: readonly ShaderSource[]) {
 			if (/^\s*\/\/\s*@surface\s*$/m.test(code)) {
 				const { parameters, header, textureCount } = surfaceHeader(code);
 				const engine = root + "/Internal/Shaders/Engine";
-				const files = [...snapshot, { path: engine + "/vibe-surface.slangh",
+				const files = [...snapshot, { path: engine + "/nb3d-surface.slangh",
 					text: header + '#include "' + virtualPath + '"' }];
 				const compiled = compileSurface(buffer, slang, platform, files, [engine, ...searchPaths], textureCount,
 					/^\s*\/\/\s*@vertex\s*$/m.test(code));

@@ -9,7 +9,7 @@
 #include "math_types.generated.h"
 namespace fs = std::filesystem;
 
-VibeClass({ Value: true })
+NB3DClass({ Value: true })
 struct Vector2 {
     union {
         struct {
@@ -20,11 +20,11 @@ struct Vector2 {
     Vector2() = default;
     Vector2(float ax, float ay) : x(ax), y(ay) {}
     GENERATED_BODY()
-    VibeProperty({ Name: "x", Type: "float", GetCall: "self->x", SetCall: "self->x = (float)a0" });
-    VibeProperty({ Name: "y", Type: "float", GetCall: "self->y", SetCall: "self->y = (float)a0" });
+    NB3DProperty({ Name: "x", Type: "float", GetCall: "self->x", SetCall: "self->x = (float)a0" });
+    NB3DProperty({ Name: "y", Type: "float", GetCall: "self->y", SetCall: "self->y = (float)a0" });
 };
 
-VibeClass({ Value: true })
+NB3DClass({ Value: true })
 struct Vector3 {
     union {
         struct {
@@ -35,12 +35,12 @@ struct Vector3 {
     Vector3() = default;
     Vector3(float ax, float ay, float az) : x(ax), y(ay), z(az) {}
     GENERATED_BODY()
-    VibeProperty({ Name: "x", Type: "float", GetCall: "self->x", SetCall: "self->x = (float)a0" });
-    VibeProperty({ Name: "y", Type: "float", GetCall: "self->y", SetCall: "self->y = (float)a0" });
-    VibeProperty({ Name: "z", Type: "float", GetCall: "self->z", SetCall: "self->z = (float)a0" });
+    NB3DProperty({ Name: "x", Type: "float", GetCall: "self->x", SetCall: "self->x = (float)a0" });
+    NB3DProperty({ Name: "y", Type: "float", GetCall: "self->y", SetCall: "self->y = (float)a0" });
+    NB3DProperty({ Name: "z", Type: "float", GetCall: "self->z", SetCall: "self->z = (float)a0" });
 };
 
-VibeClass({ Value: true })
+NB3DClass({ Value: true })
 struct Vector4 {
     union {
         struct {
@@ -55,13 +55,13 @@ struct Vector4 {
         w = aw;
     }
     GENERATED_BODY()
-    VibeProperty({ Name: "x", Type: "float", GetCall: "self->x", SetCall: "self->x = (float)a0" });
-    VibeProperty({ Name: "y", Type: "float", GetCall: "self->y", SetCall: "self->y = (float)a0" });
-    VibeProperty({ Name: "z", Type: "float", GetCall: "self->z", SetCall: "self->z = (float)a0" });
-    VibeProperty({ Name: "w", Type: "float", GetCall: "self->w", SetCall: "self->w = (float)a0" });
+    NB3DProperty({ Name: "x", Type: "float", GetCall: "self->x", SetCall: "self->x = (float)a0" });
+    NB3DProperty({ Name: "y", Type: "float", GetCall: "self->y", SetCall: "self->y = (float)a0" });
+    NB3DProperty({ Name: "z", Type: "float", GetCall: "self->z", SetCall: "self->z = (float)a0" });
+    NB3DProperty({ Name: "w", Type: "float", GetCall: "self->w", SetCall: "self->w = (float)a0" });
 };
 
-VibeClass({ Value: true })
+NB3DClass({ Value: true })
 struct Color {
     union {
         struct {
@@ -98,10 +98,10 @@ struct Color {
     Vector4 toVector4() const { return Vector4(r, g, b, a); }
     explicit operator Vector4() const { return toVector4(); }
     GENERATED_BODY()
-    VibeProperty({ Name: "r", Type: "float", GetCall: "self->r", SetCall: "self->r = (float)a0" });
-    VibeProperty({ Name: "g", Type: "float", GetCall: "self->g", SetCall: "self->g = (float)a0" });
-    VibeProperty({ Name: "b", Type: "float", GetCall: "self->b", SetCall: "self->b = (float)a0" });
-    VibeProperty({ Name: "a", Type: "float", GetCall: "self->a", SetCall: "self->a = (float)a0", Default: "1" });
+    NB3DProperty({ Name: "r", Type: "float", GetCall: "self->r", SetCall: "self->r = (float)a0" });
+    NB3DProperty({ Name: "g", Type: "float", GetCall: "self->g", SetCall: "self->g = (float)a0" });
+    NB3DProperty({ Name: "b", Type: "float", GetCall: "self->b", SetCall: "self->b = (float)a0" });
+    NB3DProperty({ Name: "a", Type: "float", GetCall: "self->a", SetCall: "self->a = (float)a0", Default: "1" });
 
 private:
     static std::uint8_t toByte(float c) {
@@ -124,7 +124,7 @@ struct u16v4 {
     std::uint16_t x, y, z, w;
 };
 
-VibeClass({ Value: true })
+NB3DClass({ Value: true })
 struct Matrix {
     union {
         struct {
@@ -138,22 +138,22 @@ struct Matrix {
     Matrix(float a11, float a12, float a13, float a14, float a21, float a22, float a23, float a24, float a31, float a32, float a33, float a34, float a41, float a42, float a43, float a44)
         : _11(a11), _12(a12), _13(a13), _14(a14), _21(a21), _22(a22), _23(a23), _24(a24), _31(a31), _32(a32), _33(a33), _34(a34), _41(a41), _42(a42), _43(a43), _44(a44) {}
     GENERATED_BODY()
-    VibeProperty({ Name: "_11", Type: "float", GetCall: "self->_11", SetCall: "self->_11 = (float)a0", Default: "1" });
-    VibeProperty({ Name: "_12", Type: "float", GetCall: "self->_12", SetCall: "self->_12 = (float)a0" });
-    VibeProperty({ Name: "_13", Type: "float", GetCall: "self->_13", SetCall: "self->_13 = (float)a0" });
-    VibeProperty({ Name: "_14", Type: "float", GetCall: "self->_14", SetCall: "self->_14 = (float)a0" });
-    VibeProperty({ Name: "_21", Type: "float", GetCall: "self->_21", SetCall: "self->_21 = (float)a0" });
-    VibeProperty({ Name: "_22", Type: "float", GetCall: "self->_22", SetCall: "self->_22 = (float)a0", Default: "1" });
-    VibeProperty({ Name: "_23", Type: "float", GetCall: "self->_23", SetCall: "self->_23 = (float)a0" });
-    VibeProperty({ Name: "_24", Type: "float", GetCall: "self->_24", SetCall: "self->_24 = (float)a0" });
-    VibeProperty({ Name: "_31", Type: "float", GetCall: "self->_31", SetCall: "self->_31 = (float)a0" });
-    VibeProperty({ Name: "_32", Type: "float", GetCall: "self->_32", SetCall: "self->_32 = (float)a0" });
-    VibeProperty({ Name: "_33", Type: "float", GetCall: "self->_33", SetCall: "self->_33 = (float)a0", Default: "1" });
-    VibeProperty({ Name: "_34", Type: "float", GetCall: "self->_34", SetCall: "self->_34 = (float)a0" });
-    VibeProperty({ Name: "_41", Type: "float", GetCall: "self->_41", SetCall: "self->_41 = (float)a0" });
-    VibeProperty({ Name: "_42", Type: "float", GetCall: "self->_42", SetCall: "self->_42 = (float)a0" });
-    VibeProperty({ Name: "_43", Type: "float", GetCall: "self->_43", SetCall: "self->_43 = (float)a0" });
-    VibeProperty({ Name: "_44", Type: "float", GetCall: "self->_44", SetCall: "self->_44 = (float)a0", Default: "1" });
+    NB3DProperty({ Name: "_11", Type: "float", GetCall: "self->_11", SetCall: "self->_11 = (float)a0", Default: "1" });
+    NB3DProperty({ Name: "_12", Type: "float", GetCall: "self->_12", SetCall: "self->_12 = (float)a0" });
+    NB3DProperty({ Name: "_13", Type: "float", GetCall: "self->_13", SetCall: "self->_13 = (float)a0" });
+    NB3DProperty({ Name: "_14", Type: "float", GetCall: "self->_14", SetCall: "self->_14 = (float)a0" });
+    NB3DProperty({ Name: "_21", Type: "float", GetCall: "self->_21", SetCall: "self->_21 = (float)a0" });
+    NB3DProperty({ Name: "_22", Type: "float", GetCall: "self->_22", SetCall: "self->_22 = (float)a0", Default: "1" });
+    NB3DProperty({ Name: "_23", Type: "float", GetCall: "self->_23", SetCall: "self->_23 = (float)a0" });
+    NB3DProperty({ Name: "_24", Type: "float", GetCall: "self->_24", SetCall: "self->_24 = (float)a0" });
+    NB3DProperty({ Name: "_31", Type: "float", GetCall: "self->_31", SetCall: "self->_31 = (float)a0" });
+    NB3DProperty({ Name: "_32", Type: "float", GetCall: "self->_32", SetCall: "self->_32 = (float)a0" });
+    NB3DProperty({ Name: "_33", Type: "float", GetCall: "self->_33", SetCall: "self->_33 = (float)a0", Default: "1" });
+    NB3DProperty({ Name: "_34", Type: "float", GetCall: "self->_34", SetCall: "self->_34 = (float)a0" });
+    NB3DProperty({ Name: "_41", Type: "float", GetCall: "self->_41", SetCall: "self->_41 = (float)a0" });
+    NB3DProperty({ Name: "_42", Type: "float", GetCall: "self->_42", SetCall: "self->_42 = (float)a0" });
+    NB3DProperty({ Name: "_43", Type: "float", GetCall: "self->_43", SetCall: "self->_43 = (float)a0" });
+    NB3DProperty({ Name: "_44", Type: "float", GetCall: "self->_44", SetCall: "self->_44 = (float)a0", Default: "1" });
 
     Matrix() { glm_mat4_identity(v); }
 
@@ -165,32 +165,32 @@ struct Matrix {
         return r;
     }
 
-    VibeFunction()
+    NB3DFunction()
     Matrix mul(const Matrix& b) const;
 
-    VibeFunction()
+    NB3DFunction()
     Vector3 transformPoint(const Vector3& point) const {
         vec3 result;
         glm_mat4_mulv3((vec4*)v, (float*)point.v, 1.f, result);
         return Vector3(result[0], result[1], result[2]);
     }
 
-    VibeFunction()
+    NB3DFunction()
     static Matrix identity();
 
-    VibeFunction()
+    NB3DFunction()
     static Matrix perspective(float fovy, float aspect, float near, float far);
 
-    VibeFunction()
+    NB3DFunction()
     static Matrix lookAt(const Vector3& eye, const Vector3& at, const Vector3& up);
 
-    VibeFunction()
+    NB3DFunction()
     static Matrix rotateX(float angle);
 
-    VibeFunction()
+    NB3DFunction()
     static Matrix rotateY(float angle);
 
-    VibeFunction()
+    NB3DFunction()
     static Matrix rotateZ(float angle);
 
     static Matrix rotate(const Quat& quat) {
@@ -199,13 +199,13 @@ struct Matrix {
         return m;
     }
 
-    VibeFunction()
+    NB3DFunction()
     static Matrix scale(const Vector3& s);
 
-    VibeFunction()
+    NB3DFunction()
     static Matrix translate(const Vector3& trans);
 
-    VibeFunction()
+    NB3DFunction()
     Matrix inverse() const;
 };
 
@@ -277,7 +277,7 @@ inline Matrix Matrix::inverse() const
 	return m;
 }
 
-VibeClass({ Value: true })
+NB3DClass({ Value: true })
 struct AABB {
     vec3 v[2];
 
@@ -292,7 +292,7 @@ struct AABB {
         return a;
     }
 
-    VibeFunction()
+    NB3DFunction()
     bool valid() const;
 
     void include(const Vector3& p) {
@@ -300,13 +300,13 @@ struct AABB {
         glm_vec3_maxv(v[1], (float*)p.v, v[1]);
     }
 
-    VibeFunction()
+    NB3DFunction()
     AABB transform(const Matrix& m) const;
 
-    VibeFunction()
+    NB3DFunction()
     Vector3 min() const;
 
-    VibeFunction()
+    NB3DFunction()
     Vector3 max() const;
 
     Vector3 center() const {

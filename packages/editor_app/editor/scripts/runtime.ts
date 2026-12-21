@@ -3,7 +3,7 @@ import { join } from "node:path";
 import * as solid from "solid-js";
 import * as store from "solid-js/store";
 import { createRenderer } from "solid-js/universal";
-import type { GameScript, ScriptContext } from "vibe:script";
+import type { GameScript, ScriptContext } from "nb3d:script";
 import { compileSolid } from "../../../../assets/project-template/solid.mjs";
 import { assetReference } from "../assets/reference";
 import { t } from "../i18n";
@@ -46,7 +46,7 @@ function gameRenderer(game: GameHost) {
 		}
 		return wrapped;
 	}
-	return globalThis.__vibeUI.createSolidRenderer(host => createRenderer({
+	return globalThis.__nb3dUI.createSolidRenderer(host => createRenderer({
 		...host,
 		setProperty(node, name, value, previous) {
 			if (/^on[A-Z]/.test(name)) host.setProperty(node, name, listener(value), listener(previous));
@@ -57,12 +57,12 @@ function gameRenderer(game: GameHost) {
 
 // Reflection has already consumed the decorator arguments. Running the module only needs the classes.
 const decorators = {
-	VibeComponent: () => () => {},
-	VibeProperty: () => () => {},
+	NB3DComponent: () => () => {},
+	NB3DProperty: () => () => {},
 };
 
 async function bundle(root: string, paths: readonly string[]) {
-	const entry = join(root, ".vibe-play.ts");
+	const entry = join(root, ".nb3d-play.ts");
 	const source = paths.map((path, index) =>
 		`export * as script${index} from ${JSON.stringify("./" + path)};`).join("\n");
 	const result = await Bun.build({
@@ -70,9 +70,9 @@ async function bundle(root: string, paths: readonly string[]) {
 		files: { [entry]: source },
 		target: "node",
 		format: "cjs",
-		external: ["vibe:script", "vibe-renderer", "solid-js", "solid-js/store"],
+		external: ["nb3d:script", "nb3d-renderer", "solid-js", "solid-js/store"],
 		plugins: [{
-			name: "vibe-solid",
+			name: "nb3d-solid",
 			setup(build) {
 				build.onLoad({ filter: /\.tsx$/i }, async ({ path }) => ({
 					contents: compileSolid(await Bun.file(path).text(), path),
@@ -95,19 +95,19 @@ async function bundle(root: string, paths: readonly string[]) {
 				return typeof value === "function" ? value.bind(target) : value;
 			},
 		});
-		const run = new Function("module", "exports", "require", "Buffer", "app", code + "\n//# sourceURL=vibe-game.js");
+		const run = new Function("module", "exports", "require", "Buffer", "app", code + "\n//# sourceURL=nb3d-game.js");
 		// Project components and the native host must share one reactive graph, even with a local node_modules.
 		const renderer = gameRenderer(game);
 		function requireModule(name: string) {
 			switch (name) {
-				case "vibe:script": return decorators;
-				case "vibe-renderer": return renderer;
+				case "nb3d:script": return decorators;
+				case "nb3d-renderer": return renderer;
 				case "solid-js": return solid;
 				case "solid-js/store": return store;
 				default: return projectRequire(name);
 			}
 		}
-		run(module, module.exports, requireModule, Reflect.get(globalThis, "vibe").Buffer, gameApp);
+		run(module, module.exports, requireModule, Reflect.get(globalThis, "nb3d").Buffer, gameApp);
 		return new Map(paths.map((path, index) => [path, module.exports["script" + index]]));
 	};
 }

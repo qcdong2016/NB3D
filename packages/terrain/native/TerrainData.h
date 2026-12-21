@@ -6,25 +6,25 @@
 #include <vector>
 #include "TerrainData.generated.h"
 
-VibeClass()
+NB3DClass()
 class TerrainLayer : public Resource
 {
 	GENERATED_BODY()
 public:
 	TerrainLayer() : Resource({}) {}
-	VibeFunction()
+	NB3DFunction()
 	bool load(const std::string& path) override;
-	VibeFunction()
+	NB3DFunction()
 	bool save(const std::string& path);
-	VibeFunction()
+	NB3DFunction()
 	bool configure(const Color& tint, std::string texture, float repeat);
-	VibeFunction()
+	NB3DFunction()
 	bool resolveTexture(const std::string& artifact);
-	VibeFunction()
+	NB3DFunction()
 	Color tint() const { return m_tint; }
-	VibeFunction()
+	NB3DFunction()
 	std::string texture() const { return m_texture; }
-	VibeFunction()
+	NB3DFunction()
 	float repeat() const { return m_repeat; }
 
 private:
@@ -36,53 +36,53 @@ private:
 	SharedPtr<Texture2D> m_map;
 };
 
-VibeClass()
+NB3DClass()
 class TerrainData : public Resource
 {
 	GENERATED_BODY()
 public:
 	TerrainData();
-	VibeFunction()
+	NB3DFunction()
 	bool load(const std::string& path) override;
-	VibeFunction()
+	NB3DFunction()
 	bool save(const std::string& path);
-	VibeFunction()
+	NB3DFunction()
 	SharedPtr<TerrainData> clone() const;
-	VibeFunction()
+	NB3DFunction()
 	bool resize(int x, int z, float spacing, int patchSize);
-	VibeFunction()
+	NB3DFunction()
 	bool empty() const;
-	VibeFunction()
+	NB3DFunction()
 	int cellsX() const { return m_x; }
-	VibeFunction()
+	NB3DFunction()
 	int cellsZ() const { return m_z; }
-	VibeFunction()
+	NB3DFunction()
 	int patchSize() const { return m_patch; }
-	VibeFunction()
+	NB3DFunction()
 	float spacing() const { return m_spacing; }
-	VibeFunction()
+	NB3DFunction()
 	std::string layerReference(int slot) const;
-	VibeFunction()
+	NB3DFunction()
 	bool setLayerReference(int slot, const std::string& reference);
-	VibeFunction()
+	NB3DFunction()
 	int prototypeCount() const { return int(m_prototypes.size()); }
-	VibeFunction()
+	NB3DFunction()
 	std::string prototypeKind(int slot) const;
-	VibeFunction()
+	NB3DFunction()
 	std::string prefabReference(int slot) const;
-	VibeFunction()
+	NB3DFunction()
 	float separation(int slot) const;
-	VibeFunction()
+	NB3DFunction()
 	float minScale(int slot) const;
-	VibeFunction()
+	NB3DFunction()
 	float maxScale(int slot) const;
-	VibeFunction()
+	NB3DFunction()
 	int findPrototype(const std::string& kind, std::string prefab = "") const;
-	VibeFunction()
+	NB3DFunction()
 	bool addPrototype(const std::string& kind, const std::string& prefab);
-	VibeFunction()
+	NB3DFunction()
 	bool editPrototype(int slot, const std::string& prefab, float separation, float minScale, float maxScale);
-	VibeFunction()
+	NB3DFunction()
 	bool removePrototype(int slot);
 
 private:

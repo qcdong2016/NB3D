@@ -11,94 +11,94 @@
 #include <vector>
 #include "Terrain.generated.h"
 
-VibeClass()
+NB3DClass()
 class Terrain : public Component
 {
 	GENERATED_BODY()
 public:
 	// Dimensions count cells. Height and layer arrays include the last row and column.
-	VibeFunction()
+	NB3DFunction()
 	void clearData();
-	VibeFunction()
+	NB3DFunction()
 	bool setData(TerrainData* data);
-	VibeFunction()
+	NB3DFunction()
 	SharedPtr<TerrainData> snapshotData() const;
-	VibeFunction()
+	NB3DFunction()
 	bool configure(int cellsX, int cellsZ, float spacing = 1.f, int patchSize = 32);
-	VibeFunction()
+	NB3DFunction()
 	bool setLod(int levels, float distance);
-	VibeFunction()
+	NB3DFunction()
 	bool setHeights(const Float32Array& heights);
-	VibeFunction()
+	NB3DFunction()
 	bool setHeight(int x, int z, float height);
-	VibeFunction()
+	NB3DFunction()
 	float height(int x, int z) const;
-	VibeFunction()
+	NB3DFunction()
 	int cellsX() const { return m_cellsX; }
-	VibeFunction()
+	NB3DFunction()
 	int cellsZ() const { return m_cellsZ; }
-	VibeFunction()
+	NB3DFunction()
 	float spacing() const { return m_spacing; }
-	VibeFunction()
+	NB3DFunction()
 	int patchSize() const { return m_patchSize; }
-	VibeFunction()
+	NB3DFunction()
 	int lodLevels() const { return m_lodLevels; }
-	VibeFunction()
+	NB3DFunction()
 	float lodDistance() const { return m_lodDistance; }
-	VibeFunction()
+	NB3DFunction()
 	TerrainLayer* layer(int index) const { return index >= 0 && index < layerCount ? m_layers[index].get() : nullptr; }
 
-	VibeFunction()
+	NB3DFunction()
 	Float32Array heights() const;
-	VibeFunction()
+	NB3DFunction()
 	Float32Array weights() const;
-	VibeFunction()
+	NB3DFunction()
 	bool setWeights(const Float32Array& values);
-	VibeFunction()
+	NB3DFunction()
 	int neighborCount() const { return int(m_neighbors.size()); }
-	VibeFunction()
+	NB3DFunction()
 	Node* neighborNode(int index) const;
-	VibeFunction()
+	NB3DFunction()
 	bool brushEditable() const;
 	// The closest hit on this terrain and optionally its connected tiles, as world XYZ. Empty on a miss.
-	VibeFunction()
+	NB3DFunction()
 	Float32Array raycast(const Vector3& rayOrigin, const Vector3& direction, bool includeNeighbors = true);
-	VibeFunction()
+	NB3DFunction()
 	bool setLayer(int index, TerrainLayer* layer = nullptr);
-	VibeFunction()
+	NB3DFunction()
 	float layerWeight(int x, int z, int layer) const;
 	// Full-resolution world height followed by four interpolated layer weights.
-	VibeFunction()
+	NB3DFunction()
 	Float32Array sampleSurface(float worldX, float worldZ) const;
 
 	// Linked tiles have equal spacing and meet along a complete world-space edge.
-	VibeFunction()
+	NB3DFunction()
 	bool connect(Terrain* other);
-	VibeFunction()
+	NB3DFunction()
 	bool initializeNeighbor(Terrain* source);
-	VibeFunction()
+	NB3DFunction()
 	void fillFromNeighbors(bool mirror);
-	VibeFunction()
+	NB3DFunction()
 	void disconnect(Terrain* other);
-	VibeFunction()
+	NB3DFunction()
 	bool sculpt(float worldX, float worldZ, float radius, float delta);
-	VibeFunction()
+	NB3DFunction()
 	bool smooth(float worldX, float worldZ, float radius, float strength);
-	VibeFunction()
+	NB3DFunction()
 	bool flatten(float worldX, float worldZ, float radius, float strength, float height);
-	VibeFunction()
+	NB3DFunction()
 	bool paint(float worldX, float worldZ, float radius, int layer, float strength);
-	VibeFunction()
+	NB3DFunction()
 	bool bindPrefab(int slot, Node* prefab);
 	// Packed world X, Z and uniform scale triples, independent of render visibility.
-	VibeFunction()
+	NB3DFunction()
 	Float32Array nearbyTrees(float worldX, float worldZ, float radius) const;
-	VibeFunction()
+	NB3DFunction()
 	bool paintVegetation(int slot, float worldX, float worldZ, float radius, float strength);
 
-	VibeFunction()
+	NB3DFunction()
 	int patchCount() const { return int(m_patches.size()); }
-	VibeFunction()
+	NB3DFunction()
 	int patchLod(int x, int z) const;
 
 protected:

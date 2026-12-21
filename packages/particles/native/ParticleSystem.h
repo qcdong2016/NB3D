@@ -7,7 +7,7 @@
 
 class PipelineCache;
 
-VibeEnum()
+NB3DEnum()
 enum class ParticleShape : uint8_t
 {
 	Point,
@@ -18,7 +18,7 @@ enum class ParticleShape : uint8_t
 	Circle,
 };
 
-VibeEnum()
+NB3DEnum()
 enum class ParticleFacing : uint8_t
 {
 	Billboard,
@@ -26,265 +26,265 @@ enum class ParticleFacing : uint8_t
 	Horizontal,
 };
 
-VibeClass({ Group: "Effects" })
+NB3DClass({ Group: "Effects" })
 class ParticleSystem : public Drawable
 {
 	GENERATED_BODY()
 public:
 	ParticleSystem();
 	~ParticleSystem() override;
-	VibeProperty()
+	NB3DProperty()
 	bool emissionEnabled = true;
-	VibeProperty()
+	NB3DProperty()
 	bool shapeEnabled = true;
-	VibeProperty()
+	NB3DProperty()
 	bool velocityEnabled = true;
-	VibeProperty()
+	NB3DProperty()
 	bool forceEnabled = true;
-	VibeProperty()
+	NB3DProperty()
 	bool limitEnabled = true;
-	VibeProperty()
+	NB3DProperty()
 	bool sizeEnabled = true;
-	VibeProperty()
+	NB3DProperty()
 	bool rotationEnabled = true;
-	VibeProperty()
+	NB3DProperty()
 	bool colorEnabled = true;
-	VibeProperty()
+	NB3DProperty()
 	bool sheetEnabled = true;
-	VibeProperty()
+	NB3DProperty()
 	bool rendererEnabled = true;
 
 	// Birth curves use normalized time within the emitter cycle.
-	VibeProperty()
+	NB3DProperty()
 	int lifetimeMode = -1;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array lifetimeMinCurve;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array lifetimeMinCurveTangents;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array lifetimeMaxCurve;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array lifetimeMaxCurveTangents;
-	VibeProperty()
+	NB3DProperty()
 	int startSpeedMode = -1;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array startSpeedMinCurve;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array startSpeedMinCurveTangents;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array startSpeedMaxCurve;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array startSpeedMaxCurveTangents;
-	VibeProperty()
+	NB3DProperty()
 	int startSizeMode = -1;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array startSizeMinCurve;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array startSizeMinCurveTangents;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array startSizeMaxCurve;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array startSizeMaxCurveTangents;
-	VibeProperty()
+	NB3DProperty()
 	int startRotationMode = -1;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array startRotationMinCurve;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array startRotationMinCurveTangents;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array startRotationMaxCurve;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array startRotationMaxCurveTangents;
-	VibeProperty()
+	NB3DProperty()
 	int initialColorMode = 0;
-	VibeProperty()
+	NB3DProperty()
 	Color initialMinColor = Color(1, 1, 1, 1);
-	VibeProperty()
+	NB3DProperty()
 	Float32Array initialMinGradient;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array initialMinOpacity;
-	VibeProperty()
+	NB3DProperty()
 	bool initialMinFixed = false;
-	VibeProperty()
+	NB3DProperty()
 	Color initialMaxColor = Color(1, 1, 1, 1);
-	VibeProperty()
+	NB3DProperty()
 	Float32Array initialMaxGradient;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array initialMaxOpacity;
-	VibeProperty()
+	NB3DProperty()
 	bool initialMaxFixed = false;
-	VibeProperty()
+	NB3DProperty()
 	bool gradientFixed = false;
 
-	VibeProperty()
+	NB3DProperty()
 	bool playOnAwake = true;
-	VibeProperty()
+	NB3DProperty()
 	bool looping = true;
-	VibeProperty()
+	NB3DProperty()
 	bool prewarm = false;
-	VibeProperty()
+	NB3DProperty()
 	bool worldSpace = true;
-	VibeProperty()
+	NB3DProperty()
 	float duration = 3.f;
-	VibeProperty()
+	NB3DProperty()
 	float startDelay = 0.f;
-	VibeProperty({ Range: "0,16" })
+	NB3DProperty({ Range: "0,16" })
 	float simulationSpeed = 1.f;
-	VibeProperty({ Range: "0,1000000" })
+	NB3DProperty({ Range: "0,1000000" })
 	int maxParticles = 1000;
-	VibeProperty()
+	NB3DProperty()
 	int randomSeed = 1;
-	VibeProperty()
+	NB3DProperty()
 	float emissionRate = 30.f;
-	VibeProperty()
+	NB3DProperty()
 	float rateOverDistance = 0.f;
-	VibeProperty()
+	NB3DProperty()
 	int burstCount = 0;
-	VibeProperty()
+	NB3DProperty()
 	float burstTime = 0.f;
-	VibeProperty()
+	NB3DProperty()
 	int burstCycles = 1;
-	VibeProperty()
+	NB3DProperty()
 	float burstInterval = 0.1f;
-	VibeProperty({ Range: "0,1" })
+	NB3DProperty({ Range: "0,1" })
 	float burstProbability = 1.f;
 
-	VibeProperty({ Name: "shape", Type: "ParticleShape", Get: "getShape", GetCall: "static_cast<int>(self->shape)", Set: "setShape" });
+	NB3DProperty({ Name: "shape", Type: "ParticleShape", Get: "getShape", GetCall: "static_cast<int>(self->shape)", Set: "setShape" });
 	ParticleShape getShape() const { return shape; }
 	void setShape(ParticleShape value) { shape = value; }
 	ParticleShape shape = ParticleShape::Cone;
-	VibeProperty()
+	NB3DProperty()
 	float radius = 0.25f;
-	VibeProperty()
+	NB3DProperty()
 	Vector3 boxSize{1, 1, 1};
-	VibeProperty({ Range: "0,180" })
+	NB3DProperty({ Range: "0,180" })
 	float angle = 20.f;
-	VibeProperty({ Range: "0,1" })
+	NB3DProperty({ Range: "0,1" })
 	float thickness = 1.f;
-	VibeProperty()
+	NB3DProperty()
 	Vector3 offset{0, 0, 0};
 
-	VibeProperty()
+	NB3DProperty()
 	Vector3 gravity{0, -1, 0};
 	// Ranges are sampled once at birth. Angles are in degrees.
-	VibeProperty()
+	NB3DProperty()
 	float lifetime = 2.f;
-	VibeProperty()
+	NB3DProperty()
 	float lifetimeRandom = 0.5f;
-	VibeProperty()
+	NB3DProperty()
 	float startSpeed = 2.f;
-	VibeProperty()
+	NB3DProperty()
 	float speedRandom = 0.5f;
-	VibeProperty()
+	NB3DProperty()
 	float startSize = 0.2f;
-	VibeProperty()
+	NB3DProperty()
 	float sizeRandom = 0.05f;
-	VibeProperty()
+	NB3DProperty()
 	float startRotation = 0.f;
-	VibeProperty()
+	NB3DProperty()
 	float rotationRandom = 0.f;
-	VibeProperty()
+	NB3DProperty()
 	float spin = 0.f;
-	VibeProperty()
+	NB3DProperty()
 	Color startColor{1, 1, 1, 1};
-	VibeProperty()
+	NB3DProperty()
 	Color endColor{1, 1, 1, 0};
-	VibeProperty()
+	NB3DProperty()
 	Color randomTint{1, 1, 1, 1};
-	VibeProperty()
+	NB3DProperty()
 	Vector3 velocity{0, 0, 0};
-	VibeProperty()
+	NB3DProperty()
 	Vector3 force{0, 0, 0};
-	VibeProperty()
+	NB3DProperty()
 	float drag = 0.f;
-	VibeProperty()
+	NB3DProperty()
 	float speedLimit = 0.f;
 
 	// Normalized time followed by a scalar or RGBA. Empty tracks use the base properties.
-	VibeProperty()
+	NB3DProperty()
 	Float32Array sizeCurve;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array speedCurve;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array spinCurve;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array forceCurve;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array gravityCurve;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array alphaCurve;
 	// Each scalar segment stores mode, two normalized X positions and Y offsets from its endpoints.
-	VibeProperty()
+	NB3DProperty()
 	Float32Array sizeCurveTangents;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array speedCurveTangents;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array spinCurveTangents;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array forceCurveTangents;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array gravityCurveTangents;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array alphaCurveTangents;
-	VibeProperty()
+	NB3DProperty()
 	Float32Array gradient;
 	// Independent opacity stops override the RGBA track's alpha before lifetime scaling.
-	VibeProperty()
+	NB3DProperty()
 	Float32Array opacityStops;
-	VibeProperty({ Name: "facing", Type: "ParticleFacing", Get: "getFacing", GetCall: "static_cast<int>(self->facing)", Set: "setFacing" });
+	NB3DProperty({ Name: "facing", Type: "ParticleFacing", Get: "getFacing", GetCall: "static_cast<int>(self->facing)", Set: "setFacing" });
 	ParticleFacing getFacing() const { return facing; }
 	void setFacing(ParticleFacing value) { facing = value; }
 	ParticleFacing facing = ParticleFacing::Billboard;
-	VibeProperty()
+	NB3DProperty()
 	float stretch = 0.1f;
-	VibeProperty()
+	NB3DProperty()
 	bool additive = false;
-	VibeProperty({ Range: "0,1" })
+	NB3DProperty({ Range: "0,1" })
 	float softness = 0.85f;
-	VibeProperty({ Name: "texture", Type: "Texture2D*", Get: "getTexture", Set: "setTexture", Optional: true });
+	NB3DProperty({ Name: "texture", Type: "Texture2D*", Get: "getTexture", Set: "setTexture", Optional: true });
 	Texture2D* getTexture() const { return texture.get(); }
 	void setTexture(Texture2D* value) { texture = value; }
 	SharedPtr<Texture2D> texture;
-	VibeProperty({ Name: "material", Type: "StandardMaterial*", Get: "getMaterial", Set: "setMaterial", Optional: true });
+	NB3DProperty({ Name: "material", Type: "StandardMaterial*", Get: "getMaterial", Set: "setMaterial", Optional: true });
 	StandardMaterial* getMaterial() const { return material.get(); }
 	void setMaterial(StandardMaterial* value) { material = value; }
 	SharedPtr<StandardMaterial> material;
-	VibeProperty({ Range: "1,1024" })
+	NB3DProperty({ Range: "1,1024" })
 	int columns = 1;
-	VibeProperty({ Range: "1,1024" })
+	NB3DProperty({ Range: "1,1024" })
 	int rows = 1;
-	VibeProperty()
+	NB3DProperty()
 	float frameRate = 0.f;
-	VibeProperty()
+	NB3DProperty()
 	float frameCycles = 1.f;
-	VibeProperty()
+	NB3DProperty()
 	bool randomFrame = false;
-	VibeProperty()
+	NB3DProperty()
 	bool randomRow = false;
-	VibeProperty({ Range: "-1,1023" })
+	NB3DProperty({ Range: "-1,1023" })
 	int frameRow = -1;
-	VibeProperty()
+	NB3DProperty()
 	bool interpolateFrames = false;
 
-	VibeFunction()
+	NB3DFunction()
 	void play();
-	VibeFunction()
+	NB3DFunction()
 	void pause();
-	VibeFunction()
+	NB3DFunction()
 	void restart();
-	VibeFunction()
+	NB3DFunction()
 	void stop();
-	VibeFunction()
+	NB3DFunction()
 	void clear();
-	VibeFunction()
+	NB3DFunction()
 	void emit(int count);
-	VibeFunction()
+	NB3DFunction()
 	void simulate(double seconds);
-	VibeFunction()
+	NB3DFunction()
 	int particleCount() const { return m_count; }
-	VibeFunction()
+	NB3DFunction()
 	bool isPlaying() const { return m_playing; }
-	VibeFunction()
+	NB3DFunction()
 	double elapsed() const { return m_elapsed; }
 
 	void onSceneSet(Scene* scene) override;
