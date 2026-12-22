@@ -89,6 +89,10 @@
       }
     },
     {
+      "type": "TerrainCollider",
+      "node": "nid://000000000004"
+    },
+    {
       "type": "Node",
       "id": "nid://000000000005",
       "name": "森林角色",

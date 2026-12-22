@@ -12,6 +12,24 @@ void Camera::orbit(Node* node, const Vector3& at, float yaw, float pitch, float 
 	node->lookAt(eye, at);
 }
 
+SharedPtr<Ray> Camera::screenPointToRay(const Vector2& point, float width, float height) const
+{
+	if (width == 0 && height == 0) { width = float(m_w); height = float(m_h); }
+	if (!getNode() || !(width > 0 && height > 0)) return {};
+	const float half = std::tan(fov * 0.5f);
+	const auto world = getNode()->worldMatrix();
+	const float x = (2 * point.x - width) * half / height;
+	const float y = (2 * point.y - height) * half / height;
+	Vector3 dir{x * world._11 + y * world._21 + world._31, x * world._12 + y * world._22 + world._32,
+		x * world._13 + y * world._23 + world._33};
+	const float length = glm_vec3_norm(dir.v);
+	if (!(length > 0) || !std::isfinite(length)) return {};
+	auto ray = makeShared<Ray>();
+	ray->origin = world.transformPoint({x * nearClip, y * nearClip, nearClip});
+	glm_vec3_scale(dir.v, 1.f / length, ray->direction.v);
+	return ray;
+}
+
 Vector3 Camera::position() const
 {
 	Node* n = getNode();

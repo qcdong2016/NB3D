@@ -95,6 +95,8 @@ public:
 
 private:
 	friend class InputRouter;
+	friend class Viewport;
+	Vector2 renderSize_{};
 	using Keys = std::bitset<512>;
 	using Buttons = std::bitset<5>;
 	struct Controls

@@ -47,10 +47,15 @@ void App::shutdown()
 	window_ = nullptr;
 }
 
-InputContext* App::defaultInput() const
+Viewport* App::defaultViewport() const
 {
 	auto* window = compositor_ ? compositor_->windowViewport() : nullptr;
-	auto* view = window ? window : mainViewport_.get();
+	return window ? window : mainViewport_.get();
+}
+
+InputContext* App::defaultInput() const
+{
+	auto* view = defaultViewport();
 	return view ? view->getInput() : nullptr;
 }
 

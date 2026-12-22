@@ -1,3 +1,4 @@
+import { createSignal } from "solid-js";
 import { NB3DComponent, NB3DProperty, type GameScript, type ScriptContext } from "nb3d:script";
 import { Action, Back, row } from "../Common";
 
@@ -29,6 +30,7 @@ export class PhysicsDemo implements GameScript {
 	projectile3: Rigidbody | null = null;
 
 	private launchCount = 0;
+	private readonly hitLabel = createSignal("点击场景查看命中物体与落点");
 
 	onStart({ camera }: ScriptContext) {
 		this.cameraNode = camera.getNode();
@@ -57,7 +59,15 @@ export class PhysicsDemo implements GameScript {
 		this.updateView();
 	}
 
-	onUpdate(deltaTime: number) {
+	onUpdate(deltaTime: number, { camera }: ScriptContext) {
+		if (Input.getMouseButtonDown(0)) {
+			const ray = camera.screenPointToRay(Input.mousePosition());
+			const hit = ray && Physics.raycast(ray.origin, ray.direction, 100);
+			const point = hit?.point;
+			this.hitLabel[1](hit && point
+				? `${hit.node?.name()}  (${point.x.toFixed(2)}, ${point.y.toFixed(2)}, ${point.z.toFixed(2)})  距离 ${hit.distance.toFixed(2)} m`
+				: "未命中碰撞体");
+		}
 		const amount = Math.min(deltaTime, 0.1) * 1.8;
 		let yaw = 0, pitch = 0;
 		if (Input.isKeyDown(KeyCode.A) || Input.isKeyDown(KeyCode.ArrowLeft)) yaw -= amount;
@@ -102,6 +112,7 @@ export class PhysicsDemo implements GameScript {
 				<Action id="physics-impulse-capsule" label="推胶囊" click={() => this.capsule?.addImpulse(new Vector3(-2, 2, 0))} />
 			</div>
 			<span style={{ color: "#e9f1ff", "font-size": "14px" }}>WASD 或方向键调整视角；发射球沿当前视线方向飞出。</span>
+			<span style={{ color: "#ffe39a", "font-size": "14px" }}>{this.hitLabel[0]()}</span>
 		</div>;
 	}
 }

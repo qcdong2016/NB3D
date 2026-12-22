@@ -71,6 +71,7 @@ void Terrain::clearData()
 	}
 	clearPatches();
 	m_patches.clear();
+	++m_heightRevision;
 	m_data = nullptr;
 	m_layers = {};
 	m_cellsX = m_cellsZ = m_patchSize = m_columns = m_rows = 0;
@@ -99,6 +100,8 @@ bool Terrain::setData(TerrainData* data)
 	m_lodDistance = m_spacing * m_patchSize * 2.f;
 	m_patches.clear();
 	m_patches.resize(data->m_plants.size());
+	++m_heightRevision;
+	for (auto& p : m_patches) p.heightRevision = m_heightRevision;
 	m_prototypes.resize(data->prototypeCount());
 	return true;
 }
@@ -201,7 +204,11 @@ void Terrain::invalidate(int x, int z, Edit edit)
 		for (int px = first(x); px <= std::min(last(x), m_columns - 1); ++px)
 		{
 			auto& p = *patch(px, pz);
-			if (edit == Edit::Height) p.geometryDirty = true;
+			if (edit == Edit::Height)
+			{
+				p.geometryDirty = true;
+				p.heightRevision = m_heightRevision;
+			}
 			if (edit == Edit::Surface) p.paintDirty = true;
 		}
 }
@@ -211,6 +218,7 @@ void Terrain::writeHeight(int x, int z, float value)
 	auto& sample = m_data->m_heights[index(x, z)];
 	if (sample == value) return;
 	sample = value;
+	++m_heightRevision;
 	invalidate(x, z, Edit::Height);
 }
 
@@ -425,7 +433,8 @@ bool Terrain::setHeights(const Float32Array& input)
 	if (!m_patchSize || heights.size() != m_data->m_heights.size() ||
 		!std::all_of(heights.begin(), heights.end(), validHeight)) return false;
 	std::copy(heights.begin(), heights.end(), m_data->m_heights.begin());
-	for (auto& p : m_patches) p.geometryDirty = true;
+	++m_heightRevision;
+	for (auto& p : m_patches) { p.geometryDirty = true; p.heightRevision = m_heightRevision; }
 	copyBorders();
 	return true;
 }
@@ -699,7 +708,7 @@ SharedPtr<Mesh> Terrain::buildMesh(SDL_GPUDevice* device, const Patch& p, int x,
 	for (auto attr : {VertexAttr::Position, VertexAttr::Normal, VertexAttr::Uv0, VertexAttr::Color}) layout.add(attr);
 	static_assert(sizeof(Vertex) == 11 * sizeof(float));
 	auto mesh = Mesh::create(device, layout, vertices.data(), uint32_t(vertices.size() * sizeof(Vertex)),
-		indices.data(), uint32_t(indices.size() * sizeof(uint32_t)));
+		indices.data(), uint32_t(indices.size() * sizeof(uint32_t)), false);
 	if (!mesh) return {};
 	mesh->setBounds(p.bounds);
 	mesh->subMeshes.push_back({0, uint32_t(indices.size())});

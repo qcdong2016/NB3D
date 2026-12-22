@@ -96,7 +96,7 @@ async function bundle(root: string, paths: readonly string[]) {
 				return typeof value === "function" ? value.bind(target) : value;
 			},
 		});
-		const run = new Function("module", "exports", "require", "Buffer", "app", "Input", code + "\n//# sourceURL=nb3d-game.js");
+		const run = new Function("module", "exports", "require", "Buffer", "app", "Input", "Physics", code + "\n//# sourceURL=nb3d-game.js");
 		// Project components and the native host must share one reactive graph, even with a local node_modules.
 		const renderer = gameRenderer(game);
 		function requireModule(name: string) {
@@ -108,7 +108,7 @@ async function bundle(root: string, paths: readonly string[]) {
 				default: return projectRequire(name);
 			}
 		}
-		run(module, module.exports, requireModule, Reflect.get(globalThis, "nb3d").Buffer, gameApp, game.input);
+		run(module, module.exports, requireModule, Reflect.get(globalThis, "nb3d").Buffer, gameApp, game.input, PhysicsWorld.forScene(game.root)!);
 		return new Map(paths.map((path, index) => [path, module.exports["script" + index]]));
 	};
 }

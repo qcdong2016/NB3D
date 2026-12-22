@@ -64,6 +64,8 @@ bool Mesh::load(const std::string& path)
 	vb = std::move(made->vb);
 	ib = std::move(made->ib);
 	m_layout = made->m_layout;
+	m_positions = std::move(made->m_positions);
+	m_indices = std::move(made->m_indices);
 	m_box = made->m_box;
 	m_jointCount = made->m_jointCount;
 	path_ = path;
@@ -127,22 +129,27 @@ SharedPtr<Mesh> MeshBuilder::build(SDL_GPUDevice* device)
 			memcpy(verts.data() + (size_t)v * layout.stride + offset, m_slot[i].data.data() + (size_t)v * size, size);
 		offset += size;
 	}
-	auto mesh = makeShared<Mesh>();
-	mesh->m_layout = layout;
-	mesh->subMeshes = std::move(subMeshes);
-	mesh->vb = GpuBuffer::upload(device, verts.data(), (uint32_t)verts.size(), SDL_GPU_BUFFERUSAGE_VERTEX);
-	mesh->ib = GpuBuffer::upload(device, indices.data(), (uint32_t)(indices.size() * sizeof(uint32_t)), SDL_GPU_BUFFERUSAGE_INDEX);
-	if (!mesh->vb || !mesh->ib)
-		return nullptr;
+	auto mesh = Mesh::create(device, layout, verts.data(), uint32_t(verts.size()), indices.data(),
+		uint32_t(indices.size() * sizeof(uint32_t)), !layout.has(VertexAttr::JointIndex));
+	if (mesh) mesh->subMeshes = std::move(subMeshes);
 	return mesh;
 }
 
-SharedPtr<Mesh> Mesh::create(SDL_GPUDevice* device, const MeshVertexBufferLayout& layout, const void* vb, uint32_t vbBytes, const void* ib, uint32_t ibBytes)
+SharedPtr<Mesh> Mesh::create(SDL_GPUDevice* device, const MeshVertexBufferLayout& layout, const void* vb, uint32_t vbBytes, const void* ib, uint32_t ibBytes, bool keepGeometry)
 {
 	if (!device || !layout.stride || !vb || !vbBytes || !ib || !ibBytes)
 		return nullptr;
 	auto mesh = makeShared<Mesh>();
 	mesh->m_layout = layout;
+	if (keepGeometry && layout.has(VertexAttr::Position))
+	{
+		const auto* bytes = static_cast<const uint8_t*>(vb) + layout.offset(VertexAttr::Position);
+		mesh->m_positions.resize(vbBytes / layout.stride);
+		for (size_t i = 0; i < mesh->m_positions.size(); ++i)
+			memcpy(mesh->m_positions[i].v, bytes + i * layout.stride, sizeof(float) * 3);
+		mesh->m_indices.resize(ibBytes / sizeof(uint32_t));
+		memcpy(mesh->m_indices.data(), ib, mesh->m_indices.size() * sizeof(uint32_t));
+	}
 	mesh->vb = GpuBuffer::upload(device, vb, vbBytes, SDL_GPU_BUFFERUSAGE_VERTEX);
 	mesh->ib = GpuBuffer::upload(device, ib, ibBytes, SDL_GPU_BUFFERUSAGE_INDEX);
 	if (!mesh->vb || !mesh->ib)

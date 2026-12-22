@@ -25,6 +25,7 @@ public:
 	Viewport* mainViewport() const { return mainViewport_.get(); }
 	NB3DFunction()
 	void setWindowViewport(Viewport* viewport = nullptr);
+	Viewport* defaultViewport() const;
 	InputContext* defaultInput() const;
 	NB3DFunction()
 	void clearResourceCache();

@@ -15,15 +15,13 @@ class PhysicsWorld;
 NB3DEnum()
 enum class PhysicsEventType : uint8_t { CollisionEnter, CollisionExit, TriggerEnter, TriggerExit };
 
-NB3DClass({ EditorHidden: true })
+NB3DClass({ EditorHidden: true, Constructible: false })
 class Collider : public Component
 {
 	GENERATED_BODY()
 public:
 	NB3DProperty({ Range: [0, 10], Step: 0.1 })
 	Vector3 center{};
-	NB3DProperty({ Range: [0.001, 1000], Step: 0.1 })
-	Vector3 size{1.f, 1.f, 1.f};
 	NB3DProperty({ Name: "isTrigger", Type: "bool", Get: "isTrigger", Set: "setTrigger" });
 	bool isTrigger() const { return m_isTrigger; }
 	void setTrigger(bool value);
@@ -37,9 +35,13 @@ public:
 
 protected:
 	friend class PhysicsWorld;
+	friend class Rigidbody;
 	void onNodeSet(Node* node) override;
 	void onSceneSet(Scene* scene) override;
-	virtual JPH::RefConst<JPH::Shape> createShape() const;
+	virtual JPH::RefConst<JPH::Shape> createShape() const = 0;
+	virtual bool getStaticOnly() const { return false; }
+	virtual bool synchronize() { return false; }
+	virtual JPH::Quat bodyRotation() const;
 	PhysicsWorld* m_world{};
 	bool m_isTrigger{};
 	int m_collisionLayer{};
@@ -131,6 +133,36 @@ protected:
 	int m_collisionLayer{};
 };
 
+NB3DClass({ Constructible: false, EditorHidden: true })
+class RaycastHit : public RefCounted
+{
+	GENERATED_BODY()
+public:
+	NB3DProperty({ Name: "node", Type: "Node*", Get: "getNode", EditAnywhere: false });
+	Node* getNode() const { return m_node.get(); }
+	NB3DProperty({ Name: "collider", Type: "Collider*", Get: "getCollider", EditAnywhere: false });
+	Collider* getCollider() const { return m_collider.get(); }
+	NB3DProperty()
+	Vector3 point{};
+	NB3DProperty()
+	Vector3 normal{};
+	NB3DProperty()
+	float distance{};
+private:
+	friend class PhysicsWorld;
+	SharedPtr<Node> m_node;
+	SharedPtr<Collider> m_collider;
+};
+
+NB3DClass({ EditorHidden: true })
+class Physics
+{
+	GENERATED_BODY()
+public:
+	NB3DFunction()
+	static SharedPtr<RaycastHit> raycast(const Vector3& origin, const Vector3& direction, float maxDistance = 1000000.f, int layerMask = -1, bool includeTriggers = false);
+};
+
 NB3DClass({ EditorHidden: true })
 class PhysicsWorld : public RefCounted
 {
@@ -145,6 +177,10 @@ public:
 	NB3DFunction()
 	void step(float deltaTime);
 	NB3DFunction()
+	SharedPtr<RaycastHit> raycast(const Vector3& origin, const Vector3& direction, float maxDistance = 1000000.f, int layerMask = -1, bool includeTriggers = false);
+	NB3DFunction()
+	void syncTransforms();
+	NB3DFunction()
 	void stepFixed();
 	NB3DFunction()
 	static void setLayerCollision(int layerA, int layerB, bool enabled);
@@ -152,13 +188,15 @@ public:
 	std::vector<double> drainEvents();
 	void registerBody(Rigidbody* body);
 	void unregisterBody(Rigidbody* body);
+	void attach(Collider* collider);
+	void detach(Collider* collider);
 	void rebuild(Collider* collider);
 	void registerCollider(Collider* collider);
 	void unregisterCollider(Collider* collider);
 	void registerCharacter(CharacterController* controller);
 	void unregisterCharacter(CharacterController* controller);
 	JPH::BodyInterface& bodies();
-	private:
+private:
 	struct Impl;
 	std::unique_ptr<Impl> m_impl;
 	Scene* m_scene;

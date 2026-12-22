@@ -11,6 +11,17 @@ enum class CameraClearFlags : uint8_t
 	SolidColor,
 };
 
+NB3DClass({ EditorHidden: true })
+class Ray : public RefCounted
+{
+	GENERATED_BODY()
+public:
+	NB3DProperty()
+	Vector3 origin{};
+	NB3DProperty()
+	Vector3 direction{0, 0, 1};
+};
+
 NB3DClass()
 class Camera : public Component
 {
@@ -31,6 +42,10 @@ public:
 	int cullingMask = 0x7fffffff;
 
 	static void orbit(Node* node, const Vector3& at, float yaw, float pitch, float dist);
+	// Screen coordinates have their origin at the bottom left. Pass the logical
+	// surface dimensions when the viewport is displayed at a different scale.
+	NB3DFunction()
+	SharedPtr<Ray> screenPointToRay(const Vector2& point, float width = 0.f, float height = 0.f) const;
 	Vector3 position() const;
 	Matrix view() const;
 	Matrix proj(float aspect) const;

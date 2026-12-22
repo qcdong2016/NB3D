@@ -57,7 +57,10 @@ void InputRouter::dispatch(const SDL_Event& event, bool handled)
 	if (event.type == SDL_EVENT_MOUSE_BUTTON_UP) input->buttonEvent(buttonIndex(event.button.button), false);
 	if (handled) return;
 	auto local = [&](float x, float y) {
-		input->position_ = {x - bounds_.x, bounds_.y + bounds_.h - y};
+		const auto size = input->renderSize_;
+		const float sx = size.x > 0 && bounds_.w > 0 ? size.x / bounds_.w : 1.f;
+		const float sy = size.y > 0 && bounds_.h > 0 ? size.y / bounds_.h : 1.f;
+		input->position_ = {(x - bounds_.x) * sx, (bounds_.y + bounds_.h - y) * sy};
 	};
 	switch (event.type)
 	{

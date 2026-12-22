@@ -101,12 +101,16 @@ public:
 	NB3DFunction()
 	int patchLod(int x, int z) const;
 
+	uint64_t heightRevision() const { return m_heightRevision; }
+	uint64_t patchRevision(size_t index) const { return m_patches[index].heightRevision; }
+
 protected:
 	void onNodeSet(Node* node) override;
 	void onSceneSet(Scene* scene) override;
 
 private:
 	friend class Scene;
+	uint64_t m_heightRevision{};
 	static constexpr int layerCount = 4;
 	enum class Edit { Height, Surface, Smooth, Flatten };
 	using Weights = TerrainData::Weights;
@@ -119,6 +123,7 @@ private:
 		SharedPtr<Material> material;
 		std::vector<SharedPtr<Mesh>> meshes;
 		AABB bounds;
+		uint64_t heightRevision{};
 		bool geometryDirty = true;
 		bool paintDirty = true;
 		int lod = -1;

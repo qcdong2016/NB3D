@@ -13,9 +13,17 @@ import { text } from "./text";
 
 const connections = new WeakMap<SceneReferences, [Terrain, Terrain][]>();
 
+registerSceneComponent("TerrainCollider", { single: true });
+
 registerSceneComponent("Terrain", {
 	single: true,
-	added: (node, component) => { editor.initializeTerrain(node, component as Terrain); },
+	added(node, component) {
+		if (editor.initializeTerrain(node, component as Terrain)) {
+			for (let i = 0; i < node.componentCount(); ++i)
+				if (node.component(i) instanceof TerrainCollider) return;
+			node.createComponent(TerrainCollider);
+		}
+	},
 	save(node, index, component, { resources, reference }) {
 		const terrain = component as Terrain;
 		const data = resources.asset(node, index, "data");

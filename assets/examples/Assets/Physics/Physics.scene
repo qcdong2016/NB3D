@@ -17,7 +17,7 @@
     {"type": "DirectionalLight", "node": "nid://000000000003", "properties": {"illuminance": 0.8}},
     {"type": "Node", "id": "nid://000000000004", "parent": "nid://000000000001", "name": "地面", "position": [0, -0.5, 0], "scale": [12, 1, 12]},
     {"type": "StaticMeshRenderer", "node": "nid://000000000004", "properties": {"mesh": "res://Internal/Models/cube.obj", "materials": ["uid://0d26abe59b5b4fdfb14684a0ffe5b0a2"]}},
-    {"type": "BoxCollider", "node": "nid://000000000004", "properties": {"size": [12, 1, 12], "friction": 0.8}},
+    {"type": "MeshCollider", "node": "nid://000000000004", "properties": {"friction": 0.8}},
     {"type": "Node", "id": "nid://00000000000e", "parent": "nid://000000000001", "name": "左围墙", "position": [-5.75, 1.25, 0], "scale": [0.5, 2.5, 12]},
     {"type": "StaticMeshRenderer", "node": "nid://00000000000e", "properties": {"mesh": "res://Internal/Models/cube.obj"}},
     {"type": "BoxCollider", "node": "nid://00000000000e", "properties": {"size": [0.5, 2.5, 12]}},

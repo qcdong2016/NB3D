@@ -1,5 +1,6 @@
 #include "Profiler.h"
 #include "Physics.h"
+#include "App.h"
 #include "BoxCollider.h"
 #include "SphereCollider.h"
 #include "CapsuleCollider.h"
@@ -9,7 +10,10 @@
 #include <Jolt/Core/JobSystemThreadPool.h>
 #include <Jolt/Core/TempAllocator.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/ContactListener.h>
+#include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
@@ -21,6 +25,8 @@
 #include <mutex>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
+#include <cmath>
 #include <vector>
 
 namespace {
@@ -167,6 +173,8 @@ struct PhysicsWorld::Impl {
 		std::max(1, static_cast<int>(std::thread::hardware_concurrency()) - 1)};
 	std::unordered_map<Rigidbody*, JPH::BodyID> bodies;
 	std::unordered_map<Collider*, JPH::BodyID> staticBodies;
+	std::unordered_set<Collider*> colliders;
+	std::unordered_map<JPH::BodyID, Component*> owners;
 	std::unordered_map<CharacterController*, JPH::CharacterVirtual*> characters;
 	float accumulator{};
 
@@ -188,13 +196,8 @@ PhysicsWorld::~PhysicsWorld() {
 	for (auto& [body, _] : m_impl->bodies) {
 		body->m_body = JPH::BodyID();
 		body->m_world = nullptr;
-		if (Node* node = body->getNode()) {
-			for (int i = 0; i < node->componentCount(); ++i) {
-				if (auto* collider = dynamic_cast<Collider*>(node->component(i))) collider->m_world = nullptr;
-			}
-		}
 	}
-	for (auto& [collider, _] : m_impl->staticBodies) collider->m_world = nullptr;
+	for (auto* collider : m_impl->colliders) collider->m_world = nullptr;
 	for (auto& [controller, _] : m_impl->characters) {
 		controller->m_world = nullptr;
 		controller->m_character.reset();
@@ -233,7 +236,10 @@ void PhysicsWorld::registerBody(Rigidbody* body) {
 	Node* node = body->getNode();
 	Collider* collider = nullptr;
 	for (int i = 0; i < node->componentCount(); ++i)
-		if ((collider = dynamic_cast<Collider*>(node->component(i)))) break;
+	{
+		auto* candidate = dynamic_cast<Collider*>(node->component(i));
+		if (candidate && !candidate->getStaticOnly()) { collider = candidate; break; }
+	}
 	if (!collider) return;
 	unregisterCollider(collider);
 	auto shape = collider->createShape();
@@ -254,19 +260,41 @@ void PhysicsWorld::registerBody(Rigidbody* body) {
 	if (id.IsInvalid()) return;
 	body->m_body = id;
 	m_impl->bodies.emplace(body, id);
+	m_impl->owners.emplace(id, collider);
 }
 
 void PhysicsWorld::unregisterBody(Rigidbody* body) {
 	const auto it = m_impl->bodies.find(body);
 	if (it == m_impl->bodies.end()) return;
+	m_impl->owners.erase(it->second);
 	bodies().RemoveBody(it->second);
 	bodies().DestroyBody(it->second);
 	m_impl->bodies.erase(it);
 	body->m_body = JPH::BodyID();
 }
 
+void PhysicsWorld::attach(Collider* collider) {
+	m_impl->colliders.insert(collider);
+	if (!collider->getStaticOnly()) rebuild(collider);
+}
+
+void PhysicsWorld::detach(Collider* collider) {
+	m_impl->colliders.erase(collider);
+	unregisterCollider(collider);
+	if (auto* body = collider->getNode()->getComponent<Rigidbody>()) {
+		auto it = m_impl->owners.find(body->m_body);
+		if (it != m_impl->owners.end() && it->second == collider) unregisterBody(body);
+	}
+}
+
 void PhysicsWorld::rebuild(Collider* collider) {
 	if (!collider || !collider->getNode()) return;
+	if (collider->getStaticOnly()) {
+		collider->synchronize();
+		unregisterCollider(collider);
+		registerCollider(collider);
+		return;
+	}
 	Node* node = collider->getNode();
 	for (int i = 0; i < node->componentCount(); ++i) {
 		auto* body = dynamic_cast<Rigidbody*>(node->component(i));
@@ -281,19 +309,24 @@ void PhysicsWorld::registerCollider(Collider* collider) {
 	Node* node = collider->getNode();
 	auto shape = collider->createShape();
 	if (!shape) return;
-	JPH::BodyCreationSettings settings(shape, positionOf(node), rotationOf(node), JPH::EMotionType::Static,
+	const auto rotation = collider->bodyRotation();
+	JPH::BodyCreationSettings settings(shape, positionOf(node), rotation, JPH::EMotionType::Static,
 		objectLayer(false, collider->collisionLayer()));
 	settings.mIsSensor = collider->isTrigger();
 	settings.mUserData = node->id();
 	settings.mFriction = collider->friction;
 	settings.mRestitution = collider->restitution;
 	const auto id = bodies().CreateAndAddBody(settings, JPH::EActivation::DontActivate);
-	if (!id.IsInvalid()) m_impl->staticBodies.emplace(collider, id);
+	if (!id.IsInvalid()) {
+		m_impl->staticBodies.emplace(collider, id);
+		m_impl->owners.emplace(id, collider);
+	}
 }
 
 void PhysicsWorld::unregisterCollider(Collider* collider) {
 	const auto it = m_impl->staticBodies.find(collider);
 	if (it == m_impl->staticBodies.end()) return;
+	m_impl->owners.erase(it->second);
 	bodies().RemoveBody(it->second);
 	bodies().DestroyBody(it->second);
 	m_impl->staticBodies.erase(it);
@@ -303,6 +336,7 @@ void PhysicsWorld::registerCharacter(CharacterController* controller) {
 	if (!controller || !controller->getNode() || m_impl->characters.contains(controller)) return;
 	controller->m_world = this;
 	JPH::CharacterVirtualSettings settings;
+	settings.mEnhancedInternalEdgeRemoval = true;
 	settings.mInnerBodyLayer = objectLayer(true, controller->collisionLayer());
 	settings.mMaxCollisionIterations = static_cast<JPH::uint>(std::clamp(controller->maxSlideIterations, 1, 10));
 	settings.mCharacterPadding = std::clamp(controller->safeMargin, 0.f, 0.2f);
@@ -317,11 +351,13 @@ void PhysicsWorld::registerCharacter(CharacterController* controller) {
 		controller->getNode()->id(), &m_impl->system);
 	controller->m_character = std::move(character);
 	m_impl->characters.emplace(controller, controller->m_character.get());
+	m_impl->owners.emplace(controller->m_character->GetInnerBodyID(), controller);
 }
 
 void PhysicsWorld::unregisterCharacter(CharacterController* controller) {
 	if (!controller) return;
 	if (controller->m_character) {
+		m_impl->owners.erase(controller->m_character->GetInnerBodyID());
 		m_impl->characters.erase(controller);
 		controller->m_character.reset();
 	}
@@ -348,6 +384,7 @@ void PhysicsWorld::step(float deltaTime) {
 void PhysicsWorld::stepFixed() {
 	NB3D_PROFILE_SCOPE(Physics);
 	constexpr float fixedStep = 1.f / 60.f;
+	syncTransforms();
 	m_impl->listener.beginStep();
 	m_impl->system.Update(fixedStep, 1, &m_impl->allocator, &m_impl->jobs);
 	m_impl->listener.finishStep();
@@ -424,10 +461,10 @@ void PhysicsWorld::setLayerCollision(int layerA, int layerB, bool enabled) {
 	layerCollisions[static_cast<size_t>(layerB)][static_cast<size_t>(layerA)] = enabled;
 }
 
-JPH::RefConst<JPH::Shape> Collider::createShape() const {
+JPH::Quat Collider::bodyRotation() const { return rotationOf(getNode()); }
+JPH::RefConst<JPH::Shape> BoxCollider::createShape() const {
 	return withCenter(new JPH::BoxShape(JPH::Vec3(std::max(size.x, 0.001f), std::max(size.y, 0.001f), std::max(size.z, 0.001f)) * 0.5f), center);
 }
-JPH::RefConst<JPH::Shape> BoxCollider::createShape() const { return Collider::createShape(); }
 JPH::RefConst<JPH::Shape> SphereCollider::createShape() const { return withCenter(new JPH::SphereShape(std::max(radius, 0.001f)), center); }
 JPH::RefConst<JPH::Shape> CapsuleCollider::createShape() const {
 	return withCenter(new JPH::CapsuleShape(std::max(height * 0.5f - radius, 0.001f), std::max(radius, 0.001f)), center);
@@ -439,8 +476,8 @@ void CapsuleCollider::refreshShape() { if (m_world) m_world->rebuild(this); }
 
 void Collider::onNodeSet(Node*) { if (m_world) m_world->rebuild(this); }
 void Collider::onSceneSet(Scene* scene) {
-	if (scene) { auto world = PhysicsWorld::forScene(getNode()); m_world = world.get(); m_world->rebuild(this); }
-	else if (m_world) { m_world->unregisterCollider(this); m_world = nullptr; }
+	if (scene) { auto world = PhysicsWorld::forScene(getNode()); m_world = world.get(); m_world->attach(this); }
+	else if (m_world) { m_world->detach(this); m_world = nullptr; }
 }
 
 void Collider::setTrigger(bool value) {
@@ -462,7 +499,7 @@ void Rigidbody::onSceneSet(Scene* scene) {
 		Node* node = getNode();
 		m_world->unregisterBody(this);
 		if (node) for (int i = 0; i < node->componentCount(); ++i)
-			if (auto* collider = dynamic_cast<Collider*>(node->component(i))) m_world->registerCollider(collider);
+			if (auto* collider = dynamic_cast<Collider*>(node->component(i)); collider && collider->m_world == m_world) m_world->registerCollider(collider);
 		m_world = nullptr;
 	}
 }
@@ -578,4 +615,71 @@ void CharacterController::teleport(const Vector3& position) {
 	m_character->SetLinearVelocity(JPH::Vec3::sZero());
 	m_pendingDisplacement = {};
 	m_hasMoveRequest = false;
+}
+
+void PhysicsWorld::syncTransforms()
+{
+	// Coalesce edits between queries and fixed steps, including changes propagated
+	// to a neighboring terrain. A missing source can be supplied after attachment.
+	for (auto* surface : m_impl->colliders) {
+		if (!surface->getStaticOnly()) continue;
+		const bool changed = surface->synchronize();
+		const auto it = m_impl->staticBodies.find(surface);
+		if (it == m_impl->staticBodies.end()) {
+			// A reattached node may still have valid cached geometry.
+			registerCollider(surface);
+		} else if (changed) {
+			const auto shape = surface->createShape();
+			if (shape) bodies().SetShape(it->second, shape.GetPtr(), false, JPH::EActivation::DontActivate);
+			else unregisterCollider(surface);
+		}
+	}
+	for (const auto& [collider, id] : m_impl->staticBodies) {
+		auto* node = collider->getNode();
+		const auto rotation = collider->bodyRotation();
+		bodies().SetPositionAndRotationWhenChanged(id, positionOf(node), rotation, JPH::EActivation::DontActivate);
+	}
+}
+
+SharedPtr<RaycastHit> PhysicsWorld::raycast(const Vector3& origin, const Vector3& direction, float maxDistance,
+	int layerMask, bool includeTriggers)
+{
+	const float length = std::hypot(direction.x, direction.y, direction.z);
+	if (!(length > 0 && maxDistance > 0) || !std::isfinite(length) || !std::isfinite(maxDistance) ||
+		!std::isfinite(origin.x) || !std::isfinite(origin.y) || !std::isfinite(origin.z) || !layerMask) return {};
+	syncTransforms();
+	struct Filter final : JPH::BodyFilter {
+		uint32_t mask;
+		bool sensors;
+		bool ShouldCollideLocked(const JPH::Body& body) const override {
+			return (sensors || !body.IsSensor()) && (mask & (1u << (body.GetObjectLayer() % movingBase)));
+		}
+	} filter;
+	filter.mask = uint32_t(layerMask);
+	filter.sensors = includeTriggers;
+	const JPH::RRayCast ray({origin.x, origin.y, origin.z},
+		JPH::Vec3(direction.x / length, direction.y / length, direction.z / length) * maxDistance);
+	JPH::RayCastResult result;
+	if (!m_impl->system.GetNarrowPhaseQuery().CastRay(ray, result, {}, {}, filter)) return {};
+	const auto owner = m_impl->owners.find(result.mBodyID);
+	if (owner == m_impl->owners.end()) return {};
+	JPH::BodyLockRead lock(m_impl->system.GetBodyLockInterface(), result.mBodyID);
+	if (!lock.Succeeded()) return {};
+	const auto point = ray.GetPointOnRay(result.mFraction);
+	const auto normal = lock.GetBody().GetWorldSpaceSurfaceNormal(result.mSubShapeID2, point);
+	auto hit = makeShared<RaycastHit>();
+	hit->m_node.reset(owner->second->getNode());
+	hit->m_collider.reset(dynamic_cast<Collider*>(owner->second));
+	hit->distance = result.mFraction * maxDistance;
+	hit->point = {float(point.GetX()), float(point.GetY()), float(point.GetZ())};
+	hit->normal = {normal.GetX(), normal.GetY(), normal.GetZ()};
+	return hit;
+}
+
+SharedPtr<RaycastHit> Physics::raycast(const Vector3& origin, const Vector3& direction, float maxDistance,
+	int layerMask, bool includeTriggers)
+{
+	auto* view = App::get()->defaultViewport();
+	auto world = PhysicsWorld::forScene(view ? view->sceneRoot() : nullptr);
+	return world ? world->raycast(origin, direction, maxDistance, layerMask, includeTriggers) : nullptr;
 }

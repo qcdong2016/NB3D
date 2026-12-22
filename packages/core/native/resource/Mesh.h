@@ -103,13 +103,17 @@ public:
 	int jointCount() const { return m_jointCount; }
 	void setJointCount(int count) { m_jointCount = count; }
 	const std::string& skinPath() const { return m_skinPath; }
-	static SharedPtr<Mesh> create(SDL_GPUDevice* device, const MeshVertexBufferLayout& layout, const void* vb, uint32_t vbBytes, const void* ib, uint32_t ibBytes);
+	static SharedPtr<Mesh> create(SDL_GPUDevice* device, const MeshVertexBufferLayout& layout, const void* vb, uint32_t vbBytes, const void* ib, uint32_t ibBytes, bool keepGeometry = true);
+	const std::vector<Vector3>& positions() const { return m_positions; }
+	const std::vector<uint32_t>& indices() const { return m_indices; }
 
 private:
 	friend class MeshBuilder;
 	friend class ModelAsset;
 	std::string m_skinPath;
 	MeshVertexBufferLayout m_layout;
+	std::vector<Vector3> m_positions;
+	std::vector<uint32_t> m_indices;
 	AABB m_box;
 	int m_jointCount = 0;
 };

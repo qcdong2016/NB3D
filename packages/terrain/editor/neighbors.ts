@@ -145,6 +145,17 @@ function createNeighbor(source: Terrain, point: Vector3) {
 	parent.addChild(node);
 	try {
 		if (!terrain.initializeNeighbor(source)) throw new Error(t(text.terrainConnectionFailed));
+		for (let i = 0; i < owner.componentCount(); ++i) {
+			const original = owner.component(i);
+			if (!(original instanceof TerrainCollider)) continue;
+			const collider = node.createComponent(TerrainCollider)!;
+			collider.collisionLayer = original.collisionLayer;
+			collider.isTrigger = original.isTrigger;
+			collider.friction = original.friction;
+			collider.restitution = original.restitution;
+			collider.center = original.center;
+			break;
+		}
 		const group = connected(tile);
 		const used = new Set([...group].map(item => item.key));
 		for (const other of terrainTiles()) {

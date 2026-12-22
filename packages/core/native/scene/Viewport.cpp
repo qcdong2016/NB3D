@@ -72,6 +72,7 @@ SDL_GPUTexture* Viewport::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* co
 	const PrepareScene* prepare)
 {
 	if (!width || !height) return nullptr;
+	input_->renderSize_ = {float(width), float(height)};
 	if (screen) format = SDL_GPU_TEXTUREFORMAT_INVALID;
 	if (updateOnDemand_ && !dirty_ && !screen && target_.matches(width, height, format))
 		return target_.color();
