@@ -1,9 +1,9 @@
 {
-  "version": 10,
+  "version": 11,
   "root": "nid://000000000001",
   "objects": [
     {"type": "Node", "id": "nid://000000000001", "name": "萤火虫"},
     {"type": "Node", "id": "nid://000000000003", "parent": "nid://000000000001", "name": "浮光", "position": [0, 0, 0]},
-    {"type": "ParticleSystem", "node": "nid://000000000003", "properties": {"shape": 4, "boxSize": [8, 4, 4], "emissionRate": 46, "lifetime": 3, "prewarm": true, "startSpeed": 0.12, "speedRandom": 0.42, "gravity": [0.09, 0.01, 0], "startSize": 0.14, "sizeRandom": 0.085, "additive": true, "startColor": [0.99, 1, 0.26, 1], "endColor": [0.44, 1, 0.42, 1], "alphaCurve": [0, 0, 0.18, 1, 0.4, 0.22, 0.68, 1, 1, 0], "sizeCurve": [0, 0.25, 0.22, 1.2, 0.47, 0.4, 0.7, 1, 1, 0.1], "softness": 1}}
+    {"type": "ParticleSystem", "id": "cid://000000000001", "node": "nid://000000000003", "properties": {"shape": 4, "boxSize": [8, 4, 4], "emissionRate": 46, "lifetime": 3, "prewarm": true, "startSpeed": 0.12, "speedRandom": 0.42, "gravity": [0.09, 0.01, 0], "startSize": 0.14, "sizeRandom": 0.085, "additive": true, "startColor": [0.99, 1, 0.26, 1], "endColor": [0.44, 1, 0.42, 1], "alphaCurve": [0, 0, 0.18, 1, 0.4, 0.22, 0.68, 1, 1, 0], "sizeCurve": [0, 0.25, 0.22, 1.2, 0.47, 0.4, 0.7, 1, 1, 0.1], "softness": 1}}
   ]
 }

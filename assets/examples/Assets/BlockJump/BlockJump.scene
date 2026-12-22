@@ -1,8 +1,13 @@
 {
-  "version": 11,
+  "version": 12,
   "root": "nid://000000000001",
   "renderSettings": {
-    "ambientLight": [0.55, 0.68, 1, 1],
+    "ambientLight": [
+      0.55,
+      0.68,
+      1,
+      1
+    ],
     "ambientIntensity": 0.38
   },
   "objects": [
@@ -24,6 +29,7 @@
     },
     {
       "type": "Camera",
+      "id": "cid://000000000001",
       "node": "nid://000000000002",
       "properties": {
         "fov": 0.78
@@ -43,2470 +49,712 @@
     },
     {
       "type": "DirectionalLight",
+      "id": "cid://000000000002",
       "node": "nid://000000000003",
       "properties": {
         "illuminance": 1.05
       }
     },
     {
-      "type": "Node",
-      "id": "nid://000000000005",
-      "name": "玩家",
-      "parent": "nid://000000000001",
-      "order": 3,
-      "position": [
-        0,
-        0.92,
-        0
-      ]
-    },
-    {
-      "type": "CharacterController",
-      "node": "nid://000000000005",
-      "properties": {
-        "radius": 0.36,
-        "height": 1.84,
-        "maxSlopeAngle": 50,
-        "collisionLayer": 0
-      }
-    },
-    {
       "type": "Script",
+      "id": "cid://000000000004",
       "node": "nid://000000000005",
       "script": "uid://33b11d7b8ff34300a65e0139c4c25bf1",
       "values": {
         "controller": {
           "node": "nid://000000000005",
-          "component": "CharacterController"
+          "component": "CharacterController",
+          "target": "cid://000000000005/000000000003"
         },
         "speed": 6,
         "jumpSpeed": 6.2,
         "motion": {
-          "node": "nid://000000000006",
-          "script": "uid://17334e08fbdb44979734eaa3ff98399e"
+          "node": "nid://000000000005/000000000006",
+          "script": "uid://17334e08fbdb44979734eaa3ff98399e",
+          "target": "cid://000000000005/000000000009"
         }
       }
-    },
+    }
+  ],
+  "instances": [
     {
-      "type": "Node",
-      "id": "nid://000000000006",
-      "name": "Runner",
-      "parent": "nid://000000000005",
-      "position": [
-        0,
-        -0.92,
-        0
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000017",
-      "name": "Motion",
-      "parent": "nid://000000000006"
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000016",
-      "name": "Runner",
-      "parent": "nid://000000000017"
-    },
-    {
-      "type": "SkinnedMeshRenderer",
-      "node": "nid://000000000016",
-      "properties": {
-        "mesh": "uid://5156e1766415416380a5a718ac7900a2",
-        "materials": [
-          "uid://4d0268b5d3084d39912fe04499d76683",
-          "uid://5e31f8468818487db6c25cd1c11c2fb7",
-          "uid://1e795fcc2bfa4198bb8520326a97011d",
-          "uid://dac5305a3fb04e9d9a1c7152f73884df",
-          "uid://df6b2371174546c48437fcada7694e1d",
-          "uid://a6b50de41299480bac03fb6b81aefce5",
-          "uid://c250b9ed88074b90929dc14313e7576f",
-          "uid://251bcc534c284000b5bf26bc8e562465",
-          "uid://48f3cfff5dcd48649cd80d29a22eb0d3",
-          "uid://bfebe53ab79f488bad45469cf91f33fc",
-          "uid://b24252420b674e47bdcfd46225100f1b",
-          "uid://34c7ea8133104558a752ebadbef966c1",
-          "uid://4ebfb1fe9f88446a8e81d65047fb0819",
-          "uid://5f841d12c7ea4572a221eac6fa167603",
-          "uid://8a0f15aae9fc4ef3a88316bea373a473"
-        ],
-        "skeleton": "uid://0ff948571fe041399e1655f2df0eefa7",
-        "joints": [
-          {
-            "node": "nid://000000000015"
-          },
-          {
-            "node": "nid://00000000000e"
-          },
-          {
-            "node": "nid://000000000009"
-          },
-          {
-            "node": "nid://000000000008"
-          },
-          {
-            "node": "nid://000000000007"
-          },
-          {
-            "node": "nid://00000000000c"
-          },
-          {
-            "node": "nid://00000000000b"
-          },
-          {
-            "node": "nid://00000000000a"
-          },
-          {
-            "node": "nid://00000000000d"
-          },
-          {
-            "node": "nid://000000000011"
-          },
-          {
-            "node": "nid://000000000010"
-          },
-          {
-            "node": "nid://00000000000f"
-          },
-          {
-            "node": "nid://000000000014"
-          },
-          {
-            "node": "nid://000000000013"
-          },
-          {
-            "node": "nid://000000000012"
-          }
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000015",
-      "name": "Hips",
-      "parent": "nid://000000000017",
-      "position": [
-        0,
-        0.975,
-        0
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000014",
-      "name": "Thigh.R",
-      "parent": "nid://000000000015",
-      "position": [
-        -0.094,
-        -0.015,
-        0
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000013",
-      "name": "Shin.R",
-      "parent": "nid://000000000014",
-      "position": [
-        -0.017,
-        -0.431,
-        0.018
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000012",
-      "name": "Shoe.R",
-      "parent": "nid://000000000013",
-      "position": [
-        -0.011,
-        -0.419,
-        -0.018
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000011",
-      "name": "Thigh.L",
-      "parent": "nid://000000000015",
-      "position": [
-        0.094,
-        -0.015,
-        0
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000010",
-      "name": "Shin.L",
-      "parent": "nid://000000000011",
-      "position": [
-        0.017,
-        -0.431,
-        0.018
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000000f",
-      "name": "Shoe.L",
-      "parent": "nid://000000000010",
-      "position": [
-        0.011,
-        -0.419,
-        -0.018
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000000e",
-      "name": "Spine",
-      "parent": "nid://000000000015",
-      "position": [
-        0,
-        0.135,
-        0
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000000d",
-      "name": "Head",
-      "parent": "nid://00000000000e",
-      "position": [
-        0,
-        0.42,
-        0
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000000c",
-      "name": "Arm.R",
-      "parent": "nid://00000000000e",
-      "position": [
-        -0.21,
-        0.307,
-        0
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000000b",
-      "name": "Forearm.R",
-      "parent": "nid://00000000000c",
-      "position": [
-        -0.054,
-        -0.287,
-        -0.006
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000000a",
-      "name": "Hand.R",
-      "parent": "nid://00000000000b",
-      "position": [
-        -0.025,
-        -0.243,
-        0.049
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000009",
-      "name": "Arm.L",
-      "parent": "nid://00000000000e",
-      "position": [
-        0.21,
-        0.307,
-        0
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000008",
-      "name": "Forearm.L",
-      "parent": "nid://000000000009",
-      "position": [
-        0.054,
-        -0.287,
-        -0.006
-      ]
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000007",
-      "name": "Hand.L",
-      "parent": "nid://000000000008",
-      "position": [
-        0.025,
-        -0.243,
-        0.049
-      ]
-    },
-    {
-      "type": "AnimationPlayer",
-      "node": "nid://000000000006",
-      "properties": {
-        "clip": "uid://f42db8f573d8462881014cfafb9bac5f",
-        "targetNodes": [
-          {
-            "node": "nid://000000000007"
-          },
-          {
-            "node": "nid://000000000008"
-          },
-          {
-            "node": "nid://000000000009"
-          },
-          {
-            "node": "nid://00000000000a"
-          },
-          {
-            "node": "nid://00000000000b"
-          },
-          {
-            "node": "nid://00000000000c"
-          },
-          {
-            "node": "nid://00000000000d"
-          },
-          {
-            "node": "nid://00000000000e"
-          },
-          {
-            "node": "nid://00000000000f"
-          },
-          {
-            "node": "nid://000000000010"
-          },
-          {
-            "node": "nid://000000000011"
-          },
-          {
-            "node": "nid://000000000012"
-          },
-          {
-            "node": "nid://000000000013"
-          },
-          {
-            "node": "nid://000000000014"
-          },
-          {
-            "node": "nid://000000000015"
-          }
-        ],
-        "targetBones": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14
-        ]
-      }
-    },
-    {
-      "type": "AnimationPlayer",
-      "node": "nid://000000000006",
-      "properties": {
-        "clip": "uid://408804538f6e4bf587302aaa75a4bcb3",
-        "targetNodes": [
-          {
-            "node": "nid://000000000007"
-          },
-          {
-            "node": "nid://000000000008"
-          },
-          {
-            "node": "nid://000000000009"
-          },
-          {
-            "node": "nid://00000000000a"
-          },
-          {
-            "node": "nid://00000000000b"
-          },
-          {
-            "node": "nid://00000000000c"
-          },
-          {
-            "node": "nid://00000000000d"
-          },
-          {
-            "node": "nid://00000000000e"
-          },
-          {
-            "node": "nid://00000000000f"
-          },
-          {
-            "node": "nid://000000000010"
-          },
-          {
-            "node": "nid://000000000011"
-          },
-          {
-            "node": "nid://000000000012"
-          },
-          {
-            "node": "nid://000000000013"
-          },
-          {
-            "node": "nid://000000000014"
-          },
-          {
-            "node": "nid://000000000015"
-          }
-        ],
-        "targetBones": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14
-        ]
-      }
-    },
-    {
-      "type": "AnimationPlayer",
-      "node": "nid://000000000006",
-      "properties": {
-        "clip": "uid://23b31615c6b1463fbb394f99bd040b1b",
-        "targetNodes": [
-          {
-            "node": "nid://000000000007"
-          },
-          {
-            "node": "nid://000000000008"
-          },
-          {
-            "node": "nid://000000000009"
-          },
-          {
-            "node": "nid://00000000000a"
-          },
-          {
-            "node": "nid://00000000000b"
-          },
-          {
-            "node": "nid://00000000000c"
-          },
-          {
-            "node": "nid://00000000000d"
-          },
-          {
-            "node": "nid://00000000000e"
-          },
-          {
-            "node": "nid://00000000000f"
-          },
-          {
-            "node": "nid://000000000010"
-          },
-          {
-            "node": "nid://000000000011"
-          },
-          {
-            "node": "nid://000000000012"
-          },
-          {
-            "node": "nid://000000000013"
-          },
-          {
-            "node": "nid://000000000014"
-          },
-          {
-            "node": "nid://000000000015"
-          }
-        ],
-        "targetBones": [
-          0,
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8,
-          9,
-          10,
-          11,
-          12,
-          13,
-          14
-        ]
-      }
-    },
-    {
-      "type": "Script",
-      "node": "nid://000000000006",
-      "script": "uid://17334e08fbdb44979734eaa3ff98399e",
-      "values": {
-        "idle": {
-          "node": "nid://000000000006",
-          "component": "AnimationPlayer",
-          "occurrence": 0
+      "id": "nid://000000000005",
+      "parent": "nid://000000000001",
+      "order": 3,
+      "source": "uid://36e7a6609d6b47d1b03b6ff877f39a6c",
+      "overrides": [
+        {
+          "target": "nid://000000000005",
+          "field": "position",
+          "value": [
+            0,
+            0.92,
+            0
+          ]
         },
-        "jump": {
-          "node": "nid://000000000006",
-          "component": "AnimationPlayer",
-          "occurrence": 1
+        {
+          "target": "cid://000000000005/000000000003",
+          "field": "properties",
+          "key": "maxSlopeAngle",
+          "value": 50
         },
-        "run": {
-          "node": "nid://000000000006",
-          "component": "AnimationPlayer",
-          "occurrence": 2
+        {
+          "target": "cid://000000000005/000000000003",
+          "field": "properties",
+          "key": "collisionLayer",
+          "value": 0
         }
-      }
+      ]
     },
     {
-      "type": "Node",
       "id": "nid://00000000001c",
-      "name": "起点草地-01",
       "parent": "nid://000000000001",
       "order": 4,
-      "position": [
-        -1.45,
-        -0.34,
-        -1.45
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://00000000001c",
+          "field": "name",
+          "value": "起点草地-01"
+        },
+        {
+          "target": "nid://00000000001c",
+          "field": "position",
+          "value": [
+            -1.45,
+            -0.34,
+            -1.45
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://00000000001c",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000001d",
-      "name": "方块基座",
-      "parent": "nid://00000000001c",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000001d",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000001e",
-      "name": "草地顶面",
-      "parent": "nid://00000000001c",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000001e",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://00000000001f",
-      "name": "起点草地-02",
       "parent": "nid://000000000001",
       "order": 5,
-      "position": [
-        0,
-        -0.34,
-        -1.45
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://00000000001f",
+          "field": "name",
+          "value": "起点草地-02"
+        },
+        {
+          "target": "nid://00000000001f",
+          "field": "position",
+          "value": [
+            0,
+            -0.34,
+            -1.45
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://00000000001f",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000020",
-      "name": "方块基座",
-      "parent": "nid://00000000001f",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000020",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000021",
-      "name": "草地顶面",
-      "parent": "nid://00000000001f",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000021",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://000000000022",
-      "name": "起点草地-03",
       "parent": "nid://000000000001",
       "order": 6,
-      "position": [
-        1.45,
-        -0.34,
-        -1.45
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://000000000022",
+          "field": "name",
+          "value": "起点草地-03"
+        },
+        {
+          "target": "nid://000000000022",
+          "field": "position",
+          "value": [
+            1.45,
+            -0.34,
+            -1.45
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://000000000022",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000023",
-      "name": "方块基座",
-      "parent": "nid://000000000022",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000023",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000024",
-      "name": "草地顶面",
-      "parent": "nid://000000000022",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000024",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://000000000025",
-      "name": "起点草地-04",
       "parent": "nid://000000000001",
       "order": 7,
-      "position": [
-        -1.45,
-        -0.34,
-        0
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://000000000025",
+          "field": "name",
+          "value": "起点草地-04"
+        },
+        {
+          "target": "nid://000000000025",
+          "field": "position",
+          "value": [
+            -1.45,
+            -0.34,
+            0
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://000000000025",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000026",
-      "name": "方块基座",
-      "parent": "nid://000000000025",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000026",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000027",
-      "name": "草地顶面",
-      "parent": "nid://000000000025",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000027",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://000000000028",
-      "name": "起点草地-05",
       "parent": "nid://000000000001",
       "order": 8,
-      "position": [
-        0,
-        -0.34,
-        0
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://000000000028",
+          "field": "name",
+          "value": "起点草地-05"
+        },
+        {
+          "target": "nid://000000000028",
+          "field": "position",
+          "value": [
+            0,
+            -0.34,
+            0
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://000000000028",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000029",
-      "name": "方块基座",
-      "parent": "nid://000000000028",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000029",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000002a",
-      "name": "草地顶面",
-      "parent": "nid://000000000028",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000002a",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://00000000002b",
-      "name": "起点草地-06",
       "parent": "nid://000000000001",
       "order": 9,
-      "position": [
-        1.45,
-        -0.34,
-        0
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://00000000002b",
+          "field": "name",
+          "value": "起点草地-06"
+        },
+        {
+          "target": "nid://00000000002b",
+          "field": "position",
+          "value": [
+            1.45,
+            -0.34,
+            0
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://00000000002b",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000002c",
-      "name": "方块基座",
-      "parent": "nid://00000000002b",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000002c",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000002d",
-      "name": "草地顶面",
-      "parent": "nid://00000000002b",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000002d",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://00000000002e",
-      "name": "起点草地-07",
       "parent": "nid://000000000001",
       "order": 10,
-      "position": [
-        -1.45,
-        -0.34,
-        1.45
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://00000000002e",
+          "field": "name",
+          "value": "起点草地-07"
+        },
+        {
+          "target": "nid://00000000002e",
+          "field": "position",
+          "value": [
+            -1.45,
+            -0.34,
+            1.45
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://00000000002e",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000002f",
-      "name": "方块基座",
-      "parent": "nid://00000000002e",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000002f",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000030",
-      "name": "草地顶面",
-      "parent": "nid://00000000002e",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000030",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://000000000031",
-      "name": "起点草地-08",
       "parent": "nid://000000000001",
       "order": 11,
-      "position": [
-        0,
-        -0.34,
-        1.45
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://000000000031",
+          "field": "name",
+          "value": "起点草地-08"
+        },
+        {
+          "target": "nid://000000000031",
+          "field": "position",
+          "value": [
+            0,
+            -0.34,
+            1.45
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://000000000031",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000032",
-      "name": "方块基座",
-      "parent": "nid://000000000031",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000032",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000033",
-      "name": "草地顶面",
-      "parent": "nid://000000000031",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000033",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://000000000034",
-      "name": "起点草地-09",
       "parent": "nid://000000000001",
       "order": 12,
-      "position": [
-        1.45,
-        -0.34,
-        1.45
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://000000000034",
+          "field": "name",
+          "value": "起点草地-09"
+        },
+        {
+          "target": "nid://000000000034",
+          "field": "position",
+          "value": [
+            1.45,
+            -0.34,
+            1.45
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://000000000034",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000035",
-      "name": "方块基座",
-      "parent": "nid://000000000034",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000035",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000036",
-      "name": "草地顶面",
-      "parent": "nid://000000000034",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000036",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://000000000037",
-      "name": "第一段泥土-01",
       "parent": "nid://000000000001",
       "order": 13,
-      "position": [
-        -0.72,
-        0.31,
-        4.2
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://000000000037",
+          "field": "name",
+          "value": "第一段泥土-01"
+        },
+        {
+          "target": "nid://000000000037",
+          "field": "position",
+          "value": [
+            -0.72,
+            0.31,
+            4.2
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://000000000037",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000038",
-      "name": "方块基座",
-      "parent": "nid://000000000037",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000038",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000039",
-      "name": "草地顶面",
-      "parent": "nid://000000000037",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000039",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://00000000003a",
-      "name": "第一段泥土-02",
       "parent": "nid://000000000001",
       "order": 14,
-      "position": [
-        0.72,
-        0.31,
-        4.2
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://00000000003a",
+          "field": "name",
+          "value": "第一段泥土-02"
+        },
+        {
+          "target": "nid://00000000003a",
+          "field": "position",
+          "value": [
+            0.72,
+            0.31,
+            4.2
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://00000000003a",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000003b",
-      "name": "方块基座",
-      "parent": "nid://00000000003a",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000003b",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000003c",
-      "name": "草地顶面",
-      "parent": "nid://00000000003a",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000003c",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://00000000003d",
-      "name": "第二段石台-01",
       "parent": "nid://000000000001",
       "order": 15,
-      "position": [
-        0.73,
-        1.0399999999999998,
-        7.4
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://00000000003d",
+          "field": "name",
+          "value": "第二段石台-01"
+        },
+        {
+          "target": "nid://00000000003d",
+          "field": "position",
+          "value": [
+            0.73,
+            1.0399999999999998,
+            7.4
+          ]
+        },
+        {
+          "target": "cid://00000000003d/00000000000b",
+          "field": "properties",
+          "key": "materials",
+          "value": [
+            "uid://849ae769fdcf4abfb5858010d93195ca"
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://00000000003d",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000003e",
-      "name": "方块基座",
-      "parent": "nid://00000000003d",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000003e",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://849ae769fdcf4abfb5858010d93195ca"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000003f",
-      "name": "草地顶面",
-      "parent": "nid://00000000003d",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000003f",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://000000000040",
-      "name": "第二段石台-02",
       "parent": "nid://000000000001",
       "order": 16,
-      "position": [
-        2.18,
-        1.0399999999999998,
-        7.4
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://000000000040",
+          "field": "name",
+          "value": "第二段石台-02"
+        },
+        {
+          "target": "nid://000000000040",
+          "field": "position",
+          "value": [
+            2.18,
+            1.0399999999999998,
+            7.4
+          ]
+        },
+        {
+          "target": "cid://000000000040/00000000000b",
+          "field": "properties",
+          "key": "materials",
+          "value": [
+            "uid://849ae769fdcf4abfb5858010d93195ca"
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://000000000040",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000041",
-      "name": "方块基座",
-      "parent": "nid://000000000040",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000041",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://849ae769fdcf4abfb5858010d93195ca"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000042",
-      "name": "草地顶面",
-      "parent": "nid://000000000040",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000042",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://000000000043",
-      "name": "第三段草台-01",
       "parent": "nid://000000000001",
       "order": 17,
-      "position": [
-        2.18,
-        1.74,
-        10.6
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://000000000043",
+          "field": "name",
+          "value": "第三段草台-01"
+        },
+        {
+          "target": "nid://000000000043",
+          "field": "position",
+          "value": [
+            2.18,
+            1.74,
+            10.6
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://000000000043",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000044",
-      "name": "方块基座",
-      "parent": "nid://000000000043",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000044",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000045",
-      "name": "草地顶面",
-      "parent": "nid://000000000043",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000045",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://000000000046",
-      "name": "第三段草台-02",
       "parent": "nid://000000000001",
       "order": 18,
-      "position": [
-        3.63,
-        1.74,
-        10.6
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://000000000046",
+          "field": "name",
+          "value": "第三段草台-02"
+        },
+        {
+          "target": "nid://000000000046",
+          "field": "position",
+          "value": [
+            3.63,
+            1.74,
+            10.6
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://000000000046",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000047",
-      "name": "方块基座",
-      "parent": "nid://000000000046",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000047",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000048",
-      "name": "草地顶面",
-      "parent": "nid://000000000046",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000048",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://000000000049",
-      "name": "第四段石台-01",
       "parent": "nid://000000000001",
       "order": 19,
-      "position": [
-        0.73,
-        2.44,
-        13.8
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://000000000049",
+          "field": "name",
+          "value": "第四段石台-01"
+        },
+        {
+          "target": "nid://000000000049",
+          "field": "position",
+          "value": [
+            0.73,
+            2.44,
+            13.8
+          ]
+        },
+        {
+          "target": "cid://000000000049/00000000000b",
+          "field": "properties",
+          "key": "materials",
+          "value": [
+            "uid://849ae769fdcf4abfb5858010d93195ca"
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://000000000049",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000004a",
-      "name": "方块基座",
-      "parent": "nid://000000000049",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000004a",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://849ae769fdcf4abfb5858010d93195ca"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000004b",
-      "name": "草地顶面",
-      "parent": "nid://000000000049",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000004b",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://00000000004c",
-      "name": "第四段石台-02",
       "parent": "nid://000000000001",
       "order": 20,
-      "position": [
-        2.18,
-        2.44,
-        13.8
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://00000000004c",
+          "field": "name",
+          "value": "第四段石台-02"
+        },
+        {
+          "target": "nid://00000000004c",
+          "field": "position",
+          "value": [
+            2.18,
+            2.44,
+            13.8
+          ]
+        },
+        {
+          "target": "cid://00000000004c/00000000000b",
+          "field": "properties",
+          "key": "materials",
+          "value": [
+            "uid://849ae769fdcf4abfb5858010d93195ca"
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://00000000004c",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000004d",
-      "name": "方块基座",
-      "parent": "nid://00000000004c",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000004d",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://849ae769fdcf4abfb5858010d93195ca"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000004e",
-      "name": "草地顶面",
-      "parent": "nid://00000000004c",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000004e",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://00000000004f",
-      "name": "终点草地-01",
       "parent": "nid://000000000001",
       "order": 21,
-      "position": [
-        -0.72,
-        3.14,
-        17.0
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://00000000004f",
+          "field": "name",
+          "value": "终点草地-01"
+        },
+        {
+          "target": "nid://00000000004f",
+          "field": "position",
+          "value": [
+            -0.72,
+            3.14,
+            17.0
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://00000000004f",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000050",
-      "name": "方块基座",
-      "parent": "nid://00000000004f",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000050",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000051",
-      "name": "草地顶面",
-      "parent": "nid://00000000004f",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000051",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://000000000052",
-      "name": "终点草地-02",
       "parent": "nid://000000000001",
       "order": 22,
-      "position": [
-        0.72,
-        3.14,
-        17.0
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://000000000052",
+          "field": "name",
+          "value": "终点草地-02"
+        },
+        {
+          "target": "nid://000000000052",
+          "field": "position",
+          "value": [
+            0.72,
+            3.14,
+            17.0
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://000000000052",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000053",
-      "name": "方块基座",
-      "parent": "nid://000000000052",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000053",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000054",
-      "name": "草地顶面",
-      "parent": "nid://000000000052",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000054",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://000000000055",
-      "name": "终点草地-03",
       "parent": "nid://000000000001",
       "order": 23,
-      "position": [
-        -0.72,
-        3.14,
-        18.45
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://000000000055",
+          "field": "name",
+          "value": "终点草地-03"
+        },
+        {
+          "target": "nid://000000000055",
+          "field": "position",
+          "value": [
+            -0.72,
+            3.14,
+            18.45
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://000000000055",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000056",
-      "name": "方块基座",
-      "parent": "nid://000000000055",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000056",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000057",
-      "name": "草地顶面",
-      "parent": "nid://000000000055",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000057",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://000000000058",
-      "name": "终点草地-04",
       "parent": "nid://000000000001",
       "order": 24,
-      "position": [
-        0.72,
-        3.14,
-        18.45
+      "source": "uid://4f3f7fb68e3544f49b31ba07e4dc2be8",
+      "overrides": [
+        {
+          "target": "nid://000000000058",
+          "field": "name",
+          "value": "终点草地-04"
+        },
+        {
+          "target": "nid://000000000058",
+          "field": "position",
+          "value": [
+            0.72,
+            3.14,
+            18.45
+          ]
+        }
       ]
     },
     {
-      "type": "BoxCollider",
-      "node": "nid://000000000058",
-      "properties": {
-        "size": [
-          1.42,
-          0.68,
-          1.42
-        ],
-        "friction": 0.82,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://000000000059",
-      "name": "方块基座",
-      "parent": "nid://000000000058",
-      "position": [
-        0,
-        -0.09,
-        0
-      ],
-      "scale": [
-        1.4,
-        0.5,
-        1.4
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000059",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://b96ac4105d5c4468a00f1a214a01ac20"
-        ]
-      }
-    },
-    {
-      "type": "Node",
-      "id": "nid://00000000005a",
-      "name": "草地顶面",
-      "parent": "nid://000000000058",
-      "order": 1,
-      "position": [
-        0,
-        0.25,
-        0
-      ],
-      "scale": [
-        1.42,
-        0.18,
-        1.42
-      ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000005a",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
-        "materials": [
-          "uid://541e6bd2f3944598ba2c298407e4901a"
-        ]
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://00000000005b",
-      "name": "星币-01",
       "parent": "nid://000000000001",
       "order": 25,
-      "position": [
-        0.0,
-        0.95,
-        1.2
-      ],
-      "scale": [
-        0.86,
-        0.86,
-        0.86
+      "source": "uid://1c9c131192fb437ca78b76969c1064c3",
+      "overrides": [
+        {
+          "target": "nid://00000000005b",
+          "field": "name",
+          "value": "星币-01"
+        },
+        {
+          "target": "nid://00000000005b",
+          "field": "position",
+          "value": [
+            0.0,
+            0.95,
+            1.2
+          ]
+        }
       ]
     },
     {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000005b",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/GoldCoin.obj",
-        "materials": [
-          "uid://c846692e5bcc4b2aa5a9082898f14a83"
-        ]
-      }
-    },
-    {
-      "type": "BoxCollider",
-      "node": "nid://00000000005b",
-      "properties": {
-        "size": [
-          0.8,
-          0.9,
-          0.55
-        ],
-        "isTrigger": true,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Script",
-      "node": "nid://00000000005b",
-      "script": "uid://f4d32ee52c08cf7dd0b63c49ef9e1d22",
-      "values": {
-        "speed": 3.0
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://00000000005c",
-      "name": "星币-02",
       "parent": "nid://000000000001",
       "order": 26,
-      "position": [
-        0.0,
-        1.7,
-        4.2
-      ],
-      "scale": [
-        0.86,
-        0.86,
-        0.86
+      "source": "uid://1c9c131192fb437ca78b76969c1064c3",
+      "overrides": [
+        {
+          "target": "nid://00000000005c",
+          "field": "name",
+          "value": "星币-02"
+        },
+        {
+          "target": "nid://00000000005c",
+          "field": "position",
+          "value": [
+            0.0,
+            1.7,
+            4.2
+          ]
+        },
+        {
+          "target": "cid://00000000005c/00000000004b",
+          "field": "values",
+          "key": "speed",
+          "value": 3.3000000000000003
+        }
       ]
     },
     {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000005c",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/GoldCoin.obj",
-        "materials": [
-          "uid://c846692e5bcc4b2aa5a9082898f14a83"
-        ]
-      }
-    },
-    {
-      "type": "BoxCollider",
-      "node": "nid://00000000005c",
-      "properties": {
-        "size": [
-          0.8,
-          0.9,
-          0.55
-        ],
-        "isTrigger": true,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Script",
-      "node": "nid://00000000005c",
-      "script": "uid://f4d32ee52c08cf7dd0b63c49ef9e1d22",
-      "values": {
-        "speed": 3.3000000000000003
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://00000000005d",
-      "name": "星币-03",
       "parent": "nid://000000000001",
       "order": 27,
-      "position": [
-        1.45,
-        2.43,
-        7.4
-      ],
-      "scale": [
-        0.86,
-        0.86,
-        0.86
+      "source": "uid://1c9c131192fb437ca78b76969c1064c3",
+      "overrides": [
+        {
+          "target": "nid://00000000005d",
+          "field": "name",
+          "value": "星币-03"
+        },
+        {
+          "target": "nid://00000000005d",
+          "field": "position",
+          "value": [
+            1.45,
+            2.43,
+            7.4
+          ]
+        },
+        {
+          "target": "cid://00000000005d/00000000004b",
+          "field": "values",
+          "key": "speed",
+          "value": 2.7
+        }
       ]
     },
     {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000005d",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/GoldCoin.obj",
-        "materials": [
-          "uid://c846692e5bcc4b2aa5a9082898f14a83"
-        ]
-      }
-    },
-    {
-      "type": "BoxCollider",
-      "node": "nid://00000000005d",
-      "properties": {
-        "size": [
-          0.8,
-          0.9,
-          0.55
-        ],
-        "isTrigger": true,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Script",
-      "node": "nid://00000000005d",
-      "script": "uid://f4d32ee52c08cf7dd0b63c49ef9e1d22",
-      "values": {
-        "speed": 2.7
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://00000000005e",
-      "name": "星币-04",
       "parent": "nid://000000000001",
       "order": 28,
-      "position": [
-        2.9,
-        3.13,
-        10.6
-      ],
-      "scale": [
-        0.86,
-        0.86,
-        0.86
+      "source": "uid://1c9c131192fb437ca78b76969c1064c3",
+      "overrides": [
+        {
+          "target": "nid://00000000005e",
+          "field": "name",
+          "value": "星币-04"
+        },
+        {
+          "target": "nid://00000000005e",
+          "field": "position",
+          "value": [
+            2.9,
+            3.13,
+            10.6
+          ]
+        }
       ]
     },
     {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000005e",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/GoldCoin.obj",
-        "materials": [
-          "uid://c846692e5bcc4b2aa5a9082898f14a83"
-        ]
-      }
-    },
-    {
-      "type": "BoxCollider",
-      "node": "nid://00000000005e",
-      "properties": {
-        "size": [
-          0.8,
-          0.9,
-          0.55
-        ],
-        "isTrigger": true,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Script",
-      "node": "nid://00000000005e",
-      "script": "uid://f4d32ee52c08cf7dd0b63c49ef9e1d22",
-      "values": {
-        "speed": 3.0
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://00000000005f",
-      "name": "星币-05",
       "parent": "nid://000000000001",
       "order": 29,
-      "position": [
-        1.45,
-        3.83,
-        13.8
-      ],
-      "scale": [
-        0.86,
-        0.86,
-        0.86
+      "source": "uid://1c9c131192fb437ca78b76969c1064c3",
+      "overrides": [
+        {
+          "target": "nid://00000000005f",
+          "field": "name",
+          "value": "星币-05"
+        },
+        {
+          "target": "nid://00000000005f",
+          "field": "position",
+          "value": [
+            1.45,
+            3.83,
+            13.8
+          ]
+        },
+        {
+          "target": "cid://00000000005f/00000000004b",
+          "field": "values",
+          "key": "speed",
+          "value": 3.3000000000000003
+        }
       ]
     },
     {
-      "type": "StaticMeshRenderer",
-      "node": "nid://00000000005f",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/GoldCoin.obj",
-        "materials": [
-          "uid://c846692e5bcc4b2aa5a9082898f14a83"
-        ]
-      }
-    },
-    {
-      "type": "BoxCollider",
-      "node": "nid://00000000005f",
-      "properties": {
-        "size": [
-          0.8,
-          0.9,
-          0.55
-        ],
-        "isTrigger": true,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Script",
-      "node": "nid://00000000005f",
-      "script": "uid://f4d32ee52c08cf7dd0b63c49ef9e1d22",
-      "values": {
-        "speed": 3.3000000000000003
-      }
-    },
-    {
-      "type": "Node",
       "id": "nid://000000000060",
-      "name": "星币-06",
       "parent": "nid://000000000001",
       "order": 30,
-      "position": [
-        0.0,
-        4.55,
-        17.6
-      ],
-      "scale": [
-        0.86,
-        0.86,
-        0.86
+      "source": "uid://1c9c131192fb437ca78b76969c1064c3",
+      "overrides": [
+        {
+          "target": "nid://000000000060",
+          "field": "name",
+          "value": "星币-06"
+        },
+        {
+          "target": "nid://000000000060",
+          "field": "position",
+          "value": [
+            0.0,
+            4.55,
+            17.6
+          ]
+        },
+        {
+          "target": "cid://000000000060/00000000004b",
+          "field": "values",
+          "key": "speed",
+          "value": 2.7
+        }
       ]
-    },
-    {
-      "type": "StaticMeshRenderer",
-      "node": "nid://000000000060",
-      "properties": {
-        "mesh": "res://Assets/BlockJump/GoldCoin.obj",
-        "materials": [
-          "uid://c846692e5bcc4b2aa5a9082898f14a83"
-        ]
-      }
-    },
-    {
-      "type": "BoxCollider",
-      "node": "nid://000000000060",
-      "properties": {
-        "size": [
-          0.8,
-          0.9,
-          0.55
-        ],
-        "isTrigger": true,
-        "collisionLayer": 0
-      }
-    },
-    {
-      "type": "Script",
-      "node": "nid://000000000060",
-      "script": "uid://f4d32ee52c08cf7dd0b63c49ef9e1d22",
-      "values": {
-        "speed": 2.7
-      }
     }
   ]
 }

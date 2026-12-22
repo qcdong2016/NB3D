@@ -1,10 +1,10 @@
 {
-  "version": 10,
+  "version": 11,
   "root": "nid://000000000001",
   "objects": [
     {"type": "Node", "id": "nid://000000000001", "name": "移动火星"},
     {"type": "Node", "id": "nid://000000000003", "parent": "nid://000000000001", "name": "飞行轨迹", "position": [0, 0, 1]},
-    {"type": "ParticleSystem", "node": "nid://000000000003", "properties": {"shape": 2, "radius": 0.06, "rateOverDistance": 40, "emissionRate": 20, "startSpeed": 0.39, "speedRandom": 0.31, "gravity": [0, -1.8, 0], "lifetime": 0.85, "lifetimeRandom": 0.3, "startSize": 0.087, "sizeRandom": 0.044, "sizeCurve": [0, 1.7, 0.27, 0.69, 1, 0.1], "gradient": [0, 1, 0.88, 0.38, 0.65, 0.28, 1, 0.4, 0.06, 0.68, 0.72, 0.94, 0.09, 0.008, 0.38, 1, 0.45, 0.01, 0, 0], "additive": true}},
-    {"type": "Script", "node": "nid://000000000003", "script": "uid://9d15ec50e3c54c609549ae5cd411a380"}
+    {"type": "ParticleSystem", "id": "cid://000000000001", "node": "nid://000000000003", "properties": {"shape": 2, "radius": 0.06, "rateOverDistance": 40, "emissionRate": 20, "startSpeed": 0.39, "speedRandom": 0.31, "gravity": [0, -1.8, 0], "lifetime": 0.85, "lifetimeRandom": 0.3, "startSize": 0.087, "sizeRandom": 0.044, "sizeCurve": [0, 1.7, 0.27, 0.69, 1, 0.1], "gradient": [0, 1, 0.88, 0.38, 0.65, 0.28, 1, 0.4, 0.06, 0.68, 0.72, 0.94, 0.09, 0.008, 0.38, 1, 0.45, 0.01, 0, 0], "additive": true}},
+    {"type": "Script", "id": "cid://000000000002", "node": "nid://000000000003", "script": "uid://9d15ec50e3c54c609549ae5cd411a380"}
   ]
 }

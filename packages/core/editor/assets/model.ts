@@ -42,17 +42,17 @@ export function linkModelSubassets(info: ModelInfo, children: ModelSubassetWithG
 				}),
 			};
 			const skin = mesh.data.skeleton;
-			if (skin === undefined) objects.push({ type: "StaticMeshRenderer", node, properties });
+			if (skin === undefined) objects.push({ type: "StaticMeshRenderer", node, id: `cid://${node.slice(6)}`, properties });
 			else {
 				const skeleton = skeletons[skin];
 				const joints = Array.from({ length: skeleton.resource.jointCount() },
 					(_, index) => nodeUid(skeleton.resource.jointNode(index)));
-				objects.push({ type: "SkinnedMeshRenderer", node, properties: { ...properties, skeleton: subassetReference(skeleton), joints: joints.map(node => ({ node })) } });
+				objects.push({ type: "SkinnedMeshRenderer", node, id: `cid://${node.slice(6)}`, properties: { ...properties, skeleton: subassetReference(skeleton), joints: joints.map(node => ({ node })) } });
 			}
 		}
 		if (clip) {
 			const targets = new Set(info.clips.flatMap(item => item.targets));
-			objects.push({ type: "AnimationPlayer", node: root, properties: {
+			objects.push({ type: "AnimationPlayer", node: root, id: "cid://000000000000", properties: {
 				clip: subassetReference(clip), targetNodes: Array.from(targets, bone => ({ node: nodeUid(bone) })), targetBones: [...targets],
 			} });
 		}

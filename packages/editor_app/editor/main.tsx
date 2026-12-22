@@ -64,6 +64,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 					entries.some(entry => entry.path === path) ? path : parentPath(path))));
 				flashTimer = setTimeout(clearFlash, 650);
 			}
+			editor.rebuildPrefabs();
 			editor.refreshReferences();
 		} catch (error) {
 			setAssetError(errorMessage(error));

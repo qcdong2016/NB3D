@@ -1,3 +1,4 @@
+import { PrefabInspector } from "./prefab";
 import { t } from "../i18n";
 import { text } from "../text";
 import { projects } from "../project/store";
@@ -10,7 +11,7 @@ import { inspectorSections, type InspectorContext } from "./sections";
 import { ComponentReferenceDrag } from "./component-reference-drag";
 import { nativeComponentReference } from "../scripts/references";
 import { EnvironmentInspector } from "./environment";
-import { document, inspected, setBrushPreview } from "../scene/editor-scene";
+import { document, editor, runtimeDocument, inspected, setBrushPreview } from "../scene/editor-scene";
 import { ScriptComponents } from "./script-components";
 import { isAssetProperty, type SceneReferences } from "../scene/scene-references";
 
@@ -107,6 +108,7 @@ export function Inspector(props: {
 			value: props.node.component(i), type: props.node.componentType(i),
 		}));
 	});
+	const instance = () => props.resources.owner(props.node);
 	const nodeName = () => { inspected()?.name.track(); return props.node.name(); };
 	const rename = (value: string) => {
 		if (value === props.node.name()) return;
@@ -120,6 +122,9 @@ export function Inspector(props: {
 					onChange={event => rename(event.currentTarget.value)} onBlur={event => rename(event.currentTarget.value)} />
 				<NodeLayerField node={props.node} onEdit={props.onEdit} />
 			</div>
+			<Show when={!runtimeDocument() && instance()} keyed>{link =>
+				<PrefabInspector link={link} />
+			}</Show>
 			<TransformFields node={props.node} onEdit={props.onEdit} />
 			<Show when={props.node.id() === document().root.id() && props.resources.environment} keyed>{environment =>
 				<EnvironmentInspector environment={environment} onEdit={props.onEdit} onResourceEdit={props.onResourceEdit} />
@@ -149,6 +154,10 @@ export function Inspector(props: {
 							<PropertyRow label={t(text.cullingMask)}>
 								<LayerMaskField camera={component as Camera | Light} index={index()} onEdit={props.onEdit} />
 							</PropertyRow>
+						</Show>
+						<Show when={!runtimeDocument() && instance()}>
+							<button onClick={() => editor.rebuildPrefabs({ kind: "remove",
+								component: props.resources.componentId(props.node, index()) })}>{t(text.removeComponent)}</button>
 						</Show>
 						<For each={sections?.after}>{section => createComponent(section, sectionProps)}</For>
 					</Show>

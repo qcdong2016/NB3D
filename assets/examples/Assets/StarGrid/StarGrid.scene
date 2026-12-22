@@ -1,10 +1,10 @@
 {
-  "version": 11,
+  "version": 12,
   "root": "nid://000000000001",
   "objects": [
     {"type": "Node", "id": "nid://000000000001", "name": "SolidJS 网格交互"},
-    {"type": "Script", "node": "nid://000000000001", "script": "uid://5a96016f97374931a8c59cfdf2aff858"},
+    {"type": "Script", "id": "cid://000000000001", "node": "nid://000000000001", "script": "uid://5a96016f97374931a8c59cfdf2aff858"},
     {"type": "Node", "id": "nid://000000000002", "parent": "nid://000000000001", "name": "相机", "position": [0, 3, -8], "rotation": [20.556, 0, 0]},
-    {"type": "Camera", "node": "nid://000000000002"}
+    {"type": "Camera", "id": "cid://000000000002", "node": "nid://000000000002"}
   ]
 }

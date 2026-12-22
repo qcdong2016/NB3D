@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 11,
   "root": "nid://000000000001",
   "objects": [
     {
@@ -9,6 +9,7 @@
     },
     {
       "type": "LODGroup",
+      "id": "cid://000000000001",
       "node": "nid://000000000001",
       "properties": {
         "mesh": "uid://f2266fccc739448c843e08f2cf19224c",

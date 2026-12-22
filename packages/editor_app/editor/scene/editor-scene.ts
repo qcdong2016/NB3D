@@ -1,3 +1,4 @@
+import type { PrefabAction } from "./prefab";
 import { standardMaterial } from "../../../core/editor/assets/materials";
 import { cancelPointerDrag } from "../ui/drag";
 import type { DraggedAsset } from "../assets/drag";
@@ -363,17 +364,57 @@ class EditorScene {
 		}
 	}
 
-	instantiatePrefab(path: string) {
-		const current = document();
-		if (current.kind !== "scene") return;
-		const parent = selection() ?? current.root;
-		if (!this.canEdit(parent)) return;
+	instantiatePrefab(path: string, parent = selection() ?? document().root, index = parent.childCount(), worldPosition?: Vector3) {
+		if (!this.canEdit(parent) || runtimeDocument()) return false;
 		try {
-			const saved = projects.readDocument(`res://${path}`, "prefab");
-			this.attachInstance(parent, parent.childCount(), saved.root, saved.resources);
+			const source = projects.sourceReference(path);
+			if (!source) throw new Error(t(text.documentNotFound) + " " + path);
+			const saved = projects.createInstance(source, document().path);
+			if (worldPosition) {
+				const local = parent.worldMatrix().inverse().mul(Matrix.translate(worldPosition));
+				saved.root.position = new Vector3(local._41, local._42, local._43);
+			}
+			this.attachInstance(parent, index, saved.root, saved.resources);
 			this.refreshReferences();
+			return true;
 		} catch (error) {
 			reportSceneError(error, path);
+			setDocumentError(errorMessage(error));
+			return false;
+		}
+	}
+
+	instance(node: Node) {
+		const { resources } = document();
+		const id = resources.documentIds.get(node.id());
+		return id && resources.instanceRoots.get(id);
+	}
+
+	rebuildPrefabs(action?: PrefabAction) {
+		const current = editDocument();
+		if (runtimeDocument() || !current.resources.links.length) return;
+		try {
+			if (!action && !projects.prefabsChanged(current.resources)) return;
+			const rebuilt = projects.rebuildDocument(current, action);
+			const selected = selection();
+			const uid = selected && current.resources.documentIds.get(selected.id());
+			const modified = dirty() || !!action;
+			batch(() => {
+				this.showDocument({ ...current, ...rebuilt }, true);
+				setDirty(modified);
+				if (!uid) return;
+				const nodes = [rebuilt.root];
+				for (const node of nodes) {
+					if (rebuilt.resources.documentIds.get(node.id()) === uid) return select(node);
+					for (let i = 0; i < node.childCount(); i++) {
+						const child = node.child(i);
+						if (child?.editorVisible()) nodes.push(child);
+					}
+				}
+			});
+		} catch (error) {
+			reportSceneError(error);
+			setDocumentError(errorMessage(error));
 		}
 	}
 
@@ -436,7 +477,7 @@ class EditorScene {
 		setBrushPreview(undefined);
 	}
 
-	private showDocument(next: Document) {
+	private showDocument(next: Document, keepView = false) {
 		this.editView.setRenderSettings(next.resources.environment?.settings);
 		if (document() !== next) document().root.removeFromParent();
 		const scene = app.mainViewport()?.sceneRoot();
@@ -449,7 +490,7 @@ class EditorScene {
 			setDirty(false);
 			setDocument(next);
 			setResourceIssues(next.issues ?? []);
-			this.resetView();
+			if (!keepView) this.resetView();
 			select(next.root);
 		});
 	}
@@ -458,7 +499,14 @@ class EditorScene {
 		return document().root.contains(node);
 	}
 
-	canMoveOrDelete(item: SceneTreeItem) {
+	canMove(item: SceneTreeItem) {
+		const { resources } = document();
+		const id = resources.documentIds.get(item.value.id());
+		const owner = resources.owner(item.value);
+		return this.canDelete(item) && (!owner || owner.instance.id === id);
+	}
+
+	canDelete(item: SceneTreeItem) {
 		return Boolean(item.parent && this.canEdit(item.value));
 	}
 
@@ -598,7 +646,7 @@ class EditorScene {
 
 	deleteNode(item: SceneTreeItem) {
 		const parent = item.parent;
-		if (!parent || !this.canMoveOrDelete(item)) return;
+		if (!parent || !this.canDelete(item)) return;
 		const node = item.value;
 		node.removeFromParent();
 		this.refreshReferences();
@@ -610,7 +658,7 @@ class EditorScene {
 
 	moveNode(source: SceneTreeItem, parent: Node, index: number) {
 		const node = source.value;
-		if (!this.canMoveOrDelete(source) || !this.canEdit(parent) || !node.moveTo(parent, index)) return false;
+		if (!this.canMove(source) || !this.canEdit(parent) || !node.moveTo(parent, index)) return false;
 		batch(() => { select(node); markDirty(); });
 		return true;
 	}
@@ -627,7 +675,7 @@ class EditorScene {
 		if (!item || !entry.subassets) return false;
 		try {
 			const instance: Pick<Document, "root" | "resources" | "issues"> = item.kind === "prefab"
-				? projects.readDocument(subassetReference(item), "prefab")
+				? projects.createInstance(subassetReference(item), document().path)
 				: instantiateMeshPart(item);
 			const { root, resources } = instance;
 			const issues = instance.issues ?? projects.applySceneReferences(root, resources);
@@ -641,13 +689,15 @@ class EditorScene {
 		}
 	}
 
-	canDropModel(entry: DraggedAsset, parent: Node) {
-		return this.canEdit(parent) && !!modelDropItem(entry);
+	canDropAsset(entry: DraggedAsset, parent: Node) {
+		return this.canEdit(parent) && (documentKind(entry.path) === "prefab"
+			? !runtimeDocument() && entry.path !== document().path : !!modelDropItem(entry));
 	}
 
-	dropModel(entry: DraggedAsset, parent: Node, index: number, worldPosition?: Vector3) {
+	dropAsset(entry: DraggedAsset, parent: Node, index: number, worldPosition?: Vector3) {
 		const current = projects.assetEntry(assetReference(entry));
 		if (!current || !this.canEdit(parent)) return false;
+		if (documentKind(current.path) === "prefab") return this.instantiatePrefab(current.path, parent, index, worldPosition);
 		const item = entry.subasset && current.subassets?.find(child => child.guid === entry.subasset?.guid);
 		if (entry.subasset && !item) return false;
 		return this.attachImportedModel(parent, { ...current, subasset: item }, index, () => worldPosition
@@ -810,7 +860,7 @@ export const editor = new EditorScene();
 export function bindEditorLeave(leave: () => void) { leaveEditor = leave; }
 export const prefabFiles = () => assets().filter(entry => !entry.directory && documentKind(entry.path) === "prefab");
 export function hasPrefabs() { return prefabFiles().length > 0; }
-export function canInstantiatePrefab() { return document().kind === "scene" && hasPrefabs(); }
+export function canInstantiatePrefab() { return !runtimeDocument() && hasPrefabs(); }
 export function canCloseEditor(assetDialogOpen: boolean) {
 	cancelPointerDrag();
 	if (exitRequested()) return true;

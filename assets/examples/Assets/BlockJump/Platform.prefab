@@ -1,0 +1,80 @@
+{
+  "version": 11,
+  "root": "nid://00000000001c",
+  "objects": [
+    {
+      "type": "Node",
+      "id": "nid://00000000001c",
+      "name": "草地方块"
+    },
+    {
+      "type": "BoxCollider",
+      "id": "cid://00000000000a",
+      "node": "nid://00000000001c",
+      "properties": {
+        "size": [
+          1.42,
+          0.68,
+          1.42
+        ],
+        "friction": 0.82,
+        "collisionLayer": 0
+      }
+    },
+    {
+      "type": "Node",
+      "id": "nid://00000000001d",
+      "name": "方块基座",
+      "parent": "nid://00000000001c",
+      "position": [
+        0,
+        -0.09,
+        0
+      ],
+      "scale": [
+        1.4,
+        0.5,
+        1.4
+      ]
+    },
+    {
+      "type": "StaticMeshRenderer",
+      "id": "cid://00000000000b",
+      "node": "nid://00000000001d",
+      "properties": {
+        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
+        "materials": [
+          "uid://b96ac4105d5c4468a00f1a214a01ac20"
+        ]
+      }
+    },
+    {
+      "type": "Node",
+      "id": "nid://00000000001e",
+      "name": "草地顶面",
+      "parent": "nid://00000000001c",
+      "order": 1,
+      "position": [
+        0,
+        0.25,
+        0
+      ],
+      "scale": [
+        1.42,
+        0.18,
+        1.42
+      ]
+    },
+    {
+      "type": "StaticMeshRenderer",
+      "id": "cid://00000000000c",
+      "node": "nid://00000000001e",
+      "properties": {
+        "mesh": "res://Assets/BlockJump/RoundedTile.obj",
+        "materials": [
+          "uid://541e6bd2f3944598ba2c298407e4901a"
+        ]
+      }
+    }
+  ]
+}

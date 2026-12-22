@@ -143,7 +143,7 @@ export function ResourceTree(props: {
 			data: item => {
 				const { asset, subasset } = item.value;
 				if (asset && subasset) return new DragData().set(assetDragFormat, { ...asset, subasset });
-				if (!(props.move && item.key.startsWith(assetDirectories[0] + "/")) && !asset?.imported && !asset?.material)
+				if (documentKind(item.key) !== "prefab" && !(props.move && item.key.startsWith(assetDirectories[0] + "/")) && !asset?.imported && !asset?.material)
 					return;
 				const data = new DragData();
 				return asset ? data.set(assetDragFormat, asset) : data;

@@ -1,0 +1,50 @@
+{
+  "version": 11,
+  "root": "nid://00000000005b",
+  "objects": [
+    {
+      "type": "Node",
+      "id": "nid://00000000005b",
+      "name": "星币",
+      "scale": [
+        0.86,
+        0.86,
+        0.86
+      ]
+    },
+    {
+      "type": "StaticMeshRenderer",
+      "id": "cid://000000000049",
+      "node": "nid://00000000005b",
+      "properties": {
+        "mesh": "res://Assets/BlockJump/GoldCoin.obj",
+        "materials": [
+          "uid://c846692e5bcc4b2aa5a9082898f14a83"
+        ]
+      }
+    },
+    {
+      "type": "BoxCollider",
+      "id": "cid://00000000004a",
+      "node": "nid://00000000005b",
+      "properties": {
+        "size": [
+          0.8,
+          0.9,
+          0.55
+        ],
+        "isTrigger": true,
+        "collisionLayer": 0
+      }
+    },
+    {
+      "type": "Script",
+      "id": "cid://00000000004b",
+      "node": "nid://00000000005b",
+      "script": "uid://f4d32ee52c08cf7dd0b63c49ef9e1d22",
+      "values": {
+        "speed": 3.0
+      }
+    }
+  ]
+}

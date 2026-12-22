@@ -6,13 +6,17 @@ import { assetDragFormat } from "../assets/drag";
 import { assetReference } from "../assets/reference";
 import { createMemo, createSignal, Show } from "solid-js";
 import { MenuList, MenuOverlay, type MenuEntry } from "../menu";
+import { projects } from "../project/store";
 import { assets } from "../project/state";
 import { TreeView, type TreeViewState, type TreeDropPlacement, type TreeItem } from "../ui/tree-view";
-import { editor, hierarchy, nodeReveal, runtimeDocument, select, selectedNodes, selectNodes, reportSceneError } from "./editor-scene";
+import { document, editor, hierarchy, nodeReveal, runtimeDocument, select, selectedNodes, selectNodes, reportSceneError } from "./editor-scene";
 import { nodeKey, type SceneTreeItem } from "./hierarchy-items";
-import { componentTypes } from "./scene-document";
+import { componentTypes, documentKind } from "./scene-document";
 
 function treeIcon(node: Node, isRoot: boolean) {
+	const link = editor.instance(node);
+	if (link) return document().resources.dependencies.get(link.instance.source) === ""
+		? { glyph: "\uF071", kind: "missing" } : { glyph: "\uF1B2", kind: "prefab" };
 	if (isRoot) return { glyph: "\uF5FD", kind: "scene" };
 	for (let i = 0; i < node.componentCount(); i++) {
 		const type = node.componentType(i);
@@ -69,7 +73,7 @@ export function SceneTree(props: { node: Node }) {
 	});
 	const canDrop = (source: TreeItem<Node>, target: TreeItem<Node>, placement: TreeDropPlacement) => {
 		const slot = dropSlot(target as SceneTreeItem, placement);
-		return editor.canMoveOrDelete(source as SceneTreeItem) && !!slot && source.key !== target.key &&
+		return editor.canMove(source as SceneTreeItem) && !!slot && source.key !== target.key &&
 			!source.value.contains(slot.parent);
 	};
 
@@ -87,11 +91,11 @@ export function SceneTree(props: { node: Node }) {
 				format: assetDragFormat,
 				accepts: (source, target, placement) => {
 					const slot = dropSlot(target as SceneTreeItem, placement);
-					return !!slot && editor.canDropModel(source, slot.parent);
+					return !!slot && editor.canDropAsset(source, slot.parent);
 				},
 				drop: (source, target, placement) => {
 					const slot = dropSlot(target as SceneTreeItem, placement);
-					return !!slot && editor.dropModel(source, slot.parent, slot.index);
+					return !!slot && editor.dropAsset(source, slot.parent, slot.index);
 				},
 			}}
 			drag={{
@@ -148,7 +152,17 @@ export function SceneTree(props: { node: Node }) {
 					})),
 				}] : []),
 			];
+			const link = editor.instance(menu.item.value);
+			const source = link && projects.assetPath(link.instance.source);
 			const items: MenuEntry[] = [
+				...(link && !runtimeDocument() ? [
+					{ id: "editor-open-prefab", label: t(text.openPrefab), disabled: !source || documentKind(source) !== "prefab",
+						run: () => source && editor.openDocument(source) },
+					{ id: "editor-unpack", label: t(text.unpackPrefab), disabled: !source || !document().resources.links.includes(link),
+						run: () => editor.rebuildPrefabs({ kind: "unpack", link }) },
+					{ id: "editor-unpack-all", label: t(text.unpackAll), disabled: !source || !document().resources.links.includes(link),
+						run: () => editor.rebuildPrefabs({ kind: "unpackAll", link }) },
+				] : []),
 				{ id: "editor-node-add", label: t(text.addChildNode), icon: "\uF067", run: () => {
 					editor.addNode(menu.item.value);
 					setExpandRequest({ key: menu.item.key });
@@ -167,7 +181,7 @@ export function SceneTree(props: { node: Node }) {
 					})) },
 				{ id: "editor-node-add-component", label: t(text.addComponent), icon: "\uF12E", disabled: !componentItems.length,
 					children: componentItems },
-				{ id: "editor-node-delete", label: t(text.deleteNode), icon: "\uF1F8", disabled: !editor.canMoveOrDelete(menu.item),
+				{ id: "editor-node-delete", label: t(text.deleteNode), icon: "\uF1F8", disabled: !editor.canDelete(menu.item),
 					separatorBefore: true,
 					run: () => editor.deleteNode(menu.item) },
 			];

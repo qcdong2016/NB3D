@@ -1,5 +1,5 @@
 {
-  "version": 10,
+  "version": 11,
   "root": "nid://000000000001",
   "objects": [
     {
@@ -9,6 +9,7 @@
     },
     {
       "type": "LODGroup",
+      "id": "cid://000000000001",
       "node": "nid://000000000001",
       "properties": {
         "mesh": "uid://2496697597ee4a6b8a19c35ae2788055",
@@ -29,6 +30,7 @@
     },
     {
       "type": "SphereCollider",
+      "id": "cid://000000000002",
       "node": "nid://000000000001",
       "properties": {
         "radius": 0.77,

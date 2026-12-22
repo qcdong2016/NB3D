@@ -150,6 +150,8 @@ button.viewport-tool:disabled {
 	font-size: 11px;
 	color: #a4b7cd;
 }
+.editor-node-icon-missing { color: #f38278; }
+.editor-node-icon-prefab { color: #5daaff; }
 .editor-node-icon-scene { color: #77bbeb; }
 .editor-node-icon-light { color: #d9bd82; }
 .editor-node-icon-node { font-size: 8px; color: #8795a7; }
@@ -616,3 +618,6 @@ button.profiler-slot.selected { background-color: #586781; }
 .profiler-value { flex-wrap: wrap; gap: 3px; justify-content: space-between; font-size: 12px; }
 .profiler-share { height: 2px; }
 .profiler-hint { white-space: normal; overflow-wrap: anywhere; color: #a1acbd; font-size: 12px; flex-shrink: 0; }
+
+.prefab-actions { flex-direction: row; gap: 4px; }
+.prefab-field { color: #78baff; margin-top: 4px; }

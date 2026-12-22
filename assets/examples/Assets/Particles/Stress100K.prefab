@@ -1,10 +1,10 @@
 {
-  "version": 10,
+  "version": 11,
   "root": "nid://000000000001",
   "objects": [
     {"type": "Node", "id": "nid://000000000001", "name": "十万粒子压力测试"},
     {"type": "Node", "id": "nid://000000000003", "parent": "nid://000000000001", "name": "星云", "position": [0, -0.35, 0]},
-    {"type": "ParticleSystem", "node": "nid://000000000003", "properties": {
+    {"type": "ParticleSystem", "id": "cid://000000000001", "node": "nid://000000000003", "properties": {
       "maxParticles": 100000, "emissionRate": 50000, "duration": 2, "prewarm": true,
       "lifetime": 1.995, "lifetimeRandom": 0, "randomSeed": 42,
       "shape": 2, "radius": 0.64, "thickness": 0.16, "gravity": [0, 0, 0],

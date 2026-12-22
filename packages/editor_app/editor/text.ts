@@ -1,6 +1,19 @@
 import type { Message } from "./i18n";
 
 export const text = {
+	missingPrefab: { cn: "Prefab 源文件丢失", en: "Missing Prefab" },
+	externalPrefabReference: { cn: "源 Prefab 无法引用实例外部或本地新增的对象", en: "The source prefab cannot reference external or locally added objects" },
+	prefabOverrides: { cn: "查看覆盖", en: "Show Overrides" },
+	revertPrefab: { cn: "恢复", en: "Revert" },
+	applyPrefab: { cn: "应用到源文件", en: "Apply to Source" },
+	revertPrefabChanges: { cn: "恢复全部覆盖", en: "Revert All Overrides" },
+	applyPrefabChanges: { cn: "应用全部覆盖到源文件", en: "Apply All Overrides to Source" },
+	prefabRemoved: { cn: "已移除", en: "Removed" },
+	removeComponent: { cn: "移除组件", en: "Remove Component" },
+	noOverrides: { cn: "没有覆盖", en: "No overrides" },
+	prefabCycle: { cn: "Prefab 引用循环或嵌套过深", en: "Circular or excessively deep prefab reference" },
+	unpackPrefab: { cn: "解除 Prefab 关联", en: "Unpack Prefab" },
+	unpackAll: { cn: "完全解除 Prefab 关联", en: "Unpack Prefab Completely" },
 	editorUsage: {
 		cn: "用法: [--profiler] [--frames 帧数] [--project 项目目录]",
 		en: "Usage: [--profiler] [--frames count] [--project directory]",
@@ -628,8 +641,8 @@ export const text = {
 		en: "Nodes must form one tree under root, without cycles or disconnected nodes",
 	},
 	invalidNodeUid: {
-		cn: "节点 UID 无效：{{id}}，应为 nid:// 后接 12 位小写十六进制字符",
-		en: "Invalid node UID {{id}}. Expected nid:// followed by 12 lowercase hex digits",
+		cn: "节点 UID 无效：{{id}}，每段应为 12 位小写十六进制字符",
+		en: "Invalid node UID {{id}}. Expected 12 lowercase hex digits per segment",
 	},
 	invalidNumber: {
 		cn: "数值无效",

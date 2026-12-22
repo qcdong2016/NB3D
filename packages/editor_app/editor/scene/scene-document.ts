@@ -1,3 +1,4 @@
+import { prefabVersion, sceneVersion, validId, newNodeId, type ComponentUid, type PrefabInstance } from "./prefab";
 import { sceneComponentExtensions } from "./component-extensions";
 import { t } from "../i18n";
 import { text } from "../text";
@@ -11,12 +12,11 @@ import { composeTransform, serializeTransform, type DocumentTransform } from "./
 
 export const documentSuffix = { scene: ".scene", prefab: ".prefab" } as const;
 export type DocumentKind = keyof typeof documentSuffix;
-export const prefabVersion = 10;
-const sceneVersion = 11;
+export { prefabVersion } from "./prefab";
 export type NodeUid = `nid://${string}`;
 
 function isNodeUid(value: unknown): value is NodeUid {
-	return typeof value === "string" && /^nid:\/\/[0-9a-f]{12}$/.test(value);
+	return validId(value) && value.startsWith("nid://");
 }
 
 export function documentKind(path: string): DocumentKind | undefined {
@@ -69,6 +69,7 @@ export interface SavedDocument {
 	renderSettings?: Record<string, unknown>;
 	root: NodeUid;
 	objects: SavedObject[];
+	instances?: PrefabInstance[];
 }
 
 export function serializeDocument(root: Node, assets: SceneAssets, resources = new SceneReferences(),
@@ -88,7 +89,7 @@ export function serializeDocument(root: Node, assets: SceneAssets, resources = n
 	for (const { node } of nodes) {
 		if (ids.has(node.id())) continue;
 		let uid: NodeUid;
-		do { uid = `nid://${Filesystem.randomToken().slice(0, 12)}`; } while (taken.has(uid));
+		do { uid = newNodeId(); } while (taken.has(uid));
 		ids.set(node.id(), uid);
 		taken.add(uid);
 	}
@@ -114,13 +115,15 @@ export function serializeDocument(root: Node, assets: SceneAssets, resources = n
 	function saveField(value: ScriptFieldValue) {
 		if (value === null || isScriptValue(value)) return value ?? undefined;
 		const node = reference(value.node);
-		if (!node || (value.component && !referencedComponent(value))) return undefined;
+		if (!node) return undefined;
 		if (value.script) {
 			const siblings = resources.scripts(value.node).filter(script => sameScriptType(script, value.script!));
 			const occurrence = siblings.indexOf(value.script);
-			return occurrence < 0 ? undefined : { node, script: value.script.script, occurrence: occurrence || undefined };
+			return occurrence < 0 ? undefined : { node, script: value.script.script, target: resources.scriptId(value.script) };
 		}
-		return { node, component: value.component, occurrence: value.occurrence || undefined };
+		const component = value.component && referencedComponent(value);
+		if (value.component && !component) return undefined;
+		return { node, component: value.component, target: component ? resources.componentId(value.node, component.nodeIndex()) : undefined };
 	}
 
 	function serializeComponent(node: Node, index: number) {
@@ -173,7 +176,7 @@ export function serializeDocument(root: Node, assets: SceneAssets, resources = n
 			...serializeTransform(node.local()),
 		});
 		for (let index = 0; index < node.componentCount(); index++)
-			objects.push({ node: id, ...serializeComponent(node, index) });
+			objects.push({ node: id, id: resources.componentId(node, index), ...serializeComponent(node, index) });
 		for (const attachment of resources.scripts(node)) {
 			const definition = assets.scriptDefinition?.(attachment.script);
 			const values = Object.fromEntries(Object.entries(attachment.values).flatMap(([name, value]) => {
@@ -181,7 +184,7 @@ export function serializeDocument(root: Node, assets: SceneAssets, resources = n
 				const saved = equalScriptValues(value, field?.default) ? undefined : saveField(value);
 				return saved === undefined ? [] : [[name, saved]];
 			}));
-			objects.push({ type: "Script", node: id, script: attachment.script,
+			objects.push({ type: "Script", node: id, id: resources.scriptId(attachment), script: attachment.script,
 				values: Object.keys(values).length ? values : undefined });
 		}
 	}
@@ -202,8 +205,8 @@ interface SavedNode extends DocumentTransform {
 }
 
 export type SavedObject = SavedNode
-	| { type: string; node: NodeUid; properties?: Record<string, unknown>; state?: unknown }
-	| { type: "Script"; node: NodeUid; script: string; values?: Record<string, unknown> };
+	| { type: string; node: NodeUid; id: ComponentUid; properties?: Record<string, unknown>; state?: unknown }
+	| { type: "Script"; node: NodeUid; id: ComponentUid; script: string; values?: Record<string, unknown> };
 
 export function deserializeDocument(value: unknown, resources = new SceneReferences()) {
 	const data = record(value, t(text.document));
@@ -292,19 +295,19 @@ export function deserializeDocument(value: unknown, resources = new SceneReferen
 			const script = data.script;
 			expect(isAssetReference(script) && data.component === undefined,
 				t(text.scriptComponentPropertyReference));
-			const occurrence = data.occurrence === undefined ? 0 : integer(data.occurrence);
-			const attachment = resources.scripts(node).filter(value => sameScriptType(value, { script }))[occurrence];
+			const siblings = resources.scripts(node).filter(value => sameScriptType(value, { script }));
+			const occurrence = siblings.findIndex(item => resources.scriptId(item) === data.target);
+			const attachment = siblings[occurrence];
 			expect(attachment, t(text.scriptComponentPropertyReference));
 			return { node, script: attachment, occurrence };
 		}
 		if (data.component === undefined) {
-			expect(data.occurrence === undefined, t(text.scriptComponentPropertyReference));
+			expect(data.target === undefined, t(text.scriptComponentPropertyReference));
 			return { node };
 		}
-		const reference = {
-			node, component: string(data.component),
-			occurrence: data.occurrence === undefined ? 0 : integer(data.occurrence),
-		};
+		const index = resources.componentIds.get(node.id())?.indexOf(data.target as ComponentUid) ?? -1;
+		const reference = index < 0 ? undefined : nativeComponentReference(node, index);
+		expect(reference && reference.component === data.component, t(text.scriptComponentPropertyReference));
 		expect(referencedComponent(reference), t(text.scriptComponentPropertyReference));
 		return reference;
 	}
@@ -329,6 +332,7 @@ export function deserializeDocument(value: unknown, resources = new SceneReferen
 		const values = record(data.values ?? {}, t(text.scriptComponentProperties));
 		const attachment: ScriptAttachment = { script: path, values: {} };
 		resources.addScript(node, attachment);
+		resources.scriptIds.set(attachment, data.id as ComponentUid);
 		resolveReferences.push(() => {
 			attachment.values = Object.fromEntries(Object.entries(values).map(([name, field]) => [name, restoreField(field)]));
 		});
@@ -359,11 +363,20 @@ export function deserializeDocument(value: unknown, resources = new SceneReferen
 		}
 	}
 	expect(traversal.length === nodes.size, t(text.invalidNodeHierarchy));
+	const componentIds = new Set<ComponentUid>();
 	for (const object of objects) {
 		if (object.type === "Node") continue;
+		const id = object.id as ComponentUid;
+		expect(validId(id) && id.startsWith("cid://") && !componentIds.has(id), t(text.invalidComponentProperties));
+		componentIds.add(id);
 		const node = findNode(object.node);
 		if (object.type === "Script") restoreScript(node, object);
-		else restoreComponent(node, object);
+		else {
+			const ids = resources.componentIds.get(node.id()) ?? [];
+			ids[node.componentCount()] = id;
+			resources.componentIds.set(node.id(), ids);
+			restoreComponent(node, object);
+		}
 	}
 	resolveReferences.forEach(resolve => resolve());
 	for (const { id, node } of nodeRecords) resources.documentIds.set(node.id(), id);

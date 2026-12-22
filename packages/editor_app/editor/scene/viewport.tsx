@@ -154,13 +154,13 @@ export function SceneViewport() {
 		onCleanup(registerDropTarget(viewport, assetDragFormat, {
 			resolve: (source, { pointer }) => {
 				const root = document().root;
-				if (!editor.canDropModel(source, root)) return;
+				if (!editor.canDropAsset(source, root)) return;
 				const { rect, pointer: cursor } = gizmoPointer(pointer);
 				if (rect.width <= 0 || rect.height <= 0) return;
 				return { action: "link", run: () => {
 					const point = editor.modelDropPoint(cursor.x * 2 / rect.width - 1,
 						1 - cursor.y * 2 / rect.height, rect.width / rect.height);
-					editor.dropModel(source, root, root.childCount(), point);
+					editor.dropAsset(source, root, root.childCount(), point);
 				} };
 			},
 		}));

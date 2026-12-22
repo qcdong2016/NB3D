@@ -1,3 +1,4 @@
+import { newComponentId, type ComponentUid, type PrefabLink } from "./prefab";
 import type { NativeAsset } from "../assets/native-assets";
 import { sceneComponentExtensions } from "./component-extensions";
 import type { ResourceResult } from "../assets/importers";
@@ -44,6 +45,25 @@ export class SceneReferences {
 
 	readonly edits = new Map<AssetReference, { hash: string; read(): NativeAsset }>();
 	readonly documentIds = new Map<number, NodeUid>();
+	readonly links: PrefabLink[] = [];
+	readonly instanceRoots = new Map<NodeUid, PrefabLink>();
+	readonly owners = new Map<NodeUid, PrefabLink>();
+	readonly dependencies = new Map<AssetReference, string>();
+	readonly componentIds = new Map<number, ComponentUid[]>();
+	readonly scriptIds = new Map<ScriptAttachment, ComponentUid>();
+
+	componentId(node: Node, index: number) {
+		let ids = this.componentIds.get(node.id());
+		if (!ids) this.componentIds.set(node.id(), ids = []);
+		return ids[index] ??= newComponentId();
+	}
+
+	scriptId(script: ScriptAttachment) {
+		const id = this.scriptIds.get(script) ?? newComponentId();
+		this.scriptIds.set(script, id);
+		return id;
+	}
+
 	private readonly entries = new Map<number, NodeReferences>();
 
 	private entry(node: Node) {
@@ -95,6 +115,7 @@ export class SceneReferences {
 		const index = scripts.indexOf(attachment);
 		if (index < 0) return false;
 		scripts.splice(index, 1);
+		this.scriptIds.delete(attachment);
 		return true;
 	}
 
@@ -103,8 +124,29 @@ export class SceneReferences {
 		return resolveScriptFields(root, definition, attachment.values, scriptInstance);
 	}
 
+	registerInstances(links: PrefabLink[]) {
+		this.links.push(...links);
+		const visit = (item: PrefabLink) => {
+			this.instanceRoots.set(item.instance.id, item);
+			item.nested.forEach(visit);
+		};
+		for (const link of links) {
+			visit(link);
+			for (const object of link.base.values()) if (!("node" in object)) this.owners.set(object.id, link);
+		}
+	}
+
+	owner(node: Node) {
+		const id = this.documentIds.get(node.id());
+		return id && this.owners.get(id);
+	}
+
 	absorb(other: SceneReferences) {
-		// The instance retains object references and receives new document UIDs on save.
+		this.registerInstances(other.links);
+		for (const [source, hash] of other.dependencies) this.dependencies.set(source, hash);
+		for (const [id, uid] of other.documentIds) this.documentIds.set(id, uid);
+		for (const [id, ids] of other.componentIds) this.componentIds.set(id, ids);
+		for (const [script, id] of other.scriptIds) this.scriptIds.set(script, id);
 		for (const [id, entry] of other.entries) this.entries.set(id, entry);
 	}
 
@@ -146,6 +188,12 @@ export class SceneReferences {
 		const liveNodes = new Set<number>();
 		const visit = (node: Node) => {
 			liveNodes.add(node.id());
+			if (this.links.length) {
+				const id = this.documentIds.get(node.id());
+				const link = id && this.instanceRoots.get(id);
+				if (link && this.dependencies.get(link.instance.source) === "")
+					issues.push({ node, message: t(text.missingPrefab) + " " + link.instance.source });
+			}
 			for (let index = 0; index < node.componentCount(); index++) {
 				const type = node.componentType(index);
 				applyAssets(node, index, type);
@@ -159,8 +207,26 @@ export class SceneReferences {
 		this.environment?.apply(root, assets, issues);
 		visit(root);
 		for (const resolve of deferred) resolve();
-		for (const id of this.entries.keys()) if (!liveNodes.has(id)) this.entries.delete(id);
-		for (const id of this.documentIds.keys()) if (!liveNodes.has(id)) this.documentIds.delete(id);
+		for (const [id, entry] of this.entries) if (!liveNodes.has(id)) {
+			for (const script of entry.scripts) this.scriptIds.delete(script);
+			this.entries.delete(id);
+		}
+		for (const id of this.documentIds.keys()) if (!liveNodes.has(id)) {
+			this.documentIds.delete(id);
+			this.componentIds.delete(id);
+		}
+		if (this.links.length) {
+			const liveIds = new Set(this.documentIds.values());
+			const kept = this.links.filter(link => liveIds.has(link.instance.id));
+			if (kept.length !== this.links.length) {
+				this.links.length = 0;
+				this.instanceRoots.clear();
+				this.owners.clear();
+				this.registerInstances(kept);
+				const sources = new Set([...this.instanceRoots.values()].map(link => link.instance.source));
+				for (const key of this.dependencies.keys()) if (!sources.has(key)) this.dependencies.delete(key);
+			}
+		}
 		return issues;
 	}
 }

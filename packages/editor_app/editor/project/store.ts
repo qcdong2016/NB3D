@@ -1,3 +1,8 @@
+import {
+	captureInstances, editOverrides, expandDocument, newNodeId, packDocument, prefabDetails,
+	prefabVersion, unpackDocument, type PrefabAction, type PrefabLink,
+} from "../scene/prefab";
+import { expect, record } from "../scene/document-values";
 import type { TextureSettings } from "../../../core/editor/assets/texture-settings";
 import { homedir } from "node:os";
 import { relative } from "node:path";
@@ -7,7 +12,7 @@ import { t } from "../i18n";
 import { text } from "../text";
 import { assetDirectories, AssetDatabase, errorMessage } from "../assets/database";
 import { basename, isRecord, parentPath, readJson, writeJson } from "../assets/files";
-import { deserializeDocument, documentKind, documentSuffix, serializeDocument, type DocumentKind } from "../scene/scene-document";
+import { deserializeDocument, documentKind, documentSuffix, serializeDocument, type SavedDocument, type DocumentKind } from "../scene/scene-document";
 import { SceneReferences, type SceneAssets } from "../scene/scene-references";
 import type { MaterialData } from "../../../core/editor/assets/materials";
 import { isAssetReference, parseAssetReference, type AssetReference } from "../assets/reference";
@@ -128,6 +133,52 @@ function documentAssets(database: AssetDatabase): SceneAssets {
 		textureArtifact: reference => database.textureArtifact(reference),
 		loadResource: (reference, type) => database.loadResource(reference, type),
 	};
+}
+
+function prefabData(database: AssetDatabase, source: AssetReference) {
+	const child = database.modelSubasset(source);
+	if (child?.kind === "prefab") return { value: child.document, hash: JSON.stringify(child.document) };
+	const path = database.assetPath(source);
+	if (!path) {
+		const root = "nid://000000000000";
+		const value: SavedDocument = { version: prefabVersion, root, objects: [{ type: "Node", id: root, name: t(text.missingPrefab) }] };
+		return { value, hash: "" };
+	}
+	expect(documentKind(path) === "prefab", t(text.documentNotFound) + " " + source);
+	const absolute = database.documentPath(path);
+	const hash = Filesystem.contentHash(absolute);
+	expect(hash, t(text.couldNotReadDocument) + " " + path);
+	const value = readJson(absolute) as SavedDocument;
+	expect(Filesystem.contentHash(absolute) === hash, t(text.theDocumentChangedWhileItWasBeingRead) + " " + path);
+	return { value, hash };
+}
+
+function restoreDocument(database: AssetDatabase, value: SavedDocument, kind: DocumentKind, path?: string,
+	previous?: SceneReferences, pending?: { source: AssetReference; value: SavedDocument }) {
+	const resources = new SceneReferences(kind);
+	for (const [key, edit] of previous?.edits ?? []) resources.edits.set(key, edit);
+	const cache = new Map<AssetReference, SavedDocument>();
+	const owner = path && database.sourceReference(path);
+	const { flat, links } = expandDocument(value, source => {
+		if (source === pending?.source) return pending.value;
+		const known = cache.get(source);
+		if (known) return known;
+		const loaded = prefabData(database, source);
+		cache.set(source, loaded.value);
+		resources.dependencies.set(source, loaded.hash);
+		return loaded.value;
+	}, owner ? [owner] : []);
+	const root = deserializeDocument(flat, resources);
+	const assets = documentAssets(database);
+	resources.registerInstances(links);
+	const issues = resources.apply(root, assets);
+	// Compare edits against engine-normalized values, not authored JSON defaults or float precision.
+	if (links.length) captureInstances(links, serializeDocument(root, assets, resources));
+	return { root, resources, issues };
+}
+
+function snapshot(root: Node, resources: SceneReferences) {
+	return serializeDocument(root, documentAssets(requireProject().database), resources);
 }
 
 export const projects = {
@@ -344,6 +395,8 @@ export const projects = {
 			resources.edits.set(key, { hash: edit.hash, read: () => value });
 		}
 		const root = deserializeDocument(snapshot, resources);
+		resources.registerInstances(edited.resources.links);
+		for (const [source, hash] of edited.resources.dependencies) resources.dependencies.set(source, hash);
 		return { root, path: edited.path, resources, issues: resources.apply(root, assets) };
 	},
 	readDocument(reference: AssetReference, expectedKind?: DocumentKind) {
@@ -365,11 +418,52 @@ export const projects = {
 			if (!hash) throw new Error(t(text.couldNotReadDocument) + " " + path);
 			value = readJson(absolute);
 		}
-		const resources = new SceneReferences(kind);
-		const root = deserializeDocument(value, resources);
-		const issues = resources.apply(root, documentAssets(database));
+		const restored = restoreDocument(database, record(value, t(text.document)) as unknown as SavedDocument, kind, path);
 		if (absolute && Filesystem.contentHash(absolute) !== hash) throw new Error(t(text.theDocumentChangedWhileItWasBeingRead) + " " + path);
-		return { root, path, hash, kind, resources, issues };
+		return { ...restored, path, hash, kind };
+	},
+	createInstance(source: AssetReference, owner?: string) {
+		const id = newNodeId();
+		expect(this.assetPath(source), t(text.documentNotFound) + " " + source);
+		return restoreDocument(requireProject().database, {
+			version: prefabVersion, root: id, objects: [], instances: [{ id, source }],
+		}, "prefab", owner);
+	},
+	prefabsChanged(resources: SceneReferences) {
+		const { database } = requireProject();
+		for (const [source, hash] of resources.dependencies)
+			if (prefabData(database, source).hash !== hash) return true;
+		return false;
+	},
+	prefabOverrides(root: Node, resources: SceneReferences, link: PrefabLink) {
+		return prefabDetails(packDocument(snapshot(root, resources), resources.links), link, resources.links);
+	},
+	rebuildDocument(current: { kind: DocumentKind; path?: string; root: Node; resources: SceneReferences },
+		action?: PrefabAction) {
+		const { database } = requireProject();
+		const flat = snapshot(current.root, current.resources);
+		const links = current.resources.links;
+		if (action?.kind === "remove") flat.objects = flat.objects.filter(item => item.id !== action.component);
+		const packed = action?.kind === "unpack" || action?.kind === "unpackAll"
+			? unpackDocument(flat, links, action.link, action.kind === "unpackAll") : packDocument(flat, links);
+		if (action?.kind === "revert") editOverrides(packed, action, links);
+		if (action?.kind !== "apply") return restoreDocument(database, packed, current.kind, current.path, current.resources);
+
+		const source = action.link.instance.source;
+		const path = database.assetPath(source);
+		expect(documentKind(path) === "prefab", t(text.documentTypeDoesNotMatch));
+		const absolute = database.documentPath(path);
+		const { hash, value } = prefabData(database, source);
+		expect(hash === current.resources.dependencies.get(source) && !this.prefabsChanged(current.resources),
+			t(text.theDocumentHasChangedOnDisk) + " " + path);
+		editOverrides(packed, action, links, value);
+		// Validate both documents before committing any changes to the shared source.
+		restoreDocument(database, value, "prefab", path);
+		const next = restoreDocument(database, packed, current.kind, current.path, current.resources, { source, value });
+		expect(Filesystem.contentHash(absolute) === hash, t(text.theDocumentHasChangedOnDisk) + " " + path);
+		expect(writeJson(absolute, value), t(text.couldNotSaveDocument) + " " + path);
+		next.resources.dependencies.set(source, Filesystem.contentHash(absolute));
+		return next;
 	},
 	saveDocument(path: string, kind: DocumentKind, root: Node, hash?: string, resources?: SceneReferences) {
 		if (documentKind(path) !== kind) throw new Error(t(text.expectedFileExtension) + " " + documentSuffix[kind]);
@@ -380,7 +474,16 @@ export const projects = {
 			kindOnDisk !== "missing" || Filesystem.pathKind(absolute + ".meta") !== "missing")
 			throw new Error(hash ? t(text.theDocumentHasChangedOnDisk) + " " + path : t(text.fileOrMetaExists) + " " + path);
 
-		const value = serializeDocument(root, documentAssets(database), resources ?? new SceneReferences(kind));
+		const refs = resources ?? new SceneReferences(kind);
+		const value = packDocument(snapshot(root, refs), refs.links);
+		if (value.instances?.length) {
+			const owner = database.sourceReference(path);
+			const cache = new Map<AssetReference, SavedDocument>();
+			expandDocument(value, source => {
+				if (!cache.has(source)) cache.set(source, prefabData(database, source).value);
+				return cache.get(source)!;
+			}, owner ? [owner] : []);
+		}
 		for (const [key, edit] of resources?.edits ?? []) {
 			edit.hash = database.saveNativeAsset(key, edit.read(), edit.hash);
 		}
