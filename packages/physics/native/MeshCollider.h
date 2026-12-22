@@ -13,8 +13,9 @@ public:
 	Mesh* getSharedMesh() const { return m_mesh.get(); }
 	NB3DFunction()
 	void setSharedMesh(Mesh* mesh = nullptr) { m_mesh.reset(mesh); }
+	Mesh* getSourceMesh() const;
 private:
-	Mesh* source() const override;
+	Mesh* source() const override { return getSourceMesh(); }
 	Shape cook(const Matrix& basis, bool reset) override;
 	SharedPtr<Mesh> m_mesh;
 };

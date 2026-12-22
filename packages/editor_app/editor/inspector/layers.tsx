@@ -56,10 +56,7 @@ export function NodeLayerField(props: { node: Node; onEdit: () => void }) {
 }
 
 export function LayerMaskField(props: { camera: Camera | Light; index?: number; scene?: boolean; onEdit?: () => void }) {
-	let trigger!: Element;
-	const [open, setOpen] = createSignal(false);
 	const [sceneMask, setSceneMask] = createSignal(props.camera.cullingMask);
-	const layers = props.scene ? sceneLayers : gameLayers;
 	const all = props.scene ? -1 : gameMask;
 	const id = props.scene ? "scene-layers" : props.camera instanceof Light ? "light-mask-" + props.index : "camera-mask";
 	const label = () => t(props.scene ? text.sceneLayers : text.cullingMask);
@@ -68,37 +65,53 @@ export function LayerMaskField(props: { camera: Camera | Light; index?: number; 
 		if (props.index !== undefined) inspected()?.trackProperty(props.index, "cullingMask");
 		return props.camera.cullingMask & all;
 	});
+	function apply(value: number) {
+		props.camera.cullingMask = value;
+		if (props.scene) setSceneMask(value);
+		props.onEdit?.();
+	}
+	return <LayerMaskDropdown id={id} label={label()} scene={props.scene} value={mask()} onChange={apply} />;
+}
+
+export function LayerMaskDropdown(props: {
+	id: string;
+	label: string;
+	scene?: boolean;
+	value: number;
+	onChange: (value: number) => void;
+}) {
+	let trigger!: Element;
+	const [open, setOpen] = createSignal(false);
+	const layers = props.scene ? sceneLayers : gameLayers;
+	const all = props.scene ? -1 : gameMask;
+	const mask = () => props.value & all;
+	const { id } = props;
 	const summary = () => {
 		if (mask() === all) return t(text.allLayers);
 		if (!mask()) return t(text.noLayers);
 		const selected = layers.filter(index => mask() & (1 << index));
 		return selected.length === 1 ? layerName(selected[0]) : t(text.visibleLayers, { count: selected.length });
 	};
-	function apply(value: number) {
-		props.camera.cullingMask = value;
-		if (props.scene) setSceneMask(value);
-		props.onEdit?.();
-	}
 	return <>
 		<button id={id} class={props.scene ? "viewport-tool" + (mask() !== all ? " on" : "") : "editor-dropdown-trigger"}
-			ref={(node: Element) => { trigger = node; }} aria-label={label()} aria-haspopup="menu"
-			aria-expanded={open()} title={label() + " · " + summary()} onClick={() => setOpen(true)}>
+			ref={(node: Element) => { trigger = node; }} aria-label={props.label} aria-haspopup="menu"
+			aria-expanded={open()} title={props.label + " · " + summary()} onClick={() => setOpen(true)}>
 			<Show when={!props.scene} fallback={"\uF5FD"}>
 				<span class="editor-dropdown-value">{summary()}</span><span class="editor-dropdown-arrow">{"\uF0D7"}</span>
 			</Show>
 		</button>
 		<Show when={open()}>
-			<Popover anchor={trigger} role="menu" label={label()} dismiss={() => setOpen(false)} class="layer-menu">
+			<Popover anchor={trigger} role="menu" label={props.label} dismiss={() => setOpen(false)} class="layer-menu">
 				{() => <>
 					<div class="row layer-actions">
-						<button id={id + "-none"} onClick={() => apply(0)}>{t(text.noLayers)}</button>
-						<button id={id + "-all"} onClick={() => apply(all)}>{t(text.allLayers)}</button>
+						<button id={id + "-none"} onClick={() => props.onChange(0)}>{t(text.noLayers)}</button>
+						<button id={id + "-all"} onClick={() => props.onChange(all)}>{t(text.allLayers)}</button>
 					</div>
 					<For each={layers}>{index => {
 						const bit = 1 << index;
 						const checked = () => Boolean(mask() & bit);
 						return <button id={id + "-" + index} class="editor-dropdown-option layer-option"
-							role="menuitemcheckbox" aria-checked={checked()} onClick={() => apply((props.camera.cullingMask & all) ^ bit)}>
+							role="menuitemcheckbox" aria-checked={checked()} onClick={() => props.onChange(mask() ^ bit)}>
 							<span class="layer-check">{checked() ? "\uF00C" : ""}</span>
 							<span>{index + " · " + layerName(index)}</span>
 						</button>;

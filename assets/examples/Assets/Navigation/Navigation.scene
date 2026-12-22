@@ -3,7 +3,7 @@
   "root": "nid://000000000001",
   "objects": [
     {"type": "Node", "id": "nid://000000000001", "name": "导航网格 · 选择此节点烘焙"},
-    {"type": "NavMeshSurface", "id": "cid://000000000001", "node": "nid://000000000001", "properties": {"navMeshData": "uid://1266a46b498d46008d858b812e9ad43d", "agentRadius": 0.5, "tiled": true, "tileSize": 64}},
+    {"type": "NavMeshSurface", "id": "cid://000000000001", "node": "nid://000000000001", "properties": {"useGeometry": 1, "navMeshData": "uid://1266a46b498d46008d858b812e9ad43d", "agentRadius": 0.5, "tiled": true, "tileSize": 64}},
     {"type": "Script", "id": "cid://000000000002", "node": "nid://000000000001", "script": "uid://c47544d5bc0546d1bd917441a168ca6b", "values": {"agent": {"node": "nid://000000000007", "component": "NavMeshAgent", "target": "cid://00000000000c"}}},
     {"type": "Node", "id": "nid://000000000002", "parent": "nid://000000000001", "name": "相机", "position": [0, 17, -10], "rotation": [59, 0, 0]},
     {"type": "Camera", "id": "cid://000000000003", "node": "nid://000000000002", "properties": {"fov": 0.79}},

@@ -131,7 +131,7 @@ bool SurfaceCollider::synchronize()
 	return true;
 }
 
-Mesh* MeshCollider::source() const
+Mesh* MeshCollider::getSourceMesh() const
 {
 	if (m_mesh) return m_mesh.get();
 	auto* renderer = getNode()->getComponent<StaticMeshRenderer>();

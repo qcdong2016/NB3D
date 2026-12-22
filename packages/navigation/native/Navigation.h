@@ -8,6 +8,20 @@
 
 class NavMeshSurface;
 
+NB3DEnum()
+enum class NavMeshCollectGeometry : uint8_t
+{
+	RenderMeshes,
+	PhysicsColliders,
+};
+
+NB3DEnum()
+enum class CollectObjects : uint8_t
+{
+	All = 0,
+	Children = 2,
+};
+
 NB3DClass()
 class NavMeshPath : public RefCounted
 {
@@ -54,6 +68,14 @@ class NavMeshSurface : public Component
 {
 	GENERATED_BODY()
 public:
+	NB3DProperty({ Name: "collectObjects", Type: "CollectObjects", Get: "getCollectObjects", GetCall: "static_cast<int>(self->getCollectObjects())", Set: "setCollectObjects" });
+	CollectObjects getCollectObjects() const { return m_collectObjects; }
+	void setCollectObjects(CollectObjects value) { m_collectObjects = value; }
+	NB3DProperty({ Name: "useGeometry", Type: "NavMeshCollectGeometry", Get: "getUseGeometry", GetCall: "static_cast<int>(self->getUseGeometry())", Set: "setUseGeometry" });
+	NavMeshCollectGeometry getUseGeometry() const { return m_useGeometry; }
+	void setUseGeometry(NavMeshCollectGeometry value) { m_useGeometry = value; }
+	NB3DProperty({})
+	int layerMask = 0x7fffffff;
 	NB3DProperty({ Range: [0.05, 5], Step: 0.05 })
 	float agentRadius = 0.4f;
 	NB3DProperty({ Range: [0.3, 10], Step: 0.1 })
@@ -75,6 +97,8 @@ public:
 	SharedPtr<NavMeshData> buildNavMesh();
 
 private:
+	CollectObjects m_collectObjects = CollectObjects::All;
+	NavMeshCollectGeometry m_useGeometry = NavMeshCollectGeometry::RenderMeshes;
 	SharedPtr<NavMeshData> m_data;
 };
 

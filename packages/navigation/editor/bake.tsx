@@ -10,6 +10,9 @@ import { document, editor, hierarchy, inspected, markDirty, runtimeDocument, sel
 import { onDrawGizmosSelected } from "../../editor_app/editor/scene/gizmos";
 import { text as shared } from "../../editor_app/editor/text";
 import { text } from "./text";
+import { LayerMaskDropdown } from "../../editor_app/editor/inspector/layers";
+import { registerInspectorSection } from "../../editor_app/editor/inspector/sections";
+import { Dropdown } from "../../editor_app/editor/ui/dropdown";
 import { FloatingWindow } from "../../editor_app/editor/ui/floating-window";
 import { Checkbox, NumberInput, PropertyRow } from "../../editor_app/editor/ui/property-fields";
 
@@ -49,6 +52,116 @@ const fields = [
 	["agentSlope", 0, 89], ["voxelSize", 0.05, 1], ["tileSize", 16, 512],
 ] as const;
 
+function SurfaceSettings(props: { item: NavMeshSurface; location: "window" | "inspector" }) {
+	const { item } = props;
+	const node = item.getNode()!;
+	const [status, setStatus] = createSignal("");
+	const reference = () => {
+		inspected()?.resources.track();
+		const value = document().resources.asset(node, item.nodeIndex(), "navMeshData");
+		return isAssetReference(value) ? value : undefined;
+	};
+	function bake() {
+		const previous = item.navMeshData;
+		const existing = reference();
+		const entry = existing && projects.assetEntry(existing);
+		try {
+			if (existing && !entry) throw new Error(t(shared.missing) + " " + existing);
+			if (entry && (!(entry.nativeAsset instanceof NavMeshData) || !entry.nativeHash))
+				throw new Error(t(shared.missing) + " " + existing);
+			const data = item.buildNavMesh();
+			if (!data) throw new Error(t(text.failed));
+			if (existing && entry?.nativeHash) {
+				// Keep the shared instance in sync with disk if the hash check or write fails.
+				try {
+					projects.saveNativeAsset(existing, data, entry.nativeHash);
+				} catch (error) {
+					const project = projects.info();
+					if (project) data.load(project.root + "/" + entry.path);
+					throw error;
+				}
+			} else {
+				const key = createAsset(data);
+				document().resources.setAsset(node, item.nodeIndex(), "navMeshData", key);
+				markDirty();
+			}
+			updateProject();
+			editor.refreshReferences();
+			setStatus(t(text.result, { tiles: data.getTileCount(), count: data.getPolygonCount() }));
+		} catch (error) {
+			item.navMeshData = previous;
+			setStatus(errorMessage(error));
+		}
+	}
+	function read<K extends typeof fields[number][0] | "tiled" | "collectObjects" | "useGeometry" | "layerMask">(field: K): NavMeshSurface[K] {
+		inspected()?.trackProperty(item.nodeIndex(), field);
+		return item[field];
+	}
+	function changed() {
+		setStatus(t(text.changed));
+		markDirty();
+	}
+	return <>
+		<PropertyRow label={t(text.collectObjects)}>
+			<Dropdown label={t(text.collectObjects)} value={String(read("collectObjects"))} options={[
+				{ value: String(CollectObjects.All), label: t(text.allObjects) },
+				{ value: String(CollectObjects.Children), label: t(text.children) },
+			]} onChange={value => { item.collectObjects = Number(value); changed(); }} />
+		</PropertyRow>
+		<PropertyRow label={t(text.layerMask)}>
+			<LayerMaskDropdown id={"nav-layers-" + props.location} label={t(text.layerMask)} value={read("layerMask")}
+				onChange={value => { item.layerMask = value; changed(); }} />
+		</PropertyRow>
+		<PropertyRow label={t(text.useGeometry)}>
+			<Dropdown label={t(text.useGeometry)} value={String(read("useGeometry"))} options={[
+				{ value: String(NavMeshCollectGeometry.RenderMeshes), label: t(text.renderMeshes) },
+				{ value: String(NavMeshCollectGeometry.PhysicsColliders), label: t(text.physicsColliders) },
+			]} onChange={value => { item.useGeometry = Number(value); changed(); }} />
+		</PropertyRow>
+		<span class="editor-hint">{t(text.terrainHint)}</span>
+		<PropertyRow label={t(text.tiled)}>
+			<Checkbox label={t(text.tiled)} checked={read("tiled")} onChange={value => {
+				item.tiled = value;
+				changed();
+			}} />
+		</PropertyRow>
+		<For each={fields}>{([field, min, max]) => <Show when={field !== "tileSize" || read("tiled")}>
+			<PropertyRow label={t(text[field])}>
+				<NumberInput label={t(text[field])} range={[min, max]} step={field === "tileSize" ? 1 : undefined}
+					read={() => read(field)} write={value => {
+						if (field === "tileSize" && !Number.isInteger(value)) return false;
+						item[field] = value;
+						changed();
+						return true;
+					}} />
+			</PropertyRow>
+		</Show>}</For>
+		<Show when={read("tiled")}>
+			<span>{t(text.tileHint, { size: Number((read("tileSize") * read("voxelSize")).toPrecision(6)) })}</span>
+		</Show>
+		<Show when={props.location === "window"}>
+			<span>{reference() ? projects.assetPath(reference()!) : t(text.navMeshData) + " · —"}</span>
+		</Show>
+		<Show when={reference()}><span>{t(text.shared)}</span></Show>
+		<div class="row scene-dialog-actions">
+			<Show when={reference()}>
+				<button disabled={!!runtimeDocument()} onClick={() => {
+					document().resources.setAsset(node, item.nodeIndex(), "navMeshData", null);
+					item.navMeshData = undefined;
+					editor.resourceEdited();
+					setStatus("");
+				}}>{t(text.clear)}</button>
+			</Show>
+			<button class="primary-action" disabled={!!runtimeDocument() || !read("layerMask")} onClick={bake}>{t(reference() ? text.rebake : text.bake)}</button>
+		</div>
+		<span>{status()}</span>
+	</>;
+}
+
+registerInspectorSection("NavMeshSurface", props =>
+	<SurfaceSettings item={props.component as NavMeshSurface} location="inspector" />,
+	["collectObjects", "layerMask", "useGeometry", "tiled", ...fields.map(([name]) => name)]);
+
 export function BakeWindow(props: { close: () => void }) {
 	const surface = createMemo(() => {
 		inspected()?.components.track();
@@ -68,84 +181,7 @@ export function BakeWindow(props: { close: () => void }) {
 				select(root.value);
 			}}>{t(text.addSurface)}</button>
 		</>}>
-			{item => {
-				const node = item.getNode()!;
-				const [status, setStatus] = createSignal("");
-				const reference = () => {
-					inspected()?.resources.track();
-					const value = document().resources.asset(node, item.nodeIndex(), "navMeshData");
-					return isAssetReference(value) ? value : undefined;
-				};
-				function bake() {
-					const previous = item.navMeshData;
-					const existing = reference();
-					const entry = existing && projects.assetEntry(existing);
-					try {
-						if (existing && !entry) throw new Error(t(shared.missing) + " " + existing);
-						if (entry && (!(entry.nativeAsset instanceof NavMeshData) || !entry.nativeHash))
-							throw new Error(t(shared.missing) + " " + existing);
-						const data = item.buildNavMesh();
-						if (!data) throw new Error(t(text.failed));
-						if (existing && entry?.nativeHash) {
-							// Keep the shared instance in sync with disk if the hash check or write fails.
-							try {
-								projects.saveNativeAsset(existing, data, entry.nativeHash);
-							} catch (error) {
-								const project = projects.info();
-								if (project) data.load(project.root + "/" + entry.path);
-								throw error;
-							}
-						} else {
-							const key = createAsset(data);
-							document().resources.setAsset(node, item.nodeIndex(), "navMeshData", key);
-							markDirty();
-						}
-						updateProject();
-						editor.refreshReferences();
-						setStatus(t(text.result, { tiles: data.getTileCount(), count: data.getPolygonCount() }));
-					} catch (error) {
-						item.navMeshData = previous;
-						setStatus(errorMessage(error));
-					}
-				}
-				function read<K extends typeof fields[number][0] | "tiled">(field: K): NavMeshSurface[K] {
-					inspected()?.trackProperty(item.nodeIndex(), field);
-					return item[field];
-				}
-				function changed() {
-					setStatus(t(text.changed));
-					markDirty();
-				}
-				return <>
-					<span>{node.name()} · {t(text.geometry)}</span>
-					<PropertyRow label={t(text.tiled)}>
-						<Checkbox label={t(text.tiled)} checked={read("tiled")} onChange={value => {
-							item.tiled = value;
-							changed();
-						}} />
-					</PropertyRow>
-					<For each={fields}>{([field, min, max]) => <Show when={field !== "tileSize" || read("tiled")}>
-						<PropertyRow label={t(text[field])}>
-							<NumberInput label={t(text[field])} range={[min, max]} step={field === "tileSize" ? 1 : undefined}
-								read={() => read(field)} write={value => {
-									if (field === "tileSize" && !Number.isInteger(value)) return false;
-									item[field] = value;
-									changed();
-									return true;
-								}} />
-						</PropertyRow>
-					</Show>}</For>
-					<Show when={read("tiled")}>
-						<span>{t(text.tileHint, { size: Number((read("tileSize") * read("voxelSize")).toPrecision(6)) })}</span>
-					</Show>
-					<span>{reference() ? projects.assetPath(reference()!) : t(text.navMeshData) + " · —"}</span>
-					<Show when={reference()}><span>{t(text.shared)}</span></Show>
-					<div class="row scene-dialog-actions">
-						<button class="primary-action" onClick={bake}>{t(reference() ? text.rebake : text.bake)}</button>
-					</div>
-					<span>{status()}</span>
-				</>;
-			}}
+			{item => <SurfaceSettings item={item} location="window" />}
 		</Show>
 	</FloatingWindow>;
 }

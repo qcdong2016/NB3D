@@ -1,6 +1,12 @@
 #include "Profiler.h"
 #include "Navigation.h"
 #include "BoxCollider.h"
+#include "CapsuleCollider.h"
+#include "SphereCollider.h"
+#include "MeshCollider.h"
+#include "TerrainCollider.h"
+#include "StaticMeshRenderer.h"
+#include "Terrain.h"
 #include "Filesystem.h"
 #include "json.hpp"
 #include <Recast.h>
@@ -13,6 +19,24 @@
 
 namespace {
 std::unordered_set<NavMeshAgent*> agents;
+constexpr int navMeshVersion = 3;
+
+Node* documentRoot(Node* node)
+{
+	while (node->parent() && node->parent() != node->getScene()) node = node->parent();
+	return node;
+}
+
+NavMeshData* sceneNavigation(Node* node)
+{
+	if (!node->editorVisible()) return nullptr;
+	auto* surface = node->getComponent<NavMeshSurface>();
+	if (surface && surface->getCollectObjects() == CollectObjects::All && surface->getNavMeshData())
+		return surface->getNavMeshData();
+	for (int i = 0; i < node->childCount(); ++i)
+		if (auto* data = sceneNavigation(node->child(i))) return data;
+	return nullptr;
+}
 
 Vector3 position(Node* node)
 {
@@ -29,28 +53,143 @@ struct Geometry
 	std::vector<float> vertices;
 	std::vector<int> indices;
 
-	void collect(Node* node)
+	int vertexCount() const { return int(vertices.size() / 3); }
+
+	void vertex(const Matrix& transform, const Vector3& point)
 	{
-		if (node->getComponent<Rigidbody>() || node->getComponent<NavMeshAgent>() || node->getComponent<CharacterController>()) return;
-		for (int i = 0; i < node->componentCount(); ++i) {
-			auto* box = dynamic_cast<BoxCollider*>(node->component(i));
-			if (!box || box->isTrigger()) continue;
-			// Jolt box dimensions are in world units, independent of visual scale.
-			const auto origin = position(node);
-			const auto r = node->euler();
-			const int base = int(vertices.size() / 3);
-			for (int j = 0; j < 8; ++j) {
-				Vector3 p = box->center;
-				for (int k = 0; k < 3; ++k) p.v[k] += box->size.v[k] * ((j & (1 << k)) ? 0.5f : -0.5f);
-				glm_vec3_rotate(p.v, r.z, GLM_ZUP);
-				glm_vec3_rotate(p.v, r.x, GLM_XUP);
-				glm_vec3_rotate(p.v, r.y, GLM_YUP);
-				for (int k = 0; k < 3; ++k) vertices.push_back(origin.v[k] + p.v[k]);
+		const auto p = transform.transformPoint(point);
+		vertices.insert(vertices.end(), {p.x, p.y, p.z});
+	}
+
+	void triangle(int a, int b, int c, bool flip = false)
+	{
+		if (flip) std::swap(b, c);
+		indices.insert(indices.end(), {a, b, c});
+	}
+
+	void mesh(const Mesh* source, Matrix transform)
+	{
+		if (!source || source->skinned()) return;
+		const auto& points = source->positions();
+		const auto& faces = source->indices();
+		const int base = vertexCount();
+		const bool flip = glm_mat4_det(transform.v) < 0.f;
+		for (const auto& point : points) vertex(transform, point);
+		for (const auto& part : source->subMeshes) {
+			const size_t end = size_t(part.first) + part.count;
+			if (end > faces.size()) continue;
+			for (size_t i = part.first; i + 2 < end; i += 3) {
+				const auto a = faces[i], b = faces[i + 1], c = faces[i + 2];
+				if (a < points.size() && b < points.size() && c < points.size())
+					triangle(base + a, base + b, base + c, flip);
 			}
-			for (int index : {2,6,7, 2,7,3, 0,1,5, 0,5,4, 0,4,6, 0,6,2, 1,3,7, 1,7,5, 0,2,3, 0,3,1, 4,5,7, 4,7,6})
-				indices.push_back(base + index);
 		}
-		for (int i = 0; i < node->childCount(); ++i) collect(node->child(i));
+	}
+
+	void terrain(const Terrain& terrain, Matrix transform)
+	{
+		const int width = terrain.cellsX() + 1, depth = terrain.cellsZ() + 1;
+		const auto samples = terrain.getHeightSamples();
+		if (width < 2 || depth < 2 || samples.size() != size_t(width) * depth) return;
+		const int base = vertexCount();
+		const bool flip = glm_mat4_det(transform.v) < 0.f;
+		const float spacing = terrain.spacing();
+		// Match TerrainCollider's diagonal and include shared edge samples from both tiles.
+		for (int z = 0; z < depth; ++z) {
+			for (int x = 0; x < width; ++x) {
+				const int i = z * width + x;
+				vertex(transform, {x * spacing, samples[i], z * spacing});
+				if (x + 1 == width || z + 1 == depth) continue;
+				const int a = base + i, b = a + width;
+				triangle(a, b, b + 1, flip);
+				triangle(a, b + 1, a + 1, flip);
+			}
+		}
+	}
+
+	void box(const Matrix& transform, const Vector3& size)
+	{
+		const int base = vertexCount();
+		for (int j = 0; j < 8; ++j) {
+			Vector3 p;
+			for (int k = 0; k < 3; ++k) p.v[k] = std::max(size.v[k], 0.001f) * ((j & (1 << k)) ? 0.5f : -0.5f);
+			vertex(transform, p);
+		}
+		for (int index : {2,6,7, 2,7,3, 0,1,5, 0,5,4, 0,4,6, 0,6,2, 1,3,7, 1,7,5, 0,2,3, 0,3,1, 4,5,7, 4,7,6})
+			indices.push_back(base + index);
+	}
+
+	void capsule(const Matrix& transform, float radius, float halfCylinder, float voxel)
+	{
+		radius = std::max(radius, 0.001f);
+		// Approximate round shapes at voxel resolution and bound the cost of large primitives.
+		const int rings = int(std::clamp(std::ceil(0.8f * std::sqrt(radius / voxel)), 3.f, 24.f));
+		const int sides = rings * 4;
+		const int bottom = vertexCount();
+		vertex(transform, {0, -radius - halfCylinder, 0});
+		int previous = -1;
+		for (int sign : {-1, 1}) {
+			for (int row = 0; row < rings; ++row) {
+				const int i = sign < 0 ? row + 1 - rings : row;
+				if (sign > 0 && i == 0 && halfCylinder == 0) continue;
+				const float angle = float(GLM_PI_2) * i / rings;
+				const float r = radius * std::cos(angle);
+				const float y = radius * std::sin(angle) + sign * halfCylinder;
+				const int current = vertexCount();
+				for (int j = 0; j < sides; ++j) {
+					const float a = 2.f * float(GLM_PI) * j / sides;
+					vertex(transform, {r * std::cos(a), y, r * std::sin(a)});
+					const int k = (j + 1) % sides;
+					if (previous < 0) triangle(bottom, current + j, current + k);
+					else {
+						triangle(previous + j, current + j, current + k);
+						triangle(previous + j, current + k, previous + k);
+					}
+				}
+				previous = current;
+			}
+		}
+		const int top = vertexCount();
+		vertex(transform, {0, radius + halfCylinder, 0});
+		for (int j = 0; j < sides; ++j) triangle(top, previous + (j + 1) % sides, previous + j);
+	}
+
+	void collect(Node* node, const NavMeshSurface& surface)
+	{
+		if (!node->editorVisible() || node->getComponent<Rigidbody>() || node->getComponent<NavMeshAgent>() ||
+			node->getComponent<CharacterController>()) return;
+		if (uint32_t(surface.layerMask) & (1u << node->layer())) {
+			const Matrix world = node->worldMatrix();
+			const bool physics = surface.getUseGeometry() == NavMeshCollectGeometry::PhysicsColliders;
+			if (auto* ground = node->getComponent<Terrain>()) {
+				auto* collider = physics ? node->getComponent<TerrainCollider>() : nullptr;
+				if (!collider || !collider->isTrigger())
+					terrain(*ground, collider ? world * Matrix::translate(collider->center) : world);
+			}
+			for (int i = 0; i < node->componentCount(); ++i) {
+				auto* component = node->component(i);
+				if (!physics) {
+					if (auto* renderer = dynamic_cast<StaticMeshRenderer*>(component)) mesh(renderer->GetMesh(), world);
+					continue;
+				}
+				auto* collider = dynamic_cast<Collider*>(component);
+				if (!collider || collider->isTrigger()) continue;
+				if (auto* shape = dynamic_cast<MeshCollider*>(collider)) {
+					mesh(shape->getSourceMesh(), world * Matrix::translate(shape->center));
+					continue;
+				}
+				// Jolt primitive dimensions are world units and use the node's local Euler rotation.
+				const auto r = node->euler();
+				const auto transform = Matrix::translate(position(node)) * Matrix::rotateY(r.y) *
+					Matrix::rotateX(r.x) * Matrix::rotateZ(r.z) * Matrix::translate(collider->center);
+				if (auto* shape = dynamic_cast<BoxCollider*>(collider)) box(transform, shape->size);
+				else if (auto* shape = dynamic_cast<SphereCollider*>(collider)) capsule(transform, shape->radius, 0, surface.voxelSize);
+				else if (auto* shape = dynamic_cast<CapsuleCollider*>(collider))
+					capsule(transform, shape->radius, std::max(shape->height * 0.5f - shape->radius, 0.001f), surface.voxelSize);
+			}
+		}
+		// Layer filtering is per object, never inherited from the parent.
+		for (int i = 0; i < node->childCount(); ++i) collect(node->child(i), surface);
 	}
 };
 }
@@ -65,10 +204,10 @@ struct NavMeshData::Impl
 
 	bool initialize()
 	{
-		if (source.at("version") == 1) {
+		if (source.at("version") != navMeshVersion) return false;
+		if (source.at("tileSize") == 0) {
 			if (!addTile(source, 0)) return false;
 		} else {
-			if (source.at("version") != 2) return false;
 			const int side = source.at("tileSize");
 			const float cell = source.at("cell");
 			const auto& tiles = source.at("tiles");
@@ -148,6 +287,34 @@ struct NavMeshData::Impl
 		p.polys = polys.data();
 		p.polyFlags = flags.data();
 		p.polyAreas = areas.data();
+		// Only non-planar tiles need additional surface samples inside the coarse polygons.
+		std::vector<unsigned int> detailMeshes;
+		std::vector<float> detailVerts;
+		std::vector<unsigned char> detailTris;
+		if (tile.contains("detail")) {
+			const auto& detail = tile.at("detail");
+			detail.at("meshes").get_to(detailMeshes);
+			detail.at("vertices").get_to(detailVerts);
+			detail.at("triangles").get_to(detailTris);
+			if (detailMeshes.size() != size_t(p.polyCount) * 4) return false;
+			for (float v : detailVerts) if (!(std::abs(v) < 1e7f)) return false;
+			size_t nv = 0, nt = 0;
+			for (int i = 0; i < p.polyCount; ++i) {
+				const auto* d = &detailMeshes[i * 4];
+				if (d[0] != nv || d[2] != nt || d[1] < 3 || d[1] > 255 || !d[3] || d[3] > 255) return false;
+				nv += d[1];
+				nt += d[3];
+				if (nv * 3 > detailVerts.size() || nt * 4 > detailTris.size()) return false;
+				for (size_t j = d[2]; j < nt; ++j)
+					for (int k = 0; k < 3; ++k) if (detailTris[j*4+k] >= d[1]) return false;
+			}
+			if (nv * 3 != detailVerts.size() || nt * 4 != detailTris.size()) return false;
+			p.detailMeshes = detailMeshes.data();
+			p.detailVerts = detailVerts.data();
+			p.detailVertsCount = int(nv);
+			p.detailTris = detailTris.data();
+			p.detailTriCount = int(nt);
+		}
 		unsigned char* bytes = nullptr;
 		int size = 0;
 		if (!dtCreateNavMeshData(&p, &bytes, &size)) return false;
@@ -190,16 +357,21 @@ bool NavMeshData::save(const std::string& path)
 
 bool NavMeshData::bake(const NavMeshSurface& surface)
 {
-	Geometry g;
-	if (!surface.getNode()) return false;
-	g.collect(surface.getNode());
+	auto* root = surface.getNode();
+	if (!root) return false;
+	if (surface.getCollectObjects() == CollectObjects::All) root = documentRoot(root);
 	const float cs = surface.voxelSize, ch = cs / 2;
-	if (g.indices.empty() || !(cs >= 0.05f && cs <= 1 && surface.agentRadius > 0 && surface.agentRadius <= 5 &&
+	if (!(cs >= 0.05f && cs <= 1 && surface.agentRadius > 0 && surface.agentRadius <= 5 &&
 		surface.agentHeight >= 0.3f && surface.agentHeight <= 10 && surface.agentClimb >= 0 && surface.agentClimb <= 2 &&
 		surface.agentSlope >= 0 && surface.agentSlope < 90)) return false;
+	Geometry g;
+	g.collect(root, surface);
+	if (g.indices.empty()) return false;
 	for (float v : g.vertices) if (!(std::abs(v) < 1e7f)) return false;
 	float lo[3], hi[3];
 	rcCalcBounds(g.vertices.data(), int(g.vertices.size()/3), lo, hi);
+	// Flat render planes and level terrain still need a nonempty vertical interval.
+	hi[1] += 2 * ch;
 	if (hi[1] - lo[1] > ch * 8000) return false;
 	int w, h;
 	rcCalcGridSize(lo, hi, cs, &w, &h);
@@ -217,14 +389,43 @@ bool NavMeshData::bake(const NavMeshSurface& surface)
 	rcContext ctx;
 	std::vector<unsigned char> areas(g.indices.size()/3);
 	int nv = int(g.vertices.size()/3), nt = int(areas.size());
-	rcMarkWalkableTriangles(&ctx, surface.agentSlope, g.vertices.data(), nv, g.indices.data(), nt, areas.data());
+	// Recast uses a strict cosine comparison. A zero-degree slope must still allow a level floor.
+	rcMarkWalkableTriangles(&ctx, std::max(surface.agentSlope, 0.02f), g.vertices.data(), nv, g.indices.data(), nt, areas.data());
+	// Bin source triangles once. Include the erosion border on both sides of each seam.
+	std::vector<std::vector<int>> bins(nx * nz);
+	if (side) {
+		const float size = side * cs;
+		for (int i = 0; i < nt; ++i) {
+			const auto* tri = &g.indices[i * 3];
+			auto range = [&](int axis, int count) {
+				const auto [a, b] = std::minmax({g.vertices[tri[0]*3+axis], g.vertices[tri[1]*3+axis], g.vertices[tri[2]*3+axis]});
+				return std::pair{std::max(0, int((a - lo[axis] - border * cs) / size)),
+					std::min(count - 1, int((b - lo[axis] + border * cs) / size))};
+			};
+			auto [x0, x1] = range(0, nx);
+			auto [z0, z1] = range(2, nz);
+			for (int z = z0; z <= z1; ++z)
+				for (int x = x0; x <= x1; ++x) bins[z * nx + x].push_back(i);
+		}
+	}
+	std::vector<int> indices;
+	std::vector<unsigned char> tileAreas;
 	auto impl = std::make_unique<Impl>();
-	if (side) impl->source = {{"version", 2}, {"cell", cs}, {"origin", lo}, {"tileSize", side},
+	if (side) impl->source = {{"version", navMeshVersion}, {"cell", cs}, {"origin", lo}, {"tileSize", side},
 		{"climb", surface.agentClimb}, {"tiles", nlohmann::json::array()}};
 	for (int z = 0; z < nz; ++z) {
 		for (int x = 0; x < nx; ++x) {
 			float min[] = {lo[0], lo[1], lo[2]}, max[] = {hi[0], hi[1], hi[2]};
 			if (side) {
+				const auto& bin = bins[z * nx + x];
+				if (bin.empty()) continue;
+				indices.clear();
+				tileAreas.clear();
+				for (int i : bin) {
+					const auto* tri = &g.indices[i * 3];
+					indices.insert(indices.end(), tri, tri + 3);
+					tileAreas.push_back(areas[i]);
+				}
 				min[0] = lo[0] + (x * side - border) * cs;
 				min[2] = lo[2] + (z * side - border) * cs;
 				max[0] = lo[0] + ((x + 1) * side + border) * cs;
@@ -236,7 +437,8 @@ bool NavMeshData::bake(const NavMeshSurface& surface)
 			rcPolyMesh mesh;
 			const int padded = side + 2 * border;
 			if (!rcCreateHeightfield(&ctx, field, side ? padded : w, side ? padded : h, min, max, cs, ch) ||
-				!rcRasterizeTriangles(&ctx, g.vertices.data(), nv, g.indices.data(), areas.data(), nt, field, climb)) return false;
+				!rcRasterizeTriangles(&ctx, g.vertices.data(), nv, side ? indices.data() : g.indices.data(),
+					side ? tileAreas.data() : areas.data(), side ? int(tileAreas.size()) : nt, field, climb)) return false;
 			rcFilterLowHangingWalkableObstacles(&ctx, climb, field);
 			rcFilterLedgeSpans(&ctx, height, climb, field);
 			rcFilterWalkableLowHeightSpans(&ctx, height, field);
@@ -253,12 +455,21 @@ bool NavMeshData::bake(const NavMeshSurface& surface)
 				triangles.insert(triangles.end(), mesh.polys + i * 6, mesh.polys + i * 6 + 3);
 			nlohmann::json tile = {{"min", mesh.bmin}, {"max", mesh.bmax},
 				{"vertices", std::vector<int>(mesh.verts, mesh.verts + mesh.nverts * 3)}, {"triangles", triangles}};
+			rcPolyMeshDetail detail;
+			if (!rcBuildPolyMeshDetail(&ctx, mesh, compact, cs * 6, ch * 2, detail)) return false;
+			if (detail.nverts > 3 * mesh.npolys) {
+				tile["detail"] = {
+					{"meshes", std::vector<unsigned int>(detail.meshes, detail.meshes + detail.nmeshes * 4)},
+					{"vertices", std::vector<float>(detail.verts, detail.verts + detail.nverts * 3)},
+					{"triangles", std::vector<unsigned char>(detail.tris, detail.tris + detail.ntris * 4)}};
+			}
 			if (side) {
 				tile["x"] = x;
 				tile["z"] = z;
 				impl->source["tiles"].push_back(std::move(tile));
 			} else {
-				tile["version"] = 1;
+				tile["version"] = navMeshVersion;
+				tile["tileSize"] = 0;
 				tile["cell"] = cs;
 				impl->source = std::move(tile);
 			}
@@ -292,11 +503,49 @@ SharedPtr<NavMeshPath> NavMeshData::calculatePath(Vector3 start, Vector3 end) co
 	auto status = query.findPath(a, b, start.v, end.v, &filter, corridor, &count, 1024);
 	if (dtStatusFailed(status) || !count || corridor[count - 1] != b) return {};
 	float points[1024 * 3];
+	dtPolyRef refs[1024];
 	int n = 0;
-	status = query.findStraightPath(start.v, end.v, corridor, count, points, nullptr, nullptr, &n, 1024);
+	status = query.findStraightPath(start.v, end.v, corridor, count, points, nullptr, refs, &n, 1024,
+		DT_STRAIGHTPATH_ALL_CROSSINGS);
 	if (dtStatusFailed(status) || dtStatusDetail(status, DT_BUFFER_TOO_SMALL) || !n) return {};
 	auto path = makeShared<NavMeshPath>();
-	for (int i = 0; i < n; ++i) path->m_corners.emplace_back(points[i*3], points[i*3+1], points[i*3+2]);
+	// A straight XZ segment can cross a hill. Sample the corridor polygon, never a
+	// nearest surface that might belong to a bridge above the path.
+	const float step = m_impl->source.at("cell").get<float>() * 3;
+	auto append = [&](const Vector3& point) {
+		auto& corners = path->m_corners;
+		if (corners.size() >= 2) {
+			const auto& from = corners[corners.size() - 2];
+			const auto& mid = corners.back();
+			const float length = distanceXZ(from, point);
+			const float t = length > 0 ? distanceXZ(from, mid) / length : 0;
+			if (t > 0 && t < 1 && std::abs(std::lerp(from.x, point.x, t) - mid.x) < 0.001f &&
+				std::abs(std::lerp(from.z, point.z, t) - mid.z) < 0.001f &&
+				std::abs(std::lerp(from.y, point.y, t) - mid.y) < 0.001f) corners.pop_back();
+		}
+		corners.push_back(point);
+	};
+	for (int i = 0; i < n; ++i) {
+		Vector3 point{points[i*3], points[i*3+1], points[i*3+2]};
+		if (i && i + 1 < n) {
+			float y;
+			if (dtStatusSucceed(query.getPolyHeight(refs[i], point.v, &y))) point.y = y;
+		}
+		if (i) {
+			const auto from = path->m_corners.back();
+			const int samples = int(std::ceil(distanceXZ(from, point) / step));
+			for (int j = 1; j < samples; ++j) {
+				const float t = float(j) / samples;
+				Vector3 sample{std::lerp(from.x, point.x, t), 0, std::lerp(from.z, point.z, t)};
+				float height;
+				if (dtStatusSucceed(query.getPolyHeight(refs[i-1], sample.v, &height))) {
+					sample.y = height;
+					append(sample);
+				}
+			}
+		}
+		append(point);
+	}
 	return path;
 }
 
@@ -322,7 +571,16 @@ void NavMeshData::draw(Gizmos* gizmos) const
 			// Draw the translucent surface before the editor's overlay lines.
 			gizmos->depthTest = true;
 			gizmos->color = surface;
-			gizmos->drawTriangle(points[0], points[1], points[2]);
+			const auto& detail = tile->detailMeshes[i];
+			auto sample = [&](unsigned char index) {
+				if (index < poly.vertCount) return points[index];
+				const auto* p = &tile->detailVerts[(detail.vertBase + index - poly.vertCount) * 3];
+				return Vector3{p[0], p[1], p[2]};
+			};
+			for (int j = 0; j < detail.triCount; ++j) {
+				const auto* face = &tile->detailTris[(detail.triBase + j) * 4];
+				gizmos->drawTriangle(sample(face[0]), sample(face[1]), sample(face[2]));
+			}
 			gizmos->depthTest = false;
 			for (int j = 0; j < 3; ++j) {
 				const auto neighbor = poly.neis[j];
@@ -347,14 +605,15 @@ void NavMeshAgent::resetPath()
 bool NavMeshAgent::setDestination(Vector3 target)
 {
 	resetPath();
-	for (auto* node = getNode(); node; node = node->parent()) {
-		auto* surface = node->getComponent<NavMeshSurface>();
-		if (surface && surface->getNavMeshData()) {
-			m_path = surface->getNavMeshData()->calculatePath(position(getNode()), target);
-			return getHasPath();
-		}
-	}
-	return false;
+	if (!getNode()) return false;
+	// Prefer an enclosing surface. A scene-wide surface may also live on a sibling.
+	NavMeshData* data = nullptr;
+	for (auto* node = getNode(); node && !data; node = node->parent())
+		if (auto* surface = node->getComponent<NavMeshSurface>()) data = surface->getNavMeshData();
+	if (!data) data = sceneNavigation(documentRoot(getNode()));
+	if (!data) return false;
+	m_path = data->calculatePath(position(getNode()), target);
+	return getHasPath();
 }
 
 float NavMeshAgent::getRemainingDistance() const
