@@ -6,7 +6,7 @@ import { prepareScripts, type ScriptInstance } from "../scripts/runtime";
 import { nativeComponentReference, sameScriptType, type ScriptReference } from "../scripts/references";
 import type { ScriptAttachment } from "../scripts/schema";
 import { text } from "../text";
-import { activateDockTab } from "../ui/docking";
+import { activateDockTab, focusDockContent } from "../ui/docking";
 import { cancelPointerDrag } from "../ui/drag";
 import { logEditor, setConsoleOpen } from "../workspace/console-log";
 import { dirty, editDocument, editor, findCamera } from "./editor-scene";
@@ -29,6 +29,7 @@ export function reportPlayError(error: unknown, source = t(text.play)) {
 
 class PlaySession {
 	readonly viewport = new Viewport();
+	readonly input = this.viewport.getInput()!;
 	readonly views;
 	private readonly setViews;
 	nextScene?: AssetReference;
@@ -45,6 +46,7 @@ class PlaySession {
 		[this.views, this.setViews] = createSignal<ScriptInstance[]>([]);
 		this.scene.addChild(root);
 		this.viewport.setCamera(camera);
+		this.input.setEnabled(false);
 	}
 
 	referenceFor(value: unknown): ScriptReference | undefined {
@@ -103,6 +105,7 @@ class PlaySession {
 
 	start(instances: ScriptInstance[]) {
 		this.mount(instances);
+		this.input.setEnabled(true);
 		this.lastUpdate = performance.now();
 	}
 
@@ -128,13 +131,17 @@ class PlaySession {
 		if (this.profiling) Profiler.setScriptsActive(true);
 		try {
 			while (this.fixedAccumulator >= this.fixedDeltaTime) {
-				for (const instance of this.active.values()) {
-					if (this.root.contains(instance.context.node)) this.invoke(instance, "onFixedUpdate", this.fixedDeltaTime);
+				this.viewport.beginFixedStep();
+				try {
+					for (const instance of this.active.values()) {
+						if (this.root.contains(instance.context.node)) this.invoke(instance, "onFixedUpdate", this.fixedDeltaTime);
+					}
+					NavMeshAgent.step(this.root, this.fixedDeltaTime);
+					physics?.stepFixed();
+					this.dispatchPhysicsEvents(physics?.drainEvents() ?? []);
+				} finally {
+					this.viewport.endFixedStep();
 				}
-				Input.endFixedStep();
-				NavMeshAgent.step(this.root, this.fixedDeltaTime);
-				physics?.stepFixed();
-				this.dispatchPhysicsEvents(physics?.drainEvents() ?? []);
 				this.fixedAccumulator -= this.fixedDeltaTime;
 			}
 			for (const instance of this.active.values()) {
@@ -217,10 +224,12 @@ class PlaySession {
 	}
 
 	pause() {
+		this.input.setEnabled(false);
 		this.pauseAudio(this.scene);
 	}
 
 	resume() {
+		this.input.setEnabled(true);
 		for (const { source, resumeClip } of this.pausedAudio) {
 			if (resumeClip) source.resume();
 			source.setOneShotsPaused(false);
@@ -230,6 +239,7 @@ class PlaySession {
 	}
 
 	stop() {
+		this.input.setEnabled(false);
 		for (const instance of [...this.active.values()].reverse()) this.exit(instance);
 		this.viewport.setCamera();
 		for (let i = this.scene.childCount() - 1; i >= 0; i--) this.scene.child(i)?.removeFromParent();
@@ -257,6 +267,7 @@ export async function startPlay(reference: AssetReference, previous?: PlaySessio
 			editor.showRuntime(game.viewport, { kind: "scene", root, path, resources });
 			if (!previous) activateDockTab("editor-game");
 		});
+		if (!previous) focusDockContent("editor-game");
 		previous?.stop();
 		const instantiate = await prepareScripts(project.root, root, view.camera, resources);
 		// Stop or window close can cancel an in-flight build before any project code executes.
@@ -275,7 +286,10 @@ export function togglePause() {
 	if (!current || current.state === "starting") return;
 	const { session, state } = current;
 	if (state === "playing") session.pause();
-	else session.resume();
+	else {
+		session.resume();
+		focusDockContent("editor-game");
+	}
 	setPlayback({ session, state: state === "playing" ? "paused" : "playing" });
 }
 
@@ -306,6 +320,7 @@ export function stopPlay() {
 		setPlayback(undefined);
 		activateDockTab("editor-scene");
 	});
+	focusDockContent("editor-scene");
 	current.session.stop();
 	return true;
 }

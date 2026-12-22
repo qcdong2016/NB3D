@@ -1,8 +1,7 @@
-import { errorMessage } from "../../editor_app/editor/assets/database";
 import { draggedAssetReference, type DraggedAsset } from "../../editor_app/editor/assets/drag";
 import { isAssetReference, subassetReference, type AssetReference } from "../../editor_app/editor/assets/reference";
 import { updateProject } from "../../editor_app/editor/project/state";
-import { document, editor, setDocumentError } from "../../editor_app/editor/scene/editor-scene";
+import { document, editor, reportSceneError } from "../../editor_app/editor/scene/editor-scene";
 import { documentKind } from "../../editor_app/editor/scene/scene-document";
 import { AssetDropField } from "../../editor_app/editor/ui/asset-drop-field";
 import { LayerFields, reference as assetKey } from "./assets";
@@ -56,7 +55,7 @@ export function loadDefaultTerrain(terrain: Terrain) {
 		setTab(terrain.brushEditable() ? "sculpt" : "view");
 		return true;
 	} catch (error) {
-		setDocumentError(errorMessage(error));
+		reportSceneError(error);
 		return false;
 	}
 }

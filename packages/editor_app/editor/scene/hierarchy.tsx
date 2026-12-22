@@ -8,8 +8,8 @@ import { createMemo, createSignal, Show } from "solid-js";
 import { MenuList, MenuOverlay, type MenuEntry } from "../menu";
 import { assets } from "../project/state";
 import { TreeView, type TreeViewState, type TreeDropPlacement, type TreeItem } from "../ui/tree-view";
-import { editor, hierarchy, nodeReveal, runtimeDocument, select, selection, setSceneError } from "./editor-scene";
-import type { SceneTreeItem } from "./hierarchy-items";
+import { editor, hierarchy, nodeReveal, runtimeDocument, select, selectedNodes, selectNodes, reportSceneError } from "./editor-scene";
+import { nodeKey, type SceneTreeItem } from "./hierarchy-items";
 import { componentTypes } from "./scene-document";
 
 function treeIcon(node: Node, isRoot: boolean) {
@@ -18,7 +18,7 @@ function treeIcon(node: Node, isRoot: boolean) {
 		const type = node.componentType(i);
 		if (type === "Camera") return { glyph: "\uF030", kind: "camera" };
 		if (type.endsWith("Light")) return { glyph: "\uF0EB", kind: "light" };
-		if (type.includes("MeshDrawable")) return { glyph: "\uF1B2", kind: "mesh" };
+		if (type.endsWith("MeshRenderer") || type === "LODGroup") return { glyph: "\uF1B2", kind: "mesh" };
 	}
 	return { glyph: "\uF111", kind: "node" };
 }
@@ -54,6 +54,7 @@ export function SceneTree(props: { node: Node }) {
 	const state = treeStates.get(props.node) ?? {};
 	treeStates.set(props.node, state);
 	const items = hierarchy().items;
+	const selectedKeys = createMemo(() => new Set(selectedNodes().map(nodeKey)));
 	const [expandRequest, setExpandRequest] = createSignal<{ key: string }>();
 	const [context, setContext] = createSignal<{ item: SceneTreeItem; x: number; y: number }>();
 	const close = () => setContext(undefined);
@@ -74,7 +75,8 @@ export function SceneTree(props: { node: Node }) {
 
 	return (
 		<>
-		<TreeView state={state} items={items} label={t(text.hierarchy)} selectedKey={selection()?.id().toString()} onSelect={item => select(item.value)}
+		<TreeView state={state} items={items} label={t(text.hierarchy)} selectedKeys={selectedKeys()}
+			onSelect={(item, event) => selectNodes([item.value], event.shiftKey || event.ctrlKey || event.metaKey ? "toggle" : "replace")}
 			onDoubleClick={item => editor.focusNode(item.value)}
 			expandRequest={expandRequest()} revealRequest={nodeReveal()}
 			onContextMenu={(item, event) => {
@@ -158,7 +160,8 @@ export function SceneTree(props: { node: Node }) {
 						label: model.label,
 						icon: "\uF1B2",
 						run: () => {
-							setSceneError(editor.addModel(menu.item.value, model.path, model.label) ? "" : t(text.couldNotAdd, { name: model.label }));
+							if (!editor.addModel(menu.item.value, model.path, model.label))
+								reportSceneError(t(text.couldNotAdd, { name: model.label }), model.path);
 							setExpandRequest({ key: menu.item.key });
 						},
 					})) },

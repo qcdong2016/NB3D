@@ -42,7 +42,7 @@ export class HierarchyModel {
 	private inspected?: InspectedNode;
 	private subscribe?: ObserveScene;
 
-	constructor(readonly root: Node, private readonly deselect: () => void) {
+	constructor(readonly root: Node, private readonly prune: (visible: (node: Node) => boolean) => void) {
 		this.items = [new SceneTreeItem(this.rows, root)];
 	}
 
@@ -111,7 +111,7 @@ export class HierarchyModel {
 		this.properties.clear();
 		if (structure) {
 			this.structure.emit();
-			if (inspected && !this.visible(inspected.node)) this.deselect();
+			if (inspected) this.prune(node => this.visible(node));
 		}
 		if (structure || names) this.references.emit();
 	}

@@ -9,7 +9,8 @@ import { errorMessage } from "../assets/database";
 import { dismissActiveOverlay } from "../menu";
 import { assets, hasProject, updateProject } from "../project/state";
 import { projects } from "../project/store";
-import { activateDockTab } from "../ui/docking";
+import { logEditor } from "../workspace/console-log";
+import { activateDockTab, focusDockContent } from "../ui/docking";
 import type { TreeRevealRequest } from "../ui/tree-view";
 import { drawSelectedGizmos } from "./gizmos";
 import { HierarchyModel, InspectedNode } from "./hierarchy-model";
@@ -65,39 +66,88 @@ function beforeLeaving(run: () => void) {
 	if (dirty()) setConfirmChange({ run });
 	else run();
 }
-const [selection, setSelection] = createSignal<Node>();
+const [selectedNodes, setSelectedNodes] = createSignal<readonly Node[]>([]);
+const selection = createMemo(() => selectedNodes().at(-1));
+export { selectedNodes };
 const [nodeReveal, setNodeReveal] = createSignal<TreeRevealRequest>();
 export { selection, nodeReveal };
-export const [sceneError, setSceneError] = createSignal("");
-export const hierarchy = createMemo(() => new HierarchyModel(document().root, () => {
-	cancelPointerDrag();
-	select();
+export function reportSceneError(error: unknown, path = document().path) {
+	const message = error instanceof Error ? error.stack ?? error.message : String(error);
+	logEditor("error", path ?? t(text.scene), message);
+}
+
+export const hierarchy = createMemo(() => new HierarchyModel(document().root, visible => {
+	const remaining = selectedNodes().filter(visible);
+	if (remaining.length === selectedNodes().length) return;
+	if (!remaining.includes(selection()!)) cancelPointerDrag();
+	selectNodes(remaining);
 }));
+// Only traverse authored nodes when the hierarchy changes. Terrain patches and
+// runtime vegetation are implementation details, even when they contain meshes.
+const markers = createMemo(() => {
+	hierarchy().structure.track();
+	const nodes = [document().root];
+	const result: { node: Node; camera: boolean }[] = [];
+	for (const node of nodes) {
+		for (let i = 0; i < node.componentCount(); ++i) {
+			const type = node.componentType(i);
+			if (type === "Camera" || type.endsWith("Light")) {
+				result.push({ node, camera: type === "Camera" });
+				break;
+			}
+		}
+		for (let i = 0; i < node.childCount(); ++i) {
+			const child = node.child(i);
+			if (child?.editorVisible()) nodes.push(child);
+		}
+	}
+	return result;
+});
+
 export const inspected = createMemo(() => {
 	const node = selection();
 	return node && new InspectedNode(node);
 });
 
 export function select(node?: Node) {
+	selectNodes(node ? [node] : []);
+}
+
+// The last selected node owns the inspector and transform handles.
+export function selectNodes(nodes: readonly Node[], mode: "replace" | "append" | "toggle" = "replace", reveal = false) {
+	const next = new Map<number, Node>();
+	if (mode !== "replace") for (const node of selectedNodes()) next.set(node.id(), node);
+	for (const node of nodes) {
+		const removed = next.delete(node.id());
+		if (!removed || mode !== "toggle") next.set(node.id(), node);
+	}
+	const values = [...next.values()];
 	batch(() => {
+		setSelectedNodes(values);
 		setNodeReveal(undefined);
-		setSelection(node);
+		const primary = values.at(-1);
+		if (reveal && primary) locateNode(primary, false);
 	});
 }
 
-export function locateNode(node: Node) {
+export function locateNode(node: Node, activate = true) {
 	const root = document().root;
 	if (!root.contains(node) || !node.editorVisible()) return;
 	const rootId = root.id();
-	const ancestors: string[] = [];
-	for (let current = node.id() === rootId ? undefined : node.parent(); current; current = current.parent()) {
-		if (!current.editorVisible()) return;
-		ancestors.push(nodeKey(current));
-		if (current.id() === rootId) break;
+	const ancestors = new Set<string>();
+	for (const target of activate ? [node] : selectedNodes()) {
+		if (target.id() === rootId) continue;
+		for (let current = target.parent(); current; current = current.parent()) {
+			if (!current.editorVisible()) return;
+			const key = nodeKey(current);
+			if (ancestors.has(key)) break;
+			ancestors.add(key);
+			if (current.id() === rootId) break;
+		}
 	}
 	batch(() => {
-		activateDockTab("editor-hierarchy");
-		setNodeReveal({ key: nodeKey(node), ancestors });
+		if (activate) activateDockTab("editor-hierarchy");
+		setNodeReveal({ key: nodeKey(node), ancestors: [...ancestors] });
 	});
 }
 
@@ -167,6 +217,48 @@ class EditorScene {
 
 	get sceneCamera() { return this.lens!; }
 
+	private projectedMarkers(width: number, height: number) {
+		if (!this.helpersVisible() || !this.lens || !this.cameraNode) return [];
+		const eye = this.cameraNode.worldMatrix(), lens = this.lens;
+		const camera = new ViewportCamera(eye, lens.fov, lens.nearClip, lens.farClip, width, height);
+		return markers().flatMap(({ node, camera: isCamera }) => {
+			if (!(lens.cullingMask & (1 << node.layer))) return [];
+			const m = node.worldMatrix();
+			const center = new Vector3(m._41, m._42, m._43);
+			const p = camera.project(center);
+			if (!p || p.x < 0 || p.y < 0 || p.x >= width || p.y >= height) return [];
+			const unit = camera.unitsPerPixel(center)!;
+			return [{ node, isCamera, p, center, unit }];
+		}).sort((a, b) => b.unit - a.unit);
+	}
+
+	pick(start: { x: number; y: number }, end: { x: number; y: number }, width: number, height: number, box: boolean) {
+		const hits = new Map<number, Node>();
+		const root = document().root;
+		const icons = this.projectedMarkers(width, height).filter(({ p }) => box
+			? p.x >= Math.min(start.x, end.x) && p.x <= Math.max(start.x, end.x) &&
+				p.y >= Math.min(start.y, end.y) && p.y <= Math.max(start.y, end.y)
+			: Math.hypot(p.x - start.x, p.y - start.y) <= 9);
+		if (!box && icons.length) return [icons[icons.length - 1].node];
+		const pixels = app.mainViewport()?.pick(start.x / width, start.y / height, end.x / width, end.y / height);
+		for (const hit of pixels ?? []) {
+			if (!hit) continue;
+			let owner: Node | undefined = hit;
+			let current: Node | undefined = hit;
+			while (current && current.id() !== root.id()) {
+				if (!current.editorVisible()) owner = current.parent();
+				current = current.parent();
+			}
+			if (!current || !owner || (owner.id() === root.id() && hit.id() !== root.id())) continue;
+			hits.set(owner.id(), owner);
+		}
+		for (const { node } of icons) hits.set(node.id(), node);
+		const nodes = [...hits.values()];
+		// A strip of ground behind the objects should not take over the inspector.
+		const objects = nodes.filter(node => !terrainTools.find(node));
+		return box && objects.length ? objects : nodes;
+	}
+
 	prepare(width: number, height: number) {
 		this.gizmos?.clear();
 		if (!this.helpersVisible()) return;
@@ -174,17 +266,35 @@ class EditorScene {
 		const node = selection();
 		const preview = brushPreview();
 		const brushPoint = terrainTools.brush.mode() !== "view" && preview?.terrain === selectedTerrain() ? preview?.point : undefined;
-		if (!(width > 0 && height > 0) || !node || !this.cameraNode || !this.lens) return;
+		if (!(width > 0 && height > 0) || !this.cameraNode || !this.lens) return;
 		const gizmos = this.gizmos;
 		if (!gizmos) return;
 
-		const world = node.worldMatrix(), eye = this.cameraNode.worldMatrix();
-		const depth = (world._41 - eye._41) * eye._31 + (world._42 - eye._42) * eye._32 +
-			(world._43 - eye._43) * eye._33;
-		const size = Math.max(depth, this.lens.nearClip) * Math.tan(this.lens.fov / 2) * 0.16;
-		drawSelectedGizmos(gizmos, { node, aspect: width / height, handleSize: Number.isFinite(size) && size > 0 ? size : 1 });
+		const eye = this.cameraNode.worldMatrix();
+		const rect = globalThis.__nb3dUI.document.getElementById(viewportId)?.getBoundingClientRect();
+		if (rect && rect.width > 0 && rect.height > 0) {
+			gizmos.matrix = Matrix.identity();
+			gizmos.depthTest = false;
+			for (const { node: marker, isCamera, center, unit } of this.projectedMarkers(rect.width, rect.height)) {
+				gizmos.color = selectedNodes().some(n => n.id() === marker.id()) ? new Color(1, 0.65, 0.12)
+					: isCamera ? new Color(0.55, 0.85, 1) : new Color(1, 0.93, 0.54);
+				const point = (x: number, y: number) => new Vector3(center.x + unit * (x * eye._11 + y * eye._21),
+					center.y + unit * (x * eye._12 + y * eye._22), center.z + unit * (x * eye._13 + y * eye._23));
+				const path = isCamera ? [[3, -2], [3, -5], [-8, -5], [-8, 5], [3, 5], [3, 2], [8, 5], [8, -5], [3, -2], [3, 2]]
+					: [[0, 6], [6, 0], [0, -6], [-6, 0], [0, 6]];
+				for (let i = 1; i < path.length; ++i)
+					gizmos.drawLine(point(path[i - 1][0], path[i - 1][1]), point(path[i][0], path[i][1]));
+			}
+		}
+		if (!node) return;
+		for (const selected of selectedNodes()) {
+			const world = selected.worldMatrix();
+			const depth = (world._41 - eye._41) * eye._31 + (world._42 - eye._42) * eye._32 +
+				(world._43 - eye._43) * eye._33;
+			const size = Math.max(depth, this.lens.nearClip) * Math.tan(this.lens.fov / 2) * 0.16;
+			drawSelectedGizmos(gizmos, { node: selected, aspect: width / height, handleSize: Number.isFinite(size) && size > 0 ? size : 1 });
+		}
 		if (!brushPoint && !this.brushing()) {
-			const rect = globalThis.__nb3dUI.document.getElementById(viewportId)?.getBoundingClientRect();
 			if (rect) this.transformGizmo(rect.width, rect.height)?.draw(gizmos, viewportInteraction.highlightedHandle);
 		}
 		const placement = terrainTools.placement;
@@ -214,7 +324,7 @@ class EditorScene {
 			try {
 				this.showDocument(projects.readDocument(`res://${path}`, kind));
 			} catch (error) {
-				setDocumentError(errorMessage(error));
+				reportSceneError(error, path);
 			}
 		});
 	}
@@ -243,6 +353,7 @@ class EditorScene {
 			updateProject();
 			return true;
 		} catch (error) {
+			reportSceneError(error, path);
 			setDocumentError(errorMessage(error));
 			return false;
 		}
@@ -258,7 +369,7 @@ class EditorScene {
 			this.attachInstance(parent, parent.childCount(), saved.root, saved.resources);
 			this.refreshReferences();
 		} catch (error) {
-			setDocumentError(errorMessage(error));
+			reportSceneError(error, path);
 		}
 	}
 
@@ -277,7 +388,7 @@ class EditorScene {
 	returnToProjects() {
 		beforeLeaving(() => {
 			const error = projects.closeProject();
-			if (error) setDocumentError(error);
+			if (error) reportSceneError(error);
 			else {
 				this.showDocument(createDocument("scene"));
 				updateProject();
@@ -294,8 +405,7 @@ class EditorScene {
 			const { center, yaw, pitch, distance } = this;
 			const { fov, nearClip, farClip, cullingMask } = lens;
 			const eye = this.cameraNode!.local();
-			const selected = selection(), issues = resourceIssues();
-			const sceneMessage = sceneError(), documentMessage = documentError();
+			const selected = selectedNodes(), issues = resourceIssues();
 			this.restoreEditView = () => {
 				main.shareScene(this.editView);
 				main.sceneRoot()!.addChild(this.helpers);
@@ -304,16 +414,12 @@ class EditorScene {
 				this.cameraNode!.setLocal(eye);
 				setRuntimeDocument(undefined);
 				setResourceIssues(issues);
-				setSceneError(sceneMessage);
-				setDocumentError(documentMessage);
-				select(selected);
+				selectNodes(selected);
 			};
 		}
 		main.shareScene(viewport);
 		main.sceneRoot()!.addChild(this.helpers);
 		setRuntimeDocument(next);
-		setSceneError("");
-		setDocumentError("");
 		setResourceIssues(next.issues ?? []);
 		setBrushPreview(undefined);
 		this.resetView();
@@ -327,15 +433,14 @@ class EditorScene {
 	}
 
 	private showDocument(next: Document) {
-		if (document() !== next) document().root.removeFromParent();
 		this.editView.setRenderSettings(next.resources.environment?.settings);
+		if (document() !== next) document().root.removeFromParent();
 		const scene = app.mainViewport()?.sceneRoot();
 		if (scene && !scene.contains(next.root)) scene.addChild(next.root);
 		this.gizmos?.clear();
 		batch(() => {
 			terrainTools.reset();
 			setBrushPreview(undefined);
-			setSceneError("");
 			setDocumentError("");
 			setDirty(false);
 			setDocument(next);
@@ -395,23 +500,43 @@ class EditorScene {
 		return loaded;
 	}
 
+	focusSelection() {
+		const nodes = selectedNodes();
+		if (nodes.length === 1) this.focusNode(nodes[0]);
+		else if (nodes.length > 1 && this.lens) {
+			const bounds = modelBounds(nodes, true);
+			this.frameBounds(bounds.center, bounds.radius);
+		}
+	}
+
 	focusNode(node: Node) {
 		if (!this.lens || !document().root.contains(node)) return;
-		activateDockTab("editor-scene");
-		setBrushPreview(undefined);
 		const terrain = terrainTools.find(node);
-		if (terrain && terrainTools.editable(terrain)) return this.focusTerrain(node, terrain);
-
+		if (terrain && terrainTools.editable(terrain)) {
+			this.focusScene();
+			return this.focusTerrain(node, terrain);
+		}
 		const { center, radius } = modelBounds(node, true);
+		this.frameBounds(radius ? center : node.worldMatrix().transformPoint(new Vector3()), radius);
+	}
+
+	private focusScene() {
+		activateDockTab("editor-scene");
+		focusDockContent("editor-scene");
+		setBrushPreview(undefined);
+	}
+
+	private frameBounds(center: Vector3, radius: number) {
+		if (!this.lens) return;
+		this.focusScene();
+		this.center = center;
 		if (radius > 0) {
 			const rect = globalThis.__nb3dUI.document.getElementById(viewportId)?.getBoundingClientRect();
 			const aspect = rect && rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 1;
 			// Fit the bounding sphere inside the narrower axis with a little space around it.
 			const halfAngle = Math.atan(Math.tan(this.lens.fov / 2) * Math.min(1, aspect));
-			this.center = center;
 			this.distance = Math.max(radius + this.lens.nearClip, 1.1 * radius / Math.sin(halfAngle));
 		} else {
-			this.center = node.worldMatrix().transformPoint(new Vector3());
 			this.distance = Math.max(5, this.lens.nearClip * 2);
 		}
 		this.lens.farClip = Math.max(this.lens.farClip, this.distance * 2);
@@ -491,7 +616,6 @@ class EditorScene {
 		if (index < parent.childCount() - 1) root.moveTo(parent, index);
 		document().resources.absorb(resources);
 		batch(() => { select(root); markDirty(); });
-		setDocumentError("");
 	}
 
 	private attachImportedModel(parent: Node, entry: DraggedAsset, index: number, local: (root: Node) => Matrix) {
@@ -508,7 +632,7 @@ class EditorScene {
 			this.attachInstance(parent, index, root, resources);
 			return true;
 		} catch (error) {
-			setDocumentError(errorMessage(error));
+			reportSceneError(error, entry.path);
 			return false;
 		}
 	}

@@ -30,6 +30,7 @@ interface GameHost {
 	readonly root: Node;
 	instantiatePrefab: ScriptContext["instantiatePrefab"];
 	viewport: Viewport;
+	readonly input: InputContext;
 	openScene: ScriptContext["openScene"];
 	dispatchEvent(handler: () => void): void;
 }
@@ -95,7 +96,7 @@ async function bundle(root: string, paths: readonly string[]) {
 				return typeof value === "function" ? value.bind(target) : value;
 			},
 		});
-		const run = new Function("module", "exports", "require", "Buffer", "app", code + "\n//# sourceURL=nb3d-game.js");
+		const run = new Function("module", "exports", "require", "Buffer", "app", "Input", code + "\n//# sourceURL=nb3d-game.js");
 		// Project components and the native host must share one reactive graph, even with a local node_modules.
 		const renderer = gameRenderer(game);
 		function requireModule(name: string) {
@@ -107,7 +108,7 @@ async function bundle(root: string, paths: readonly string[]) {
 				default: return projectRequire(name);
 			}
 		}
-		run(module, module.exports, requireModule, Reflect.get(globalThis, "nb3d").Buffer, gameApp);
+		run(module, module.exports, requireModule, Reflect.get(globalThis, "nb3d").Buffer, gameApp, game.input);
 		return new Map(paths.map((path, index) => [path, module.exports["script" + index]]));
 	};
 }
@@ -140,7 +141,7 @@ export async function prepareScripts(projectRoot: string, root: Node, camera: Ca
 			const script = new Type();
 			scripts.set(attachment, script);
 			return { script, attachment, source, context: {
-				root: game.root, node, camera, renderSettings: game.viewport.getRenderSettings()!,
+				root: game.root, node, camera, input: game.input, renderSettings: game.viewport.getRenderSettings()!,
 				openScene: game.openScene, instantiatePrefab: game.instantiatePrefab,
 			} };
 		});

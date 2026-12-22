@@ -27,7 +27,8 @@ interface TreeViewProps<T, External> {
 	items: readonly TreeItem<T>[];
 	label: string;
 	selectedKey?: string;
-	onSelect: (item: TreeItem<T>) => void;
+	selectedKeys?: ReadonlySet<string>;
+	onSelect: (item: TreeItem<T>, event: PointerEvent) => void;
 	onDoubleClick?: (item: TreeItem<T>) => void;
 	renderIcon: (item: TreeItem<T>, expanded: boolean) => JSX.Element;
 	highlightRow?: (item: TreeItem<T>, expanded: boolean) => boolean;
@@ -246,7 +247,7 @@ export function TreeView<T, External = never>(props: TreeViewProps<T, External>)
 		const item = row.item;
 		const isBranch = () => Boolean(item.children);
 		const open = () => isBranch() && isExpanded(item.key);
-		const selected = () => isSelected(item.key);
+		const selected = () => props.selectedKeys?.has(item.key) ?? isSelected(item.key);
 		const located = () => isLocated(item.key);
 		const arrow = () => open() ? "\uF0D7" : "\uF0DA";
 		const expandedState = () => open() ? "true" : "false";
@@ -279,7 +280,7 @@ export function TreeView<T, External = never>(props: TreeViewProps<T, External>)
 							icon: () => props.renderIcon(item, false),
 						});
 					}}
-					onClick={() => props.onSelect(item)}
+					onClick={(event: PointerEvent) => props.onSelect(item, event)}
 					onDblClick={() => props.onDoubleClick?.(item)}>
 					<TreeIndent depth={row.depth} />
 					<span class="editor-tree-arrow" aria-hidden="true" style={{ width: rowHeight + "px" }} />

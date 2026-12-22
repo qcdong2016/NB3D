@@ -97,8 +97,13 @@ void MeshInstanceBatches::prepare(Scene& scene, SDL_GPUDevice* device, SDL_GPUCo
 			// Normals use xyz only. Keep the storage stride identical for both shader variants.
 			if (item.renderer->m_lodCoverage < 1.f)
 				instance.normal._44 = item.secondary ? -item.renderer->m_lodCoverage : item.renderer->m_lodCoverage;
-			if (localLights) writeObjectLights(&scene, item.drawable->worldBounds(), item.drawable->getNode()->layer(), instance.lights.data());
-			else instance.lights.fill(0.f);
+			if (localLights && !scene.picking())
+				writeObjectLights(&scene, item.drawable->worldBounds(), item.drawable->getNode()->layer(), instance.lights.data());
+			else
+			{
+				instance.lights.fill(0.f);
+				if (scene.picking()) instance.lights[0] = scene.pickId(item.drawable->getNode());
+			}
 		}
 	}
 	if (m_data.empty()) return;

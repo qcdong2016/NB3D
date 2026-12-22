@@ -65,9 +65,8 @@ export async function startEditor(
 		try {
 			while (!exitRequested()) {
 				if (profiling) Profiler.beginFrame();
-				updatePlay();
 				const blocked = inputBlocked();
-				if (!engine.step(prepareScene, dismissActiveOverlay, canCloseEditor, blocked)) break;
+				if (!engine.step(prepareScene, dismissActiveOverlay, canCloseEditor, blocked, updatePlay)) break;
 				// Draw the overlay before scanning. Keep input blocked while the next frame drains queued events.
 				if (blocked) afterBlockedFrame();
 				await Bun.sleep(0);

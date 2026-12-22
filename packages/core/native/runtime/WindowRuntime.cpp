@@ -7,7 +7,7 @@
 #include "RenderStats.h"
 #include "Ui.h"
 #include "UiPipeline.h"
-#include "Input.h"
+#include "InputRouter.h"
 #include <SDL3/SDL.h>
 #include <memory>
 #include <stdexcept>
@@ -35,27 +35,19 @@ SDL_HitTestResult resizeHit(SDL_Window* window, const SDL_Point& point)
 	return left ? SDL_HITTEST_RESIZE_LEFT : right ? SDL_HITTEST_RESIZE_RIGHT : SDL_HITTEST_NORMAL;
 }
 
-bool handleEvents(NB3DUI::Ui& ui, const WindowRuntime::HandleEscape& handleEscape,
-	const WindowRuntime::CanClose& canClose, bool inputBlocked)
+bool handleEvents(NB3DUI::Ui& ui, InputRouter& router, const WindowCompositor& compositor,
+	const WindowRuntime::HandleEscape& handleEscape, const WindowRuntime::CanClose& canClose, bool inputBlocked)
 {
-	Input::beginFrame();
+	auto syncFocus = [&] {
+		return router.routeTo(inputBlocked ? InputTarget{} : ui.inputTarget(compositor.windowViewport()));
+	};
+	router.beginFrame();
+	syncFocus();
 	SDL_Event event;
 	while (SDL_PollEvent(&event))
 	{
-		if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) Input::setFocus(false);
-		else if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) Input::setFocus(true);
-		if (!inputBlocked) {
-			if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
-				Input::keyEvent(static_cast<uint16_t>(event.key.scancode), true);
-			else if (event.type == SDL_EVENT_KEY_UP)
-				Input::keyEvent(static_cast<uint16_t>(event.key.scancode), false);
-			else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
-				Input::mouseButtonEvent(event.button.button, true);
-			else if (event.type == SDL_EVENT_MOUSE_BUTTON_UP)
-				Input::mouseButtonEvent(event.button.button, false);
-			else if (event.type == SDL_EVENT_MOUSE_MOTION)
-				Input::mouseMotion(event.motion.xrel, event.motion.yrel);
-		}
+		if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) router.setWindowFocus(false);
+		else if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) router.setWindowFocus(true);
 		if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED)
 		{
 			if (!inputBlocked && (!canClose || canClose())) return false;
@@ -64,12 +56,16 @@ bool handleEvents(NB3DUI::Ui& ui, const WindowRuntime::HandleEscape& handleEscap
 		if (inputBlocked && ((event.type >= SDL_EVENT_KEY_DOWN && event.type <= SDL_EVENT_TEXT_INPUT) ||
 			(event.type >= SDL_EVENT_MOUSE_MOTION && event.type <= SDL_EVENT_MOUSE_WHEEL)))
 			continue;
-		if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE && !ui.textFocused() &&
+		if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_ESCAPE && !ui.textFocused() && !ui.viewportFocused() &&
 			!event.key.repeat && handleEscape && handleEscape())
 			continue;
-		ui.handle(event);
+		// Controls may move focus, consume the event, or replace a viewport.
+		const bool handled = ui.handle(event, router.capturesPointer());
+		const bool changed = syncFocus();
+		// Only an activation press belongs to a newly focused surface.
+		if (!changed || event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) router.dispatch(event, handled);
 	}
-	Input::setActive(!inputBlocked && !ui.textFocused());
+	syncFocus();
 	return true;
 }
 
@@ -81,6 +77,7 @@ struct WindowRuntime::State
 	Device device{nullptr, SDL_DestroyGPUDevice};
 	std::unique_ptr<NB3DUI::Ui> ui;
 	WindowCompositor compositor;
+	InputRouter router;
 	unsigned frameLimit{};
 	unsigned frameCount{};
 	bool initialized{};
@@ -100,6 +97,7 @@ struct WindowRuntime::State
 		if (hitTest) SDL_SetWindowHitTest(window.get(), nullptr, nullptr);
 		NB3D_PROFILE_SHUTDOWN();
 		if (device) SDL_WaitForGPUIdle(device.get());
+		router.routeTo({});
 		ui.reset();
 		compositor.setViewport(nullptr);
 		if (booted) App::get()->shutdown();
@@ -158,7 +156,7 @@ void WindowRuntime::start(const char* title, int width, int height, unsigned fra
 		fail("Could not initialize UI");
 	const SDL_HitTest hitTest = [](SDL_Window* window, const SDL_Point* point, void* userdata) {
 		const auto& state = *static_cast<const State*>(userdata);
-		if (state.inputBlocked || state.ui->pointerCaptured()) return SDL_HITTEST_NORMAL;
+		if (state.inputBlocked || state.router.capturesPointer() || state.ui->pointerCaptured()) return SDL_HITTEST_NORMAL;
 		const auto edge = resizeHit(window, *point);
 		if (edge != SDL_HITTEST_NORMAL) return edge;
 		return state.ui->windowDragContains(App::get()->windowDragRegion(), float(point->x), float(point->y))
@@ -181,14 +179,17 @@ NB3DUI::Ui& WindowRuntime::ui()
 }
 
 bool WindowRuntime::step(const PrepareScene& prepareScene, const HandleEscape& handleEscape,
-	const CanClose& canClose, bool inputBlocked)
+	const CanClose& canClose, bool inputBlocked, const std::function<void()>& update)
 {
 	auto& state = *state_;
 	NB3D_PROFILE_BEGIN_EVENTS();
 	if (inputBlocked && !state.inputBlocked) state.ui->cancelInput();
 	state.inputBlocked = inputBlocked;
-	if (!handleEvents(*state.ui, handleEscape, canClose, inputBlocked)) return false;
+	if (!handleEvents(*state.ui, state.router, state.compositor, handleEscape, canClose, inputBlocked)) return false;
 	state.ui->dispatchScrollEvents();
+	// Poll input before simulation so a focus change applies in this very frame.
+	Profiler::setScriptsActive(false);
+	if (update) update();
 	RenderStats::recording = {};
 	auto& app = *App::get();
 	if (!state.compositor.render(state.window.get(), state.device.get(), *state.ui, app.mainViewport(), prepareScene))

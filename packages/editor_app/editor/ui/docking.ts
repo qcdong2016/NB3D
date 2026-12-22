@@ -131,6 +131,18 @@ export function registerDockWindow(id: string, mounted: boolean) {
 	});
 }
 
+const focusTargets = new Map<string, () => void>();
+
+export function registerDockFocus(id: string, focus: () => void) {
+	focusTargets.set(id, focus);
+	return () => { if (focusTargets.get(id) === focus) focusTargets.delete(id); };
+}
+
+export function focusDockContent(id: string) {
+	const pane = dockLayout().panes.find(item => item.tabs.includes(id));
+	if (!pane || pane.active === id) focusTargets.get(id)?.();
+}
+
 export function activateDockTab(id: string) {
 	setTree(node => visit(node, group => group.kind === "group" && group.tabs.includes(id) && group.active !== id
 		? { ...group, active: id } : group));

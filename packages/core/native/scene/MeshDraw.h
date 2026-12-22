@@ -25,7 +25,7 @@ inline void frameBasis(const Matrix& viewProj, const Matrix& world, float* out)
 inline void frameTail(Scene* scene, const Matrix& world, const AABB& box, int layer, float* frame)
 {
 	memcpy(frame + 52, world.v, 64);
-	if (!scene->shadows().casting()) writeObjectLights(scene, box, layer, frame + 68);
+	if (!scene->picking() && !scene->shadows().casting()) writeObjectLights(scene, box, layer, frame + 68);
 }
 
 inline void bindGeometry(SDL_GPURenderPass* pass, const Mesh& mesh)
@@ -71,13 +71,18 @@ using Frame = float[LightingFloats + 4 + 16];
 
 inline void pushFrame(SDL_GPUCommandBuffer* cmd, Frame& frame, const Material& material, const StandardMaterial* standard, const Scene& scene, const MeshRenderer& renderer)
 {
-	if (!scene.shadows().casting())
+	if (!scene.picking() && !scene.shadows().casting())
 	{
 		const float* lights = scene.gpuLight(renderer.getNode()->layer());
 		memcpy(frame + 36, lights, 12 * sizeof(float));
 		memcpy(frame + ExtraLights, lights + 12, (MaxDirectionalLights - 1) * 8 * sizeof(float));
 	}
 	frame[39] = scene.shadows().casting() ? -1.f : renderer.receiveShadows ? 1.f : 0.f;
+	if (scene.picking())
+	{
+		frame[39] = -2.f;
+		frame[68] = scene.pickId(renderer.getNode());
+	}
 	memcpy(frame + ShadowOffset, &scene.shadows().uniforms(), sizeof(ShadowUniforms));
 	memcpy(frame + FogOffset, &scene.fog(), sizeof(FogUniforms));
 	Uint32 bytes = LightingFloats * sizeof(float);

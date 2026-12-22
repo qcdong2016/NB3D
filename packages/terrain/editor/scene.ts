@@ -3,6 +3,7 @@ import { t } from "../../editor_app/editor/i18n";
 import { registerSceneComponent } from "../../editor_app/editor/scene/component-extensions";
 import { expect, list } from "../../editor_app/editor/scene/document-values";
 import { registerTerrainTools, terrainTools } from "../../editor_app/editor/scene/terrain-tools";
+import { onDrawGizmosSelected } from "../../editor_app/editor/scene/gizmos";
 import { editor } from "../../editor_app/editor/scene/editor-scene";
 import type { SceneReferences } from "../../editor_app/editor/scene/scene-references";
 import { applyTerrainBrush, loadDefaultTerrain, resetTerrainTools, terrainBrush } from "./terrain";
@@ -64,6 +65,27 @@ registerSceneComponent("Terrain", {
 			loader.load(node, index, terrain);
 		};
 	},
+});
+
+onDrawGizmosSelected("Terrain", (gizmos, component) => {
+	const terrain = component as Terrain;
+	const width = terrain.cellsX(), depth = terrain.cellsZ(), spacing = terrain.spacing();
+	if (!width || !depth) return;
+	const point = (x: number, z: number) => new Vector3(x * spacing, terrain.height(x, z), z * spacing);
+	const edge = (x: number, z: number, dx: number, dz: number, length: number) => {
+		let previous = point(x, z);
+		const step = Math.ceil(length / 128);
+		for (let i = 0; i < length; i += step) {
+			const distance = Math.min(length, i + step);
+			const next = point(x + dx * distance, z + dz * distance);
+			gizmos.drawLine(previous, next);
+			previous = next;
+		}
+	};
+	edge(0, 0, 1, 0, width);
+	edge(0, depth, 1, 0, width);
+	edge(0, 0, 0, 1, depth);
+	edge(width, 0, 0, 1, depth);
 });
 
 registerTerrainTools({

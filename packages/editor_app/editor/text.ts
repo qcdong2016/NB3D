@@ -1523,6 +1523,10 @@ export const text = {
 		cn: "视口",
 		en: "Viewport",
 	},
+	viewportSelectionHint: {
+		cn: "单击选取 · 拖动框选 · Shift 追加 · F 聚焦 · Alt 或 Ctrl 拖动旋转视角",
+		en: "Click to select · Drag to box select · Shift to add · F to frame · Alt or Ctrl + drag to orbit",
+	},
 	viewportTools: {
 		cn: "视口工具栏",
 		en: "Viewport tools",

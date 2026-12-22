@@ -1,9 +1,11 @@
 #pragma once
 
 #include "Environment.h"
+#include "Input.h"
 #include "RenderTarget.h"
 #include "Viewport.generated.h"
 #include <functional>
+#include <vector>
 
 class Camera;
 class Node;
@@ -27,15 +29,24 @@ public:
 	NB3DFunction()
 	Node* sceneRoot() const;
 	NB3DFunction()
+	InputContext* getInput() const { return input_.get(); }
+	NB3DFunction()
+	void beginFixedStep() { input_->beginFixedStep(); }
+	NB3DFunction()
+	void endFixedStep() { input_->endFixedStep(); }
+	NB3DFunction()
 	RenderSettings* getRenderSettings() const;
 	NB3DFunction()
-	void setRenderSettings(RenderSettings* settings);
+	void setRenderSettings(RenderSettings* settings = nullptr);
 	NB3DFunction()
 	void setCamera(Camera* camera = nullptr);
 	NB3DFunction()
 	void setUpdateOnDemand(bool enabled);
 	NB3DFunction()
 	void requestUpdate();
+	// Normalized coordinates, top-left origin. Equal endpoints select one pixel.
+	NB3DFunction()
+	std::vector<Node*> pick(float x0, float y0, float x1, float y1);
 	NB3DFunction()
 	void updateRenderComponents(double seconds);
 
@@ -45,6 +56,7 @@ public:
 		const PrepareScene* prepare);
 
 private:
+	SharedPtr<InputContext> input_ = makeShared<InputContext>();
 	SharedPtr<Scene> scene_;
 	SharedPtr<Camera> camera_;
 	RenderTarget target_;

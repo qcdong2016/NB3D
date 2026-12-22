@@ -18,15 +18,16 @@ export function installUi(native) {
 
 		stopPropagation() { this.propagationStopped = true; }
 		preventDefault() {
-			if (this.type === "wheel" || this.type === "pointerdown" || this.type === "pointerup" || this.type === "keydown")
+			if (this.type === "wheel" || pointerEvents.has(this.type) || this.type === "keydown")
 				this.defaultPrevented = true;
 		}
 	}
 
 	class PointerEvent extends UIEvent {
-		constructor(type, target, [clientX, clientY, button, ctrl]) {
+		constructor(type, target, [clientX, clientY, button, ctrl, shift, alt, meta]) {
 			super(type, target);
-			Object.assign(this, { pointerId: 1, pointerType: "mouse", clientX, clientY, button, ctrlKey: !!ctrl });
+			Object.assign(this, { pointerId: 1, pointerType: "mouse", clientX, clientY, button, ctrlKey: !!ctrl,
+				shiftKey: !!shift, altKey: !!alt, metaKey: !!meta });
 		}
 	}
 
@@ -132,7 +133,7 @@ export function installUi(native) {
 		createSolidRenderer: factory => factory(solidHost),
 	});
 	globalThis.__nb3dDispatch = (target, type, value) => {
-		if (pointerEvents.has(type))
+		if (pointerEvents.has(type) || (type === "click" && value))
 			return !target.dispatchEvent(new PointerEvent(type, target, value.split(" ").map(Number)));
 		if (type === "keydown") {
 			const event = new UIEvent(type, target);

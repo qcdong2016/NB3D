@@ -5,6 +5,7 @@
 #include "ScrollBox.h"
 #include "StyleSheet.h"
 #include "Viewport.h"
+#include "InputRouter.h"
 #include <yoga/Yoga.h>
 #include <functional>
 #include <map>
@@ -105,6 +106,8 @@ public:
 		SharedPtr<Viewport> viewport;
 	};
 	void attachViewport(const std::shared_ptr<Node>& node, Viewport* viewport);
+	InputTarget inputTarget(Viewport* fallback) const;
+	bool viewportFocused() const;
 	std::vector<ViewportSurface> visibleViewports();
 	void setViewportTexture(int element, const Viewport& viewport, SDL_GPUTexture* texture);
 	float displayScale() const { return displayScale_; }
@@ -125,7 +128,7 @@ public:
 	void dispatchScrollEvents();
 	void cancelInput();
 	SDL_FPoint toWindow(float x, float y) const;
-	bool handle(const SDL_Event& event);
+	bool handle(const SDL_Event& event, bool viewportCapture);
 
 	std::function<bool(int, const char*, const std::string&)> dispatch;
 	std::shared_ptr<Node> root;
@@ -143,7 +146,7 @@ private:
 		void positionInputMethod(const SDL_FRect& clip, float caret);
 	std::shared_ptr<Node> hit(const std::shared_ptr<Node>& node, float x, float y,
 		float parentX = 0, float parentY = 0, ScrollAxis* scrollbar = nullptr);
-	void wheel(const SDL_MouseWheelEvent& event);
+	bool wheel(const SDL_MouseWheelEvent& event);
 	bool emitPointer(const std::shared_ptr<Node>& node, const char* type, float x, float y, int button);
 	void startScrollDrag(const std::shared_ptr<Node>& node, ScrollAxis axis, float x, float y);
 	void dragScroll(float x, float y);
@@ -165,12 +168,13 @@ private:
 		SharedPtr<Viewport> viewport;
 		SDL_GPUTexture* texture{};
 	};
+	const ViewportAttachment* owningViewport(const std::shared_ptr<Node>& node) const;
 	std::map<int, ViewportAttachment> viewports_;
 	std::map<std::string, SDL_GPUTexture*> imageTextures_;
 	FontAtlas font_;
 	StyleSheet styles_;
 	int nextId_{1};
-	std::weak_ptr<Node> hovered_, pressed_, focused_, lastClicked_;
+	std::weak_ptr<Node> hovered_, pressed_, focused_, lastClicked_, restoreFocus_;
 	std::weak_ptr<Node> scrollDrag_;
 	std::shared_ptr<Node> pointerCapture_;
 	bool primaryPointerDown_{};

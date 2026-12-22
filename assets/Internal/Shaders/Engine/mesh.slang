@@ -262,6 +262,19 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
     applyLodFade(i.clip.xy, gFrame.pad2);
 #endif
 #endif
+    // Visibility queries reuse the depth-tested R32 target and the normal vertex path.
+    if (gFrame.ambient.w == -2.0) {
+#if defined(PROJECT_SURFACE)
+        float alpha = surface(i, float3(1), surfaceParams()).a;
+        if (alpha < i.alphaRef || alpha * i.opacity <= 0.01) discard;
+#endif
+#if defined(INSTANCED)
+        float id = gInstances[i.instance].lights[0].pos.x;
+#else
+        float id = gFrame.lights[0].pos.x;
+#endif
+        return float4(id, 0, 0, 1);
+    }
     if (gFrame.ambient.w < 0) {
 #if defined(PROJECT_SURFACE)
         if (i.alphaRef > 0 && surface(i, float3(1), surfaceParams()).a < i.alphaRef) discard;

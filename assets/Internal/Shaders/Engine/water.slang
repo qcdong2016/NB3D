@@ -57,6 +57,7 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
 #if defined(LOD_FADE_CROSSFADE)
     applyLodFade(i.clip.xy, water.fade.x);
 #endif
+    if (water.fade.y > 0) return float4(water.fade.y, 0, 0, 1);
     float4 a = tex0.Sample(i.uv0);
     float4 b = tex1.Sample(i.uv1);
     return float4(applyFog(water.fog, i.worldPosition, a.rgb * b.rgb * 1.2), 1.0);

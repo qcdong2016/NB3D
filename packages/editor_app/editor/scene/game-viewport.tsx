@@ -1,8 +1,9 @@
-import { createEffect, createMemo, ErrorBoundary, For, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, ErrorBoundary, For, onCleanup, onMount, Show } from "solid-js";
 import { t } from "../i18n";
 import type { Element } from "../runtime/nb3d-ui";
 import { text } from "../text";
 import { editDocument, editor, findCamera, hierarchy } from "./editor-scene";
+import { registerDockFocus } from "../ui/docking";
 import { playback } from "./play";
 
 export function GameViewport() {
@@ -21,6 +22,7 @@ export function GameViewport() {
 		preview.setCamera(lens);
 		view.setViewport(game?.viewport ?? (lens && preview));
 	});
+	onMount(() => onCleanup(registerDockFocus("editor-game", () => view.focus())));
 	onCleanup(() => view.setViewport());
 
 	return <div id="editor-game-viewport" ref={(node: Element) => { view = node; }}>

@@ -3,7 +3,7 @@ import { text } from "../text";
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import type { Element, PointerEvent } from "../runtime/nb3d-ui";
 import {
-	activateDockTab, dockGuides, dockLayout, finishDock, previewRect, registerDockWindow, resizeDock,
+	activateDockTab, focusDockContent, dockGuides, dockLayout, finishDock, previewRect, registerDockWindow, resizeDock,
 	setDockArea, updateDockDrag, type Divider, type Guide, type Point, type Rect,
 } from "./docking";
 import { cancelPointerDrag, pointerDragActive, startPointerDrag } from "./drag";
@@ -46,6 +46,7 @@ function raise(id: string) {
 function selectTab(id: string) {
 	activateDockTab(id);
 	raise(id);
+	focusDockContent(id);
 }
 
 function layerPoint(event: PointerEvent) {

@@ -54,7 +54,7 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 
 	if (!pipelines->ready()) return 0;
 	const bool shadow = scene->shadows().casting();
-	const bool twoSided = getShadowCastingMode() == ShadowCastingMode::TwoSided;
+	const bool twoSided = shadow && getShadowCastingMode() == ShadowCastingMode::TwoSided;
 	const auto& fallback = pipelines->defaultMaterial();
 	const auto& layout = mesh->layout();
 	Matrix world;
@@ -63,7 +63,7 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 	SDL_GPUGraphicsPipeline* instancePipeline = nullptr;
 	if (instances)
 	{
-		instancePipeline = pipelines->get(effectiveMaterial(0, fallback), layout, kLit, 4, false, true, true, fading, shadow, twoSided);
+		instancePipeline = pipelines->get(effectiveMaterial(0, fallback), layout, kLit, 4, false, true, true, fading, shadow || scene->picking(), twoSided);
 		if (!instancePipeline) return 0;
 		memcpy(frame, viewProj.v, sizeof(viewProj.v));
 	}
@@ -85,7 +85,7 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 		if (water && (shadow || !material.map2)) continue;
 		const bool blend = bucket == RenderPassKind::Transparent;
 		auto* pipe = instancePipeline ? instancePipeline : pipelines->get(material, layout, water ? kWater : kLit,
-			water ? 3u : 4u, blend, material.depthWrite && (!blend || scene->litAlphaDepth()), false, fading, shadow, twoSided);
+			water ? 3u : 4u, blend, material.depthWrite && (!blend || scene->litAlphaDepth()), false, fading, shadow || scene->picking(), twoSided);
 		if (!pipe) continue;
 		SDL_BindGPUGraphicsPipeline(pass, pipe);
 		if (!draws)
@@ -102,7 +102,8 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 		{
 			const struct { Matrix mvp, world; Vector4 time; } vertex{
 				viewProj * world, world, {float(SDL_GetTicks()) / 1000.f, 0, 0, 0}};
-			const struct { FogUniforms fog; Vector4 fade; } fragment{scene->fog(), {coverage, 0, 0, 0}};
+			const float pickId = scene->picking() ? scene->pickId(node) : 0.f;
+			const struct { FogUniforms fog; Vector4 fade; } fragment{scene->fog(), {coverage, pickId, 0, 0}};
 			SDL_PushGPUFragmentUniformData(cmd, 0, &fragment, sizeof(fragment));
 			SDL_PushGPUVertexUniformData(cmd, 0, &vertex, sizeof(vertex));
 			const SDL_GPUTextureSamplerBinding textures[] = {
@@ -134,7 +135,7 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 			MeshDraw::bindTextures(pass, textures, material, standard, fallback, *scene);
 		}
 		SDL_DrawGPUIndexedPrimitives(pass, subMesh.count, count, subMesh.first, 0, 0);
-		MeshDraw::recordDraw(bucket, subMesh, material, count, shadow);
+		if (!scene->picking()) MeshDraw::recordDraw(bucket, subMesh, material, count, shadow);
 		++draws;
 	}
 	return draws;

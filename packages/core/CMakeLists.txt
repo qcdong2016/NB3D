@@ -42,6 +42,7 @@ target_sources(engine PRIVATE
   native/backend/RenderTarget.cpp
   native/runtime/App.cpp
   native/runtime/Input.cpp
+  native/runtime/InputRouter.cpp
   native/runtime/WindowCompositor.cpp
   native/runtime/WindowRuntime.cpp
   "${NB3D_GENERATED}/reflect.cpp"

@@ -888,6 +888,42 @@ void Ui::attachViewport(const std::shared_ptr<Node>& node, Viewport* viewport)
 	else viewports_.erase(node->id);
 }
 
+const Ui::ViewportAttachment* Ui::owningViewport(const std::shared_ptr<Node>& node) const
+{
+	for (auto* current = node.get(); current; current = current->parent)
+	{
+		const auto it = viewports_.find(current->id);
+		if (it != viewports_.end()) return &it->second;
+	}
+	return nullptr;
+}
+
+bool Ui::viewportFocused() const
+{
+	const auto node = focused_.lock();
+	return attached(node) && owningViewport(node);
+}
+
+InputTarget Ui::inputTarget(Viewport* fallback) const
+{
+	const auto node = focused_.lock();
+	if (attached(node))
+	{
+		if (node->input) return {};
+		const auto* owner = owningViewport(node);
+		if (!owner) return {};
+		const auto surface = owner->node.lock();
+		if (!surface) return {};
+		const auto rect = absoluteBounds(*surface);
+		const auto origin = toWindow(rect.x, rect.y);
+		const auto size = toWindow(rect.w, rect.h);
+		return {owner->viewport->getInput(), surface->id, {origin.x, origin.y, size.x, size.y}};
+	}
+	if (!fallback) return {};
+	const auto size = toWindow(logicalWidth_, logicalHeight_);
+	return {fallback->getInput(), 0, {0, 0, size.x, size.y}};
+}
+
 void Ui::setViewportTexture(int element, const Viewport& viewport, SDL_GPUTexture* texture)
 {
 	const auto attachment = viewports_.find(element);
@@ -1414,27 +1450,32 @@ std::shared_ptr<Node> Ui::hit(const std::shared_ptr<Node>& node, float x, float 
 	return {};
 }
 
-void Ui::wheel(const SDL_MouseWheelEvent& event)
+bool Ui::wheel(const SDL_MouseWheelEvent& event)
 {
 	const auto point = fromWindow(event.mouse_x, event.mouse_y);
 	auto node = hit(root, point.x, point.y);
-	if (!node) return;
+	if (!node) return viewportFocused();
+	if (const auto* viewport = owningViewport(node); viewport && viewport != owningViewport(focused_.lock())) return true;
+	const bool outside = !owningViewport(node) && viewportFocused();
 	constexpr float pixelsPerTick = 40.f;
 	const float direction = event.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.f : 1.f;
 	float dx = direction * event.x * pixelsPerTick, dy = -direction * event.y * pixelsPerTick;
 	if ((SDL_GetModState() & SDL_KMOD_SHIFT) && !dx) { dx = dy; dy = 0; }
-	if (dispatch && dispatch(node->id, "wheel", std::to_string(dx) + " " + std::to_string(dy))) return;
+	if (dispatch && dispatch(node->id, "wheel", std::to_string(dx) + " " + std::to_string(dy))) return true;
+	bool scrolled = false;
 	updateGeometry();
-	if (!attached(node)) return;
+	if (!attached(node)) return true;
 	for (auto* scroll = node.get(); scroll && (dx || dy); scroll = scroll->parent)
 	{
 		const auto& box = scroll->scroll;
 		const float left = box.left, top = box.top;
 		scrollTo(*scroll, left + (box.allowsInput(ScrollAxis::X) ? dx : 0.f),
 			top + (box.allowsInput(ScrollAxis::Y) ? dy : 0.f));
+		scrolled |= left != box.left || top != box.top;
 		dx -= box.left - left;
 		dy -= box.top - top;
 	}
+	return outside || scrolled;
 }
 
 void Ui::startScrollDrag(const std::shared_ptr<Node>& node, ScrollAxis axis, float x, float y)
@@ -1568,7 +1609,10 @@ bool Ui::emitPointer(const std::shared_ptr<Node>& node, const char* type, float 
 {
 	if (!node || !dispatch) return false;
 	return dispatch(node->id, type, std::to_string(x) + " " + std::to_string(y) + " " + std::to_string(button) +
-		" " + ((SDL_GetModState() & SDL_KMOD_CTRL) ? "1" : "0"));
+		" " + ((SDL_GetModState() & SDL_KMOD_CTRL) ? "1" : "0") +
+		" " + ((SDL_GetModState() & SDL_KMOD_SHIFT) ? "1" : "0") +
+		" " + ((SDL_GetModState() & SDL_KMOD_ALT) ? "1" : "0") +
+		" " + ((SDL_GetModState() & SDL_KMOD_GUI) ? "1" : "0"));
 }
 
 void Ui::cancelInput()
@@ -1590,7 +1634,7 @@ void Ui::cancelInput()
 	}
 }
 
-bool Ui::handle(const SDL_Event& windowEvent)
+bool Ui::handle(const SDL_Event& windowEvent, bool viewportCapture)
 {
 	updateGeometry();
 	SDL_Event event = windowEvent;
@@ -1606,17 +1650,23 @@ bool Ui::handle(const SDL_Event& windowEvent)
 		event.button.x = point.x;
 		event.button.y = point.y;
 	}
-	if (event.type == SDL_EVENT_MOUSE_WHEEL) wheel(event.wheel);
+	if (event.type == SDL_EVENT_MOUSE_WHEEL) return wheel(event.wheel);
 	auto current = focused_.lock();
 	if (current && !attached(current)) { focus({}); current.reset(); }
 	if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST)
 	{
+		if (viewportFocused()) restoreFocus_ = current;
 		cancelInput();
 		focus({});
 		emit(root, "windowblur");
 	}
 	else if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED)
+	{
+		const auto previous = restoreFocus_.lock();
+		restoreFocus_.reset();
+		if (!current && attached(previous) && owningViewport(previous)) focus(previous);
 		emit(root, "windowfocus");
+	}
 	else if (event.type == SDL_EVENT_WINDOW_MAXIMIZED || event.type == SDL_EVENT_WINDOW_RESTORED)
 		emit(root, "windowstatechange");
 	if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE) hover({});
@@ -1632,8 +1682,14 @@ bool Ui::handle(const SDL_Event& windowEvent)
 			pointInput(*pressed, event.motion.x, true);
 		ScrollAxis scrollbar = ScrollAxis::None;
 		auto target = pointerCapture_ ? pointerCapture_ : hit(root, event.motion.x, event.motion.y, 0, 0, &scrollbar);
+		if (viewportCapture && !pointerCapture_ && owningViewport(target) != owningViewport(current))
+			target = current;
 		if (!pointerCapture_) hover(target, scrollbar);
-		emitPointer(target, "pointermove", event.motion.x, event.motion.y, -1);
+		const auto* viewport = owningViewport(target);
+		const auto* focused = owningViewport(current);
+		if (viewport && viewport != focused) return true;
+		const bool outside = viewport != focused;
+		return emitPointer(target, "pointermove", event.motion.x, event.motion.y, -1) || outside;
 	}
 	if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP)
 	{
@@ -1656,7 +1712,16 @@ bool Ui::handle(const SDL_Event& windowEvent)
 		}
 		ScrollAxis scrollbar = ScrollAxis::None;
 		auto node = hit(root, mouse.x, mouse.y, 0, 0, &scrollbar);
-		const auto captured = pointerCapture_;
+		const auto captured = pointerCapture_ ? pointerCapture_ :
+			(viewportCapture && !down && owningViewport(node) != owningViewport(current) ? current : nullptr);
+		const auto* owner = owningViewport(node);
+		const auto surface = owner ? owner->node.lock() : nullptr;
+		const bool control = node && (node->input || node->kind == Kind::Button);
+		if (down && !captured)
+		{
+			if (surface && !control) focus(surface);
+			else if (owningViewport(current)) focus({});
+		}
 		const bool canceled = emitPointer(captured ? captured : node,
 			down ? "pointerdown" : "pointerup", mouse.x, mouse.y, button);
 		if (primary && down)
@@ -1673,7 +1738,7 @@ bool Ui::handle(const SDL_Event& windowEvent)
 				return true;
 			}
 			pressed_ = node;
-			focus(node && (node->input || node->kind == Kind::Button) ? node : nullptr);
+			focus(control ? node : surface);
 			if (attached(node) && node->input)
 			{
 				if (!composition_.empty())
@@ -1693,10 +1758,13 @@ bool Ui::handle(const SDL_Event& windowEvent)
 			lastClicked_ = clicked && !canceled ? node : nullptr;
 			if (clicked && !canceled)
 			{
-				emit(node, "click");
+				emitPointer(node, "click", mouse.x, mouse.y, button);
 				if (doubleClicked && attached(node)) emit(node, "dblclick");
 			}
 		}
+		// A control can transfer focus while handling a press. Do not forward that
+		// same press to the newly focused surface.
+		return canceled || control || surface != focused_.lock();
 	}
 	if (current && current->input)
 	{
@@ -1717,7 +1785,12 @@ bool Ui::handle(const SDL_Event& windowEvent)
 		}
 		if (current && dispatch && dispatch(current->id, "keydown", SDL_GetKeyName(event.key.key))) return true;
 		if (event.key.key == SDLK_ESCAPE) return false;
-		if (event.key.key == SDLK_TAB) tab((event.key.mod & SDL_KMOD_SHIFT) != 0);
+		if (event.key.key == SDLK_TAB)
+		{
+			if (viewportFocused()) return false;
+			tab((event.key.mod & SDL_KMOD_SHIFT) != 0);
+			return true;
+		}
 		const bool enter = event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER;
 		if (current && current->input && composition_.empty())
 		{
@@ -1726,9 +1799,13 @@ bool Ui::handle(const SDL_Event& windowEvent)
 		}
 		if (current && current->kind == Kind::Button && !event.key.repeat &&
 		    (enter || event.key.key == SDLK_SPACE))
+		{
 			emit(current, "click");
+			return true;
+		}
+		return current && current->input;
 	}
-	return event.type != SDL_EVENT_QUIT && event.type != SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+	return false;
 }
 
 }

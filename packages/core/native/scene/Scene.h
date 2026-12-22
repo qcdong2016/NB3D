@@ -8,6 +8,7 @@
 #include "RenderPass.h"
 #include <SDL3/SDL_gpu.h>
 #include <vector>
+#include <unordered_map>
 
 class Camera;
 class DirectionalLight;
@@ -77,11 +78,15 @@ public:
 	const FogUniforms& fog() const { return m_fog; }
 	const float* gpuLight(int layer = -1) const;
 	const ShadowAtlas& shadows() const { return m_shadows; }
+	bool picking() const { return !m_pickIds.empty(); }
+	float pickId(Node* node) const { return float(m_pickIds.at(node)); }
 	void setFrustum(const Matrix& vp);
 	bool sees(const AABB& box) const;
 	bool includes(const Node* node) const { return node && (m_cullingMask & (1u << node->layer())); }
 
 private:
+	friend class Viewport;
+	std::unordered_map<Node*, uint32_t> m_pickIds;
 	friend class DirectionalLight;
 	friend class PointLight;
 	friend class SpotLight;

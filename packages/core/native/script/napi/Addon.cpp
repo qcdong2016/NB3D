@@ -524,6 +524,7 @@ napi_value step(napi_env env, napi_callback_info info)
 		const auto prepare = callback(0);
 		const auto escape = callback(1);
 		const auto close = callback(2);
+		const auto update = callback(4);
 		const bool inputBlocked = args.values.size() > 3 && Napi::truthy(env, args.values[3]);
 		const bool running = state.window->step(
 			[&](unsigned width, unsigned height) {
@@ -533,7 +534,7 @@ napi_value step(napi_env env, napi_callback_info info)
 			},
 			[&] { return escape && Napi::truthy(env, Napi::call(env, Napi::undefined(env), escape, 0, nullptr)); },
 			[&] { return !close || Napi::truthy(env, Napi::call(env, Napi::undefined(env), close, 0, nullptr)); },
-			inputBlocked);
+			inputBlocked, [&] { if (update) Napi::call(env, Napi::undefined(env), update, 0, nullptr); });
 		state.dispatchChanges();
 		return Napi::boolean(env, running);
 	});

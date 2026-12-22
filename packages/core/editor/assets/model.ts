@@ -71,11 +71,15 @@ export function instantiateMeshPart(item: IndexedMesh) {
 	return { root, resources };
 }
 
-export function modelBounds(root: Node, visibleOnly = false) {
+export function modelBounds(root: Node | readonly Node[], visibleOnly = false) {
 	const minimum = [Infinity, Infinity, Infinity];
 	const maximum = [-Infinity, -Infinity, -Infinity];
-	const nodes = [root];
+	const nodes = root instanceof Node ? [root] : [...root];
+	const seen = new Set<number>();
 	for (const node of nodes) {
+		if (seen.has(node.id())) continue;
+		seen.add(node.id());
+		let hasBounds = false;
 		for (let i = 0; i < node.childCount(); i++) {
 			const child = node.child(i);
 			if (child && (!visibleOnly || child.editorVisible())) nodes.push(child);
@@ -87,9 +91,17 @@ export function modelBounds(root: Node, visibleOnly = false) {
 			if (!local.valid()) continue;
 			const box = local.transform(node.worldMatrix());
 			if (!box.valid()) continue;
+			hasBounds = true;
 			const low = box.min(), high = box.max();
 			[low.x, low.y, low.z].forEach((value, axis) => minimum[axis] = Math.min(minimum[axis], value));
 			[high.x, high.y, high.z].forEach((value, axis) => maximum[axis] = Math.max(maximum[axis], value));
+		}
+		if (!hasBounds && !(root instanceof Node) && !node.childCount()) {
+			const world = node.worldMatrix();
+			[world._41, world._42, world._43].forEach((value, axis) => {
+				minimum[axis] = Math.min(minimum[axis], value);
+				maximum[axis] = Math.max(maximum[axis], value);
+			});
 		}
 	}
 	const valid = Number.isFinite(minimum[0]) && Number.isFinite(maximum[0]);

@@ -99,7 +99,7 @@ void SkinnedMeshRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pas
 	ZoneScopedN("Skin");
 	if (!pipelines->ready()) return;
 	const bool shadow = scene->shadows().casting();
-	const bool twoSided = getShadowCastingMode() == ShadowCastingMode::TwoSided;
+	const bool twoSided = shadow && getShadowCastingMode() == ShadowCastingMode::TwoSided;
 	const auto& fallback = pipelines->defaultMaterial();
 	Matrix palette[Skeleton::maxJoints];
 	if (!compatibleSkin()) return;
@@ -123,7 +123,7 @@ void SkinnedMeshRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pas
 		const auto* standard = dynamic_cast<const StandardMaterial*>(&material);
 		const bool blend = (standard && standard->alphaMode == AlphaMode::Blend) ||
 			(m_blendSet ? m_blend : scene->skinBlend(bucket));
-		auto* pipe = pipelines->get(material, m_mesh->layout(), kSkin, 5, blend, material.depthWrite, false, false, shadow, twoSided);
+		auto* pipe = pipelines->get(material, m_mesh->layout(), kSkin, 5, blend, material.depthWrite, false, false, shadow || scene->picking(), twoSided);
 		if (!pipe) continue;
 		SDL_BindGPUGraphicsPipeline(pass, pipe);
 		if (!bound)
@@ -142,6 +142,6 @@ void SkinnedMeshRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pas
 		SDL_GPUTextureSamplerBinding textures[6]{{ MeshDraw::colorTexture(material, standard, fallback), sampler }};
 		MeshDraw::bindTextures(pass, textures, material, standard, fallback, *scene);
 		SDL_DrawGPUIndexedPrimitives(pass, subMesh.count, 1, subMesh.first, 0, 0);
-		MeshDraw::recordDraw(bucket, subMesh, material, 1, shadow);
+		if (!scene->picking()) MeshDraw::recordDraw(bucket, subMesh, material, 1, shadow);
 	}
 }

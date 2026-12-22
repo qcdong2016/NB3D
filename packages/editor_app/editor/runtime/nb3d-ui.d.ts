@@ -3,6 +3,9 @@ export interface PointerEvent {
 	readonly pointerId: number;
 	readonly button: number;
 	readonly ctrlKey: boolean;
+	readonly shiftKey: boolean;
+	readonly altKey: boolean;
+	readonly metaKey: boolean;
 	readonly clientX: number;
 	readonly clientY: number;
 	preventDefault(): void;

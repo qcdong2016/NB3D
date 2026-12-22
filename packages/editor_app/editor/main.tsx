@@ -31,7 +31,7 @@ import editorStyles from "./workspace/styles.uss?raw";
 import particleStyles from "../../particles/editor/styles.uss?raw";
 
 export { exitRequested } from "./scene/editor-scene";
-export const dismissActiveOverlay = () => handleEditorEscape() || stopPlay();
+export const dismissActiveOverlay = handleEditorEscape;
 export { canCloseEditor } from "./workspace/dialogs";
 export const prepareScene = (width: number, height: number) => editor.prepare(width, height);
 

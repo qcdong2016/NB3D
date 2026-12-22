@@ -1,6 +1,7 @@
 declare module "nb3d:script" {
 	export interface ScriptContext {
 		readonly node: Node;
+		readonly input: InputContext;
 		readonly root: Node;
 		readonly renderSettings: RenderSettings;
 		readonly camera: Camera;
