@@ -35,6 +35,7 @@ target_sources(engine PRIVATE
   native/scene/Node.cpp
   native/scene/PipelineCache.cpp
   native/scene/Scene.cpp
+  native/scene/ShadowAtlas.cpp
   native/scene/SkinnedMeshRenderer.cpp
   native/scene/StaticMeshRenderer.cpp
   native/scene/Viewport.cpp

@@ -18,7 +18,7 @@ function shaders(context: ImportContext) {
 
 export const slangImporter: AssetImporter = {
 	name: "SlangImporter",
-	version: 7,
+	version: 8,
 	resource({ artifact, imported }) {
 		if (!artifact || imported?.kind !== "shader") return;
 		if (imported.pass) return { type: PassShader, load: () => ({ value: ResourceCache.load(PassShader, artifact) }) };

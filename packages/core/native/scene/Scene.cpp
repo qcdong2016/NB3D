@@ -152,7 +152,6 @@ bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUText
 	dt.store_op = SDL_GPU_STOREOP_DONT_CARE;
 	dt.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
 	dt.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
-	writeGpuLight(this, m_gpuLight);
 	if (m_volumes) m_volumes->sync();
 	prepare(cam->position());
 	m_fog = {};
@@ -166,6 +165,10 @@ bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUText
 			std::max(0.f, settings.skyFogHeight), cam->farClip};
 	}
 	for (auto* component : m_renderPreparation) component->prepareRender(*this, device);
+	for (auto* skin : m_skinned) skin->markMoved();
+	m_bvh->sync();
+	m_shadows.render(*this, device, cmd, *cam);
+	m_lightLayers = 0;
 	collectVisible(cam);
 	NB3D_PROFILE_COUNTER(visible, m_visible.size());
 	if (!m_renderPreparation.empty())
@@ -198,14 +201,29 @@ bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUText
 	return true;
 }
 
+const float* Scene::gpuLight(int layer) const
+{
+	const int index = layer + 1;
+	const uint64_t bit = 1ull << index;
+	if (!(m_lightLayers & bit))
+	{
+		writeGpuLight(*this, layer, m_gpuLight[index]);
+		m_lightLayers |= bit;
+	}
+	return m_gpuLight[index];
+}
+
 void Scene::collectVisible(Camera* camera)
 {
 	if (m_sorted) return;
 	ZoneScopedN("Cull");
 	if (m_bvh)
 	{
-		for (auto* skin : m_skinned) skin->markMoved();
-		m_bvh->sync();
+		if (!camera)
+		{
+			for (auto* skin : m_skinned) skin->markMoved();
+			m_bvh->sync();
+		}
 		m_bvh->query(m_frustum, m_visible);
 	}
 	else
@@ -215,6 +233,8 @@ void Scene::collectVisible(Camera* camera)
 	if (camera) camera->m_lodCounts.fill(0);
 	std::erase_if(m_visible, [&](Drawable* drawable) {
 		if (!includes(drawable->getNode())) return true;
+		auto* renderer = dynamic_cast<MeshRenderer*>(drawable);
+		if (renderer && renderer->getShadowCastingMode() == ShadowCastingMode::ShadowsOnly) return true;
 		auto* group = dynamic_cast<LODGroup*>(drawable);
 		if (!group) return false;
 		if (!group->selectLOD(m_eye, projectionScale, camera)) return true;

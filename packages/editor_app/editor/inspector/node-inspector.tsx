@@ -145,9 +145,9 @@ export function Inspector(props: {
 						<For each={sections?.before}>{section => createComponent(section, sectionProps)}</For>
 						<ReflectedProperties type={item.type} fields={reflected} {...values}
 							validate={(name, value, read) => validateSceneProperty(item.type, name, value, read)} />
-						<Show when={item.type === "Camera"}>
+						<Show when={item.type === "Camera" || component instanceof Light}>
 							<PropertyRow label={t(text.cullingMask)}>
-								<LayerMaskField camera={component as Camera} index={index()} onEdit={props.onEdit} />
+								<LayerMaskField camera={component as Camera | Light} index={index()} onEdit={props.onEdit} />
 							</PropertyRow>
 						</Show>
 						<For each={sections?.after}>{section => createComponent(section, sectionProps)}</For>

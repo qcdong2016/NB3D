@@ -171,15 +171,16 @@ bool MeshShader::load(const std::string& path)
 		const auto& info = stage.info;
 		const bool vertex = info.stage == SDL_GPU_SHADERSTAGE_VERTEX;
 		if (!stage.name.ends_with(vertex ? "-vertex" : "-fragment") ||
-			info.num_samplers > (vertex ? 0u : 5u) || info.num_storage_textures ||
+			info.num_samplers > (vertex ? 0u : 6u) || info.num_storage_textures ||
 			info.num_storage_buffers > (stage.name.starts_with("instance-") ? 1u : 0u) ||
 			info.num_uniform_buffers > (stage.name.starts_with("skin-") ? 2u : 1u))
 			return SDL_SetError("Unsupported mesh shader bindings in %s", stage.name.c_str());
 		if (!vertex && info.num_samplers > 0)
 		{
-			if (textureCount && textureCount != info.num_samplers)
+			if (textureCount && textureCount + 1 != info.num_samplers)
 				return SDL_SetError("Inconsistent mesh shader texture bindings");
-			textureCount = info.num_samplers;
+			if (info.num_samplers < 2) return SDL_SetError("Mesh shader missing shadow atlas");
+			textureCount = info.num_samplers - 1;
 		}
 	}
 	auto loadPair = [&](MeshShaderStages& pair, const std::string& name) {

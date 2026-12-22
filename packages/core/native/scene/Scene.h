@@ -1,5 +1,7 @@
 #pragma once
 #include "Environment.h"
+#include "Light.h"
+#include "ShadowAtlas.h"
 #include "PipelineCache.h"
 #include "MeshInstanceBatches.h"
 #include "Node.h"
@@ -73,7 +75,8 @@ public:
 		m_settings = settings ? SharedPtr<RenderSettings>(settings) : makeShared<RenderSettings>();
 	}
 	const FogUniforms& fog() const { return m_fog; }
-	const float* gpuLight() const { return m_gpuLight; }
+	const float* gpuLight(int layer = -1) const;
+	const ShadowAtlas& shadows() const { return m_shadows; }
 	void setFrustum(const Matrix& vp);
 	bool sees(const AABB& box) const;
 	bool includes(const Node* node) const { return node && (m_cullingMask & (1u << node->layer())); }
@@ -102,6 +105,7 @@ private:
 		Bvh* m_volumes = nullptr;
 	std::vector<Drawable*> m_visible;
 	MeshInstanceBatches m_instances;
+	ShadowAtlas m_shadows;
 	std::vector<DirectionalLight*> m_dir;
 	std::vector<PointLight*> m_point;
 	std::vector<SpotLight*> m_spot;
@@ -110,7 +114,8 @@ private:
 	Vector3 m_eye{ 0.f, 0.f, 0.f };
 	SharedPtr<RenderSettings> m_settings = makeShared<RenderSettings>();
 	FogUniforms m_fog{};
-	float m_gpuLight[12]{};
+	mutable float m_gpuLight[33][4 + 8 * MaxDirectionalLights]{};
+	mutable uint64_t m_lightLayers = 0;
 	vec4 m_frustum[6]{};
 	uint32_t m_cullingMask = ~0u;
 	bool m_sorted = false;

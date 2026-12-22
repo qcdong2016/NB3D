@@ -53,16 +53,17 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 	ZoneScopedN("Static");
 
 	if (!pipelines->ready()) return 0;
+	const bool shadow = scene->shadows().casting();
+	const bool twoSided = getShadowCastingMode() == ShadowCastingMode::TwoSided;
 	const auto& fallback = pipelines->defaultMaterial();
 	const auto& layout = mesh->layout();
 	Matrix world;
 	MeshDraw::Frame frame{};
-	memcpy(frame + 36, scene->gpuLight(), 12 * sizeof(float));
 	const bool fading = m_lodCoverage < 1.f;
 	SDL_GPUGraphicsPipeline* instancePipeline = nullptr;
 	if (instances)
 	{
-		instancePipeline = pipelines->get(effectiveMaterial(0, fallback), layout, kLit, 4, false, true, true, fading);
+		instancePipeline = pipelines->get(effectiveMaterial(0, fallback), layout, kLit, 4, false, true, true, fading, shadow, twoSided);
 		if (!instancePipeline) return 0;
 		memcpy(frame, viewProj.v, sizeof(viewProj.v));
 	}
@@ -70,7 +71,7 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 	{
 		world = node->worldMatrix();
 		MeshDraw::frameBasis(viewProj, world, frame);
-		MeshDraw::frameTail(scene, world, mesh->bounds().transform(world), frame);
+		MeshDraw::frameTail(scene, world, mesh->bounds().transform(world), node->layer(), frame);
 	}
 
 	const float coverage = secondary ? -m_lodCoverage : m_lodCoverage;
@@ -81,10 +82,10 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 		const auto& material = effectiveMaterial(slot, fallback);
 		if (!subMesh.count || renderPass(&material) != bucket) continue;
 		const bool water = material.kind == MaterialKind::Water;
-		if (water && !material.map2) continue;
+		if (water && (shadow || !material.map2)) continue;
 		const bool blend = bucket == RenderPassKind::Transparent;
 		auto* pipe = instancePipeline ? instancePipeline : pipelines->get(material, layout, water ? kWater : kLit,
-			water ? 3u : 4u, blend, material.depthWrite && (!blend || scene->litAlphaDepth()), false, fading);
+			water ? 3u : 4u, blend, material.depthWrite && (!blend || scene->litAlphaDepth()), false, fading, shadow, twoSided);
 		if (!pipe) continue;
 		SDL_BindGPUGraphicsPipeline(pass, pipe);
 		if (!draws)
@@ -117,8 +118,8 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 			frame[33] = m_opacity * frame[51];
 			if (fading && !instances) frame[35] = coverage;
 			memcpy(frame + 34, &offset, sizeof(offset));
-			MeshDraw::pushFrame(cmd, frame, material, standard, *scene);
-			SDL_GPUTextureSamplerBinding textures[5]{{MeshDraw::colorTexture(material, standard, fallback), sampler}};
+			MeshDraw::pushFrame(cmd, frame, material, standard, *scene, *this);
+			SDL_GPUTextureSamplerBinding textures[6]{{MeshDraw::colorTexture(material, standard, fallback), sampler}};
 			if (material.kind == MaterialKind::Layered)
 			{
 				const auto* layers = dynamic_cast<const LayeredMaterial*>(&material);
@@ -130,11 +131,10 @@ uint32_t StaticMeshRenderer::drawMesh(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPa
 				}
 				SDL_PushGPUFragmentUniformData(cmd, 1, layers->tintScale.data(), sizeof(layers->tintScale));
 			}
-			SDL_BindGPUFragmentSamplers(pass, 0, textures, material.kind == MaterialKind::Layered ? 5 :
-				MeshDraw::bindSurfaceTextures(textures, standard, fallback));
+			MeshDraw::bindTextures(pass, textures, material, standard, fallback, *scene);
 		}
 		SDL_DrawGPUIndexedPrimitives(pass, subMesh.count, count, subMesh.first, 0, 0);
-		MeshDraw::recordDraw(bucket, subMesh, material, count);
+		MeshDraw::recordDraw(bucket, subMesh, material, count, shadow);
 		++draws;
 	}
 	return draws;

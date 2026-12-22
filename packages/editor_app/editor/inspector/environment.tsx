@@ -55,6 +55,15 @@ export function EnvironmentInspector(props: {
 			<ReflectedProperties type="RenderSettings" fields={fields.filter(f => f.name.startsWith("ambient"))}
 				read={read} write={write} onEdit={onEdit} />
 		</DetailSection>
+		<DetailSection title={t(environmentText.shadows)}>
+			<ReflectedProperties type="RenderSettings" fields={fields.filter(f => f.name.startsWith("shadow"))}
+				read={read} write={write} onEdit={onEdit} has={name => {
+					const cascades = read("shadowCascades");
+					if (name === "shadowCascade2Split") return cascades === ShadowCascades.Two;
+					if (name === "shadowCascade4Split") return cascades === ShadowCascades.Four;
+					return true;
+				}} />
+		</DetailSection>
 		<DetailSection title={t(environmentText.fog)}>
 			<ReflectedProperties type="RenderSettings" fields={fields.filter(f => f.name.startsWith("fog") || f.name === "skyFogHeight")}
 				read={read} write={write} onEdit={onEdit} has={name => {

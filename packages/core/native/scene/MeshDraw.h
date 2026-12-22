@@ -1,6 +1,7 @@
 #pragma once
 #include "GpuObjects.h"
 #include "Light.h"
+#include "MeshRenderer.h"
 #include "Scene.h"
 #include "Mesh.h"
 #include "RenderStats.h"
@@ -21,10 +22,10 @@ inline void frameBasis(const Matrix& viewProj, const Matrix& world, float* out)
 	memcpy(out + 16, invT, 64);
 }
 
-inline void frameTail(Scene* scene, const Matrix& world, const AABB& box, float* frame)
+inline void frameTail(Scene* scene, const Matrix& world, const AABB& box, int layer, float* frame)
 {
 	memcpy(frame + 52, world.v, 64);
-	writeObjectLights(scene, box, frame + 68);
+	if (!scene->shadows().casting()) writeObjectLights(scene, box, layer, frame + 68);
 }
 
 inline void bindGeometry(SDL_GPURenderPass* pass, const Mesh& mesh)
@@ -63,11 +64,21 @@ inline Uint32 bindSurfaceTextures(SDL_GPUTextureSamplerBinding* bindings, const 
 
 // FrameCB has a common lighting block followed by optional project surface uniforms.
 constexpr size_t FogOffset = 132;
-constexpr size_t LightingFloats = FogOffset + sizeof(FogUniforms) / sizeof(float);
+constexpr size_t ShadowOffset = FogOffset + sizeof(FogUniforms) / sizeof(float);
+constexpr size_t ExtraLights = ShadowOffset + sizeof(ShadowUniforms) / sizeof(float);
+constexpr size_t LightingFloats = ExtraLights + (MaxDirectionalLights - 1) * 8;
 using Frame = float[LightingFloats + 4 + 16];
 
-inline void pushFrame(SDL_GPUCommandBuffer* cmd, Frame& frame, const Material& material, const StandardMaterial* standard, const Scene& scene)
+inline void pushFrame(SDL_GPUCommandBuffer* cmd, Frame& frame, const Material& material, const StandardMaterial* standard, const Scene& scene, const MeshRenderer& renderer)
 {
+	if (!scene.shadows().casting())
+	{
+		const float* lights = scene.gpuLight(renderer.getNode()->layer());
+		memcpy(frame + 36, lights, 12 * sizeof(float));
+		memcpy(frame + ExtraLights, lights + 12, (MaxDirectionalLights - 1) * 8 * sizeof(float));
+	}
+	frame[39] = scene.shadows().casting() ? -1.f : renderer.receiveShadows ? 1.f : 0.f;
+	memcpy(frame + ShadowOffset, &scene.shadows().uniforms(), sizeof(ShadowUniforms));
 	memcpy(frame + FogOffset, &scene.fog(), sizeof(FogUniforms));
 	Uint32 bytes = LightingFloats * sizeof(float);
 	if (material.kind == MaterialKind::Lit)
@@ -86,6 +97,14 @@ inline void pushFrame(SDL_GPUCommandBuffer* cmd, Frame& frame, const Material& m
 	SDL_PushGPUFragmentUniformData(cmd, 0, frame, bytes);
 }
 
+inline void bindTextures(SDL_GPURenderPass* pass, SDL_GPUTextureSamplerBinding (&textures)[6],
+	const Material& material, const StandardMaterial* standard, const Material& fallback, const Scene& scene)
+{
+	const Uint32 count = material.kind == MaterialKind::Layered ? 5 : bindSurfaceTextures(textures, standard, fallback);
+	textures[count] = scene.shadows().binding(textures[0]);
+	SDL_BindGPUFragmentSamplers(pass, 0, textures, count + 1);
+}
+
 inline void setColor(float* frame, const Material& material, const StandardMaterial* standard)
 {
 	const auto& color = standard ? standard->baseColor : material.color;
@@ -95,9 +114,9 @@ inline void setColor(float* frame, const Material& material, const StandardMater
 	frame[51] = color.a;
 }
 
-inline void recordDraw(RenderPassKind bucket, const SubMesh& subMesh, const Material& material, uint32_t instances)
+inline void recordDraw(RenderPassKind bucket, const SubMesh& subMesh, const Material& material, uint32_t instances, bool shadow)
 {
-	RenderStats::draw(bucket == RenderPassKind::Opaque ? RenderStats::Pass::Opaque : RenderStats::Pass::Transparent,
+	RenderStats::draw(shadow ? RenderStats::Pass::Shadow : bucket == RenderPassKind::Opaque ? RenderStats::Pass::Opaque : RenderStats::Pass::Transparent,
 		subMesh.count, instances, material.wireframe ? RenderStats::Primitive::Lines : RenderStats::Primitive::Triangles);
 }
 }

@@ -65,6 +65,8 @@
       "node": "nid://000000000003",
       "properties": {
         "illuminance": 1.12,
+        "shadows": 2,
+        "shadowStrength": 0.85,
         "color": [1, 0.93, 0.8, 1]
       }
     },

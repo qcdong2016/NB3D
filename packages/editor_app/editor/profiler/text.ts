@@ -23,6 +23,7 @@ export const text = {
 	events: { cn: "输入与事件", en: "Input & events" },
 	wait: { cn: "交换链等待", en: "Swapchain wait" },
 	geometry: { cn: "渲染统计 · 所有视口", en: "Rendering · all views" },
+	shadowDraws: { cn: "其中阴影绘制调用", en: "Of which shadow draws" },
 	draws: { cn: "场景绘制调用", en: "Scene draw calls" },
 	triangles: { cn: "场景三角形", en: "Scene triangles" },
 	lines: { cn: "场景线段", en: "Scene lines" },

@@ -21,6 +21,13 @@ struct FrameCB {
     column_major float4x4 world;
     ObjectLight lights[4];
     FogUniforms fog;
+    column_major float4x4 shadowProjection[16];
+    float4 shadowBias[16];
+    float4 splits;
+    float4 viewDepth;
+    float4 atlas;
+    float4 shadowDistance;
+    float4 extraLights[6];
 #if defined(PROJECT_SURFACE)
     // Match MeshDraw::pushFrame on Metal as well as HLSL and SPIR-V.
     float4 eyeTime;
@@ -57,6 +64,9 @@ ConstantBuffer<PalCB> gPal : register(b1, space1);
 Sampler2D gTex : register(t0, space2) : register(s0, space2);
 
 #if !defined(PROJECT_SURFACE)
+#define SHADOW_SLOT 5
+#define SHADOW_TEXTURE t5
+#define SHADOW_SAMPLER s5
 struct LayerCB {
     float4 tintScale[4];
 };
@@ -78,7 +88,7 @@ struct InstanceData {
     column_major float4x4 nrm;
     ObjectLight lights[4];
 };
-// SDL places fragment storage buffers after sampled textures, so gTex takes slot 0.
+// SDL places fragment storage buffers after all sampled textures.
 #if defined(MESH_FRAGMENT)
 [[vk::binding(INSTANCE_SLOT, 2)]]
 StructuredBuffer<InstanceData> gInstances : register(INSTANCE_REGISTER, space2);
@@ -179,6 +189,67 @@ VsOut vertexMain(VsIn vi) {
 #include "lod-fade.slangh"
 #endif
 
+[[vk::binding(SHADOW_SLOT, 2)]]
+Sampler2D shadowMap : register(SHADOW_TEXTURE, space2) : register(SHADOW_SAMPLER, space2);
+
+float visibility(int slot, float3 position, float3 N, float3 L, float scale) {
+    float4 bias = gFrame.shadowBias[slot];
+    float slope = sqrt(saturate(1.0 - dot(N, L) * dot(N, L)));
+    float3 p = position + (N * (bias.y * slope) + L * bias.x) * scale;
+    float4 clip = mul(gFrame.shadowProjection[slot], float4(p, 1));
+    if (clip.w <= 0.0) return 1.0;
+    float3 ndc = clip.xyz / clip.w;
+    if (any(abs(ndc.xy) > 1.0) || ndc.z < 0.0 || ndc.z > 1.0) return 1.0;
+    int grid = int(gFrame.atlas.x);
+    float stepUV = gFrame.atlas.y;
+    float2 origin = float2(slot % grid, slot / grid) / float(grid);
+    float2 uv = origin + (ndc.xy * float2(0.5, -0.5) + 0.5) / float(grid);
+    float2 lo = origin + 0.5 * stepUV;
+    float2 hi = origin + 1.0 / float(grid) - 0.5 * stepUV;
+    float blocked = 0;
+    if (bias.w == 0) {
+        blocked = ndc.z > shadowMap.SampleLevel(clamp(uv, lo, hi), 0).r ? 1.0 : 0.0;
+    } else {
+        // Fractional weights keep the 3x3 PCF kernel continuous between texels.
+        float2 f = frac(uv / stepUV) - 0.5;
+        float2 base = uv - f * stepUV;
+        for (int y = -1; y <= 1; ++y) {
+            for (int x = -1; x <= 1; ++x) {
+                float2 tap = clamp(base + float2(x, y) * stepUV, lo, hi);
+                float2 w = saturate(1.5 - abs(float2(x, y) - f));
+                blocked += ndc.z > shadowMap.SampleLevel(tap, 0).r ? w.x * w.y : 0.0;
+            }
+        }
+        blocked *= 0.25;
+    }
+    return 1.0 - bias.z * blocked;
+}
+
+float sunVisibility(int slot, float3 p, float3 N, float3 L) {
+    int count = int(gFrame.atlas.z);
+    if (gFrame.ambient.w <= 0 || slot < 0 || count == 0) return 1.0;
+    float z = dot(gFrame.viewDepth, float4(p, 1));
+    if (z >= gFrame.shadowDistance.y) return 1.0;
+    int index = z < gFrame.splits.x ? 0 : z < gFrame.splits.y ? 1 : z < gFrame.splits.z ? 2 : 3;
+    float v = visibility(slot + index, p, N, L, 1.0);
+    float start = index == 0 ? gFrame.shadowDistance.x : gFrame.splits[max(0, index - 1)];
+    float end = gFrame.splits[index];
+    float fade = saturate(1.0 - (end - z) / max((end - start) * gFrame.atlas.w, 0.00001));
+    if (fade > 0) {
+        float next = 1.0;
+        if (index + 1 < count) next = visibility(slot + index + 1, p, N, L, 1.0);
+        v = lerp(v, next, fade);
+    }
+    return v;
+}
+
+int cubeFace(float3 d) {
+    float3 a = abs(d);
+    if (a.x >= max(a.y, a.z)) return d.x > 0 ? 0 : 1;
+    if (a.y >= a.z) return d.y > 0 ? 2 : 3;
+    return d.z > 0 ? 4 : 5;
+}
+
 [shader("fragment")]
 float4 fragmentMain(VsOut i) : SV_Target0 {
 #if defined(LOD_FADE_CROSSFADE)
@@ -191,11 +262,26 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
     applyLodFade(i.clip.xy, gFrame.pad2);
 #endif
 #endif
+    if (gFrame.ambient.w < 0) {
+#if defined(PROJECT_SURFACE)
+        if (i.alphaRef > 0 && surface(i, float3(1), surfaceParams()).a < i.alphaRef) discard;
+#endif
+        return float4(i.clip.z, 0, 0, 1);
+    }
     float3 shade = i.col;
     if (dot(i.nrm, i.nrm) > 0.0001) {
         float3 N = normalize(i.nrm);
         float3 L = normalize(-gFrame.lightDir.xyz);
-        float3 acc = gFrame.ambient.xyz + gFrame.lightColor.xyz * saturate(dot(N, L));
+        float3 acc = gFrame.ambient.xyz + gFrame.lightColor.xyz * saturate(dot(N, L)) * sunVisibility(int(gFrame.lightDir.w), i.wpos, N, L);
+        [ForceUnroll]
+        for (int j = 0; j < 3; ++j) {
+            float4 dir = gFrame.extraLights[j * 2];
+            float ndl = saturate(dot(N, -dir.xyz));
+            if (ndl > 0) {
+                float shadow = sunVisibility(int(dir.w), i.wpos, N, -dir.xyz);
+                acc += gFrame.extraLights[j * 2 + 1].xyz * (ndl * shadow);
+            }
+        }
         // FXC fails to unroll the generated light loop with continue (X3511).
         [ForceUnroll]
         for (int li = 0; li < 4; li++) {
@@ -212,6 +298,8 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
             float range = max(light.pos.w, 0.0001);
             float nd = dist / range;
             float att = pow(max(1.0 - nd * nd * nd * nd, 0.0), 2.0);
+            if (light.cone.w > 0)
+                att /= max(dist * dist, light.cone.z * light.cone.z);
             float3 ldir = toL / max(dist, 0.0001);
             float spot = 1.0;
             if (typ > 1.5) {
@@ -220,6 +308,13 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
                 float co = light.cone.y;
                 spot = saturate((cd - co) / max(ci - co, 0.0001));
                 spot *= spot;
+            }
+            if (gFrame.ambient.w > 0 && light.dir.w >= 0 && att * spot > 0) {
+                int slot = int(light.dir.w);
+                if (typ < 1.5) slot += cubeFace(-toL);
+                float depth = dot(gFrame.viewDepth, float4(i.wpos, 1));
+                float fade = saturate(10.0 * (1.0 - depth / gFrame.shadowDistance.y));
+                att *= lerp(1.0, visibility(slot, i.wpos, N, ldir, dist), fade);
             }
             acc += light.color.xyz * att * spot * saturate(dot(N, ldir));
         }

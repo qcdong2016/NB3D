@@ -47,7 +47,8 @@ export function compilePass(buffer: typeof Buffer, slang: SlangCompiler, platfor
 
 export function compileSurface(buffer: typeof Buffer, slang: SlangCompiler, platform: string,
 	sources: { path: string; text: string }[], searchPaths: string[], textureCount: number, deform: boolean) {
-	const macros = ["PROJECT_SURFACE=1"];
+	const slot = textureCount + 1;
+	const macros = ["PROJECT_SURFACE=1", "SHADOW_SLOT=" + slot, "SHADOW_TEXTURE=t" + slot, "SHADOW_SAMPLER=s" + slot];
 	if (deform) macros.push("PROJECT_VERTEX=1");
 	const binary = compileVariants(buffer, slang, platform, sources, meshVariants, searchPaths, macros, textureCount);
 	return { binary, entries: Object.keys(meshVariants).length };
@@ -72,8 +73,8 @@ export function compileVariants(buffer: typeof Buffer, slang: SlangCompiler, pla
 				defines.push("INSTANCE_BUFFER=" + (format === "metal" ? "t1" : "t0"));
 			if (id === "instance-fragment" || id === "instance-fade-fragment") {
 				// Vulkan and D3D place the SRV after textures. Metal has a separate texture index space.
-				defines.push("INSTANCE_SLOT=" + (textureCount + 1),
-					"INSTANCE_REGISTER=t" + (format === "metal" ? 1 : textureCount + 1));
+				defines.push("INSTANCE_SLOT=" + (textureCount + 2),
+					"INSTANCE_REGISTER=t" + (format === "metal" ? 1 : textureCount + 2));
 			}
 			const [compiled] = slang.compile({
 				sources, path: searchPaths[0] + "/" + file + ".slang", searchPaths, entry, formats: [format],

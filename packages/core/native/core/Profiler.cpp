@@ -75,6 +75,7 @@ std::string serialize(const Sample& frame)
 		{"scripts", ms(Stage::Scripts)}, {"update", ms(Stage::Update)}, {"events", ms(Stage::Events)}, {"physics", ms(Stage::Physics)},
 		{"navigation", ms(Stage::Navigation)}, {"audio", ms(Stage::Audio)}, {"render", ms(Stage::Render)}, {"wait", ms(Stage::Wait)},
 		{"draws", scene.draws}, {"triangles", scene.triangles}, {"lines", scene.lines},
+		{"shadowDraws", stats[RenderStats::Pass::Shadow].draws},
 		{"uiDraws", ui.draws}, {"uiTriangles", ui.triangles}, {"visible", stats.visible},
 		{"batches", stats.batches}, {"instances", stats.meshInstances}, {"saved", stats.instanceDrawsSaved},
 		{"buffers", frame.buffers}, {"textures", frame.textures}, {"transfers", frame.transfers}

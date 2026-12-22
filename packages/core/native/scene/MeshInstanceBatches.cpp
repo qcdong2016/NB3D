@@ -14,6 +14,9 @@ struct InstanceKey
 	Mesh* mesh;
 	Material* material;
 	bool fading;
+	int layer;
+	bool receive;
+	bool twoSided;
 	bool operator==(const InstanceKey&) const = default;
 };
 
@@ -59,7 +62,8 @@ void MeshInstanceBatches::prepare(Scene& scene, SDL_GPUDevice* device, SDL_GPUCo
 			groups.clear();
 		auto append = [&](Mesh* geometry, bool secondary) {
 			const size_t index = m_items.size();
-			const InstanceKey key{geometry, mesh->material(0), mesh->m_lodCoverage < 1.f};
+			const InstanceKey key{geometry, mesh->material(0), mesh->m_lodCoverage < 1.f,
+				mesh->getNode()->layer(), mesh->receiveShadows, mesh->getShadowCastingMode() == ShadowCastingMode::TwoSided};
 			auto [group, inserted] = groups.try_emplace(key, m_batches.size());
 			m_items.push_back({drawable, mesh, group->second, noIndex, secondary});
 			if (inserted)
@@ -77,7 +81,7 @@ void MeshInstanceBatches::prepare(Scene& scene, SDL_GPUDevice* device, SDL_GPUCo
 	}
 
 	if (m_items.size() > UINT32_MAX / sizeof(Instance)) return;
-	const bool localLights = !scene.Points().empty() || !scene.Spots().empty();
+	const bool localLights = !scene.shadows().casting() && (!scene.Points().empty() || !scene.Spots().empty());
 	for (auto& batch : m_batches)
 	{
 		if (batch.count < 2) continue;
@@ -93,7 +97,7 @@ void MeshInstanceBatches::prepare(Scene& scene, SDL_GPUDevice* device, SDL_GPUCo
 			// Normals use xyz only. Keep the storage stride identical for both shader variants.
 			if (item.renderer->m_lodCoverage < 1.f)
 				instance.normal._44 = item.secondary ? -item.renderer->m_lodCoverage : item.renderer->m_lodCoverage;
-			if (localLights) writeObjectLights(&scene, item.drawable->worldBounds(), instance.lights.data());
+			if (localLights) writeObjectLights(&scene, item.drawable->worldBounds(), item.drawable->getNode()->layer(), instance.lights.data());
 			else instance.lights.fill(0.f);
 		}
 	}

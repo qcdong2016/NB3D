@@ -76,7 +76,7 @@ static uint32_t pipelineHash(const Material& m, bool skinned, bool alpha, bool d
 }
 
 SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const MeshVertexBufferLayout& layout,
-	const VertexBind* attrs, uint32_t nattr, bool blend, bool depthWrite, bool instanced, bool crossFade)
+	const VertexBind* attrs, uint32_t nattr, bool blend, bool depthWrite, bool instanced, bool crossFade, bool shadow, bool twoSided)
 {
 	if (!ready() || !layout.stride || !attrs || !nattr || nattr > 8)
 		return nullptr;
@@ -85,6 +85,11 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 		return binding.attr == VertexAttr::JointIndex;
 	});
 	uint32_t hash = pipelineHash(material, useSkin, blend, depthWrite) | (instanced ? 1u << 15 : 0u);
+	if (shadow)
+	{
+		hash |= 1u << 17;
+		if (twoSided) hash |= 1u << 9;
+	}
 	if (crossFade) hash |= 1u << 16;
 	uint64_t key = ((uint64_t)layout.Hash() << 32) | hash;
 	for (uint32_t i = 0; i < nattr; ++i)
@@ -111,8 +116,8 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 		return it->second->handle();
 
 	SDL_GPUColorTargetDescription color{};
-	color.format = m_format;
-	if (alpha || multiply)
+	color.format = shadow ? SDL_GPU_TEXTUREFORMAT_R32_FLOAT : m_format;
+	if (!shadow && (alpha || multiply))
 	{
 		SDL_GPUColorTargetBlendState b{};
 		b.enable_blend = true;
@@ -164,8 +169,8 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 		pi.rasterizer_state.depth_bias_slope_factor = -1.f;
 	}
 	pi.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
-	pi.depth_stencil_state.enable_depth_test = test;
-	pi.depth_stencil_state.enable_depth_write = test && depth;
+	pi.depth_stencil_state.enable_depth_test = shadow || test;
+	pi.depth_stencil_state.enable_depth_write = shadow || (test && depth);
 	pi.depth_stencil_state.compare_op = line ? SDL_GPU_COMPAREOP_LESS_OR_EQUAL : SDL_GPU_COMPAREOP_LESS;
 	pi.target_info.num_color_targets = 1;
 	pi.target_info.color_target_descriptions = &color;

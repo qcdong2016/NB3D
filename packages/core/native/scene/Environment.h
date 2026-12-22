@@ -48,6 +48,22 @@ private:
 	SharedPtr<Texture2D> m_panorama;
 };
 
+NB3DEnum()
+enum class ShadowCascades : uint8_t
+{
+	One = 1,
+	Two = 2,
+	Four = 4,
+};
+
+NB3DEnum()
+enum class ShadowResolution : uint8_t
+{
+	Low,
+	Medium,
+	High,
+};
+
 NB3DClass()
 class RenderSettings : public RefCounted
 {
@@ -57,6 +73,18 @@ public:
 	Color ambientLight{1.f, 1.f, 1.f};
 	NB3DProperty()
 	float ambientIntensity = 0.3f;
+	NB3DProperty()
+	float shadowDistance = 100.f;
+	NB3DProperty()
+	ShadowResolution shadowResolution = ShadowResolution::Medium;
+	NB3DProperty()
+	ShadowCascades shadowCascades = ShadowCascades::Four;
+	NB3DProperty({ Range: "0,1" })
+	float shadowCascade2Split = 0.3f;
+	NB3DProperty()
+	Vector3 shadowCascade4Split{0.1f, 0.25f, 0.5f};
+	NB3DProperty({ Range: "0,0.4" })
+	float shadowCascadeBlend = 0.1f;
 	NB3DProperty()
 	bool fog = false;
 	NB3DProperty()

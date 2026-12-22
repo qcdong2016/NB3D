@@ -25,7 +25,8 @@ public:
 	bool ready() const { return m_ready && m_defaultMaterial; }
 	const Material& defaultMaterial() const { return *m_defaultMaterial; }
 	SDL_GPUGraphicsPipeline* get(const Material& material, const MeshVertexBufferLayout& layout, const VertexBind* attrs,
-		uint32_t nattr, bool alpha, bool depthWrite, bool instanced = false, bool crossFade = false);
+		uint32_t nattr, bool alpha, bool depthWrite, bool instanced = false, bool crossFade = false,
+		bool shadow = false, bool twoSided = false);
 
 private:
 	SDL_GPUDevice* m_device = nullptr;

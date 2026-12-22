@@ -55,13 +55,13 @@ export function NodeLayerField(props: { node: Node; onEdit: () => void }) {
 	</PropertyRow>;
 }
 
-export function LayerMaskField(props: { camera: Camera; index?: number; scene?: boolean; onEdit?: () => void }) {
+export function LayerMaskField(props: { camera: Camera | Light; index?: number; scene?: boolean; onEdit?: () => void }) {
 	let trigger!: Element;
 	const [open, setOpen] = createSignal(false);
 	const [sceneMask, setSceneMask] = createSignal(props.camera.cullingMask);
 	const layers = props.scene ? sceneLayers : gameLayers;
 	const all = props.scene ? -1 : gameMask;
-	const id = props.scene ? "scene-layers" : "camera-mask";
+	const id = props.scene ? "scene-layers" : props.camera instanceof Light ? "light-mask-" + props.index : "camera-mask";
 	const label = () => t(props.scene ? text.sceneLayers : text.cullingMask);
 	const mask = createMemo(() => {
 		if (props.scene) return sceneMask();

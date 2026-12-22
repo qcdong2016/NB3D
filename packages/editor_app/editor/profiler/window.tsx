@@ -9,7 +9,7 @@ const stages = [
 	["render", "#50b5ef"], ["scripts", "#a88bff"], ["physics", "#f2aa55"], ["navigation", "#38cead"],
 	["audio", "#e584b4"], ["events", "#cad0db"], ["update", "#d7c87d"], ["wait", "#747f95"],
 ] as const;
-const counters = ["draws", "triangles", "lines", "uiDraws", "uiTriangles", "visible", "batches", "instances", "saved"] as const;
+const counters = ["draws", "shadowDraws", "triangles", "lines", "uiDraws", "uiTriangles", "visible", "batches", "instances", "saved"] as const;
 const resources = ["textures", "buffers", "transfers"] as const;
 type Stage = typeof stages[number][0];
 type Sample = Record<Stage | typeof counters[number] | typeof resources[number] | "id" | "cpu" | "gpuLatency", number>;

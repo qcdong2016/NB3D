@@ -4,11 +4,25 @@
 #include "Mesh.h"
 #include "MeshRenderer.generated.h"
 
+NB3DEnum()
+enum class ShadowCastingMode : uint8_t
+{
+	Off,
+	On,
+	TwoSided,
+	ShadowsOnly,
+};
+
 NB3DClass({ EditorHidden: true })
 class MeshRenderer : public Drawable
 {
 	GENERATED_BODY()
 public:
+	NB3DProperty({ Name: "shadowCastingMode", Type: "ShadowCastingMode", Get: "getShadowCastingMode", GetCall: "static_cast<int>(self->getShadowCastingMode())", Set: "setShadowCastingMode" });
+	ShadowCastingMode getShadowCastingMode() const { return m_shadowCastingMode; }
+	void setShadowCastingMode(ShadowCastingMode value) { m_shadowCastingMode = value; }
+	NB3DProperty()
+	bool receiveShadows = true;
 	NB3DProperty({ Name: "mesh", Type: "Mesh*", Get: "GetMesh", Set: "setMesh", Optional: true });
 	NB3DProperty({ Name: "materials", Type: "std::vector<Material*>", Get: "getMaterials", Set: "setMaterials" });
 	Mesh* GetMesh() const { return m_mesh.get(); }
@@ -32,4 +46,7 @@ protected:
 	virtual RenderPassKind renderPass(const Material* material) const;
 	SharedPtr<Mesh> m_mesh;
 	std::vector<SharedPtr<Material>> m_materials;
+
+private:
+	ShadowCastingMode m_shadowCastingMode = ShadowCastingMode::On;
 };
