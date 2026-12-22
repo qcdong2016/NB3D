@@ -39,7 +39,7 @@ SharedPtr<Node> debugMount(Scene* scene, SDL_GPUDevice* device, SDL_GPUTextureFo
 	return node;
 }
 
-static SharedPtr<GpuPipeline> makePipe(SDL_GPUDevice* device, SDL_GPUTextureFormat format, SDL_GPUShader* vs, SDL_GPUShader* fs, bool lines, bool depth)
+static SharedPtr<GpuPipeline> makePipe(SDL_GPUDevice* device, SDL_GPUTextureFormat format, SDL_GPUShader* vs, SDL_GPUShader* fs, bool lines, bool depth, bool writeDepth = true)
 {
 	SDL_GPUVertexAttribute attrs[2] = {
 		{ 0, 0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, 0 },
@@ -80,7 +80,7 @@ static SharedPtr<GpuPipeline> makePipe(SDL_GPUDevice* device, SDL_GPUTextureForm
 	}
 	pi.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
 	pi.depth_stencil_state.enable_depth_test = depth;
-	pi.depth_stencil_state.enable_depth_write = depth;
+	pi.depth_stencil_state.enable_depth_write = depth && writeDepth;
 	pi.depth_stencil_state.compare_op = lines ? SDL_GPU_COMPAREOP_LESS_OR_EQUAL : SDL_GPU_COMPAREOP_LESS;
 	pi.target_info.num_color_targets = 1;
 	pi.target_info.color_target_descriptions = &color;
@@ -111,11 +111,12 @@ bool DebugRenderer::init(SDL_GPUDevice* device, SDL_GPUTextureFormat color)
 		LOG_ERROR("debug shader: {}", SDL_GetError());
 		return false;
 	}
+	m_gridPipe = makePipe(device, color, m_vs->handle(), m_fs->handle(), false, true, false);
 	m_line = makePipe(device, color, m_vs->handle(), m_fs->handle(), true, true);
 	m_lineNoDepth = makePipe(device, color, m_vs->handle(), m_fs->handle(), true, false);
 	m_tri = makePipe(device, color, m_vs->handle(), m_fs->handle(), false, true);
 	m_triNoDepth = makePipe(device, color, m_vs->handle(), m_fs->handle(), false, false);
-	if (!m_line || !m_lineNoDepth || !m_tri || !m_triNoDepth)
+	if (!m_gridPipe || !m_line || !m_lineNoDepth || !m_tri || !m_triNoDepth)
 	{
 		LOG_ERROR("debug pipeline: {}", SDL_GetError());
 		return false;
@@ -129,6 +130,8 @@ void DebugRenderer::shutdown()
 	clear();
 	m_vs = nullptr;
 	m_fs = nullptr;
+	m_gridPipe = nullptr;
+	m_gridVB = nullptr;
 	m_line = nullptr;
 	m_lineNoDepth = nullptr;
 	m_tri = nullptr;
@@ -143,6 +146,7 @@ void DebugRenderer::shutdown()
 
 void DebugRenderer::clear()
 {
+	m_grid.clear();
 	m_lines.clear();
 	m_linesNoDepth.clear();
 	m_tris.clear();
@@ -202,6 +206,17 @@ void DebugRenderer::addGrid(float half, float step, const Color& color, bool dep
 	}
 }
 
+void DebugRenderer::addAdaptiveGrid(const Vector3& eye, float range, const Color& color)
+{
+	if (!(range > 0.f)) return;
+	// The plane follows the eye, but the shader evaluates lines in world space.
+	m_gridRange = range;
+	m_grid.clear();
+	const Vector3 a(eye.x - range, 0, eye.z - range), b(eye.x + range, 0, eye.z - range);
+	const Vector3 c(eye.x + range, 0, eye.z + range), d(eye.x - range, 0, eye.z + range);
+	for (const auto& corner : {a, b, c, a, c, d}) push(m_grid, corner, color);
+}
+
 void DebugRenderer::addAxes(float length, bool depthTest)
 {
 	addLine(Vector3(-length, 0.f, 0.f), Vector3(length, 0.f, 0.f), Color::bytes(200, 40, 40), depthTest);
@@ -209,7 +224,7 @@ void DebugRenderer::addAxes(float length, bool depthTest)
 	addLine(Vector3(0.f, 0.f, -length), Vector3(0.f, 0.f, length), Color::bytes(40, 80, 200), depthTest);
 }
 
-void DebugRenderer::flush(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, std::vector<V>& verts, SDL_GPUGraphicsPipeline* pipe, SharedPtr<GpuBuffer>& buf, bool lines)
+void DebugRenderer::flush(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, std::vector<V>& verts, SDL_GPUGraphicsPipeline* pipe, SharedPtr<GpuBuffer>& buf, bool lines, float gridRange)
 {
 	if (!m_ready || verts.empty() || !pipe)
 	{
@@ -226,7 +241,8 @@ void DebugRenderer::flush(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, co
 	SDL_BindGPUGraphicsPipeline(pass, pipe);
 	SDL_GPUBufferBinding vb{ buf->handle(), 0 };
 	SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
-	SDL_PushGPUVertexUniformData(cmd, 0, &viewProj._11, 64);
+	const struct { Matrix mvp; Vector4 grid; } frame{viewProj, {gridRange, 0, 0, 0}};
+	SDL_PushGPUVertexUniformData(cmd, 0, &frame, sizeof(frame));
 	SDL_DrawGPUPrimitives(pass, n, 1, 0, 0);
 	RenderStats::draw(RenderStats::Pass::Debug, n, 1, lines ? RenderStats::Primitive::Lines : RenderStats::Primitive::Triangles);
 }
@@ -241,6 +257,7 @@ void DebugRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, con
 	}
 	if (bucket == RenderPassKind::Opaque)
 	{
+		flush(cmd, pass, viewProj, m_grid, m_gridPipe ? m_gridPipe->handle() : nullptr, m_gridVB, false, m_gridRange);
 		flush(cmd, pass, viewProj, m_lines, m_line ? m_line->handle() : nullptr, m_lineVB, true);
 		flush(cmd, pass, viewProj, m_tris, m_tri ? m_tri->handle() : nullptr, m_triVB, false);
 	}

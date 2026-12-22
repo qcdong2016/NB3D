@@ -107,7 +107,12 @@ public:
 	{
 		return m_data ? std::span<const float>(m_data->m_heights) : std::span<const float>{};
 	}
-	uint64_t heightRevision() const { return m_heightRevision; }
+	// Placed prefabs are independent of the camera and the lifetime of render nodes.
+	const auto& getPrototypes() const { return m_prototypes; }
+	const auto& getPlacements(size_t index) const { return m_data->m_plants[index]; }
+	Matrix getPlacementTransform(size_t patch, size_t instance, int lod) const;
+	uint64_t getCollisionRevision() const { return m_heightRevision + m_placementRevision; }
+	uint64_t getPlacementRevision(size_t index) const { return m_patches[index].placementRevision; }
 	uint64_t patchRevision(size_t index) const { return m_patches[index].heightRevision; }
 
 protected:
@@ -116,7 +121,7 @@ protected:
 
 private:
 	friend class Scene;
-	uint64_t m_heightRevision{};
+	uint64_t m_heightRevision{}, m_placementRevision{};
 	static constexpr int layerCount = 4;
 	enum class Edit { Height, Surface, Smooth, Flatten };
 	using Weights = TerrainData::Weights;
@@ -129,7 +134,7 @@ private:
 		SharedPtr<Material> material;
 		std::vector<SharedPtr<Mesh>> meshes;
 		AABB bounds;
-		uint64_t heightRevision{};
+		uint64_t heightRevision{}, placementRevision{};
 		bool geometryDirty = true;
 		bool paintDirty = true;
 		int lod = -1;

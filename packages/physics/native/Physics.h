@@ -36,6 +36,7 @@ public:
 protected:
 	friend class PhysicsWorld;
 	friend class Rigidbody;
+	friend class TerrainCollider;
 	void onNodeSet(Node* node) override;
 	void onSceneSet(Scene* scene) override;
 	virtual JPH::RefConst<JPH::Shape> createShape() const = 0;

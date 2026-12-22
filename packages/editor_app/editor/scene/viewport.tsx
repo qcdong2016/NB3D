@@ -65,23 +65,27 @@ export function SceneViewport() {
 		return { rect, pointer: { x: event.clientX - rect.x, y: event.clientY - rect.y } };
 	}
 
-	function beginSelection(event: PointerEvent, navigate: boolean, pan: boolean) {
+	function beginViewportDrag(event: PointerEvent, navigation?: "pan" | "orbit" | "look" | "zoom") {
 		const { rect, pointer: start } = gizmoPointer(event);
 		if (rect.width <= 0 || rect.height <= 0) return;
 		const root = document().root;
 		const append = event.shiftKey || event.metaKey || event.ctrlKey;
 		let end = start;
 		startPointerDrag(event, viewport, {
-			threshold: 4,
+			button: event.button,
+			threshold: event.button === 0 ? 4 : 0,
 			start: () => {
+				if (navigation === "look") editor.setFreelook(true);
 				viewportInteraction.highlightedHandle = undefined;
 				setBrushPreview(undefined);
 			},
 			move: pointer => {
 				const next = gizmoPointer(pointer).pointer;
-				if (navigate) {
-					if (pan) editor.pan(next.x - end.x, next.y - end.y, rect.height);
-					else editor.orbit(next.x - end.x, next.y - end.y);
+				if (navigation) {
+					const dx = next.x - end.x, dy = next.y - end.y;
+					if (navigation === "pan") editor.pan(dx, dy, rect.height);
+					else if (navigation === "zoom") editor.zoom(dy * 3);
+					else if (dx || dy) editor.orbit(dx, dy);
 					end = next;
 					return;
 				}
@@ -92,8 +96,9 @@ export function SceneViewport() {
 				});
 			},
 			finish: (committed, moved) => {
+				if (navigation === "look") editor.setFreelook(false);
 				setMarquee(undefined);
-				if (!committed || (navigate && moved) || event.altKey || document().root !== root) return;
+				if (!committed || (navigation && moved) || event.altKey || document().root !== root) return;
 				const hits = editor.pick(start, end, rect.width, rect.height, moved);
 				if (!hits.length && append) return;
 				selectNodes(hits, append ? moved ? "append" : "toggle" : "replace", true);
@@ -213,7 +218,16 @@ export function SceneViewport() {
 						event.preventDefault();
 						return;
 					}
-					if (event.button !== 0 || pointerDragActive()) return;
+					if (pointerDragActive()) return;
+					if (event.button === 1) {
+						beginViewportDrag(event, event.shiftKey ? "pan" : event.ctrlKey || event.metaKey ? "zoom" : "orbit");
+						return;
+					}
+					if (event.button === 2) {
+						beginViewportDrag(event, "look");
+						return;
+					}
+					if (event.button !== 0) return;
 					const orbit = event.ctrlKey || event.altKey;
 					const terrain = orbit ? undefined : brushTerrain();
 					const placement = terrainTools.placement;
@@ -229,7 +243,7 @@ export function SceneViewport() {
 						});
 						return;
 					}
-					const pan = !orbit && transformTool() === "view";
+					const pan = orbit ? event.shiftKey : transformTool() === "view";
 					const { rect, pointer } = gizmoPointer(event);
 					const gizmo = !terrain && !orbit && !event.shiftKey && !event.metaKey ? editor.transformGizmo(rect.width, rect.height) : undefined;
 					const hit = gizmo?.pick(pointer);
@@ -237,7 +251,7 @@ export function SceneViewport() {
 					const node = selection();
 					const transform = active && node ? { node, drag: active, changed: false } : undefined;
 					if (!terrain && !transform) {
-						beginSelection(event, orbit || pan, pan);
+						beginViewportDrag(event, pan ? "pan" : orbit ? "orbit" : undefined);
 						return;
 					}
 					startPointerDrag(event, viewport, {
@@ -268,7 +282,7 @@ export function SceneViewport() {
 						editor.transformGizmo(rect.width, rect.height)?.pick(pointer)?.handle.id;
 				}}
 				onWheel={event => {
-					if (!pointerDragActive()) {
+					if (!pointerDragActive() || editor.freelookActive) {
 						setBrushPreview(undefined);
 						editor.zoom(event.deltaY);
 					}

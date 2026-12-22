@@ -448,10 +448,8 @@ void PhysicsWorld::stepFixed() {
 			if (normal.Dot(up) < 0.9999f) character->SetLinearVelocity(character->GetGroundVelocity());
 		}
 		const auto position = character->GetPosition();
-		const auto rotation = character->GetRotation();
-		const auto euler = rotation.GetEulerAngles();
+		// A virtual character resolves translation. Gameplay owns the facing of its upright capsule.
 		controller->getNode()->setPosition({static_cast<float>(position.GetX()), static_cast<float>(position.GetY()), static_cast<float>(position.GetZ())});
-		controller->getNode()->setEuler({euler.GetX(), euler.GetY(), euler.GetZ()});
 	}
 }
 

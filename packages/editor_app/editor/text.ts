@@ -1524,8 +1524,8 @@ export const text = {
 		en: "Viewport",
 	},
 	viewportSelectionHint: {
-		cn: "单击选取 · 拖动框选 · Shift 追加 · F 聚焦 · Alt 或 Ctrl 拖动旋转视角",
-		en: "Click to select · Drag to box select · Shift to add · F to frame · Alt or Ctrl + drag to orbit",
+		cn: "左键选取或框选 · Shift 追加 · F 聚焦 · 中键环绕 · Shift + 中键平移 · Ctrl + 中键缩放 · 右键 + WASD 移动",
+		en: "Click or drag to select · Shift to add · F to frame · MMB to orbit · Shift + MMB to pan · Ctrl + MMB to zoom · RMB + WASD to fly",
 	},
 	viewportTools: {
 		cn: "视口工具栏",

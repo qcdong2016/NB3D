@@ -26,6 +26,19 @@
           "uid://fc9ad03870bd4145b53d0620caccd9cd"
         ]
       }
+    },
+    {
+      "type": "CapsuleCollider",
+      "node": "nid://000000000001",
+      "properties": {
+        "radius": 0.32,
+        "center": [
+          0,
+          3.1,
+          0
+        ],
+        "height": 7
+      }
     }
   ]
 }

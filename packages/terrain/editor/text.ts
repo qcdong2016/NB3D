@@ -23,8 +23,8 @@ export const text = {
 		en: "Disconnect",
 	},
 	eraseGrass: {
-		cn: "清草",
-		en: "Erase grass",
+		cn: "擦除细节",
+		en: "Erase details",
 	},
 	frameTerrain: {
 		cn: "聚焦地形",
@@ -72,8 +72,8 @@ export const text = {
 		en: "A node can only have one terrain component",
 	},
 	paintGrass: {
-		cn: "种草",
-		en: "Paint grass",
+		cn: "地表细节",
+		en: "Paint details",
 	},
 	paintLayer: {
 		cn: "涂层",

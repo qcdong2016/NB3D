@@ -94,6 +94,7 @@ private:
 	struct Plant {
 		int slot;
 		float x, z, yaw, scale;
+		bool operator==(const Plant&) const = default;
 	};
 	using Weights = std::array<float, 4>;
 	bool valid(int slot) const { return slot >= 0 && slot < prototypeCount(); }

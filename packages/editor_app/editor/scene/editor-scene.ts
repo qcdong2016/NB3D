@@ -192,6 +192,8 @@ class EditorScene {
 	private yaw = 0;
 	private pitch = 0;
 	private distance = 0;
+	private lastFlight?: number;
+	private flightSpeed = 5;
 
 	start() {
 		const viewport = app.mainViewport();
@@ -260,9 +262,9 @@ class EditorScene {
 	}
 
 	prepare(width: number, height: number) {
+		if (this.lastFlight !== undefined) this.fly(this.lastFlight);
 		this.gizmos?.clear();
 		if (!this.helpersVisible()) return;
-		this.grid?.addGrid(60, 1, new Color(62 / 255, 62 / 255, 72 / 255));
 		const node = selection();
 		const preview = brushPreview();
 		const brushPoint = terrainTools.brush.mode() !== "view" && preview?.terrain === selectedTerrain() ? preview?.point : undefined;
@@ -271,6 +273,8 @@ class EditorScene {
 		if (!gizmos) return;
 
 		const eye = this.cameraNode.worldMatrix();
+		this.grid?.addAdaptiveGrid(new Vector3(eye._41, eye._42, eye._43), this.lens.farClip,
+			new Color(0.60, 0.65, 0.74, 0.42));
 		const rect = globalThis.__nb3dUI.document.getElementById(viewportId)?.getBoundingClientRect();
 		if (rect && rect.width > 0 && rect.height > 0) {
 			gizmos.matrix = Matrix.identity();
@@ -718,10 +722,13 @@ class EditorScene {
 			const world = authored.node.worldMatrix();
 			const len = Math.hypot(world._31, world._32, world._33) || 1;
 			const x = world._31 / len, y = world._32 / len, z = world._33 / len;
-			this.distance = 10;
+			// Keep the authored eye, but orbit around the visible ground when looking down.
+			const ground = -world._42 / y;
+			const limit = authored.camera.farClip * 0.8;
+			this.distance = y < -0.05 && ground > authored.camera.nearClip && ground < limit ? ground : Math.min(10, limit);
 			this.yaw = Math.atan2(-x, -z);
 			this.pitch = Math.asin(-y);
-			this.center = new Vector3(world._41 + x * 10, world._42 + y * 10, world._43 + z * 10);
+			this.center = new Vector3(world._41 + x * this.distance, world._42 + y * this.distance, world._43 + z * this.distance);
 			this.cameraNode?.setLocal(world);
 			return;
 		}
@@ -732,9 +739,39 @@ class EditorScene {
 		this.aim();
 	}
 
+	get freelookActive() { return this.lastFlight !== undefined; }
+
+	setFreelook(active: boolean) {
+		this.lastFlight = active ? performance.now() : undefined;
+	}
+
+	private fly(previous: number) {
+		const now = performance.now();
+		this.lastFlight = now;
+		const input = app.mainViewport()?.getInput();
+		if (!input?.hasFocus() || !this.cameraNode) return;
+		const axis = (positive: KeyCode, negative: KeyCode) => Number(input.isKeyDown(positive)) - Number(input.isKeyDown(negative));
+		const x = axis(KeyCode.D, KeyCode.A), y = axis(KeyCode.E, KeyCode.Q), z = axis(KeyCode.W, KeyCode.S);
+		if (!x && !y && !z) return;
+		const speed = this.flightSpeed * (input.isKeyDown(KeyCode.LeftShift) || input.isKeyDown(KeyCode.RightShift) ? 4 : 1);
+		const step = speed * Math.min((now - previous) / 1000, 0.05) / Math.hypot(x, y, z);
+		const m = this.cameraNode.worldMatrix(), c = this.center;
+		this.center = new Vector3(c.x + step * (x * m._11 + z * m._31),
+			c.y + step * (x * m._12 + y + z * m._32), c.z + step * (x * m._13 + z * m._33));
+		this.aim();
+	}
+
 	orbit(dx: number, dy: number) {
-		this.yaw -= dx * 0.008;
-		this.pitch = Math.max(0.08, Math.min(1.5, this.pitch + dy * 0.008));
+		const sensitivity = Math.PI / 720;
+		this.yaw += dx * sensitivity;
+		this.pitch = Math.max(-1.57, Math.min(1.57, this.pitch + dy * sensitivity));
+		if (this.lastFlight !== undefined && this.cameraNode) {
+			// Rotate the focus around the eye in freelook, keeping the eye fixed.
+			const eye = this.cameraNode.position;
+			const r = this.distance * Math.cos(this.pitch);
+			this.center = new Vector3(eye.x - r * Math.sin(this.yaw), eye.y - this.distance * Math.sin(this.pitch),
+				eye.z - r * Math.cos(this.yaw));
+		}
 		this.aim();
 	}
 
@@ -749,7 +786,11 @@ class EditorScene {
 	}
 
 	zoom(delta: number) {
-		const limit = Math.max(500, (this.lens?.farClip ?? 1000) * 0.5);
+		if (this.lastFlight !== undefined) {
+			this.flightSpeed = Math.max(0.05, Math.min(1000, this.flightSpeed * Math.exp(-delta * 0.004)));
+			return;
+		}
+		const limit = (this.lens?.farClip ?? 1000) * 0.8;
 		const minimum = Math.max(0.01, (this.lens?.nearClip ?? 0.1) * 1.1);
 		this.distance = Math.max(minimum, Math.min(limit, this.distance * Math.exp(delta * 0.004)));
 		this.aim();

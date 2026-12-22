@@ -23,7 +23,19 @@
         "screenHeights": [
           0.21,
           0.057,
-          0.029
+          0.01
+        ]
+      }
+    },
+    {
+      "type": "SphereCollider",
+      "node": "nid://000000000001",
+      "properties": {
+        "radius": 0.77,
+        "center": [
+          0,
+          0.05,
+          0
         ]
       }
     }

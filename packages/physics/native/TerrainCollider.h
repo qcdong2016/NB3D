@@ -12,8 +12,8 @@ private:
 	Shape cook(const Matrix& basis, bool reset) override;
 	struct Patch
 	{
-		uint64_t revision{};
-		Shape shape;
+		uint64_t revision{}, placementRevision{};
+		Shape shape, placements;
 	};
 	std::vector<Patch> m_patches;
 };

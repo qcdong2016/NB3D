@@ -1021,7 +1021,7 @@ bool Ui::pointerCaptured() const
 
 void Ui::setPointerCapture(const std::shared_ptr<Node>& node)
 {
-	if (!primaryPointerDown_ || !attached(node) || scrollDragAxis_ != ScrollAxis::None) return;
+	if (pointerDownButton_ < 0 || !attached(node) || scrollDragAxis_ != ScrollAxis::None) return;
 	pointerCapture_ = node;
 	SDL_CaptureMouse(true);
 }
@@ -1632,7 +1632,7 @@ void Ui::cancelInput()
 	if (scrollDragAxis_ != ScrollAxis::None) SDL_CaptureMouse(false);
 	scrollDragAxis_ = ScrollAxis::None;
 	scrollDrag_.reset();
-	primaryPointerDown_ = false;
+	pointerDownButton_ = -1;
 	const auto target = pointerCapture_ ? pointerCapture_ : pressed_.lock();
 	emitPointer(target, "pointercancel", 0, 0, -1);
 	releasePointerCapture(pointerCapture_);
@@ -1707,9 +1707,11 @@ bool Ui::handle(const SDL_Event& windowEvent, bool viewportCapture)
 		const auto& mouse = event.button;
 		const bool down = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
 		const bool primary = mouse.button == SDL_BUTTON_LEFT;
-		if (primary) primaryPointerDown_ = down;
 		const int button = mouse.button >= SDL_BUTTON_X1 ? mouse.button - 1
 			: mouse.button == SDL_BUTTON_RIGHT ? 2 : mouse.button == SDL_BUTTON_MIDDLE ? 1 : 0;
+		if (down && !pointerCapture_) pointerDownButton_ = button;
+		const bool released = !down && pointerDownButton_ == button;
+		if (released) pointerDownButton_ = -1;
 		if (!down && primary && scrollDragAxis_ != ScrollAxis::None)
 		{
 			dragScroll(mouse.x, mouse.y);
@@ -1735,6 +1737,7 @@ bool Ui::handle(const SDL_Event& windowEvent, bool viewportCapture)
 		}
 		const bool canceled = emitPointer(captured ? captured : node,
 			down ? "pointerdown" : "pointerup", mouse.x, mouse.y, button);
+		if (released) releasePointerCapture(pointerCapture_);
 		if (primary && down)
 		{
 			pressed_.reset();
@@ -1762,7 +1765,6 @@ bool Ui::handle(const SDL_Event& windowEvent, bool viewportCapture)
 		}
 		else if (primary)
 		{
-			releasePointerCapture(pointerCapture_);
 			const bool clicked = node && node == pressed_.lock() && attached(node);
 			pressed_.reset();
 			const bool doubleClicked = mouse.clicks == 2 && node == lastClicked_.lock();

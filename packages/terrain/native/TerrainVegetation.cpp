@@ -108,6 +108,7 @@ bool Terrain::bindPrefab(int slot, Node* prefab)
 		!copyMeshes(*prefab, nullptr, Matrix::identity())) return false;
 	if (m_prototypes[slot].get() == prefab) return true;
 	m_prototypes[slot] = prefab;
+	++m_placementRevision;
 	for (size_t i = 0; i < m_patches.size(); ++i)
 	{
 		auto& p = m_patches[i];
@@ -117,6 +118,7 @@ bool Terrain::bindPrefab(int slot, Node* prefab)
 				p.plantNodes[j]->removeFromParent();
 				p.plantNodes[j] = nullptr;
 			}
+		p.placementRevision = m_placementRevision;
 		p.plantLod = -1;
 	}
 	return true;
@@ -175,6 +177,7 @@ bool Terrain::paintVegetation(int slot, float worldX, float worldZ, float radius
 				nodes.pop_back();
 				plants[j] = plants.back();
 				plants.pop_back();
+				m_patches[i].placementRevision = ++m_placementRevision;
 				changed = true;
 			}
 		}
@@ -203,10 +206,21 @@ bool Terrain::paintVegetation(int slot, float worldX, float worldZ, float radius
 					}
 		if (crowded) continue;
 		plants.push_back({slot, x, z, unit(++seed) * 6.283185f, std::lerp(prototype.minScale, prototype.maxScale, unit(++seed))});
+		m_patches[index].placementRevision = ++m_placementRevision;
 		m_patches[index].plantLod = -1;
 		changed = true;
 	}
 	return changed;
+}
+
+Matrix Terrain::getPlacementTransform(size_t patch, size_t instance, int lod) const
+{
+	const auto& plant = m_data->m_plants[patch][instance];
+	const float y = renderedHeight(plant.x / m_spacing, plant.z / m_spacing, int(patch) % m_columns, int(patch) / m_columns, lod);
+	auto basis = m_prototypes[plant.slot]->local();
+	basis._41 = basis._42 = basis._43 = 0.f;
+	return Matrix::translate({plant.x, y, plant.z}) * Matrix::rotateY(plant.yaw) *
+		Matrix::scale({plant.scale, plant.scale, plant.scale}) * basis;
 }
 
 void Terrain::preparePlants(Patch& p, int x, int z)
@@ -234,11 +248,7 @@ void Terrain::preparePlants(Patch& p, int x, int z)
 			node->setLayer(layer);
 			for (int child = 0; child < node->childCount(); ++child) node->child(child)->setLayer(layer);
 		}
-		const float y = renderedHeight(plant.x / m_spacing, plant.z / m_spacing, x, z, p.lod);
-		auto basis = prefab->local();
-		basis._41 = basis._42 = basis._43 = 0.f;
-		node->setLocal(Matrix::translate({plant.x, y, plant.z}) * Matrix::rotateY(plant.yaw) *
-			Matrix::scale({plant.scale, plant.scale, plant.scale}) * basis);
+		node->setLocal(getPlacementTransform(z * m_columns + x, i, p.lod));
 		if (created) p.node->addChild(node.get());
 	}
 	p.plantLod = p.lod;

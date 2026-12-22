@@ -34,6 +34,7 @@ export interface DragMeta {
 }
 
 interface PointerDragOptions {
+	button?: number;
 	threshold?: number;
 	start?: (event: PointerEvent) => void;
 	move: (event: PointerEvent, final: boolean) => void;
@@ -56,7 +57,7 @@ export function pointerDragActive(capture?: Element) {
 }
 
 export function startPointerDrag(event: PointerEvent, capture: Element, options: PointerDragOptions) {
-	if (event.button !== 0 || current) return false;
+	if (event.button !== (options.button ?? 0) || current) return false;
 	const moved = options.threshold === 0;
 	current = { capture, pointer: event.pointerId, x: event.clientX, y: event.clientY, moved, options };
 	capture.setPointerCapture(event.pointerId);
@@ -95,7 +96,7 @@ export function mountDragInput(body: Element) {
 	const move = (event: PointerEvent) => advance(event, false);
 	const up = (event: PointerEvent) => {
 		const drag = current;
-		if (event.button !== 0 || !drag || event.pointerId !== drag.pointer) return;
+		if (!drag || event.button !== (drag.options.button ?? 0) || event.pointerId !== drag.pointer) return;
 		advance(event, true);
 		if (drag.moved) event.preventDefault();
 		if (current === drag) finishPointerDrag(true);

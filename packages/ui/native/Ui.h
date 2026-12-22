@@ -178,7 +178,7 @@ private:
 	std::weak_ptr<Node> focusSurface_;
 	std::weak_ptr<Node> scrollDrag_;
 	std::shared_ptr<Node> pointerCapture_;
-	bool primaryPointerDown_{};
+	int pointerDownButton_ = -1;
 	ScrollAxis scrollDragAxis_{ScrollAxis::None}, scrollHoverAxis_{ScrollAxis::None};
 	float scrollDragOffset_{};
 	std::set<int> pendingScroll_;

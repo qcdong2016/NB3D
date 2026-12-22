@@ -81,6 +81,32 @@ JPH::RefConst<JPH::Shape> cookPatch(const Terrain& terrain, const Matrix& basis,
 		}
 	return triangles.build();
 }
+
+using ShapeRef = JPH::RefConst<JPH::Shape>;
+
+ShapeRef cookPlacements(const Terrain& terrain, int patch, const Matrix& basis, const std::vector<ShapeRef>& shapes)
+{
+	const auto& placements = terrain.getPlacements(patch);
+	JPH::StaticCompoundShapeSettings compound;
+	for (size_t i = 0; i < placements.size(); ++i)
+	{
+		const auto slot = size_t(placements[i].slot);
+		if (slot >= shapes.size()) continue;
+		const auto& shape = shapes[slot];
+		if (!shape) continue;
+		const Matrix local = basis * terrain.getPlacementTransform(patch, i, 0);
+		JPH::Float4 columns[4];
+		std::memcpy(columns, local.v, sizeof(columns));
+		JPH::Vec3 scale;
+		const auto transform = JPH::Mat44::sLoadFloat4x4(columns).Decompose(scale);
+		auto scaled = shape->ScaleShape(scale);
+		if (scaled.IsValid())
+			compound.AddShape(transform.GetTranslation(), transform.GetQuaternion().Normalized(), scaled.Get().GetPtr());
+	}
+	if (compound.mSubShapes.empty()) return {};
+	auto result = compound.Create();
+	return result.IsValid() ? ShapeRef(result.Get()) : nullptr;
+}
 }
 
 bool SurfaceCollider::matchesCookedSource(const Matrix& basis) const
@@ -136,7 +162,7 @@ RefCounted* TerrainCollider::source() const
 uint64_t TerrainCollider::revision() const
 {
 	const auto* terrain = getNode()->getComponent<Terrain>();
-	return terrain ? terrain->heightRevision() : 0;
+	return terrain ? terrain->getCollisionRevision() : 0;
 }
 
 SurfaceCollider::Shape TerrainCollider::cook(const Matrix& basis, bool reset)
@@ -161,9 +187,36 @@ SurfaceCollider::Shape TerrainCollider::cook(const Matrix& basis, bool reset)
 			tile->patchSize() != terrain->patchSize() || tile->spacing() != terrain->spacing()) continue;
 		const auto samples = terrain->getHeightSamples();
 		if (std::memcmp(samples.data(), tile->getHeightSamples().data(), samples.size_bytes()) != 0) continue;
+		bool same = terrain->getPrototypes() == tile->getPrototypes();
+		for (size_t i = 0; same && i < m_patches.size(); ++i)
+			same = terrain->getPlacements(i) == tile->getPlacements(i);
+		if (!same) continue;
+		m_patches = other->m_patches;
 		for (size_t i = 0; i < m_patches.size(); ++i)
-			m_patches[i] = {terrain->patchRevision(i), other->m_patches[i].shape};
+		{
+			m_patches[i].revision = terrain->patchRevision(i);
+			m_patches[i].placementRevision = terrain->getPlacementRevision(i);
+		}
 		return other->createShape();
+	}
+
+	// Root colliders on scattered prefabs become solid subshapes of the terrain body.
+	// Keep their hierarchy separate from height fields to conserve Jolt subshape ID bits.
+	std::vector<Shape> shapes;
+	for (const auto& prefab : terrain->getPrototypes())
+	{
+		JPH::StaticCompoundShapeSettings parts;
+		for (int i = 0; prefab && i < prefab->componentCount(); ++i)
+		{
+			auto* collider = dynamic_cast<Collider*>(prefab->component(i));
+			if (!collider || collider->isTrigger() || collider->getStaticOnly()) continue;
+			if (auto shape = collider->createShape())
+				parts.AddShape(JPH::Vec3::sZero(), JPH::Quat::sIdentity(), shape.GetPtr());
+		}
+		shapes.emplace_back();
+		if (parts.mSubShapes.empty()) continue;
+		auto result = parts.Create();
+		if (result.IsValid()) shapes.back() = result.Get();
 	}
 
 	const int size = terrain->patchSize(), columns = terrain->cellsX() / size;
@@ -171,16 +224,24 @@ SurfaceCollider::Shape TerrainCollider::cook(const Matrix& basis, bool reset)
 	for (int index = 0; index < terrain->patchCount(); ++index)
 	{
 		auto& patch = m_patches[index];
-		if (patch.revision != terrain->patchRevision(index))
+		const bool heightChanged = !patch.shape || patch.revision != terrain->patchRevision(index);
+		if (heightChanged)
 		{
 			const int x0 = index % columns * size, z0 = index / columns * size;
 			patch.shape = cookPatch(*terrain, basis, x0, z0);
 			patch.revision = terrain->patchRevision(index);
 		}
+		if (heightChanged || patch.placementRevision != terrain->getPlacementRevision(index))
+		{
+			patch.placements = cookPlacements(*terrain, index, basis, shapes);
+			patch.placementRevision = terrain->getPlacementRevision(index);
+		}
+		if (patch.placements)
+			compound.AddShape(JPH::Vec3::sZero(), JPH::Quat::sIdentity(), patch.placements.GetPtr());
 		if (!patch.shape) return {};
 		compound.AddShape(JPH::Vec3::sZero(), JPH::Quat::sIdentity(), patch.shape.GetPtr());
 	}
-	if (m_patches.size() == 1) return m_patches.front().shape;
+	if (compound.mSubShapes.size() == 1) return m_patches.front().shape;
 	auto result = compound.Create();
 	return result.IsValid() ? Shape(result.Get()) : nullptr;
 }
