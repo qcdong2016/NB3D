@@ -1,0 +1,17 @@
+{
+  "version": 4,
+  "shader": "uid://4d5c9f49cb394d968e4b2c2396e7ab10",
+  "parameters": {
+    "speed": 0.94
+  },
+  "baseColor": [
+    1,
+    1,
+    1,
+    1
+  ],
+  "baseColorTexture": "uid://6eb0879fca16469eb05bdecbbd9dafb2",
+  "alphaMode": "blend",
+  "alphaCutoff": 0.5,
+  "doubleSided": true
+}

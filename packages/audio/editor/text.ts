@@ -46,3 +46,16 @@ export const text = {
 		en: "s",
 	},
 } satisfies Record<string, Message>;
+
+export const propertyLabels = {
+	"AudioSource.bus": { cn: "混音分组", en: "Audio bus" },
+	"AudioSource.fadeSeconds": { cn: "音乐淡入淡出（秒）", en: "Music fade (s)" },
+	"AudioSource.spatial": { cn: "空间音频", en: "Spatial audio" },
+	"AudioSource.minDistance": { cn: "开始衰减距离", en: "Min distance" },
+	"AudioSource.maxDistance": { cn: "静音距离", en: "Max distance" },
+	"AudioListener.enabled": { cn: "启用监听", en: "Enabled" },
+	"AudioListener.priority": { cn: "监听优先级", en: "Listener priority" },
+	"AudioReverbZone.radius": { cn: "混响半径", en: "Reverb radius" },
+	"AudioReverbZone.blendDistance": { cn: "边缘过渡距离", en: "Blend distance" },
+	"AudioReverbZone.wet": { cn: "混响强度", en: "Wet level" },
+} satisfies Record<string, Message>;

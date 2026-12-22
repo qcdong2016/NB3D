@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+class Camera;
 struct MIX_Audio;
 struct MIX_Track;
 
@@ -35,6 +36,44 @@ private:
 	std::uint64_t generation_ = 0;
 };
 
+NB3DEnum()
+enum class AudioBus : uint8_t
+{
+	Music,
+	Effects,
+	Ambience,
+};
+
+NB3DClass()
+class AudioListener : public Component
+{
+	GENERATED_BODY()
+public:
+	NB3DProperty()
+	bool enabled = true;
+	NB3DProperty()
+	int priority = 0;
+
+protected:
+	void onSceneSet(Scene* scene) override;
+};
+
+NB3DClass()
+class AudioReverbZone : public Component
+{
+	GENERATED_BODY()
+public:
+	NB3DProperty({ Range: [0.1, 1000], Step: 0.1 })
+	float radius = 10.f;
+	NB3DProperty({ Range: [0, 1000], Step: 0.1 })
+	float blendDistance = 2.f;
+	NB3DProperty({ Range: [0, 1], Step: 0.01 })
+	float wet = 0.4f;
+
+protected:
+	void onSceneSet(Scene* scene) override;
+};
+
 NB3DClass()
 class AudioMixer
 {
@@ -44,6 +83,14 @@ public:
 	static void setMasterVolume(float volume);
 	NB3DFunction()
 	static float masterVolume();
+	NB3DFunction()
+	static void setBusVolume(AudioBus bus, float volume);
+	NB3DFunction()
+	static float getBusVolume(AudioBus bus);
+	NB3DFunction()
+	static void update(Camera* camera);
+	NB3DFunction()
+	static void endScene(Node* root, bool transition);
 	static void shutdown();
 };
 
@@ -58,6 +105,17 @@ public:
 	float volume = 1.f;
 	NB3DProperty({ GetCall: "self->loop", SetCall: "self->setLoop(a0)" })
 	bool loop = false;
+	NB3DProperty({ Name: "bus", Type: "AudioBus", Get: "getBus", GetCall: "static_cast<int>(self->getBus())", Set: "setBus" });
+	AudioBus getBus() const { return bus_; }
+	void setBus(AudioBus bus);
+	NB3DProperty({ EditCondition: "bus=Music", Range: [0, 30], Step: 0.05 })
+	float fadeSeconds = 0.5f;
+	NB3DProperty()
+	bool spatial = false;
+	NB3DProperty({ EditCondition: "spatial=true", Range: [0.01, 1000], Step: 0.1 })
+	float minDistance = 1.f;
+	NB3DProperty({ EditCondition: "spatial=true", Range: [0.01, 10000], Step: 0.1 })
+	float maxDistance = 50.f;
 	NB3DProperty({ Name: "clip", Type: "AudioClip*", Get: "getClip", Set: "setClip", Optional: true });
 	AudioClip* getClip() const { return clip_.get(); }
 	void setVolume(float volume);
@@ -94,7 +152,11 @@ protected:
 	void onSceneSet(Scene* scene) override;
 
 private:
-	MIX_Track* startTrack(AudioClip* clip, bool repeat, std::int64_t startMs = 0);
+	friend class AudioMixer;
+	AudioBus bus_ = AudioBus::Effects;
+	bool wasSpatial_ = false;
+	void applySpatial(MIX_Track* track) const;
+	MIX_Track* startTrack(AudioClip* clip, bool repeat, std::int64_t startMs, bool fade);
 
 	SharedPtr<AudioClip> clip_;
 	MIX_Track* track_ = nullptr;

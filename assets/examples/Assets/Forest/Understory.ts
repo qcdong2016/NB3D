@@ -50,7 +50,7 @@ export class Understory {
 	private lastZ = NaN;
 
 	constructor(private readonly root: Node, private readonly terrain: Terrain,
-		fescue: LODGroup, cobble: LODGroup, crag: LODGroup) {
+		fescue: LODGroup, cobble: LODGroup, crag: LODGroup, bankRocks: Node | null) {
 		this.grass = prototype(fescue);
 		this.stone = prototype(cobble);
 		this.boulder = prototype(crag);
@@ -58,6 +58,14 @@ export class Understory {
 			const { x, z } = group.getNode()!.position;
 			return { x, z, radius: i ? 1.15 : 0.88 };
 		});
+		if (bankRocks) {
+			for (let i = 0; i < bankRocks.childCount(); i++) {
+				const rock = bankRocks.child(i)!;
+				const world = rock.worldMatrix();
+				const radius = Math.max(rock.scale.x, rock.scale.z);
+				if (radius > 0.5) this.fixed.push({ x: world._41, z: world._43, radius });
+			}
+		}
 	}
 
 	update(position: Vector3) {
@@ -101,9 +109,12 @@ export class Understory {
 				if (random() > density * (moss + meadow) ** 2 || scree > 0.32) continue;
 				this.grass(root, x, y, z, angle, 0.43 + random() * (0.43 + meadow * 0.45));
 			} else {
+				// Do not plant upright boulders halfway down a cliff face.
+				if (scree > 0.7 && Math.abs(this.terrain.sampleSurface(x + 1, z)[0] - y) > 1) continue;
 				if (random() > 0.14 + 0.78 * scree || soil > 0.54 || Math.hypot(x - 4, z + 14) < 4) continue;
 				const tall = random() > 0.48 + scree * 0.26;
 				const scale = 0.21 + random() ** 2 * (tall ? 1.74 : 1.05);
+				if (this.fixed.some(rock => Math.hypot(rock.x - x, rock.z - z) < rock.radius + scale)) continue;
 				const place = tall ? this.boulder : this.stone;
 				place(root, x, y - scale * 0.09, z, angle, scale);
 				if (scale > 0.51) rocks.push({ x, z, radius: scale * (tall ? 1.15 : 0.88) });

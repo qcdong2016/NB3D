@@ -14,6 +14,7 @@ protected:
 	bool synchronize() override;
 	JPH::Quat bodyRotation() const override { return JPH::Quat::sIdentity(); }
 	Shape createShape() const override { return m_shape; }
+	bool matchesCookedSource(const Matrix& basis) const;
 	virtual RefCounted* source() const = 0;
 	virtual uint64_t revision() const { return 0; }
 	virtual Shape cook(const Matrix& basis, bool reset) = 0;

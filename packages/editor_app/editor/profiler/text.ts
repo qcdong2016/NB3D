@@ -2,6 +2,8 @@ import type { Message } from "../i18n";
 
 export const text = {
 	title: { cn: "性能分析器", en: "Profiler" },
+	start: { cn: "开始采样", en: "Start recording" },
+	idle: { cn: "采样已关闭", en: "Recording is off" },
 	pause: { cn: "暂停采样", en: "Pause" },
 	resume: { cn: "继续采样", en: "Resume" },
 	clear: { cn: "清空", en: "Clear" },

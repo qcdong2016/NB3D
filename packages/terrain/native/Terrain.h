@@ -7,6 +7,7 @@
 #include "Material.h"
 #include "Node.h"
 #include <array>
+#include <span>
 #include <string>
 #include <vector>
 #include "Terrain.generated.h"
@@ -101,6 +102,11 @@ public:
 	NB3DFunction()
 	int patchLod(int x, int z) const;
 
+	// Borrowed row-major samples, valid until the terrain data is replaced.
+	std::span<const float> getHeightSamples() const
+	{
+		return m_data ? std::span<const float>(m_data->m_heights) : std::span<const float>{};
+	}
 	uint64_t heightRevision() const { return m_heightRevision; }
 	uint64_t patchRevision(size_t index) const { return m_patches[index].heightRevision; }
 

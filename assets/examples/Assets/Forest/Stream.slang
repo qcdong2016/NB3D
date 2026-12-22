@@ -5,25 +5,30 @@
 // @param clarity 1.0
 
 float4 surface(VsOut i, float3 shade, SurfaceParams params) {
-    // River.obj uses the terrain's diagonals. Both UV components are in metres:
-    // lateral distance from the centreline and water level minus bed elevation.
+    // Each shared vertex stores a flow vector in RG and signed water depth in V.
     float depth = max(i.uv.y, 0.0);
     float time = gFrame.time * params.speed;
-    float2 channel = float2(i.uv.x, i.wpos.z);
+    float2 current = (i.col.rg - 0.625) / 0.375;
+    float2 channel = i.wpos.xz;
+    shade /= max(i.col, 0.25);
     float3 toEye = gFrame.eye - i.wpos;
     float3 view = toEye / max(length(toEye), 0.001);
     float detail = 1.0 - smoothstep(24.0, 115.0, length(toEye));
 
-    // Two currents travel downstream at different speeds. Cross-channel drift
-    // breaks up long parallel streaks without stretching the pattern over time.
-    float3 swell = gTex.Sample(channel * float2(0.078, 0.052) - float2(0.006, 0.055) * time).rgb;
+    // Crossfade two short advection cycles so bends and junctions do not stretch over time.
+    float phase = frac(time * 0.24);
+    float2 a = channel - current * phase * 3.7;
+    float2 b = channel - current * frac(phase + 0.5) * 3.7;
+    float weight = abs(2.0 * phase - 1.0);
+    float3 swell = lerp(gTex.Sample(a * 0.072).rgb, gTex.Sample(b * 0.072).rgb, weight);
     float2 drift = swell.rg - swell.gb;
-    float2 flow = channel + drift * 0.32;
-    float3 ripple = gTex.Sample(flow * float2(0.21, 0.34) + float2(0.025, -0.25) * time).rgb;
-    float3 grain = gTex.Sample(flow * float2(0.63, 0.87) - float2(0.041, 0.45) * time).rgb;
+    a += drift * 0.32;
+    b += drift * 0.32;
+    float3 ripple = lerp(gTex.Sample(a * 0.29).rgb, gTex.Sample(b * 0.29).rgb, weight);
+    float3 grain = lerp(gTex.Sample(a * 0.79).rgb, gTex.Sample(b * 0.79).rgb, weight);
     float2 slope = drift * 0.115 + (ripple.gb - ripple.br) * 0.17 + (grain.br - grain.rg) * (0.09 * detail);
     slope *= params.ripples * (0.5 + 0.5 * detail) * smoothstep(0.0, 0.19, depth);
-    float3 normal = normalize(float3(slope.x, 1.0, slope.y + 0.009));
+    float3 normal = normalize(float3(slope.x, 1.0, slope.y) + (i.nrm - float3(0, 1, 0)));
     float3 reflected = reflect(-view, normal);
 
     // Approximate the forest sky and dark tree line at grazing angles.

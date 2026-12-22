@@ -104,6 +104,7 @@ class PlaySession {
 	};
 
 	start(instances: ScriptInstance[]) {
+		AudioMixer.update(this.camera);
 		this.mount(instances);
 		this.input.setEnabled(true);
 		this.lastUpdate = performance.now();
@@ -151,6 +152,7 @@ class PlaySession {
 			if (this.profiling) Profiler.setScriptsActive(false);
 		}
 		this.viewport.updateRenderComponents(deltaTime);
+		AudioMixer.update(this.camera);
 		this.checkScene();
 	}
 
@@ -238,7 +240,8 @@ class PlaySession {
 		this.lastUpdate = performance.now();
 	}
 
-	stop() {
+	stop(transition = false) {
+		AudioMixer.endScene(this.scene, transition);
 		this.input.setEnabled(false);
 		for (const instance of [...this.active.values()].reverse()) this.exit(instance);
 		this.viewport.setCamera();
@@ -268,7 +271,7 @@ export async function startPlay(reference: AssetReference, previous?: PlaySessio
 			if (!previous) activateDockTab("editor-game");
 		});
 		if (!previous) focusDockContent("editor-game");
-		previous?.stop();
+		previous?.stop(true);
 		const instantiate = await prepareScripts(project.root, root, view.camera, resources);
 		// Stop or window close can cancel an in-flight build before any project code executes.
 		if (playback()?.session !== session) return;

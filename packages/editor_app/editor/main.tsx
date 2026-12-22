@@ -149,7 +149,7 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 					<EditorView leave={() => setEditing(false)} refreshAssets={requestRefresh} />
 				</Show>
 				<WindowLayer />
-				<Show when={editing() && profilerOpen()}><ProfilerWindow close={() => setProfilerOpen(false)} /></Show>
+				<Show when={editing() && profilerOpen()}><ProfilerWindow autoStart={showProfiler} close={() => setProfilerOpen(false)} /></Show>
 				<Show when={editing() && bakeOpen()}><BakeWindow close={() => setBakeOpen(false)} /></Show>
 				<Show when={editing() && consoleOpen()}><ConsoleWindow /></Show>
 				<OverlayHost />

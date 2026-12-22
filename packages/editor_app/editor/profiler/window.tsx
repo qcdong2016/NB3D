@@ -18,12 +18,12 @@ const total = (frame: Sample) => frame.buffers + frame.textures + frame.transfer
 const mib = (bytes: number) => (bytes / 1048576).toFixed(2);
 const ms = (time: number) => time < 0 ? "—" : time.toFixed(2) + " ms";
 
-export function ProfilerWindow(props: { close: () => void }) {
+export function ProfilerWindow(props: { autoStart: boolean; close: () => void }) {
 	let toolbar: Element;
 	const [slotCount, setSlotCount] = createSignal(100);
 	const columns = createMemo(() => Array.from({ length: slotCount() }, (_, i) => i));
 	const [frames, setFrames] = createSignal<Sample[]>([]);
-	const [paused, setPaused] = createSignal(false);
+	const [paused, setPaused] = createSignal(!props.autoStart);
 	const [cursor, setCursor] = createSignal(0);
 	const [base, setBase] = createSignal<Sample>();
 	const index = () => paused() ? cursor() : frames().length - 1;
@@ -40,7 +40,7 @@ export function ProfilerWindow(props: { close: () => void }) {
 		const batch = Profiler.drain().map(line => JSON.parse(line) as Sample);
 		if (batch.length) setFrames(previous => previous.concat(batch).slice(-600));
 	}
-	Profiler.setRecording(true);
+	Profiler.setRecording(props.autoStart);
 	const timer = setInterval(capture, 100);
 	onCleanup(() => {
 		clearInterval(timer);
@@ -68,8 +68,8 @@ export function ProfilerWindow(props: { close: () => void }) {
 
 	return <FloatingWindow id="editor-profiler" title={t(text.title)} x={12} y={16} close={props.close}>
 		<div class="row profiler-toolbar" ref={(node: Element) => { toolbar = node; }}>
-			<button class="primary-action" disabled={!current()} onClick={() => paused() ? resume() : select(index())}>
-				{t(paused() ? text.resume : text.pause)}
+			<button class="primary-action" disabled={!paused() && !current()} onClick={() => paused() ? resume() : select(index())}>
+				{t(paused() ? (current() ? text.resume : text.start) : text.pause)}
 			</button>
 			<button disabled={index() <= 0} aria-label={t(text.previous)} onClick={() => select(index() - 1)}>‹</button>
 			<button disabled={index() >= frames().length - 1} aria-label={t(text.next)} onClick={() => select(index() + 1)}>›</button>
@@ -77,9 +77,9 @@ export function ProfilerWindow(props: { close: () => void }) {
 			<button disabled={!current()} onClick={() => peak("gpuLatency")}>GPU {t(text.peak)}</button>
 			<button disabled={!current()} onClick={() => setBase(current())}>{t(text.baseline)}</button>
 			<button disabled={!current()} onClick={copy}>{t(text.copy)}</button>
-			<button onClick={() => { setFrames([]); setBase(undefined); resume(); }}>{t(text.clear)}</button>
+			<button disabled={!current()} onClick={() => { setFrames([]); setBase(undefined); setCursor(0); }}>{t(text.clear)}</button>
 		</div>
-		<Show when={current()} fallback={<span>{t(text.waiting)}</span>}>
+		<Show when={current()} fallback={<span>{t(paused() ? text.idle : text.waiting)}</span>}>
 			{frame => <>
 				<div class="row profiler-head">
 					<span>{t(text.frame)} #{frame().id}</span>

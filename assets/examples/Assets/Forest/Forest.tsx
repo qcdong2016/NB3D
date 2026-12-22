@@ -22,6 +22,9 @@ export class Forest implements GameScript {
 	@NB3DProperty(LODGroup, { label: "羊茅草" })
 	fescue: LODGroup | null = null;
 
+	@NB3DProperty(Node, { label: "河岸散石" })
+	bankRocks: Node | null = null;
+
 	private understory?: Understory;
 	private readonly fps = createSignal("—");
 	private sampleStart = 0;
@@ -35,9 +38,9 @@ export class Forest implements GameScript {
 
 	onStart({ node, camera, root }: ScriptContext) {
 		// Keep the channel banks at full resolution around the player.
-		this.terrain?.setLod(2, 520);
+		this.terrain?.setLod(3, 260);
 		if (this.terrain && this.fescue && this.cobble && this.crag) {
-			this.understory = new Understory(root, this.terrain, this.fescue, this.cobble, this.crag);
+			this.understory = new Understory(root, this.terrain, this.fescue, this.cobble, this.crag, this.bankRocks);
 			this.understory.update(node.position);
 		}
 		this.sampleStart = Date.now();

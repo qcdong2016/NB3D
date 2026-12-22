@@ -1,3 +1,4 @@
+import { propertyLabels as audioLabels } from "../../../audio/editor/text";
 import { propertyLabels } from "../../../core/editor/text";
 import { propertyLabels as particleLabels } from "../../../particles/editor/text";
 import { text as navigation } from "../../../navigation/editor/text";
@@ -71,6 +72,7 @@ const labels: Readonly<Partial<Record<string, Message>>> = {
 	"NavMeshSurface.tiled": navigation.tiled,
 	"NavMeshSurface.tileSize": navigation.tileSize,
 	...propertyLabels,
+	...audioLabels,
 	...particleLabels,
 	"AudioClip": text.audioClip,
 	"Node.position": text.position,
