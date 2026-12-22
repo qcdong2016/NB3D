@@ -106,7 +106,7 @@ public:
 		SharedPtr<Viewport> viewport;
 	};
 	void attachViewport(const std::shared_ptr<Node>& node, Viewport* viewport);
-	InputTarget inputTarget(Viewport* fallback) const;
+	InputTarget inputTarget(Viewport* fallback);
 	bool viewportFocused() const;
 	std::vector<ViewportSurface> visibleViewports();
 	void setViewportTexture(int element, const Viewport& viewport, SDL_GPUTexture* texture);
@@ -146,7 +146,7 @@ private:
 		void positionInputMethod(const SDL_FRect& clip, float caret);
 	std::shared_ptr<Node> hit(const std::shared_ptr<Node>& node, float x, float y,
 		float parentX = 0, float parentY = 0, ScrollAxis* scrollbar = nullptr);
-	bool wheel(const SDL_MouseWheelEvent& event);
+	bool wheel(const SDL_MouseWheelEvent& event, bool viewportCapture);
 	bool emitPointer(const std::shared_ptr<Node>& node, const char* type, float x, float y, int button);
 	void startScrollDrag(const std::shared_ptr<Node>& node, ScrollAxis axis, float x, float y);
 	void dragScroll(float x, float y);
@@ -175,6 +175,7 @@ private:
 	StyleSheet styles_;
 	int nextId_{1};
 	std::weak_ptr<Node> hovered_, pressed_, focused_, lastClicked_, restoreFocus_;
+	std::weak_ptr<Node> focusSurface_;
 	std::weak_ptr<Node> scrollDrag_;
 	std::shared_ptr<Node> pointerCapture_;
 	bool primaryPointerDown_{};

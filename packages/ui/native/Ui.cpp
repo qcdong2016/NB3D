@@ -904,9 +904,18 @@ bool Ui::viewportFocused() const
 	return attached(node) && owningViewport(node);
 }
 
-InputTarget Ui::inputTarget(Viewport* fallback) const
+InputTarget Ui::inputTarget(Viewport* fallback)
 {
-	const auto node = focused_.lock();
+	auto node = focused_.lock();
+	// A viewport can replace its entire UI between events. Keep the surface as
+	// the focus scope even when the focused child has already been destroyed.
+	if (!attached(node))
+	{
+		auto surface = focusSurface_.lock();
+		if (!attached(surface) || !viewports_.contains(surface->id)) surface.reset();
+		focus(surface);
+		node = focused_.lock();
+	}
 	if (attached(node))
 	{
 		if (node->input) return {};
@@ -1450,13 +1459,14 @@ std::shared_ptr<Node> Ui::hit(const std::shared_ptr<Node>& node, float x, float 
 	return {};
 }
 
-bool Ui::wheel(const SDL_MouseWheelEvent& event)
+bool Ui::wheel(const SDL_MouseWheelEvent& event, bool viewportCapture)
 {
 	const auto point = fromWindow(event.mouse_x, event.mouse_y);
 	auto node = hit(root, point.x, point.y);
 	if (!node) return viewportFocused();
-	if (const auto* viewport = owningViewport(node); viewport && viewport != owningViewport(focused_.lock())) return true;
-	const bool outside = !owningViewport(node) && viewportFocused();
+	// Wheel handlers follow the pointer. Raw input stays with the focused surface.
+	const bool outside = owningViewport(node) != owningViewport(focused_.lock());
+	if (outside && (viewportCapture || pointerCapture_)) return true;
 	constexpr float pixelsPerTick = 40.f;
 	const float direction = event.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.f : 1.f;
 	float dx = direction * event.x * pixelsPerTick, dy = -direction * event.y * pixelsPerTick;
@@ -1552,6 +1562,8 @@ void Ui::emit(const std::shared_ptr<Node>& node, const char* type)
 void Ui::focus(const std::shared_ptr<Node>& node)
 {
 	auto previous = focused_.lock();
+	const auto* owner = owningViewport(node);
+	focusSurface_ = owner ? owner->node : std::weak_ptr<Node>{};
 	if (node == previous) return;
 	if (previous && previous->input) previous->inputScroll = 0;
 	focused_ = node;
@@ -1650,9 +1662,8 @@ bool Ui::handle(const SDL_Event& windowEvent, bool viewportCapture)
 		event.button.x = point.x;
 		event.button.y = point.y;
 	}
-	if (event.type == SDL_EVENT_MOUSE_WHEEL) return wheel(event.wheel);
+	if (event.type == SDL_EVENT_MOUSE_WHEEL) return wheel(event.wheel, viewportCapture);
 	auto current = focused_.lock();
-	if (current && !attached(current)) { focus({}); current.reset(); }
 	if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST)
 	{
 		if (viewportFocused()) restoreFocus_ = current;
