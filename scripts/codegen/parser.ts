@@ -693,7 +693,7 @@ export function collectSources(dir: string, exts: Set<string>): string[] {
 	return out;
 }
 
-export function collectDir(root: string): Header[] {
+export function collectDir(root: string, base = root): Header[] {
 	if (statSync(root).isFile()) {
 		const h = parseHeader(root, dirname(root));
 		return h ? [h] : [];
@@ -702,7 +702,7 @@ export function collectDir(root: string): Header[] {
 	walk(root, files);
 	const headers: Header[] = [];
 	for (const f of files) {
-		const h = parseHeader(f, root);
+		const h = parseHeader(f, base);
 		if (h) headers.push(h);
 	}
 	return headers;

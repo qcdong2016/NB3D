@@ -39,7 +39,6 @@ export async function startEditor(
 ) {
 	const { frames, project, profiler } = options(Bun.argv.slice(2));
 	const engine = require(enginePath) as typeof import("../../../build-xcode/bin/engine.node").default;
-	engine.EditorLog.start();
 	const previousDirectory = engine.Filesystem.currentDirectory();
 	const nativePath = engine.Filesystem.absolutePath(enginePath);
 	const assets = engine.Filesystem.absolutePath(assetsPath);
@@ -62,11 +61,11 @@ export async function startEditor(
 		configureSlang(slang, engine.Buffer, process.platform);
 		const profiling = engine.Profiler.isAvailable();
 		const { dispose, updatePlay, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, engine.observeScene, profiling && profiler);
+		const update = () => updatePlay(engine.updatePlay);
 		try {
 			while (!exitRequested()) {
-				if (profiling) Profiler.beginFrame();
 				const blocked = inputBlocked();
-				if (!engine.step(prepareScene, dismissActiveOverlay, canCloseEditor, blocked, updatePlay)) break;
+				if (!engine.step(prepareScene, dismissActiveOverlay, canCloseEditor, blocked, update)) break;
 				// Draw the overlay before scanning. Keep input blocked while the next frame drains queued events.
 				if (blocked) afterBlockedFrame();
 				await Bun.sleep(0);

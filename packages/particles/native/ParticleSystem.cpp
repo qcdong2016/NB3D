@@ -511,3 +511,5 @@ void ParticleSystem::prepareView(Scene& scene, SDL_GPUCommandBuffer* cmd, const 
 	if (!m_slots || !rendererEnabled || (prewarm && looping && !m_manual && m_elapsed < startDelay)) return;
 	m_ready = dispatch(cmd, &view);
 }
+
+void particles_init(class App&) {}

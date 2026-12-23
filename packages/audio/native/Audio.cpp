@@ -98,11 +98,7 @@ bool releaseFinishedTrack(MIX_Track* track)
 
 bool initialize()
 {
-	if (!initialized)
-	{
-		initialized = MIX_Init();
-		if (initialized) App::get()->addShutdownHook(AudioMixer::shutdown);
-	}
+	if (!initialized) initialized = MIX_Init();
 	return initialized;
 }
 
@@ -110,6 +106,16 @@ float normalizedVolume(float value)
 {
 	return std::isfinite(value) ? std::clamp(value, 0.f, 1.f) : 0.f;
 }
+}
+
+void audio_init(App& app)
+{
+	auto& systems = app.playSystems();
+	systems.start.push_back([](Node*, Camera* camera) { AudioMixer::update(camera); });
+	systems.update.push_back(AudioMixer::update);
+	systems.pause.push_back(AudioMixer::setScenePaused);
+	systems.stop.push_back(AudioMixer::endScene);
+	app.addShutdownHook(AudioMixer::shutdown);
 }
 
 AudioClip::~AudioClip()
@@ -153,7 +159,6 @@ double AudioClip::probeDuration(std::string path)
 void AudioMixer::setMasterVolume(float volume)
 {
 	NB3D_PROFILE_SCOPE(Audio);
-	App::get()->addShutdownHook(AudioMixer::shutdown);
 	masterGain = normalizedVolume(volume);
 }
 
@@ -176,7 +181,6 @@ void AudioReverbZone::onSceneSet(Scene* scene)
 
 void AudioMixer::setBusVolume(AudioBus bus, float volume)
 {
-	App::get()->addShutdownHook(AudioMixer::shutdown);
 	getBusState(bus).gain = normalizedVolume(volume);
 }
 
@@ -216,6 +220,22 @@ void AudioMixer::update(Camera* camera)
 		source->wasSpatial_ = source->spatial;
 		if (source->track_) source->applySpatial(source->track_);
 		for (auto* track : source->oneShots_) source->applySpatial(track);
+	}
+}
+
+void AudioMixer::setScenePaused(Node* root, bool paused)
+{
+	for (auto* source : sources)
+	{
+		if (source->getScene() != root->getScene() || source->pausedByScene_ == paused) continue;
+		if (paused)
+		{
+			if (!source->isPlaying()) continue;
+			source->resumeClip_ = !source->isPaused() && source->pause();
+		}
+		else if (source->resumeClip_) source->resume();
+		source->setOneShotsPaused(paused);
+		source->pausedByScene_ = paused;
 	}
 }
 
@@ -447,6 +467,8 @@ void AudioSource::setOneShotsPaused(bool paused)
 
 void AudioSource::stop()
 {
+	pausedByScene_ = false;
+	resumeClip_ = false;
 	NB3D_PROFILE_SCOPE(Audio);
 	if (generation_ == generation)
 	{

@@ -87,9 +87,8 @@ public:
 	static void setBusVolume(AudioBus bus, float volume);
 	NB3DFunction()
 	static float getBusVolume(AudioBus bus);
-	NB3DFunction()
 	static void update(Camera* camera);
-	NB3DFunction()
+	static void setScenePaused(Node* root, bool paused);
 	static void endScene(Node* root, bool transition);
 	static void shutdown();
 };
@@ -141,8 +140,7 @@ public:
 	bool seek(double seconds);
 	NB3DFunction()
 	bool playOneShot(AudioClip* clip);
-	NB3DFunction()
-	void setOneShotsPaused(bool paused);
+
 	NB3DFunction()
 	void stop();
 	NB3DFunction()
@@ -155,6 +153,9 @@ private:
 	friend class AudioMixer;
 	AudioBus bus_ = AudioBus::Effects;
 	bool wasSpatial_ = false;
+	bool pausedByScene_ = false;
+	bool resumeClip_ = false;
+	void setOneShotsPaused(bool paused);
 	void applySpatial(MIX_Track* track) const;
 	MIX_Track* startTrack(AudioClip* clip, bool repeat, std::int64_t startMs, bool fade);
 

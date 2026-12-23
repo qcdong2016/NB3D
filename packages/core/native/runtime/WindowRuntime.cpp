@@ -188,7 +188,7 @@ bool WindowRuntime::step(const PrepareScene& prepareScene, const HandleEscape& h
 	if (!handleEvents(*state.ui, state.router, state.compositor, handleEscape, canClose, inputBlocked)) return false;
 	state.ui->dispatchScrollEvents();
 	// Poll input before simulation so a focus change applies in this very frame.
-	Profiler::setScriptsActive(false);
+	Profiler::endEvents();
 	if (update) update();
 	RenderStats::recording = {};
 	auto& app = *App::get();

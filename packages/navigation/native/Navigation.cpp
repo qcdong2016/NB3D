@@ -1,5 +1,6 @@
 #include "Profiler.h"
 #include "Navigation.h"
+#include "App.h"
 #include "BoxCollider.h"
 #include "CapsuleCollider.h"
 #include "SphereCollider.h"
@@ -646,6 +647,13 @@ void NavMeshAgent::onSceneSet(Scene* scene)
 		m_driving = false;
 		resetPath();
 	}
+}
+
+void navigation_init(App& app)
+{
+	app.playSystems().beforePhysics.push_back([](Node* root, double dt) {
+		NavMeshAgent::step(root, static_cast<float>(dt));
+	});
 }
 
 void NavMeshAgent::step(Node* root, float deltaTime)

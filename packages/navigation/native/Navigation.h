@@ -121,7 +121,6 @@ public:
 	bool setDestination(Vector3 target);
 	NB3DFunction()
 	void resetPath();
-	NB3DFunction()
 	static void step(Node* root, float deltaTime);
 	NB3DFunction()
 	void drawPath(Gizmos* gizmos) const;

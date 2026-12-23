@@ -772,3 +772,5 @@ void Terrain::prepareRender(Scene& scene, SDL_GPUDevice* device)
 			if (p.node) p.node->setLayer(getNode()->layer());
 		}
 }
+
+void terrain_init(class App&) {}

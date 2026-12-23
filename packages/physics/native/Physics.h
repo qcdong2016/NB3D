@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Component.h"
+#include "PlaySystems.h"
 #include "Scene.h"
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Body/BodyID.h>
@@ -171,22 +172,17 @@ class PhysicsWorld : public RefCounted
 public:
 	NB3DFunction()
 	static SharedPtr<PhysicsWorld> forScene(Node* root);
-	NB3DFunction()
 	static void releaseScene(Node* root);
 	explicit PhysicsWorld(Scene* scene);
 	~PhysicsWorld() override;
 	NB3DFunction()
-	void step(float deltaTime);
-	NB3DFunction()
 	SharedPtr<RaycastHit> raycast(const Vector3& origin, const Vector3& direction, float maxDistance = 1000000.f, int layerMask = -1, bool includeTriggers = false);
 	NB3DFunction()
 	void syncTransforms();
-	NB3DFunction()
-	void stepFixed();
+	void stepFixed(float deltaTime);
 	NB3DFunction()
 	static void setLayerCollision(int layerA, int layerB, bool enabled);
-	NB3DFunction()
-	std::vector<double> drainEvents();
+	void dispatchEvents(Node* root, const PlayCallbacks& callbacks);
 	void registerBody(Rigidbody* body);
 	void unregisterBody(Rigidbody* body);
 	void attach(Collider* collider);

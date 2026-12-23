@@ -236,3 +236,5 @@ SharedPtr<Buffer> EditorSlang::compile(Buffer* request)
 	}
 	return result;
 }
+
+void import_slang_init(class App&) {}

@@ -1,10 +1,14 @@
 #include "Viewport.h"
+#include "App.h"
+#include "Profiler.h"
 #include "Camera.h"
 #include "Scene.h"
 #include "Bvh.h"
 #include "LODGroup.h"
 #include "SkinnedMeshRenderer.h"
+#include <SDL3/SDL_timer.h>
 #include <algorithm>
+#include <stdexcept>
 #include <cmath>
 #include <cglm/frustum.h>
 
@@ -15,7 +19,10 @@ Viewport::Viewport() : Viewport(makeShared<Scene>())
 
 Viewport::Viewport(SharedPtr<Scene> scene) : scene_(std::move(scene)) {}
 
-Viewport::~Viewport() = default;
+Viewport::~Viewport()
+{
+	if (playRoot_) releasePlay();
+}
 
 SharedPtr<Viewport> Viewport::createView() const
 {
@@ -24,7 +31,7 @@ SharedPtr<Viewport> Viewport::createView() const
 
 void Viewport::shareScene(Viewport* source)
 {
-	if (!source || scene_.get() == source->scene_.get()) return;
+	if (playRoot_ || !source || scene_.get() == source->scene_.get()) return;
 	scene_ = source->scene_;
 	requestUpdate();
 }
@@ -57,9 +64,90 @@ void Viewport::setUpdateOnDemand(bool enabled)
 	requestUpdate();
 }
 
-void Viewport::updateRenderComponents(double seconds)
+void Viewport::preparePlay(Node* root, Camera* camera)
 {
-	if (scene_) scene_->updateRenderComponents(seconds);
+	if (playRoot_ || !root || !camera || !root->contains(camera->getNode()))
+		throw std::runtime_error("Invalid play scene");
+	playRoot_.reset(root);
+	scene_->addChild(root);
+	setCamera(camera);
+	input_->setEnabled(false);
+	accumulator_ = 0;
+}
+
+void Viewport::startPlay()
+{
+	if (!playRoot_ || playing_) return;
+	playing_ = true;
+	paused_ = false;
+	for (auto start : App::get()->playSystems().start) start(playRoot_.get(), camera_.get());
+	input_->setEnabled(true);
+	lastUpdate_ = SDL_GetTicksNS();
+}
+
+void Viewport::setPlayPaused(bool paused)
+{
+	if (!playing_ || paused_ == paused) return;
+	paused_ = paused;
+	input_->setEnabled(!paused);
+	for (auto pause : App::get()->playSystems().pause) pause(scene_.get(), paused);
+	lastUpdate_ = SDL_GetTicksNS();
+}
+
+void Viewport::stopPlay(bool transition)
+{
+	if (!playRoot_) return;
+	playing_ = false;
+	input_->setEnabled(false);
+	for (auto stop : App::get()->playSystems().stop) stop(scene_.get(), transition);
+}
+
+void Viewport::releasePlay()
+{
+	if (!playRoot_) return;
+	if (playing_) stopPlay(false);
+	setCamera();
+	while (scene_->childCount()) scene_->child(scene_->childCount() - 1)->removeFromParent();
+	for (auto release : App::get()->playSystems().release) release(scene_.get());
+	playRoot_ = nullptr;
+}
+
+void Viewport::updatePlay(const PlayCallbacks& callbacks)
+{
+	if (updating_) throw std::runtime_error("Recursive play update");
+	if (playRoot_ && (!playing_ || paused_)) return;
+	if (playRoot_ && (!callbacks.fixedUpdate || !callbacks.update || !callbacks.contact)) throw std::runtime_error("Missing play callbacks");
+	struct UpdateScope {
+		bool& flag;
+		~UpdateScope() { flag = false; }
+	} scope{updating_};
+	updating_ = true;
+	const auto now = SDL_GetTicksNS();
+	const double dt = lastUpdate_ ? std::min((now - lastUpdate_) * 1e-9, 0.25) : 0;
+	lastUpdate_ = now;
+	const auto& systems = App::get()->playSystems();
+	if (playRoot_)
+	{
+		NB3D_PROFILE_SCOPE(Scripts);
+		constexpr double step = PlaySystems::fixedDelta;
+		accumulator_ = std::min(accumulator_ + dt, step * 5);
+		while (accumulator_ >= step)
+		{
+			struct FixedScope {
+				InputContext* input;
+				~FixedScope() { input->endFixedStep(); }
+			} fixed{input_.get()};
+			input_->beginFixedStep();
+			callbacks.fixedUpdate(step);
+			for (auto prepare : systems.beforePhysics) prepare(playRoot_.get(), step);
+			for (auto simulate : systems.fixedUpdate) simulate(playRoot_.get(), step, callbacks);
+			accumulator_ -= step;
+		}
+		callbacks.update(dt);
+	}
+	for (auto render : systems.renderUpdate) render(scene_.get(), dt);
+	if (playing_)
+		for (auto update : systems.update) update(camera_.get());
 }
 
 void Viewport::requestUpdate()

@@ -1,9 +1,9 @@
 import { writeIfChanged } from "./write";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { loadPackages, packageHeader, type Package } from "./gen_packages";
 import { addCustomCommand, runCustomCommands } from "./custom-command";
-import { configureProject, dxcFiles, generateProject, packageScripts, project } from "./gen_cmake";
+import { configureProject, dxcFiles, generateProject, project, target } from "./gen_cmake";
 import { generateManifest } from "./gen_vcpkg";
 import { ports } from "../native";
 import { emitJsBind } from "./gen_bind.ts";
@@ -13,35 +13,24 @@ import { collectDir, parseHeaderText, type Header } from "./parser.ts";
 
 export { parseHeaderText, emitHeader, renderGroup };
 
-export function generate(outDir: string, roots: string[]): void {
+function headers(packages: readonly Package[]): Header[] {
+	return packages.flatMap(({ ctx }) => collectDir(join(ctx.listDir, "native"), resolve("packages")));
+}
+
+function generate(outDir: string, packages: readonly Package[]): void {
 	mkdirSync(outDir, { recursive: true });
-	const reflect: Header[] = [];
-	const bind: Header[] = [];
-	const embedRoots: string[] = [];
-	const engineHeaders = new Set<Header>();
-	for (const root of roots) {
-		const found = collectDir(root);
-		bind.push(...found);
-		reflect.push(...found);
-		if (statSync(root).isDirectory()) {
-			embedRoots.push(root);
-			for (const header of found) engineHeaders.add(header);
-		}
-	}
+	writeIfChanged(join(outDir, "packages.generated.h"), packageHeader(packages));
+	const reflect = headers(packages);
 	const units: string[] = [];
 	for (const h of reflect) {
 		emitHeader(h, outDir, reflect);
 		const unit = emitUnit(reflect, h, outDir);
-		if (unit && engineHeaders.has(h)) units.push(unit);
+		if (unit) units.push(unit);
 	}
-	writeIfChanged(join(outDir, "reflect.cpp"), units.map((n) => `#include "${n}"\n`).join(""));
-	emitJsBind(bind, outDir);
-	emitEmbed(embedRoots, outDir);
+	writeIfChanged(join(outDir, "reflect.cpp"), units.map(n => `#include "${n}"\n`).join(""));
+	emitJsBind(reflect, outDir);
+	emitEmbed(packages.map(({ ctx }) => join(ctx.listDir, "native")), outDir);
 }
-
-addCustomCommand("before", ({ buildDir }) => {
-	generate(join(buildDir, "generated"), [resolve("packages")]);
-});
 
 addCustomCommand("after", ({ dxcDir, binDir }) => {
 	if (!dxcDir) return;
@@ -54,22 +43,23 @@ addCustomCommand("after", ({ dxcDir, binDir }) => {
 
 async function main(): Promise<void> {
 	const [command, buildDir, dxcDir = ""] = Bun.argv.slice(2);
+	let packages: Package[];
+	addCustomCommand("before", ({ buildDir }) => generate(join(buildDir, "generated"), packages));
+	packages = await loadPackages(project.entry, target);
 	if (command === "--types-only") {
-		emitJsBind(collectDir(resolve("packages")));
+		emitJsBind(headers(packages));
 		return;
 	}
 	if (command === "configure" && buildDir) {
-		await configureProject(buildDir);
+		configureProject(buildDir, packages);
 		return;
 	}
 
-	// Import each package once to register both its ports and its build callbacks.
-	for (const script of packageScripts()) await import(pathToFileURL(script).href);
 	if (!command || command === "manifest") {
 		generateManifest(project.name.toLowerCase(), project.version, ports);
 		if (command === "manifest") return;
 		generateProject();
-		emitJsBind(collectDir(resolve("packages")));
+		emitJsBind(headers(packages));
 	} else if ((command === "before" || command === "after") && buildDir) {
 		await runCustomCommands(command, { buildDir, binDir: join(buildDir, "bin"), dxcDir });
 	} else {

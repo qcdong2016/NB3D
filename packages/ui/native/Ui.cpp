@@ -1822,3 +1822,5 @@ bool Ui::handle(const SDL_Event& windowEvent, bool viewportCapture)
 }
 
 }
+
+void ui_init(class App&) {}

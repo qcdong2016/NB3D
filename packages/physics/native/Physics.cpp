@@ -80,6 +80,7 @@ ObjectVsBroadPhase objectVsBroadPhase;
 ObjectLayerPairs objectPairs;
 std::mutex worldsMutex;
 std::unordered_map<Scene*, SharedPtr<PhysicsWorld>> worlds;
+WeakPtr<PhysicsWorld> playWorld;
 std::once_flag joltInitialized;
 
 void initializeJolt() {
@@ -127,7 +128,8 @@ struct PhysicsWorld::Impl {
 		std::mutex mutex;
 		std::unordered_map<ContactKey, Contact, ContactHash> active;
 		std::unordered_map<ContactKey, Contact, ContactHash> seen;
-		std::vector<double> events;
+		struct Event { const char* method; uint64_t a, b; };
+		std::vector<Event> events;
 		static ContactKey key(const JPH::Body& a, const JPH::Body& b) {
 			auto first = a.GetID().GetIndexAndSequenceNumber();
 			auto second = b.GetID().GetIndexAndSequenceNumber();
@@ -155,13 +157,11 @@ struct PhysicsWorld::Impl {
 			std::lock_guard lock(mutex);
 			for (const auto& [pair, contact] : seen) {
 				if (active.contains(pair)) continue;
-				events.insert(events.end(), {contact.trigger ? 2.0 : 0.0,
-					static_cast<double>(contact.nodeA), static_cast<double>(contact.nodeB)});
+				events.push_back({contact.trigger ? "onTriggerEnter" : "onCollisionEnter", contact.nodeA, contact.nodeB});
 			}
 			for (const auto& [pair, contact] : active) {
 				if (seen.contains(pair)) continue;
-				events.insert(events.end(), {contact.trigger ? 3.0 : 1.0,
-					static_cast<double>(contact.nodeA), static_cast<double>(contact.nodeB)});
+				events.push_back({contact.trigger ? "onTriggerExit" : "onCollisionExit", contact.nodeA, contact.nodeB});
 			}
 			active = seen;
 		}
@@ -176,7 +176,6 @@ struct PhysicsWorld::Impl {
 	std::unordered_set<Collider*> colliders;
 	std::unordered_map<JPH::BodyID, Component*> owners;
 	std::unordered_map<CharacterController*, JPH::CharacterVirtual*> characters;
-	float accumulator{};
 
 	Impl() {
 		system.Init(maxBodies, 0, maxBodyPairs, maxContactConstraints, broadLayers, objectVsBroadPhase, objectPairs);
@@ -226,6 +225,7 @@ void PhysicsWorld::releaseScene(Node* root) {
 	if (!scene) scene = dynamic_cast<Scene*>(root);
 	if (!scene) return;
 	std::lock_guard lock(worldsMutex);
+	if (auto active = playWorld.lock(); active && active->m_scene == scene) playWorld = {};
 	worlds.erase(scene);
 }
 
@@ -364,26 +364,50 @@ void PhysicsWorld::unregisterCharacter(CharacterController* controller) {
 	controller->m_world = nullptr;
 }
 
-std::vector<double> PhysicsWorld::drainEvents() {
-	std::lock_guard lock(m_impl->listener.mutex);
-	auto result = std::move(m_impl->listener.events);
-	m_impl->listener.events.clear();
-	return result;
+void physics_init(App& app)
+{
+	initializeJolt();
+	auto& systems = app.playSystems();
+	systems.start.push_back([](Node* root, Camera*) {
+		playWorld = PhysicsWorld::forScene(root);
+	});
+	systems.fixedUpdate.push_back([](Node* root, double dt, const PlayCallbacks& callbacks) {
+		if (auto world = PhysicsWorld::forScene(root))
+		{
+			world->stepFixed(static_cast<float>(dt));
+			world->dispatchEvents(root, callbacks);
+		}
+	});
+	systems.release.push_back(PhysicsWorld::releaseScene);
+	app.addShutdownHook([] {
+		std::lock_guard lock(worldsMutex);
+		playWorld = {};
+		worlds.clear();
+	});
 }
 
-void PhysicsWorld::step(float deltaTime) {
-	if (!(deltaTime > 0.f)) return;
-	constexpr float fixedStep = 1.f / 60.f;
-	m_impl->accumulator = std::min(m_impl->accumulator + std::min(deltaTime, 0.25f), fixedStep * 5);
-	while (m_impl->accumulator >= fixedStep) {
-		stepFixed();
-		m_impl->accumulator -= fixedStep;
+void PhysicsWorld::dispatchEvents(Node* root, const PlayCallbacks& callbacks)
+{
+	// Jolt has finished its worker jobs. Snapshot both ends before scripts can detach nodes.
+	auto events = std::move(m_impl->listener.events);
+	m_impl->listener.events.clear();
+	if (events.empty()) return;
+	std::unordered_map<uint64_t, SharedPtr<Node>> nodes;
+	const auto visit = [&](auto& self, Node* node) -> void {
+		nodes.try_emplace(node->id(), node);
+		for (int i = 0; i < node->childCount(); ++i) self(self, node->child(i));
+	};
+	visit(visit, root);
+	for (const auto& event : events)
+	{
+		const auto a = nodes.find(event.a), b = nodes.find(event.b);
+		if (a == nodes.end() || b == nodes.end()) continue;
+		callbacks.contact(event.method, a->second.get(), b->second.get());
 	}
 }
 
-void PhysicsWorld::stepFixed() {
+void PhysicsWorld::stepFixed(float fixedStep) {
 	NB3D_PROFILE_SCOPE(Physics);
-	constexpr float fixedStep = 1.f / 60.f;
 	syncTransforms();
 	m_impl->listener.beginStep();
 	m_impl->system.Update(fixedStep, 1, &m_impl->allocator, &m_impl->jobs);
@@ -677,7 +701,11 @@ SharedPtr<RaycastHit> PhysicsWorld::raycast(const Vector3& origin, const Vector3
 SharedPtr<RaycastHit> Physics::raycast(const Vector3& origin, const Vector3& direction, float maxDistance,
 	int layerMask, bool includeTriggers)
 {
-	auto* view = App::get()->defaultViewport();
-	auto world = PhysicsWorld::forScene(view ? view->sceneRoot() : nullptr);
+	auto world = playWorld.lock();
+	if (!world)
+	{
+		auto* view = App::get()->defaultViewport();
+		world = PhysicsWorld::forScene(view ? view->sceneRoot() : nullptr);
+	}
 	return world ? world->raycast(origin, direction, maxDistance, layerMask, includeTriggers) : nullptr;
 }

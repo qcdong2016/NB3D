@@ -160,3 +160,5 @@ std::vector<double> ObjImport::cook(std::string source, std::string output)
 	write(output, geometry);
 	return {double(count), double(count / 3), double(slots)};
 }
+
+void import_obj_init(class App&) {}

@@ -1,24 +1,20 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join, parse } from "node:path";
 import { isApple, isMSVC, isWindows } from "../native";
-import { generatePackages } from "./gen_packages";
+import { generatePackages, type Package } from "./gen_packages";
 import { writeIfChanged } from "./write";
 
 export const dxcFiles = ["dxcompiler.dll", "dxil.dll"];
 const packagePattern = "packages/*/build.ts";
-const target = "engine";
-export const project = { name: "NB3D", version: "0.0.1" };
+export const target = "engine";
+export const project = { name: "NB3D", entry: "editor_app", version: "0.0.1" };
 const generated = "${CMAKE_CURRENT_BINARY_DIR}/generated";
 const bin = "${CMAKE_CURRENT_BINARY_DIR}/bin";
 
-export function packageScripts(): string[] {
-	return [...new Bun.Glob(packagePattern).scanSync({ absolute: true })].sort();
-}
-
-function generatedHeaders(): string[] {
-	const headers = new Set(["classes.binding.h"]);
-	const sources = new Bun.Glob("packages/*/native/**/*.{h,hpp,cpp}");
-	for (const file of sources.scanSync()) {
+function generatedHeaders(packages: readonly Package[]): string[] {
+	const headers = new Set(["classes.binding.h", "packages.generated.h"]);
+	const sources = new Bun.Glob("native/**/*.{h,hpp,cpp}");
+	for (const { ctx } of packages) for (const file of sources.scanSync({ cwd: ctx.listDir, absolute: true })) {
 		const text = readFileSync(file, "utf8");
 		const stem = parse(file).name;
 		const hasClass = /^NB3D(Class|Struct)[ \t]*\(/m.test(text);
@@ -73,8 +69,8 @@ export function generateProject(): void {
 	writeIfChanged("CMakeLists.txt", lines.join("\n") + "\n");
 }
 
-export async function configureProject(buildDir: string): Promise<void> {
-	const byproducts = [...sources, ...generatedHeaders()];
+export function configureProject(buildDir: string, packages: readonly Package[]): void {
+	const byproducts = [...sources, ...generatedHeaders(packages)];
 	const lines: string[] = [];
 	if (isApple()) lines.push("enable_language(OBJCXX)");
 	lines.push(
@@ -82,7 +78,7 @@ export async function configureProject(buildDir: string): Promise<void> {
 		`set(NB3D_BYPRODUCTS\n  ${byproducts.map(file => `"${file}"`).join("\n  ")})`,
 		`target_sources(${target} PRIVATE ${sources.map(file => `"${file}"`).join(" ")})`,
 		`target_include_directories(${target} PRIVATE "${generated}")`,
-		...await generatePackages(packageScripts(), target),
+		...generatePackages(packages),
 		`set_target_properties(${target} PROPERTIES PREFIX "" SUFFIX ".node"`,
 		`  LIBRARY_OUTPUT_DIRECTORY "${bin}/$<0:>" RUNTIME_OUTPUT_DIRECTORY "${bin}/$<0:>")`,
 	);

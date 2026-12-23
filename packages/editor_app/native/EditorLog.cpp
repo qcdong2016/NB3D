@@ -53,7 +53,7 @@ std::shared_ptr<ConsoleSink> consoleSink()
 }
 }
 
-void EditorLog::start()
+void editor_app_init(class App&)
 {
 	consoleSink();
 }

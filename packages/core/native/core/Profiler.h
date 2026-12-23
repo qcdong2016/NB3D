@@ -15,10 +15,8 @@ public:
 	static bool isAvailable() { return NB3D_ENABLE_PROFILER != 0; }
 	NB3DFunction()
 	static void setRecording(bool enabled);
-	NB3DFunction()
 	static void beginFrame();
-	NB3DFunction()
-	static void setScriptsActive(bool active);
+	static void endEvents();
 	NB3DFunction()
 	static std::vector<std::string> drain();
 

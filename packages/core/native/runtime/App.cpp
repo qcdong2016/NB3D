@@ -1,4 +1,6 @@
 #include "App.h"
+#include "Scene.h"
+#include "packages.generated.h"
 #include "PipelineCache.h"
 #include "ResourceCache.h"
 #include "Texture2D.h"
@@ -6,6 +8,13 @@
 #include "WindowCompositor.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
+
+void core_init(App& app)
+{
+	app.playSystems().renderUpdate.push_back([](Scene* scene, double seconds) {
+		scene->updateRenderComponents(seconds);
+	});
+}
 
 App::App() = default;
 App::~App() = default;
@@ -23,6 +32,7 @@ bool App::boot(SDL_GPUDevice* device, SDL_Window* window, WindowCompositor& comp
 	auto& pipelines = PipelineCache::get();
 	if (!pipelines.init(device, format))
 		return false;
+	for (auto init : packageInitializers) init(*this);
 	mainViewport_ = makeShared<Viewport>();
 	compositor_ = &compositor;
 	window_ = window;
@@ -41,6 +51,8 @@ void App::shutdown()
 	compositor_ = nullptr;
 	mainViewport_ = nullptr;
 	for (const auto hook : shutdownHooks_) hook();
+	shutdownHooks_.clear();
+	playSystems_ = {};
 	PipelineCache::get().shutdown();
 	ResourceCache::get().setDevice(nullptr);
 	dragRegion_.clear();

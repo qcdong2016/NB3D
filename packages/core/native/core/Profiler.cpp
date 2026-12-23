@@ -107,9 +107,9 @@ void Profiler::beginFrame()
 	stage = Stage::Update;
 }
 
-void Profiler::setScriptsActive(bool active)
+void Profiler::endEvents()
 {
-	transition(active ? Stage::Scripts : Stage::Update);
+	transition(Stage::Update);
 }
 
 void Profiler::beginEvents()
@@ -190,6 +190,6 @@ uint64_t Profiler::trackTexture(const SDL_GPUTextureCreateInfo& info)
 #else
 void Profiler::setRecording(bool) {}
 void Profiler::beginFrame() {}
-void Profiler::setScriptsActive(bool) {}
+void Profiler::endEvents() {}
 std::vector<std::string> Profiler::drain() { return {}; }
 #endif

@@ -11,6 +11,8 @@ import { cancelPointerDrag } from "../ui/drag";
 import { logEditor, setConsoleOpen } from "../workspace/console-log";
 import { dirty, editDocument, editor, findCamera } from "./editor-scene";
 
+type UpdatePlay = typeof import("*.node").default.updatePlay;
+type Contact = Parameters<UpdatePlay>[3];
 type Playback = { session: PlaySession; state: "starting" | "playing" | "paused" };
 const [playback, setPlayback] = createSignal<Playback>();
 export { playback };
@@ -37,16 +39,10 @@ class PlaySession {
 	private readonly scene = this.viewport.sceneRoot()!;
 	private readonly active = new Map<ScriptAttachment, ScriptInstance>();
 	readonly scriptFor = (attachment: ScriptAttachment) => this.active.get(attachment)?.script;
-	private readonly pausedAudio: { source: AudioSource; resumeClip: boolean }[] = [];
-	private lastUpdate = 0;
-	private fixedAccumulator = 0;
-	private readonly fixedDeltaTime = 1 / 60;
 
 	constructor(readonly root: Node, readonly camera: Camera) {
 		[this.views, this.setViews] = createSignal<ScriptInstance[]>([]);
-		this.scene.addChild(root);
-		this.viewport.setCamera(camera);
-		this.input.setEnabled(false);
+		this.viewport.preparePlay(root, camera);
 	}
 
 	referenceFor(value: unknown): ScriptReference | undefined {
@@ -104,10 +100,8 @@ class PlaySession {
 	};
 
 	start(instances: ScriptInstance[]) {
-		AudioMixer.update(this.camera);
+		this.viewport.startPlay();
 		this.mount(instances);
-		this.input.setEnabled(true);
-		this.lastUpdate = performance.now();
 	}
 
 	private mount(instances: ScriptInstance[]) {
@@ -120,66 +114,27 @@ class PlaySession {
 		this.setViews([...this.active.values()].filter(instance => instance.script.render));
 	}
 
-	private readonly profiling = Profiler.isAvailable();
-
-	update() {
+	update(tick: UpdatePlay) {
 		if (this.uiError) throw this.uiError;
-		const now = performance.now();
-		const deltaTime = Math.min((now - this.lastUpdate) / 1000, 0.25);
-		this.lastUpdate = now;
-		const physics = PhysicsWorld.forScene(this.scene);
-		this.fixedAccumulator = Math.min(this.fixedAccumulator + deltaTime, this.fixedDeltaTime * 5);
-		if (this.profiling) Profiler.setScriptsActive(true);
-		try {
-			while (this.fixedAccumulator >= this.fixedDeltaTime) {
-				this.viewport.beginFixedStep();
-				try {
-					for (const instance of this.active.values()) {
-						if (this.root.contains(instance.context.node)) this.invoke(instance, "onFixedUpdate", this.fixedDeltaTime);
-					}
-					NavMeshAgent.step(this.root, this.fixedDeltaTime);
-					physics?.stepFixed();
-					this.dispatchPhysicsEvents(physics?.drainEvents() ?? []);
-				} finally {
-					this.viewport.endFixedStep();
-				}
-				this.fixedAccumulator -= this.fixedDeltaTime;
-			}
-			for (const instance of this.active.values()) {
-				if (this.root.contains(instance.context.node)) this.invoke(instance, "onUpdate", deltaTime);
-			}
-		} finally {
-			if (this.profiling) Profiler.setScriptsActive(false);
-		}
-		this.viewport.updateRenderComponents(deltaTime);
-		AudioMixer.update(this.camera);
+		tick(this.viewport, this.fixedUpdate, this.frameUpdate, this.contact);
 		this.checkScene();
 	}
 
-	private dispatchPhysicsEvents(events: number[]) {
-		if (!events.length) return;
-		const nodes = new Map<number, Node>();
-		const visit = (node: Node) => {
-			nodes.set(node.id(), node);
-			for (let index = 0; index < node.childCount(); index++) {
-				const child = node.child(index);
-				if (child) visit(child);
-			}
-		};
-		visit(this.root);
-		for (let i = 0; i + 2 < events.length; i += 3) {
-			const type = events[i];
-			const a = nodes.get(events[i + 1]);
-			const b = nodes.get(events[i + 2]);
-			if (!a || !b) continue;
-			const callback = type === 0 ? "onCollisionEnter" : type === 1 ? "onCollisionExit"
-				: type === 2 ? "onTriggerEnter" : "onTriggerExit";
-			this.notifyPhysicsNode(a, b, callback);
-			this.notifyPhysicsNode(b, a, callback);
+	private readonly fixedUpdate = (dt: number) => this.updateScripts("onFixedUpdate", dt);
+	private readonly frameUpdate = (dt: number) => this.updateScripts("onUpdate", dt);
+
+	private updateScripts(method: "onFixedUpdate" | "onUpdate", dt: number) {
+		for (const instance of this.active.values()) {
+			if (this.root.contains(instance.context.node)) this.invoke(instance, method, dt);
 		}
 	}
 
-	private notifyPhysicsNode(node: Node, other: Node, callback: "onCollisionEnter" | "onCollisionExit" | "onTriggerEnter" | "onTriggerExit") {
+	private readonly contact: Contact = (method, a, b) => {
+		this.notifyContact(a, b, method);
+		this.notifyContact(b, a, method);
+	};
+
+	private notifyContact(node: Node, other: Node, callback: Parameters<Contact>[0]) {
 		for (const instance of [...this.active.values()]) {
 			if (instance.context.node.id() !== node.id() || !this.root.contains(node)) continue;
 			try { instance.script[callback]?.(other, instance.context); }
@@ -213,40 +168,13 @@ class PlaySession {
 		catch (error) { reportPlayError(error, instance.source + ".onExit"); }
 	}
 
-	private pauseAudio(node: Node) {
-		for (let i = 0; i < node.componentCount(); i++) {
-			if (node.componentType(i) !== "AudioSource") continue;
-			const source = node.component(i) as AudioSource;
-			if (!source.isPlaying()) continue;
-			const resumeClip = !source.isPaused() && source.pause();
-			source.setOneShotsPaused(true);
-			this.pausedAudio.push({ source, resumeClip });
-		}
-		for (let i = 0; i < node.childCount(); i++) this.pauseAudio(node.child(i)!);
-	}
-
-	pause() {
-		this.input.setEnabled(false);
-		this.pauseAudio(this.scene);
-	}
-
-	resume() {
-		this.input.setEnabled(true);
-		for (const { source, resumeClip } of this.pausedAudio) {
-			if (resumeClip) source.resume();
-			source.setOneShotsPaused(false);
-		}
-		this.pausedAudio.length = 0;
-		this.lastUpdate = performance.now();
-	}
-
 	stop(transition = false) {
-		AudioMixer.endScene(this.scene, transition);
-		this.input.setEnabled(false);
-		for (const instance of [...this.active.values()].reverse()) this.exit(instance);
-		this.viewport.setCamera();
-		for (let i = this.scene.childCount() - 1; i >= 0; i--) this.scene.child(i)?.removeFromParent();
-		PhysicsWorld.releaseScene(this.scene);
+		this.viewport.stopPlay(transition);
+		try {
+			for (const instance of [...this.active.values()].reverse()) this.exit(instance);
+		} finally {
+			this.viewport.releasePlay();
+		}
 	}
 }
 
@@ -288,25 +216,18 @@ export function togglePause() {
 	const current = playback();
 	if (!current || current.state === "starting") return;
 	const { session, state } = current;
-	if (state === "playing") session.pause();
-	else {
-		session.resume();
-		focusDockContent("editor-game");
-	}
+	session.viewport.setPlayPaused(state === "playing");
+	if (state === "paused") focusDockContent("editor-game");
 	setPlayback({ session, state: state === "playing" ? "paused" : "playing" });
 }
 
-let lastPreview = performance.now();
-
-export function updatePlay() {
+export function updatePlay(tick: UpdatePlay) {
 	const current = playback();
-	const now = performance.now();
-	if (!current) editor.editView?.updateRenderComponents(Math.min(0.25, (now - lastPreview) / 1000));
-	lastPreview = now;
+	if (!current && editor.editView) tick(editor.editView);
 	if (current?.state !== "playing") return;
 	try {
 		const session = current.session;
-		session.update();
+		session.update(tick);
 		if (session.nextScene) void startPlay(session.nextScene, session);
 	} catch (error) {
 		stopPlay();

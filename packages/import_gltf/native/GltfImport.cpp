@@ -515,3 +515,5 @@ void GltfImport::cook(std::string source, std::string output)
 		{"materials", std::move(materials)}, {"textures", std::move(textureInfo)}};
 	ModelAsset::write(output, info, meshes, clips, textures, skeletons);
 }
+
+void import_gltf_init(class App&) {}
