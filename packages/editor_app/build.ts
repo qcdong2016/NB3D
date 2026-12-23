@@ -1,4 +1,4 @@
-import type { NativePackage } from "../native";
+import type { NativePackage } from "../../scripts/native";
 
 export default {
 	sources: ["native/EditorLog.cpp"],

@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { addCustomCommand, runCustomCommands } from "./custom-command";
 import { configureProject, dxcFiles, generateProject, packageScripts, project } from "./gen_cmake";
 import { generateManifest } from "./gen_vcpkg";
-import { ports } from "../packages/native";
+import { ports } from "../native";
 import { emitJsBind } from "./gen_bind.ts";
 import { emitEmbed } from "./gen_embed.ts";
 import { emitHeader, emitUnit, renderGroup } from "./gen_reflect.ts";

@@ -1,4 +1,4 @@
-import { vcpkg, type NativePackage } from "../native";
+import { vcpkg, type NativePackage } from "../../scripts/native";
 
 export default {
 	sources: ["native/GltfImport.cpp"],

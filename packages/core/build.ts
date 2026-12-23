@@ -1,4 +1,4 @@
-import { isApple, isMSVC, Platfrom, vcpkg, when, type NativePackage } from "../native";
+import { isApple, isMSVC, Platfrom, vcpkg, when, type NativePackage } from "../../scripts/native";
 
 const NB3D_ENABLE_PROFILER = {
 	name: "NB3D_ENABLE_PROFILER",

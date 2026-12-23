@@ -1,6 +1,6 @@
 import { basename, dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { NativePackage, PackageContext } from "../packages/native";
+import type { NativePackage, PackageContext } from "../native";
 
 export async function generatePackages(scripts: readonly string[], target: string): Promise<string[]> {
 	const packages = new Map<string, { config: NativePackage; ctx: PackageContext }>();

@@ -1,4 +1,4 @@
-import type { Port } from "../packages/native";
+import type { Port } from "../native";
 import { writeIfChanged } from "./write";
 
 export function generateManifest(name: string, version: string, ports: readonly Port[]): void {

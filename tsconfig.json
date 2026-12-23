@@ -13,10 +13,10 @@
     "skipLibCheck": true
   },
   "include": [
-    "codegen/*.ts",
+    "scripts/codegen/*.ts",
     "assets/project-template/nb3d-script.d.ts",
     "assets/project-template/bind.d.ts",
-    "packages/*.ts",
+    "scripts/native.ts",
     "packages/*/build.ts",
     "packages/*/editor/**/*.ts",
     "packages/*/editor/**/*.tsx"

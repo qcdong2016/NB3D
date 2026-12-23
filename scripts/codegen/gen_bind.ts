@@ -521,7 +521,7 @@ export function emitJsBind(headers: Header[], outDir?: string): void {
 	const bound = bindClasses(classes, items);
 	fillTypes(items);
 	for (const c of classes) if (c.super && !known.has(c.super)) c.super = undefined;
-	emitDts(classes, modules, enumDefs, join(import.meta.dir, "../assets/project-template/bind.d.ts"));
+	emitDts(classes, modules, enumDefs, join(import.meta.dir, "../../assets/project-template/bind.d.ts"));
 	if (!outDir) return;
 	const singletons = bound.flatMap((b, i) => {
 		const c = classes.find((x) => stripPtr(x.self ?? "") === b.typeCpp && x.singleton);
