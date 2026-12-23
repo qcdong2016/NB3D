@@ -36,9 +36,9 @@ export { canCloseEditor } from "./workspace/dialogs";
 export const prepareScene = (width: number, height: number) => editor.prepare(width, height);
 
 export function mountEditor(projectPath: string, assetsDirectory: string, createMenus: typeof createEditorMenus,
-	enginePath: string, observeScene: ObserveScene, showProfiler = false) {
+	observeScene: ObserveScene, showProfiler = false) {
 	const { document, setStyleSheet } = globalThis.__nb3dUI;
-	setEditorAssets(assetsDirectory, enginePath);
+	setEditorAssets(assetsDirectory);
 	projects.initialize(projectPath);
 	updateProject();
 	loadUiFonts(editorAsset("fonts/fa-solid-900.ttf"));

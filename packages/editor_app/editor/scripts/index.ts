@@ -1,7 +1,7 @@
 import { t } from "../i18n";
 import { text } from "../text";
 import { isRecord, parentPath, readJson, writeJson } from "../assets/files";
-import { editorAsset, editorBindings } from "../runtime/paths";
+import { scriptTemplateFile } from "./project";
 import { isGuid } from "../assets/meta";
 import { ScriptReflection, type ScriptSource } from "./reflection";
 import type { ScriptComponent } from "./schema";
@@ -16,8 +16,8 @@ export interface ScriptIndex {
 }
 
 export function scriptIndexKey(configuration: string, inputs: readonly ScriptSource[]) {
-	const sdk = Filesystem.contentHash(editorAsset("project-template/nb3d-script.d.ts"));
-	const bindings = Filesystem.contentHash(editorBindings());
+	const sdk = Filesystem.contentHash(scriptTemplateFile("nb3d-script.d.ts"));
+	const bindings = Filesystem.contentHash(scriptTemplateFile("bind.d.ts"));
 	return Bun.SHA256.hash(JSON.stringify([version, "bun-scan-v2", Bun.version, sdk, bindings, configuration, inputs]), "hex");
 }
 

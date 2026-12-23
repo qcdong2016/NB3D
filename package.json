@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "postinstall": "bun run codegen",
+    "codegen": "bun run codegen/generate.ts",
     "editor": "bun ./packages/editor_app/editor/bootstrap.ts",
     "release:mac:arm64": "bun scripts/release.ts mac-arm64",
     "release:mac:x64": "bun scripts/release.ts mac-x64",
@@ -10,7 +12,7 @@
     "release:mac:arm64:bun": "bun scripts/release.ts mac-arm64 --embed-bun",
     "release:mac:x64:bun": "bun scripts/release.ts mac-x64 --embed-bun",
     "release:windows:x64:bun": "bun scripts/release.ts windows-x64 --embed-bun",
-    "typecheck": "bun run codegen/generate.ts --types-only build/types packages && tsc -p tsconfig.json"
+    "typecheck": "bun run codegen --types-only && tsc -p tsconfig.json"
   },
   "dependencies": {
     "@babel/core": "7.29.17",

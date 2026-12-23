@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { writeIfChanged } from "./write";
 import { isRoot, rootOf, isTypedArray, type ClassDef, type FuncDef, type ModuleDef, type PropDef } from "./gen_bind.ts";
 import type { EnumDef } from "./parser.ts";
 
@@ -186,5 +186,5 @@ ${exports.join("\n")}
 	};
 	export default engine;
 }`);
-	writeFileSync(out, `${chunks.join("\n\n")}\n`);
+	writeIfChanged(out, `${chunks.join("\n\n")}\n`);
 }

@@ -1,5 +1,8 @@
 # CMake, Xcode and local build outputs
+/CMakeLists.txt
+/vcpkg.json
 /build/
+/assets/project-template/bind.d.ts
 /build-*/
 /cmake-build-*/
 /out/

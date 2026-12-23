@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { writeIfChanged } from "./write";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ejs from "ejs";
@@ -154,7 +155,7 @@ export function emitHeader(h: Header, outDir: string, all: Header[]) {
 	mkdirSync(outDir, { recursive: true });
 	const name = h.include.split(/[/\\]/).pop()!;
 	const reflected = new Set(all.flatMap((header) => header.classes.map((c) => c.name)));
-	writeFileSync(join(outDir, name), render("header.ejs", {
+	writeIfChanged(join(outDir, name), render("header.ejs", {
 		fileId: h.fileId,
 		classes: h.classes.map((c) => ({ ...c, reflectedSuper: reflected.has(c.superName) })),
 	}));
@@ -200,6 +201,6 @@ export function emitUnit(all: Header[], h: Header, outDir: string): string | und
 	if (!h.classes.length && !h.enums.length) return;
 	mkdirSync(outDir, { recursive: true });
 	const name = h.include.split(/[/\\]/).pop()!.replace(/\.h$/, ".cpp.h");
-	writeFileSync(join(outDir, name), renderOne(all, h));
+	writeIfChanged(join(outDir, name), renderOne(all, h));
 	return name;
 }

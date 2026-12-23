@@ -4,6 +4,7 @@
     "lib": ["ESNext"],
     "module": "preserve",
     "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
     "jsx": "preserve",
     "jsxImportSource": "solid-js",
     "types": ["vite/client", "bun"],
@@ -12,9 +13,12 @@
     "skipLibCheck": true
   },
   "include": [
+    "codegen/*.ts",
     "assets/project-template/nb3d-script.d.ts",
+    "assets/project-template/bind.d.ts",
+    "packages/*.ts",
+    "packages/*/build.ts",
     "packages/*/editor/**/*.ts",
-    "packages/*/editor/**/*.tsx",
-    "build/types/bind.d.ts"
+    "packages/*/editor/**/*.tsx"
   ]
 }

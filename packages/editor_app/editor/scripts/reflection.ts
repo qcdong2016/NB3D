@@ -4,7 +4,7 @@ import { compileSolid } from "../../../../assets/project-template/solid.mjs";
 import { t } from "../i18n";
 import { text } from "../text";
 import { assignable } from "../inspector/reflected-fields";
-import { editorBindings } from "../runtime/paths";
+import { scriptTemplateFile } from "./project";
 import { endOfExpression, qualifiedName, readDecorator, scanModule, stringLiteral,
 	type ClassDeclaration, type ScriptModule } from "./declarations";
 import { identifier, split, type Token } from "./scan";
@@ -42,7 +42,7 @@ const nativeTypes = () => {
 		const info = NB3DRegistry.at(i);
 		if (info && assignable(info, "Component")) types.add(info.name);
 	}
-	const bindings = readFileSync(editorBindings(), "utf8");
+	const bindings = readFileSync(scriptTemplateFile("bind.d.ts"), "utf8");
 	return new Set([...types].filter(name => new RegExp(`\\bdeclare\\s+class\\s+${name}\\b`).test(bindings)));
 };
 

@@ -1,8 +1,9 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { writeIfChanged } from "./write";
+import { readFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ejs from "ejs";
-import type { Fn, Header, Klass } from "./parser.ts";
+import type { Fn, Header, Klass, Meta } from "./parser.ts";
 import { emitDts } from "./gen_dts.ts";
 
 const views = join(dirname(fileURLToPath(import.meta.url)), "data");
@@ -25,6 +26,7 @@ export type FuncDef = {
 	typeNew?: boolean;
 };
 export type PropDef = {
+	meta?: Meta[];
 	name: string;
 	type: string;
 	get?: string;
@@ -84,7 +86,7 @@ const idOf = (c: ClassDef) => (c.js ?? c.class).toLowerCase();
 const pascal = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const camel = (s: string) => (s && s[0]! >= "A" && s[0]! <= "Z" ? s[0]!.toLowerCase() + s.slice(1) : s);
 const stripPtr = (t: string) => (t.endsWith("*") ? t.slice(0, -1) : t);
-const write = (path: string, s: string) => writeFileSync(path, s.endsWith("\n") ? s : s + "\n");
+const write = (path: string, s: string) => writeIfChanged(path, s.endsWith("\n") ? s : s + "\n");
 
 function parseType(tok: string, keys?: [string, string]): Type {
 	let optional = false;
@@ -118,7 +120,7 @@ export function rootOf(cls: ClassDef, byCpp: Map<string, ClassDef>): ClassDef {
 	return cur;
 }
 
-export function isRoot(cls: ClassDef, byCpp: Map<string, ClassDef>) {
+export function isRoot(cls: ClassDef, byCpp: Map<string, ClassDef>): cls is ClassDef & { self: string } {
 	return !cls.free && !!cls.self && rootOf(cls, byCpp) === cls;
 }
 
@@ -494,8 +496,7 @@ function tablesOf(classes: ClassDef[], items: Item[]) {
 	return tables;
 }
 
-export function emitJsBind(outDir: string, headers: Header[], typesOnly = false) {
-	mkdirSync(outDir, { recursive: true });
+export function emitJsBind(headers: Header[], outDir?: string): void {
 	const enumDefs = headers.flatMap((h) => h.enums);
 	const enums = new Set(enumDefs.map((e) => e.name));
 	const modules: ModuleDef[] = [];
@@ -520,10 +521,8 @@ export function emitJsBind(outDir: string, headers: Header[], typesOnly = false)
 	const bound = bindClasses(classes, items);
 	fillTypes(items);
 	for (const c of classes) if (c.super && !known.has(c.super)) c.super = undefined;
-	if (typesOnly) {
-		emitDts(classes, modules, enumDefs, join(outDir, "bind.d.ts"));
-		return;
-	}
+	emitDts(classes, modules, enumDefs, join(import.meta.dir, "../assets/project-template/bind.d.ts"));
+	if (!outDir) return;
 	const singletons = bound.flatMap((b, i) => {
 		const c = classes.find((x) => stripPtr(x.self ?? "") === b.typeCpp && x.singleton);
 		return c?.singleton ? [{ name: c.singleton, cls: i, type: b.typeCpp }] : [];
@@ -558,5 +557,4 @@ export function emitJsBind(outDir: string, headers: Header[], typesOnly = false)
 			exports: modules.flatMap((m) => m.exports.map((x) => ({ module: m.module, name: x.name, kind: x.kind }))),
 		}),
 	);
-	emitDts(classes, modules, enumDefs, join(outDir, "bind.d.ts"));
 }

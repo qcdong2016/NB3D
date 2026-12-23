@@ -61,7 +61,7 @@ export async function startEditor(
 		const { configureSlang, mountEditor, prepareScene, dismissActiveOverlay, canCloseEditor, exitRequested } = await loadEditor();
 		configureSlang(slang, engine.Buffer, process.platform);
 		const profiling = engine.Profiler.isAvailable();
-		const { dispose, updatePlay, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, nativePath, engine.observeScene, profiling && profiler);
+		const { dispose, updatePlay, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, engine.observeScene, profiling && profiler);
 		try {
 			while (!exitRequested()) {
 				if (profiling) Profiler.beginFrame();

@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { writeIfChanged } from "./write";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ejs from "ejs";
@@ -7,7 +8,7 @@ import { collectSources } from "./parser.ts";
 const views = join(dirname(fileURLToPath(import.meta.url)), "data");
 const exts = new Set([".h", ".hpp", ".hh", ".cpp", ".cc", ".cxx"]);
 
-function cString(buf: Buffer): string {
+function cString(buf: Uint8Array): string {
 	let s = '"';
 	for (const b of buf) {
 		if (b === 0x22) s += '\\"';
@@ -51,11 +52,11 @@ export function emitEmbed(roots: string[], outDir: string) {
 				blobs.set(abs, id);
 			}
 			const base = basename(h.spec.split(sep).join("/"));
-			return { name: h.name, id, base: cString(Buffer.from(base)) };
+			return { name: h.name, id, base: cString(new TextEncoder().encode(base)) };
 		});
 		const files = [...blobs.entries()].map(([abs, id]) => ({ id, text: cString(readFileSync(abs)) }));
 		const src = ejs.render(tpl, { files, symbols }, { filename: join(views, "embed.ejs"), escape: (s: string) => s });
 		const stem = basename(file).replace(/\.[^.]+$/, "");
-		writeFileSync(join(outDir, `${stem}.embed.h`), src);
+		writeIfChanged(join(outDir, `${stem}.embed.h`), src);
 	}
 }

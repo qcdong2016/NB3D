@@ -23,7 +23,7 @@ install(TARGETS engine RUNTIME_DEPENDENCY_SET editor_dependencies
 )
 install(RUNTIME_DEPENDENCY_SET editor_dependencies
   DIRECTORIES "$<TARGET_FILE_DIR:slang::slang>" "$<TARGET_FILE_DIR:SDL3::SDL3>"
-    "$<TARGET_FILE_DIR:SDL3_image::SDL3_image>" "$<TARGET_FILE_DIR:${NB3D_SDL_MIXER}>"
+    "$<TARGET_FILE_DIR:SDL3_image::SDL3_image>" "$<TARGET_FILE_DIR:SDL3_mixer::SDL3_mixer-static>"
     ${editor_runtime_dirs}
   PRE_EXCLUDE_REGEXES "^[Nn][Oo][Dd][Ee]\\.exe$" "^(api-ms-|ext-ms-)"
   POST_EXCLUDE_REGEXES "^(/System/Library/|/usr/lib/)" "[/\\\\][Ss]ystem32[/\\\\]"
@@ -37,10 +37,9 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets"
   PATTERN "examples/Library" EXCLUDE
   PATTERN "examples/node_modules" EXCLUDE
   PATTERN "examples/dist" EXCLUDE)
-install(FILES "${NB3D_PROJECT_TEMPLATE}/bind.d.ts" DESTINATION assets/project-template COMPONENT Editor)
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/solid-js/LICENSE"
   DESTINATION licenses/solid-js COMPONENT Editor)
-if(WIN32)
+if(NB3D_DXC_LIBRARIES)
   install(FILES ${NB3D_DXC_LIBRARIES} DESTINATION . COMPONENT Editor)
 endif()
 if(DEFINED VCPKG_INSTALLED_DIR AND DEFINED VCPKG_TARGET_TRIPLET)

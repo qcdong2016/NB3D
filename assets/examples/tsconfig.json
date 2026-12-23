@@ -1,4 +1,4 @@
 {
   "extends": "../project-template/tsconfig.json",
-  "include": ["Assets/**/*.ts", "Assets/**/*.tsx", "../project-template/nb3d-script.d.ts", "../../build/types/bind.d.ts"]
+  "include": ["Assets/**/*.ts", "Assets/**/*.tsx", "../project-template/nb3d-script.d.ts", "../project-template/bind.d.ts"]
 }
