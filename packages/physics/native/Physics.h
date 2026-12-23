@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Component.h"
-#include "PlaySystems.h"
+#include "System.h"
 #include "Scene.h"
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Body/BodyID.h>
@@ -182,7 +182,7 @@ public:
 	void stepFixed(float deltaTime);
 	NB3DFunction()
 	static void setLayerCollision(int layerA, int layerB, bool enabled);
-	void dispatchEvents(Node* root, const PlayCallbacks& callbacks);
+	void dispatchEvents(Game& game);
 	void registerBody(Rigidbody* body);
 	void unregisterBody(Rigidbody* body);
 	void attach(Collider* collider);

@@ -17,7 +17,7 @@ public:
 	~WindowRuntime();
 	void start(const char* title, int width, int height, unsigned frameLimit, bool borderless = false);
 	bool step(const PrepareScene& prepareScene, const HandleEscape& handleEscape, const CanClose& canClose,
-		bool inputBlocked = false, const std::function<void()>& update = {});
+		bool inputBlocked = false);
 	NB3DUI::Ui& ui();
 
 private:

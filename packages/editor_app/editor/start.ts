@@ -60,12 +60,11 @@ export async function startEditor(
 		const { configureSlang, mountEditor, prepareScene, dismissActiveOverlay, canCloseEditor, exitRequested } = await loadEditor();
 		configureSlang(slang, engine.Buffer, process.platform);
 		const profiling = engine.Profiler.isAvailable();
-		const { dispose, updatePlay, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, engine.observeScene, profiling && profiler);
-		const update = () => updatePlay(engine.updatePlay);
+		const { dispose, inputBlocked, afterBlockedFrame } = mountEditor(projectPath, assets, createEditorMenus, engine.observeScene, profiling && profiler);
 		try {
 			while (!exitRequested()) {
 				const blocked = inputBlocked();
-				if (!engine.step(prepareScene, dismissActiveOverlay, canCloseEditor, blocked, update)) break;
+				if (!engine.step(prepareScene, dismissActiveOverlay, canCloseEditor, blocked)) break;
 				// Draw the overlay before scanning. Keep input blocked while the next frame drains queued events.
 				if (blocked) afterBlockedFrame();
 				await Bun.sleep(0);

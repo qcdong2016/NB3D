@@ -1,4 +1,6 @@
 #include "WindowRuntime.h"
+#include "App.h"
+#include "ScriptSystem.h"
 #include "UiJs.h"
 #include "Viewport.h"
 #include "Scene.h"
@@ -48,6 +50,7 @@ struct Addon
 	std::unique_ptr<WindowRuntime> window;
 	std::unique_ptr<NB3DUI::UiJs> ui;
 	bool stepping{};
+	bool closingEnvironment{};
 	SharedPtr<Scene> observed;
 	Scene::Observer observer;
 	napi_ref listener{};
@@ -80,6 +83,7 @@ struct Addon
 	{
 		stopObserving();
 		if (!window) return;
+		App::get()->stopGames();
 		ui.reset();
 		for (auto* box : *boxes)
 			if (!box->singleton) box->invalidate();
@@ -502,37 +506,64 @@ napi_value observeScene(napi_env env, napi_callback_info info)
 	});
 }
 
-napi_value updatePlay(napi_env env, napi_callback_info info)
+struct GameListener
+{
+	Addon& addon;
+	napi_ref ref;
+
+	GameListener(Addon& addon, napi_value callbacks) : addon(addon), ref(Napi::reference(addon.env, callbacks)) {}
+	~GameListener() { napi_delete_reference(addon.env, ref); }
+
+	void call(const char* name, std::initializer_list<napi_value> args = {})
+	{
+		if (addon.closingEnvironment) return;
+		const auto env = addon.env;
+		addon.dispatchChanges();
+		const auto receiver = Napi::value(env, ref);
+		Napi::call(env, receiver, Napi::get(env, receiver, name), args.size(), args.begin());
+	}
+
+	void fail(const char* message)
+	{
+		const auto env = addon.env;
+		bool pending = false;
+		Napi::check(napi_is_exception_pending(env, &pending));
+		napi_value error;
+		if (pending) Napi::check(napi_get_and_clear_last_exception(env, &error));
+		else Napi::check(napi_create_error(env, nullptr, Napi::string(env, message), &error));
+		call("error", {error});
+	}
+};
+
+napi_value bindGame(napi_env env, napi_callback_info info)
 {
 	return Napi::callback(env, [&] {
 		auto& state = addon(env);
 		const Napi::Args args(env, info);
 		auto* box = args.values.empty() ? nullptr : boxOf(env, args.values[0]);
-		if (!boxIs(box, typeid(Viewport))) return Napi::typeError(env, "Expected a viewport");
-		auto* viewport = static_cast<Viewport*>(box->ptr);
-		PlayCallbacks callbacks;
-		if (args.values.size() > 1)
-		{
-			if (args.values.size() != 4 || Napi::type(env, args.values[1]) != napi_function ||
-				Napi::type(env, args.values[2]) != napi_function || Napi::type(env, args.values[3]) != napi_function)
-				return Napi::typeError(env, "Expected fixed, frame and contact callbacks");
+		if (!boxIs(box, typeid(Game)) || args.values.size() != 2 || Napi::type(env, args.values[1]) != napi_object)
+			return Napi::typeError(env, "Expected a game and its script callbacks");
+		auto& game = *static_cast<Game*>(box->ptr);
+		auto* scripts = game.system<ScriptSystem>();
+		if (!scripts || game.getState() != GameState::Starting || game.stateChanged)
+			return Napi::typeError(env, "Expected an unbound, prepared game");
+		for (auto name : {"start", "stop", "fixedUpdate", "update", "contact", "stateChanged", "frameEnded", "error"})
+			if (Napi::type(env, Napi::get(env, args.values[1], name)) != napi_function)
+				return Napi::typeError(env, "Missing game callback");
 
-			auto invokeUpdate = [&](size_t index, double dt) {
-				state.dispatchChanges();
-				const auto seconds = Napi::number(env, dt);
-				Napi::call(env, Napi::undefined(env), args.values[index], 1, &seconds);
-			};
-			callbacks.fixedUpdate = [&](double dt) { invokeUpdate(1, dt); };
-			callbacks.update = [&](double dt) { invokeUpdate(2, dt); };
-			callbacks.contact = [&](const char* method, Node* a, Node* b) {
-				state.dispatchChanges();
-				const napi_value event[] = {Napi::string(env, method), state.makeBox(a, typeid(Node)), state.makeBox(b, typeid(Node))};
-				Napi::call(env, Napi::undefined(env), args.values[3], std::size(event), event);
-			};
-			viewport->updatePlay(callbacks);
-		}
-		else viewport->updatePlay(callbacks);
-		state.dispatchChanges();
+		auto listener = std::make_shared<GameListener>(state, args.values[1]);
+		scripts->start = [listener] { listener->call("start"); };
+		scripts->stop = [listener] { listener->call("stop"); };
+		scripts->fixedUpdate = [listener, env](double dt) { listener->call("fixedUpdate", {Napi::number(env, dt)}); };
+		scripts->update = [listener, env](double dt) { listener->call("update", {Napi::number(env, dt)}); };
+		scripts->contact = [listener, env](ContactKind kind, Node* a, Node* b) {
+			static constexpr const char* methods[] = {"onCollisionEnter", "onCollisionExit", "onTriggerEnter", "onTriggerExit"};
+			listener->call("contact", {Napi::string(env, methods[static_cast<size_t>(kind)]),
+				listener->addon.makeBox(a, typeid(Node)), listener->addon.makeBox(b, typeid(Node))});
+		};
+		game.stateChanged = [listener] { listener->call("stateChanged"); };
+		game.frameEnded = [listener] { listener->call("frameEnded"); };
+		game.failed = [listener](const char* message) { listener->fail(message); };
 		return Napi::undefined(env);
 	});
 }
@@ -559,7 +590,6 @@ napi_value step(napi_env env, napi_callback_info info)
 		const auto prepare = callback(0);
 		const auto escape = callback(1);
 		const auto close = callback(2);
-		const auto update = callback(4);
 		const bool inputBlocked = args.values.size() > 3 && Napi::truthy(env, args.values[3]);
 		const bool running = state.window->step(
 			[&](unsigned width, unsigned height) {
@@ -569,7 +599,7 @@ napi_value step(napi_env env, napi_callback_info info)
 			},
 			[&] { return escape && Napi::truthy(env, Napi::call(env, Napi::undefined(env), escape, 0, nullptr)); },
 			[&] { return !close || Napi::truthy(env, Napi::call(env, Napi::undefined(env), close, 0, nullptr)); },
-			inputBlocked, [&] { if (update) Napi::call(env, Napi::undefined(env), update, 0, nullptr); });
+			inputBlocked);
 		state.dispatchChanges();
 		return Napi::boolean(env, running);
 	});
@@ -596,13 +626,15 @@ NAPI_MODULE_INIT()
 		}, nullptr));
 		auto* instance = state.release();
 		Napi::check(napi_add_env_cleanup_hook(env, [](void* data) {
-			static_cast<Addon*>(data)->stop();
+			auto* addon = static_cast<Addon*>(data);
+			addon->closingEnvironment = true;
+			addon->stop();
 		}, instance));
 		bind(env, exports);
 		const napi_property_descriptor methods[] = {
 			{"start", nullptr, start, nullptr, nullptr, nullptr, napi_default_method, nullptr},
 			{"observeScene", nullptr, observeScene, nullptr, nullptr, nullptr, napi_default_method, nullptr},
-			{"updatePlay", nullptr, updatePlay, nullptr, nullptr, nullptr, napi_default_method, nullptr},
+			{"bindGame", nullptr, bindGame, nullptr, nullptr, nullptr, napi_default_method, nullptr},
 			{"step", nullptr, step, nullptr, nullptr, nullptr, napi_default_method, nullptr},
 			{"stop", nullptr, stop, nullptr, nullptr, nullptr, napi_default_method, nullptr},
 		};

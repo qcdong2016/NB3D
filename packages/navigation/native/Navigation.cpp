@@ -649,11 +649,17 @@ void NavMeshAgent::onSceneSet(Scene* scene)
 	}
 }
 
+class NavigationSystem final : public System
+{
+	void onUpdate(Game& game, UpdatePhase, double dt) override
+	{
+		NavMeshAgent::step(game.root(), static_cast<float>(dt));
+	}
+};
+
 void navigation_init(App& app)
 {
-	app.playSystems().beforePhysics.push_back([](Node* root, double dt) {
-		NavMeshAgent::step(root, static_cast<float>(dt));
-	});
+	app.registerSystem<NavigationSystem>({UpdatePhase::PreFixedUpdate});
 }
 
 void NavMeshAgent::step(Node* root, float deltaTime)

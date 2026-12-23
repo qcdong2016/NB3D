@@ -7,7 +7,7 @@ import { clearInterval, clearTimeout, setInterval, setTimeout } from "node:timer
 import { render } from "./runtime/renderer";
 import { canInstantiatePrefab, editor, handleEditorEscape, hasPrefabs, hierarchy, inspected } from "./scene/editor-scene";
 import type { ObserveScene } from "./scene/hierarchy-model";
-import { playback, stopPlay, updatePlay } from "./scene/play";
+import { playback, stopPlay } from "./scene/play";
 import { instantiatePrefabDialog, openFolderDialog, openImportDialog, openPrefabDialog, openSceneDialog, openStartupSceneDialog } from "./workspace/dialogs";
 import { EditorView } from "./workspace/view";
 import { TitleBar } from "./workspace/title-bar";
@@ -163,5 +163,5 @@ export function mountEditor(projectPath: string, assetsDirectory: string, create
 			</div>
 		</div>;
 	}, document.body);
-	return { dispose() { stopPlay(); dispose(); }, updatePlay, inputBlocked, afterBlockedFrame };
+	return { dispose() { stopPlay(); dispose(); }, inputBlocked, afterBlockedFrame };
 }

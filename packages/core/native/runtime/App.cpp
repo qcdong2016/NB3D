@@ -1,5 +1,6 @@
 #include "App.h"
 #include "Scene.h"
+#include "ScriptSystem.h"
 #include "packages.generated.h"
 #include "PipelineCache.h"
 #include "ResourceCache.h"
@@ -9,11 +10,59 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 
+class RenderSystem final : public System
+{
+	void onUpdate(Game& game, UpdatePhase, double dt) override
+	{
+		game.scene()->updateRenderComponents(dt);
+	}
+};
+
 void core_init(App& app)
 {
-	app.playSystems().renderUpdate.push_back([](Scene* scene, double seconds) {
-		scene->updateRenderComponents(seconds);
-	});
+	app.registerSystem<RenderSystem>({UpdatePhase::PreRender});
+}
+
+Game* App::currentGame() const
+{
+	if (current_) return current_;
+	return games_.size() == 1 ? games_.front().get() : nullptr;
+}
+
+void App::update()
+{
+	const auto now = SDL_GetTicksNS();
+	const double previewDelta = previewTime_.elapsed(now);
+	if (games_.empty())
+	{
+		if (mainViewport_) static_cast<Scene*>(mainViewport_->sceneRoot())->updateRenderComponents(previewDelta);
+		return;
+	}
+	// A frame-end callback can replace a game while iterating.
+	const auto games = games_;
+	for (const auto& game : games)
+	{
+		if (game->getState() != GameState::Running) continue;
+		try
+		{
+			game->update(game->time_.elapsed(now));
+			if (auto finish = game->frameEnded) finish();
+		}
+		catch (...)
+		{
+			// Script hosts can signal exceptions outside the std::exception hierarchy.
+			auto fail = game->failed;
+			if (!fail)
+			{
+				game->stop();
+				throw;
+			}
+			try { throw; }
+			catch (const std::exception& error) { fail(error.what()); }
+			catch (...) { fail("Game update failed"); }
+			game->stop();
+		}
+	}
 }
 
 App::App() = default;
@@ -33,6 +82,8 @@ bool App::boot(SDL_GPUDevice* device, SDL_Window* window, WindowCompositor& comp
 	if (!pipelines.init(device, format))
 		return false;
 	for (auto init : packageInitializers) init(*this);
+	// Mount user scripts after all native systems start, before navigation on each fixed step.
+	registerSystem<ScriptSystem>({UpdatePhase::PreFixedUpdate, UpdatePhase::Update}, -100);
 	mainViewport_ = makeShared<Viewport>();
 	compositor_ = &compositor;
 	window_ = window;
@@ -46,13 +97,20 @@ void App::addShutdownHook(void (*hook)())
 		shutdownHooks_.push_back(hook);
 }
 
+void App::stopGames()
+{
+	while (!games_.empty()) games_.back()->stop();
+}
+
 void App::shutdown()
 {
+	stopGames();
+	previewTime_ = {};
 	compositor_ = nullptr;
 	mainViewport_ = nullptr;
 	for (const auto hook : shutdownHooks_) hook();
 	shutdownHooks_.clear();
-	playSystems_ = {};
+	registry_ = {};
 	PipelineCache::get().shutdown();
 	ResourceCache::get().setDevice(nullptr);
 	dragRegion_.clear();

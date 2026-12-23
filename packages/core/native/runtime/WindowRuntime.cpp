@@ -179,7 +179,7 @@ NB3DUI::Ui& WindowRuntime::ui()
 }
 
 bool WindowRuntime::step(const PrepareScene& prepareScene, const HandleEscape& handleEscape,
-	const CanClose& canClose, bool inputBlocked, const std::function<void()>& update)
+	const CanClose& canClose, bool inputBlocked)
 {
 	auto& state = *state_;
 	NB3D_PROFILE_BEGIN_EVENTS();
@@ -189,7 +189,7 @@ bool WindowRuntime::step(const PrepareScene& prepareScene, const HandleEscape& h
 	state.ui->dispatchScrollEvents();
 	// Poll input before simulation so a focus change applies in this very frame.
 	Profiler::endEvents();
-	if (update) update();
+	App::get()->update();
 	RenderStats::recording = {};
 	auto& app = *App::get();
 	if (!state.compositor.render(state.window.get(), state.device.get(), *state.ui, app.mainViewport(), prepareScene))

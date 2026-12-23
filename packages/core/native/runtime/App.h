@@ -1,7 +1,8 @@
 #pragma once
 
 #include "Viewport.h"
-#include "PlaySystems.h"
+#include "Game.h"
+#include "SystemRegistry.h"
 #include "StandardMaterial.h"
 #include "App.generated.h"
 #include <string>
@@ -20,7 +21,14 @@ public:
 
 	bool boot(SDL_GPUDevice* device, SDL_Window* window, WindowCompositor& compositor);
 	void shutdown();
-	PlaySystems& playSystems() { return playSystems_; }
+	void stopGames();
+	template<class T>
+	void registerSystem(std::initializer_list<UpdatePhase> phases, int order = 0)
+	{
+		registry_.add<T>(phases, order);
+	}
+	void update();
+	Game* currentGame() const;
 	void addShutdownHook(void (*hook)());
 
 	NB3DFunction()
@@ -56,7 +64,11 @@ private:
 	App();
 	~App();
 
-	PlaySystems playSystems_;
+	friend class Game;
+	SystemRegistry registry_;
+	std::vector<SharedPtr<Game>> games_;
+	Game* current_{};
+	GameTime previewTime_;
 	std::vector<void (*)()> shutdownHooks_;
 	SharedPtr<Viewport> mainViewport_;
 	WindowCompositor* compositor_{};

@@ -1,6 +1,7 @@
 #include "Profiler.h"
 #include "Physics.h"
 #include "App.h"
+#include "Scene.h"
 #include "BoxCollider.h"
 #include "SphereCollider.h"
 #include "CapsuleCollider.h"
@@ -80,7 +81,6 @@ ObjectVsBroadPhase objectVsBroadPhase;
 ObjectLayerPairs objectPairs;
 std::mutex worldsMutex;
 std::unordered_map<Scene*, SharedPtr<PhysicsWorld>> worlds;
-WeakPtr<PhysicsWorld> playWorld;
 std::once_flag joltInitialized;
 
 void initializeJolt() {
@@ -128,7 +128,7 @@ struct PhysicsWorld::Impl {
 		std::mutex mutex;
 		std::unordered_map<ContactKey, Contact, ContactHash> active;
 		std::unordered_map<ContactKey, Contact, ContactHash> seen;
-		struct Event { const char* method; uint64_t a, b; };
+		struct Event { ContactKind kind; uint64_t a, b; };
 		std::vector<Event> events;
 		static ContactKey key(const JPH::Body& a, const JPH::Body& b) {
 			auto first = a.GetID().GetIndexAndSequenceNumber();
@@ -157,11 +157,11 @@ struct PhysicsWorld::Impl {
 			std::lock_guard lock(mutex);
 			for (const auto& [pair, contact] : seen) {
 				if (active.contains(pair)) continue;
-				events.push_back({contact.trigger ? "onTriggerEnter" : "onCollisionEnter", contact.nodeA, contact.nodeB});
+				events.push_back({contact.trigger ? ContactKind::TriggerEnter : ContactKind::CollisionEnter, contact.nodeA, contact.nodeB});
 			}
 			for (const auto& [pair, contact] : active) {
 				if (seen.contains(pair)) continue;
-				events.push_back({contact.trigger ? "onTriggerExit" : "onCollisionExit", contact.nodeA, contact.nodeB});
+				events.push_back({contact.trigger ? ContactKind::TriggerExit : ContactKind::CollisionExit, contact.nodeA, contact.nodeB});
 			}
 			active = seen;
 		}
@@ -225,7 +225,6 @@ void PhysicsWorld::releaseScene(Node* root) {
 	if (!scene) scene = dynamic_cast<Scene*>(root);
 	if (!scene) return;
 	std::lock_guard lock(worldsMutex);
-	if (auto active = playWorld.lock(); active && active->m_scene == scene) playWorld = {};
 	worlds.erase(scene);
 }
 
@@ -364,29 +363,36 @@ void PhysicsWorld::unregisterCharacter(CharacterController* controller) {
 	controller->m_world = nullptr;
 }
 
+class PhysicsSimulation final : public System
+{
+public:
+	SharedPtr<PhysicsWorld> world;
+
+	void onStart(Game& game) override { world = PhysicsWorld::forScene(game.root()); }
+	void onUpdate(Game& game, UpdatePhase phase, double dt) override
+	{
+		if (!world) return;
+		if (phase == UpdatePhase::FixedUpdate) world->stepFixed(static_cast<float>(dt));
+		else world->dispatchEvents(game);
+	}
+	void onRelease(Game& game) override
+	{
+		PhysicsWorld::releaseScene(game.scene());
+		world = nullptr;
+	}
+};
+
 void physics_init(App& app)
 {
 	initializeJolt();
-	auto& systems = app.playSystems();
-	systems.start.push_back([](Node* root, Camera*) {
-		playWorld = PhysicsWorld::forScene(root);
-	});
-	systems.fixedUpdate.push_back([](Node* root, double dt, const PlayCallbacks& callbacks) {
-		if (auto world = PhysicsWorld::forScene(root))
-		{
-			world->stepFixed(static_cast<float>(dt));
-			world->dispatchEvents(root, callbacks);
-		}
-	});
-	systems.release.push_back(PhysicsWorld::releaseScene);
+	app.registerSystem<PhysicsSimulation>({UpdatePhase::FixedUpdate, UpdatePhase::PostFixedUpdate});
 	app.addShutdownHook([] {
 		std::lock_guard lock(worldsMutex);
-		playWorld = {};
 		worlds.clear();
 	});
 }
 
-void PhysicsWorld::dispatchEvents(Node* root, const PlayCallbacks& callbacks)
+void PhysicsWorld::dispatchEvents(Game& game)
 {
 	// Jolt has finished its worker jobs. Snapshot both ends before scripts can detach nodes.
 	auto events = std::move(m_impl->listener.events);
@@ -397,12 +403,12 @@ void PhysicsWorld::dispatchEvents(Node* root, const PlayCallbacks& callbacks)
 		nodes.try_emplace(node->id(), node);
 		for (int i = 0; i < node->childCount(); ++i) self(self, node->child(i));
 	};
-	visit(visit, root);
+	visit(visit, game.root());
 	for (const auto& event : events)
 	{
 		const auto a = nodes.find(event.a), b = nodes.find(event.b);
 		if (a == nodes.end() || b == nodes.end()) continue;
-		callbacks.contact(event.method, a->second.get(), b->second.get());
+		game.emitContact(event.kind, a->second.get(), b->second.get());
 	}
 }
 
@@ -701,7 +707,9 @@ SharedPtr<RaycastHit> PhysicsWorld::raycast(const Vector3& origin, const Vector3
 SharedPtr<RaycastHit> Physics::raycast(const Vector3& origin, const Vector3& direction, float maxDistance,
 	int layerMask, bool includeTriggers)
 {
-	auto world = playWorld.lock();
+	SharedPtr<PhysicsWorld> world;
+	if (auto* game = App::get()->currentGame())
+		if (auto* physics = game->system<PhysicsSimulation>()) world = physics->world;
 	if (!world)
 	{
 		auto* view = App::get()->defaultViewport();

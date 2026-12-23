@@ -108,13 +108,18 @@ float normalizedVolume(float value)
 }
 }
 
+class AudioSystem final : public System
+{
+	void onStart(Game& game) override { AudioMixer::update(game.camera()); }
+	void onPause(Game& game) override { AudioMixer::setScenePaused(game.root(), true); }
+	void onResume(Game& game) override { AudioMixer::setScenePaused(game.root(), false); }
+	void onUpdate(Game& game, UpdatePhase, double) override { AudioMixer::update(game.camera()); }
+	void onStop(Game& game, bool transition) override { AudioMixer::endScene(game.root(), transition); }
+};
+
 void audio_init(App& app)
 {
-	auto& systems = app.playSystems();
-	systems.start.push_back([](Node*, Camera* camera) { AudioMixer::update(camera); });
-	systems.update.push_back(AudioMixer::update);
-	systems.pause.push_back(AudioMixer::setScenePaused);
-	systems.stop.push_back(AudioMixer::endScene);
+	app.registerSystem<AudioSystem>({UpdatePhase::PostUpdate});
 	app.addShutdownHook(AudioMixer::shutdown);
 }
 

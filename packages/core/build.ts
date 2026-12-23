@@ -48,6 +48,8 @@ export default {
 		"native/scene/Viewport.cpp",
 		"native/backend/RenderTarget.cpp",
 		"native/runtime/App.cpp",
+		"native/runtime/Game.cpp",
+		"native/runtime/ScriptSystem.cpp",
 		"native/runtime/Input.cpp",
 		"native/runtime/InputRouter.cpp",
 		"native/runtime/WindowCompositor.cpp",

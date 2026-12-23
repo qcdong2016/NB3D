@@ -175,6 +175,8 @@ public:
 	void nil() { vm->retNil(); }
 	void set(bool v) { vm->retBool(v); }
 	void set(int v) { vm->retInt(v); }
+	template<class T> requires std::is_enum_v<T>
+	void set(T v) { vm->retInt(static_cast<int>(v)); }
 	void set(float v) { vm->retNum(v); }
 	void set(double v) { vm->retNum(v); }
 	void set(uint64_t v) { vm->retNum(static_cast<double>(v)); }
