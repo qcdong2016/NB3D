@@ -57,6 +57,11 @@
       "rotation": 0
     },
     "hdr": true,
+    "ssao": true,
+    "ssaoRadius": 0.36,
+    "ssaoIntensity": 1.25,
+    "ssaoDirectLightingStrength": 0.12,
+    "ssaoBias": 0.035,
     "toneMapping": 2,
     "exposure": -0.24,
     "bloom": true,
@@ -91,6 +96,7 @@
       "node": "nid://000000000002",
       "type": "Camera",
       "properties": {
+        "temporalAntiAliasing": true,
         "farClip": 4500,
         "fov": 0.9200000166893005,
         "nearClip": 0.07000000029802322

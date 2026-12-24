@@ -24,7 +24,7 @@ public:
 	bool beforeTransparent() const { return ssr_ || fog_; }
 	Matrix jitter(const Matrix& vp) const;
 	bool execute(PipelineCache& cache, SDL_GPUCommandBuffer* cmd, RenderView& view, const RenderList& list,
-		const Camera& camera, const Matrix& vp, const RenderSettings& settings, bool opaque);
+		const Camera& camera, const Matrix& unjittered, const RenderSettings& settings, bool opaque);
 	SDL_GPUTexture* color() const { return current_->handle(); }
 	bool getHasOcclusion() const { return occlusion_ && normals_ && ao_ && nearest_; }
 	bool occlude(PipelineCache& cache, SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* depth, const Camera& camera, const RenderSettings& settings);

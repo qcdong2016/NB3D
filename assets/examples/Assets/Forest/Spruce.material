@@ -1,6 +1,13 @@
 {
   "version": 4,
-  "shader": null,
+  "shader": "res://Internal/Shaders/Foliage.slang",
+  "parameters": {
+    "roughness": 0.86,
+    "transmission": 0.38,
+    "normalUp": 0.23,
+    "reflectionStrength": 0.15,
+    "vertexContrast": 1
+  },
   "baseColor": [
     1,
     1,

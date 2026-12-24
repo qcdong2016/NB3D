@@ -299,7 +299,7 @@ static bool objectMotion(RenderView& view, const RenderList& list, SDL_GPUComman
 }
 
 bool PostProcess::execute(PipelineCache& cache, SDL_GPUCommandBuffer* cmd, RenderView& view, const RenderList& list,
-	const Camera& camera, const Matrix& vp, const RenderSettings& settings, bool opaque)
+	const Camera& camera, const Matrix& unjittered, const RenderSettings& settings, bool opaque)
 {
 	if (opaque ? !beforeTransparent() : (!dof_ && !temporal_)) return true;
 	graph_.reset();
@@ -314,8 +314,11 @@ bool PostProcess::execute(PipelineCache& cache, SDL_GPUCommandBuffer* cmd, Rende
 		Vector4 splits, atlas;
 	} frame{};
 	const auto p = camera.proj(float(camera.width()) / camera.height());
+	const Matrix vp = jitter(unjittered);
+	// Use the same sample offset on both poses so static surfaces have zero velocity.
+	view.previousVP = hasHistory_ ? jitter(previousVP_) : vp;
 	frame.inverseVP = vp.inverse();
-	frame.reprojection = (hasHistory_ ? previousVP_ : vp) * frame.inverseVP;
+	frame.reprojection = view.previousVP * frame.inverseVP;
 	frame.lens = {1.f / p._11, 1.f / p._22, p._33, p._43};
 	frame.camera = {view.eye, 1};
 	frame.options = {settings.reflectionStrength, std::max(camera.focusDistance, 0.01f),
@@ -370,7 +373,6 @@ bool PostProcess::execute(PipelineCache& cache, SDL_GPUCommandBuffer* cmd, Rende
 	{
 		if (!draw(Stage::Motion, depth, depth, depth, motion_.get(), format, w, h) ||
 			!graph_.execute(cmd, motion_->handle())) return false;
-		view.previousVP = hasHistory_ ? previousVP_ : vp;
 		if (!hasHistory_) view.motion.clear();
 		if (!objectMotion(view, list, cmd, cache, motion_->handle(), vp)) return false;
 		graph_.reset();
@@ -380,7 +382,7 @@ bool PostProcess::execute(PipelineCache& cache, SDL_GPUCommandBuffer* cmd, Rende
 			return false;
 		current_ = next;
 		if (!graph_.execute(cmd, color())) return false;
-		previousVP_ = vp;
+		previousVP_ = unjittered;
 		hasHistory_ = true;
 		++sample_;
 		return true;

@@ -15,6 +15,9 @@ float3 mappedNormal(float3 n, float3 p, float2 uv, float3 ts) {
 struct Lighting {
     float3 n, view, f0, diffuse, indirect;
     float nv, alpha2, opacity;
+#if defined(THIN_FOLIAGE)
+    float transmission;
+#endif
 };
 
 float fresnelWeight(float cosine) {
@@ -41,6 +44,9 @@ Lighting makeLighting(float3 n, float3 v, float3 albedo, float opacity,
     m.diffuse = albedo * (1.0 - metallic);
     m.alpha2 = roughness * roughness * roughness * roughness;
     m.opacity = opacity;
+#if defined(THIN_FOLIAGE)
+    m.transmission = 0;
+#endif
 
     m.indirect = 0;
     if (gFrame.phase == 0) {
@@ -59,7 +65,14 @@ Lighting makeLighting(float3 n, float3 v, float3 albedo, float opacity,
 // Cook-Torrance BRDF with GGX distribution and height-correlated Smith visibility.
 float3 directLighting(Lighting m, float3 l) {
     float nl = saturate(dot(m.n, l));
+#if defined(THIN_FOLIAGE)
+    // Backlit leaves transmit diffuse light. A small wrap softens the terminator.
+    float back = saturate((0.25 - dot(m.n, l)) * 0.8);
+    float3 transmitted = m.diffuse * (m.transmission * back / 3.14159265);
+    if (nl <= 0) return transmitted;
+#else
     if (nl <= 0) return float3(0);
+#endif
     float3 h = normalize(m.view + l);
     float nh = saturate(dot(m.n, h));
     float d = nh * nh * (m.alpha2 - 1.0) + 1.0;
@@ -68,5 +81,10 @@ float3 directLighting(Lighting m, float3 l) {
     float gl = m.nv * sqrt(nl * nl * (1.0 - m.alpha2) + m.alpha2);
     float visibility = 0.5 / max(gv + gl, 1e-6);
     float3 f = m.f0 + (1.0 - m.f0) * fresnelWeight(dot(m.view, h));
-    return nl * ((1.0 - f) * m.diffuse / 3.14159265 + distribution * visibility * f);
+    float3 reflected = nl * ((1.0 - f) * m.diffuse / 3.14159265 + distribution * visibility * f);
+#if defined(THIN_FOLIAGE)
+    return reflected + transmitted;
+#else
+    return reflected;
+#endif
 }

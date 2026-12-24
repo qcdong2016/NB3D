@@ -1,12 +1,12 @@
 {
   "version": 4,
   "shader": "uid://cf1a1b53a2aa4db687731233ffc3216f",
-  "parameters": { "speed": 0.85, "foam": 0.24, "ripples": 1, "clarity": 1 },
+  "parameters": { "speed": 0.85, "foam": 0.24, "ripples": 1, "clarity": 1.35 },
   "baseColor": [
-    0.075,
-    0.285,
-    0.29,
-    0.88
+    0.18,
+    0.255,
+    0.295,
+    1
   ],
   "baseColorTexture": "uid://6eb0879fca16469eb05bdecbbd9dafb2",
   "alphaMode": "blend",

@@ -200,8 +200,8 @@ bool Renderer::render(Scene& scene, SDL_GPUDevice* device, SDL_GPUCommandBuffer*
 	if (buffers.post.beforeTransparent())
 	{
 		SDL_EndGPURenderPass(pass);
-		if (!buffers.post.execute(cache, cmd, view, list_, camera, vp, settings, true)) return false;
-		if (list_.transparent.empty()) return buffers.post.execute(cache, cmd, view, list_, camera, vp, settings, false);
+		if (!buffers.post.execute(cache, cmd, view, list_, camera, unjittered, settings, true)) return false;
+		if (list_.transparent.empty()) return buffers.post.execute(cache, cmd, view, list_, camera, unjittered, settings, false);
 		ct.texture = buffers.post.color();
 		ct.load_op = dt.load_op = SDL_GPU_LOADOP_LOAD;
 		view.begin(cmd, MeshPass::Forward);
@@ -213,5 +213,5 @@ bool Renderer::render(Scene& scene, SDL_GPUDevice* device, SDL_GPUCommandBuffer*
 		list_.drawTransparent(view, cmd, pass, vp);
 	}
 	SDL_EndGPURenderPass(pass);
-	return buffers.post.execute(cache, cmd, view, list_, camera, vp, settings, false);
+	return buffers.post.execute(cache, cmd, view, list_, camera, unjittered, settings, false);
 }

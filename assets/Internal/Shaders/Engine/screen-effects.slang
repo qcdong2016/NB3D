@@ -104,7 +104,11 @@ float3 temporal(float2 uv, float3 color) {
     float2 prev = uv - mv.xy;
     if (any(prev <= 0) || any(prev >= 1) || mv.w <= 0) return color;
     float4 old = extra.SampleLevel(prev, 0);
-    if (abs(old.a - mv.z) > max(0.02, 0.02 * mv.z)) return color;
+    float speed = length(mv.xy / frame.texel.xy);
+    // At a stationary silhouette, jitter alternates between the leaf and its background.
+    // Keep bounded history for partial coverage, but reject disocclusions in motion.
+    bool depthMismatch = abs(old.a - mv.z) > max(0.02, 0.02 * mv.z);
+    if (depthMismatch && speed >= 0.5) return color;
     float3 lo = color, hi = color;
     [ForceUnroll]
     for (int y = -1; y <= 1; y++) {
@@ -115,7 +119,8 @@ float3 temporal(float2 uv, float3 color) {
             hi = max(hi, c);
         }
     }
-    float feedback = lerp(0.9, 0.55, saturate(length(mv.xy / frame.texel.xy) * 0.1));
+    float feedback = depthMismatch ? 0.78 * (1.0 - smoothstep(0.0, 0.5, speed))
+                                   : lerp(0.9, 0.55, saturate(speed * 0.1));
     return lerp(color, clamp(old.rgb, lo, hi), feedback);
 }
 

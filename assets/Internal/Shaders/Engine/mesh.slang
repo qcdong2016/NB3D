@@ -227,6 +227,9 @@ Sampler2D shadowMap : register(SHADOW_TEXTURE, space2) : register(SHADOW_SAMPLER
 
 float visibility(int slot, float3 position, float3 N, float3 L, float scale) {
     float4 bias = gView.shadowBias[slot];
+#if defined(THIN_FOLIAGE)
+    if (dot(N, L) < 0) N = -N;
+#endif
     float slope = sqrt(saturate(1.0 - dot(N, L) * dot(N, L)));
     float3 p = position + (N * (bias.y * slope) + L * bias.x) * scale;
     float4 clip = mul(gView.shadowProjection[slot], float4(p, 1));
@@ -302,10 +305,12 @@ float3 evaluateLights(VsOut i, Lighting lighting) {
     [ForceUnroll]
     for (int j = 0; j < 4; ++j) {
         float4 dir = gView.sun[j].direction;
-        if ((gView.sunMasks[j] & gFrame.mask) != 0 && dot(lighting.n, -dir.xyz) > 0) {
-            float shadow = sunVisibility(int(dir.w), i.wpos, N, -dir.xyz);
-            acc += gView.sun[j].color.xyz * directLighting(lighting, -dir.xyz) * shadow;
-        }
+        if ((gView.sunMasks[j] & gFrame.mask) == 0) continue;
+#if !defined(THIN_FOLIAGE)
+        if (dot(lighting.n, -dir.xyz) <= 0) continue;
+#endif
+        float shadow = sunVisibility(int(dir.w), i.wpos, N, -dir.xyz);
+        acc += gView.sun[j].color.xyz * directLighting(lighting, -dir.xyz) * shadow;
     }
     uint start = 0, end = 0;
     if (gView.grid.x > 0) {
