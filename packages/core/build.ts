@@ -41,6 +41,7 @@ export default {
 		"native/scene/MeshRenderer.cpp",
 		"native/scene/Node.cpp",
 		"native/scene/PipelineCache.cpp",
+		"native/scene/PostProcess.cpp",
 		"native/scene/Scene.cpp",
 		"native/scene/ShadowAtlas.cpp",
 		"native/scene/SkinnedMeshRenderer.cpp",

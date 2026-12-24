@@ -1,10 +1,11 @@
 {
   "version": 4,
-  "shader": null,
+  "shader": "uid://b9cc7d58380c49f49e347e3f9d292b31",
+  "parameters": { "radiance": 1.65 },
   "baseColor": [
     1,
-    0.76,
-    0.44,
+    0.51,
+    0.14,
     1
   ],
   "baseColorTexture": null,

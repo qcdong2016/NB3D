@@ -45,6 +45,32 @@ const MeshShaderStages* PipelineCache::pass(MaterialKind kind) const
 	return it != m_passes.end() && it->second ? &it->second->stages : nullptr;
 }
 
+SDL_GPUGraphicsPipeline* PipelineCache::fullscreen(MaterialKind kind, SDL_GPUTextureFormat target, SDL_GPUCompareOp depth)
+{
+	auto& cached = passPipeline(kind, target, uint32_t(depth));
+	if (cached) return cached->handle();
+	const auto* stages = pass(kind);
+	if (!ready() || !stages || !stages->vs || !stages->fs) return nullptr;
+	SDL_GPUColorTargetDescription color{};
+	color.format = target;
+	SDL_GPUGraphicsPipelineCreateInfo info{};
+	info.vertex_shader = stages->vs->handle();
+	info.fragment_shader = stages->fs->handle();
+	info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+	info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+	info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
+	info.depth_stencil_state.enable_depth_test = depth != SDL_GPU_COMPAREOP_INVALID;
+	info.depth_stencil_state.compare_op = depth;
+	info.target_info.num_color_targets = 1;
+	info.target_info.color_target_descriptions = &color;
+	info.target_info.has_depth_stencil_target = info.depth_stencil_state.enable_depth_test;
+	if (info.target_info.has_depth_stencil_target)
+		info.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+	cached = GpuPipeline::create(m_device, info);
+	if (!cached) LOG_ERROR("fullscreen pipeline {}: {}", int(kind), SDL_GetError());
+	return cached ? cached->handle() : nullptr;
+}
+
 void PipelineCache::shutdown()
 {
 	m_cache.clear();
@@ -110,13 +136,14 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 	const auto& fragment = crossFade ? stage->fadeFs : stage->fs;
 	if (!fragment) return nullptr;
 	auto& cache = shader ? shader->pipelines : m_cache;
-	key = key * 0x100000001b3ull ^ m_format;
+	const auto target = scalarTarget ? SDL_GPU_TEXTUREFORMAT_R32_FLOAT : m_format;
+	key = key * 0x100000001b3ull ^ target;
 	auto it = cache.find(key);
 	if (it != cache.end())
 		return it->second->handle();
 
 	SDL_GPUColorTargetDescription color{};
-	color.format = scalarTarget ? SDL_GPU_TEXTUREFORMAT_R32_FLOAT : m_format;
+	color.format = target;
 	if (!scalarTarget && (alpha || multiply))
 	{
 		SDL_GPUColorTargetBlendState b{};

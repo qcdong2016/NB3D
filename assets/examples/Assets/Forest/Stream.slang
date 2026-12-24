@@ -25,8 +25,8 @@ float4 surface(VsOut i, float3 shade, SurfaceParams params) {
     a += drift * 0.32;
     b += drift * 0.32;
     float3 ripple = lerp(gTex.Sample(a * 0.29).rgb, gTex.Sample(b * 0.29).rgb, weight);
-    float3 grain = lerp(gTex.Sample(a * 0.79).rgb, gTex.Sample(b * 0.79).rgb, weight);
-    float2 slope = drift * 0.115 + (ripple.gb - ripple.br) * 0.17 + (grain.br - grain.rg) * (0.09 * detail);
+    float3 grain = lerp(gTex.Sample(a * 1.43).rgb, gTex.Sample(b * 1.43).rgb, weight);
+    float2 slope = drift * 0.115 + (ripple.gb - ripple.br) * 0.17 + (grain.br - grain.rg) * (0.17 * detail);
     slope *= params.ripples * (0.5 + 0.5 * detail) * smoothstep(0.0, 0.19, depth);
     float3 normal = normalize(float3(slope.x, 1.0, slope.y) + (i.nrm - float3(0, 1, 0)));
     float3 reflected = reflect(-view, normal);
@@ -34,19 +34,21 @@ float4 surface(VsOut i, float3 shade, SurfaceParams params) {
     // Approximate the forest sky and dark tree line at grazing angles.
     float facing = saturate(dot(view, normal));
     float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
-    float3 sky = lerp(float3(0.82, 0.87, 0.90), float3(0.18, 0.46, 0.80),
+    float3 sky = lerp(float3(1.0, 0.62, 0.31), float3(0.06, 0.30, 0.82),
                       1.0 - exp(-3.6 * max(0.0, reflected.y)));
     float canopy = smoothstep(0.015, 0.24, reflected.y + drift.x * 0.09);
-    float3 reflection = lerp(float3(0.12, 0.23, 0.20), sky, canopy);
+    float3 reflection = lerp(float3(0.07, 0.16, 0.16), sky, canopy);
     float sun = saturate(dot(reflected, -gFrame.lightDir.xyz));
-    float direct = saturate((shade.g - gFrame.ambient.g) * 1.3);
-    float glint = (0.13 * pow(sun, 36.0) + 0.88 * pow(sun, 420.0)) * direct;
+    // Remove the unshadowed sky fill so only direct sunlight produces glints.
+    float3 fill = gFrame.extraLights[1].rgb * saturate(dot(normalize(i.nrm), -gFrame.extraLights[0].xyz));
+    float direct = saturate((shade.r - gFrame.ambient.r - fill.r) * 1.6);
+    float glint = (0.09 * pow(sun, 76.0) + 5.5 * pow(sun, 1050.0)) * direct;
 
     // Clear gravel shallows, with a longer optical path when viewed edge-on.
     float opticalDepth = depth / (max(params.clarity, 0.1) * max(0.32, facing));
     float absorption = 1.0 - exp(-1.45 * opticalDepth);
     float3 tint = lerp(float3(0.24, 0.40, 0.32), gFrame.baseColor.rgb, smoothstep(0.0, 0.55, depth));
-    float3 water = lerp(tint * (0.35 + 0.65 * shade), reflection, fresnel);
+    float3 water = lerp(tint * (0.28 + 0.69 * shade), reflection, fresnel);
     water += glint * gFrame.lightColor.rgb;
 
     float shallows = 1.0 - smoothstep(0.06, 0.29, depth);
@@ -54,5 +56,5 @@ float4 surface(VsOut i, float3 shade, SurfaceParams params) {
     water = lerp(water, float3(0.78, 0.87, 0.82), saturate(foam * shallows * params.foam * detail));
     float coverage = smoothstep(0.012, 0.17, depth + min(depth, 0.08) * drift.x * 0.46);
     float alpha = lerp(absorption, 1.0, saturate(fresnel + glint));
-    return float4(saturate(water), coverage * alpha);
+    return float4(water, coverage * alpha);
 }

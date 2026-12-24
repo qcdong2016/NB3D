@@ -2,6 +2,7 @@ import type { Message } from "../../editor_app/editor/i18n";
 import { text } from "../../editor_app/editor/text";
 
 export const environmentText = {
+	postProcess: { cn: "后处理", en: "Post Processing" },
 	sky: { cn: "默认天空盒", en: "Default Skybox" },
 	shadows: { cn: "实时阴影", en: "Realtime Shadows" },
 	fog: { cn: "雾效", en: "Fog" },
@@ -36,6 +37,16 @@ export const propertyLabels = {
 	"LightShadows.None": { cn: "无", en: "None" },
 	"LightShadows.Hard": { cn: "硬阴影", en: "Hard" },
 	"LightShadows.Soft": { cn: "软阴影", en: "Soft" },
+	"RenderSettings.hdr": { cn: "启用 HDR", en: "Enable HDR" },
+	"RenderSettings.toneMapping": { cn: "色调映射", en: "Tone Mapping" },
+	"ToneMapping.None": { cn: "关闭", en: "None" },
+	"ToneMapping.Reinhard": { cn: "Reinhard", en: "Reinhard" },
+	"ToneMapping.ACES": { cn: "ACES 近似", en: "ACES Fitted" },
+	"RenderSettings.exposure": { cn: "曝光补偿 (EV)", en: "Exposure (EV)" },
+	"RenderSettings.bloom": { cn: "启用泛光", en: "Enable Bloom" },
+	"RenderSettings.bloomThreshold": { cn: "泛光阈值", en: "Threshold" },
+	"RenderSettings.bloomIntensity": { cn: "泛光强度", en: "Intensity" },
+	"RenderSettings.bloomScatter": { cn: "泛光扩散", en: "Scatter" },
 	"RenderSettings.shadowDistance": { cn: "阴影距离", en: "Shadow Distance" },
 	"RenderSettings.shadowResolution": { cn: "阴影图集分辨率", en: "Shadow Atlas Resolution" },
 	"RenderSettings.shadowCascades": { cn: "方向光级联数", en: "Directional Cascades" },

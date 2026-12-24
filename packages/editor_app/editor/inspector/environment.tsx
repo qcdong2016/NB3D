@@ -22,7 +22,7 @@ export function EnvironmentInspector(props: {
 		return Reflect.get(settings, name);
 	};
 	const write = (name: string, value: unknown) => {
-		if (typeof value === "number" && value < 0) return false;
+		if (typeof value === "number" && value < 0 && name !== "exposure") return false;
 		if (name === "fogStartDistance" && Number(value) >= settings.fogEndDistance) return false;
 		if (name === "fogEndDistance" && Number(value) <= settings.fogStartDistance) return false;
 		return Reflect.set(settings, name, value);
@@ -72,6 +72,15 @@ export function EnvironmentInspector(props: {
 					if (name === "fogDensity") return !linear();
 					if (name === "fogStartDistance" || name === "fogEndDistance") return linear();
 					return true;
+				}} />
+		</DetailSection>
+		<DetailSection title={t(environmentText.postProcess)}>
+			<ReflectedProperties type="RenderSettings" fields={fields.filter(f =>
+				["hdr", "toneMapping", "exposure"].includes(f.name) || f.name.startsWith("bloom"))}
+				read={read} write={write} onEdit={onEdit} has={name => {
+					if (name === "hdr") return true;
+					if (!read("hdr")) return false;
+					return !name.startsWith("bloom") || name === "bloom" || read("bloom");
 				}} />
 		</DetailSection>
 	</>;

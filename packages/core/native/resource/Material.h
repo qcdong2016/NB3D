@@ -13,6 +13,7 @@ enum class MaterialKind : uint8_t
 	Layered,
 	Particle,
 	Skybox,
+	PostProcess,
 };
 
 NB3DEnum()

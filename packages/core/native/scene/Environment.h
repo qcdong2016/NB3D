@@ -64,11 +64,33 @@ enum class ShadowResolution : uint8_t
 	High,
 };
 
+NB3DEnum()
+enum class ToneMapping : uint8_t
+{
+	None,
+	Reinhard,
+	ACES,
+};
+
 NB3DClass()
 class RenderSettings : public RefCounted
 {
 	GENERATED_BODY()
 public:
+	NB3DProperty()
+	bool hdr = false;
+	NB3DProperty()
+	ToneMapping toneMapping = ToneMapping::ACES;
+	NB3DProperty({ Range: "-8,8", Step: 0.1 })
+	float exposure = 0.f;
+	NB3DProperty()
+	bool bloom = false;
+	NB3DProperty({ Range: "0,10", Step: 0.05 })
+	float bloomThreshold = 1.f;
+	NB3DProperty({ Range: "0,3", Step: 0.05 })
+	float bloomIntensity = 0.35f;
+	NB3DProperty({ Range: "0,1" })
+	float bloomScatter = 0.7f;
 	NB3DProperty()
 	Color ambientLight{1.f, 1.f, 1.f};
 	NB3DProperty()

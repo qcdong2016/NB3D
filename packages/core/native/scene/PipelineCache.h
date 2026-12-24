@@ -14,11 +14,29 @@ public:
 	bool init(SDL_GPUDevice* device, SDL_GPUTextureFormat color);
 	SDL_GPUDevice* device() const { return m_device; }
 	SDL_GPUTextureFormat format() const { return m_format; }
-	void shutdown();
-	SharedPtr<GpuPipeline>& passPipeline(MaterialKind kind, uint32_t variant)
+
+	// Drawables share this cache, but each view can have a different color attachment.
+	class TargetScope
 	{
-		return m_passPipelines[(uint64_t(kind) << 32) | variant];
+	public:
+		TargetScope(PipelineCache& cache, SDL_GPUTextureFormat format) :
+			cache_(cache), previous_(cache.m_format) { cache_.m_format = format; }
+		~TargetScope() { cache_.m_format = previous_; }
+		TargetScope(const TargetScope&) = delete;
+		TargetScope& operator=(const TargetScope&) = delete;
+
+	private:
+		PipelineCache& cache_;
+		SDL_GPUTextureFormat previous_;
+	};
+
+	void shutdown();
+	SharedPtr<GpuPipeline>& passPipeline(MaterialKind kind, SDL_GPUTextureFormat target, uint32_t variant = 0)
+	{
+		return m_passPipelines[(uint64_t(kind) << 56) | (uint64_t(target) << 32) | variant];
 	}
+	SDL_GPUGraphicsPipeline* fullscreen(MaterialKind kind, SDL_GPUTextureFormat target,
+		SDL_GPUCompareOp depth = SDL_GPU_COMPAREOP_INVALID);
 	void setDefaultMaterial(StandardMaterial* material);
 	void setPassShader(MaterialKind kind, PassShader* shader);
 	const MeshShaderStages* pass(MaterialKind kind) const;

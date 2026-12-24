@@ -99,7 +99,8 @@ bool DebugRenderer::init(SDL_GPUDevice* device, SDL_GPUTextureFormat color)
 		return false;
 	if (m_ready && m_device == device && m_format == color)
 		return true;
-	shutdown();
+	if (m_device != device) shutdown();
+	m_ready = false;
 	m_device = device;
 	m_format = color;
 	const auto* stages = PipelineCache::get().pass(MaterialKind::Debug);
@@ -255,6 +256,8 @@ void DebugRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, con
 			clear();
 		return;
 	}
+	auto& cache = PipelineCache::get();
+	if (!init(cache.device(), cache.format())) return;
 	if (bucket == RenderPassKind::Opaque)
 	{
 		flush(cmd, pass, viewProj, m_grid, m_gridPipe ? m_gridPipe->handle() : nullptr, m_gridVB, false, m_gridRange);

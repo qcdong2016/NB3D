@@ -340,7 +340,7 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
                   + layer1.Sample(p * layers.tintScale[1].w).rgb * layers.tintScale[1].rgb * weights.y
                   + layer2.Sample(p * layers.tintScale[2].w).rgb * layers.tintScale[2].rgb * weights.z
                   + layer3.Sample(p * layers.tintScale[3].w).rgb * layers.tintScale[3].rgb * weights.w;
-    return float4(applyFog(gFrame.fog, i.wpos, saturate(ground * shade)), 1.0);
+    return float4(applyFog(gFrame.fog, i.wpos, ground * shade), 1.0);
 #else
     float4 c = surface(i, shade, surfaceParams());
     if (c.a < i.alphaRef)

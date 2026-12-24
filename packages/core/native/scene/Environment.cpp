@@ -1,41 +1,15 @@
 #include "Environment.h"
 #include "Camera.h"
-#include "Log.h"
 #include "RenderStats.h"
 #include "Scene.h"
 #include <algorithm>
 #include <cmath>
 
-static SDL_GPUGraphicsPipeline* skyPipeline(PipelineCache& cache)
-{
-	auto& cached = cache.passPipeline(MaterialKind::Skybox, 0);
-	if (cached) return cached->handle();
-	const auto* stages = cache.pass(MaterialKind::Skybox);
-	if (!cache.ready() || !stages || !stages->vs || !stages->fs) return nullptr;
-	SDL_GPUColorTargetDescription color{};
-	color.format = cache.format();
-	SDL_GPUGraphicsPipelineCreateInfo info{};
-	info.vertex_shader = stages->vs->handle();
-	info.fragment_shader = stages->fs->handle();
-	info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
-	info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
-	info.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
-	info.depth_stencil_state.enable_depth_test = true;
-	info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_EQUAL;
-	info.target_info.num_color_targets = 1;
-	info.target_info.color_target_descriptions = &color;
-	info.target_info.has_depth_stencil_target = true;
-	info.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
-	cached = GpuPipeline::create(cache.device(), info);
-	if (!cached) LOG_ERROR("skybox pipeline: {}", SDL_GetError());
-	return cached ? cached->handle() : nullptr;
-}
-
 void Skybox::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Camera& camera,
 	const Scene& scene) const
 {
 	auto& cache = PipelineCache::get();
-	auto* pipeline = skyPipeline(cache);
+	auto* pipeline = cache.fullscreen(MaterialKind::Skybox, cache.format(), SDL_GPU_COMPAREOP_EQUAL);
 	if (!pipeline) return;
 	const auto& fallback = cache.defaultMaterial();
 	auto* texture = getPanorama();

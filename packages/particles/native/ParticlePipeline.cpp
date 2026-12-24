@@ -4,7 +4,7 @@
 
 SDL_GPUGraphicsPipeline* ParticleSystem::particlePipeline(PipelineCache& cache, bool additive)
 {
-	auto& cached = cache.passPipeline(MaterialKind::Particle, additive);
+	auto& cached = cache.passPipeline(MaterialKind::Particle, cache.format(), additive);
 	if (cached) return cached->handle();
 	const auto* stages = cache.pass(MaterialKind::Particle);
 	if (!cache.ready() || !stages || !stages->vs || !stages->fs) return nullptr;

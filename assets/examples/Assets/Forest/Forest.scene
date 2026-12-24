@@ -3,58 +3,65 @@
   "root": "nid://000000000001",
   "renderSettings": {
     "ambientLight": [
-      0.7599999904632568,
-      0.8700000047683716,
+      0.61,
+      0.8,
       1,
       1
     ],
-    "ambientIntensity": 0.5,
-    "shadowDistance": 100,
-    "shadowResolution": 1,
+    "ambientIntensity": 0.49,
+    "shadowDistance": 120,
+    "shadowResolution": 2,
     "shadowCascades": 4,
     "shadowCascade2Split": 0.30000001192092896,
     "shadowCascade4Split": [
-      0.10000000149011612,
-      0.25,
-      0.5
+      0.09,
+      0.23,
+      0.49
     ],
-    "shadowCascadeBlend": 0.10000000149011612,
+    "shadowCascadeBlend": 0.14,
     "fog": true,
     "fogMode": 2,
     "fogColor": [
-      0.8199999928474426,
-      0.8700000047683716,
-      0.8999999761581421,
+      0.46,
+      0.68,
+      0.86,
       1
     ],
     "fogStartDistance": 10,
     "fogEndDistance": 300,
-    "fogDensity": 0.0044999998062849045,
-    "skyFogHeight": 44,
+    "fogDensity": 0.0028,
+    "skyFogHeight": 13,
     "skyboxEnabled": true,
     "skybox": {
       "zenith": [
-        0.18000000715255737,
-        0.46000000834465027,
-        0.800000011920929,
+        0.06,
+        0.3,
+        0.82,
         1
       ],
       "horizon": [
-        0.8199999928474426,
-        0.8700000047683716,
-        0.8999999761581421,
+        1,
+        0.62,
+        0.31,
         1
       ],
       "ground": [
-        0.3400000035762787,
-        0.4399999976158142,
-        0.49000000953674316,
+        0.22,
+        0.32,
+        0.34,
         1
       ],
-      "sunIntensity": 1.25,
-      "cloudCover": 0.46000000834465027,
+      "sunIntensity": 1.55,
+      "cloudCover": 0.39,
       "rotation": 0
-    }
+    },
+    "hdr": true,
+    "toneMapping": 2,
+    "exposure": -0.3,
+    "bloom": true,
+    "bloomThreshold": 1.0,
+    "bloomIntensity": 0.46,
+    "bloomScatter": 0.76
   },
   "objects": [
     {
@@ -95,8 +102,8 @@
       "order": 1,
       "name": "晨光",
       "rotation": [
-        48.00000488110145,
-        -35.00000023358407,
+        13,
+        -154,
         0
       ]
     },
@@ -107,13 +114,39 @@
       "properties": {
         "color": [
           1,
-          0.9300000071525574,
-          0.800000011920929,
+          0.72,
+          0.38,
           1
         ],
-        "illuminance": 1.1200000047683716,
-        "shadowStrength": 0.8500000238418579,
+        "illuminance": 3.2,
+        "shadowStrength": 0.94,
         "shadows": 2
+      }
+    },
+    {
+      "type": "Node",
+      "id": "nid://000000000180",
+      "parent": "nid://000000000001",
+      "order": 10,
+      "name": "天光反射",
+      "rotation": [
+        21,
+        87,
+        0
+      ]
+    },
+    {
+      "type": "DirectionalLight",
+      "id": "cid://000000000180",
+      "node": "nid://000000000180",
+      "properties": {
+        "color": [
+          0.85,
+          0.9,
+          1,
+          1
+        ],
+        "illuminance": 0.64
       }
     },
     {
@@ -621,10 +654,10 @@
           0.8299999833106995,
           0.949999988079071,
           1,
-          0.2199999988079071
+          0.32
         ],
-        "startSize": 1.57,
-        "startSpeed": 0.7799999713897705,
+        "startSize": 2.15,
+        "startSpeed": 0.95,
         "shape": 4
       }
     },
@@ -681,7 +714,7 @@
           1,
           0.6600000262260437
         ],
-        "startSize": 0.52,
+        "startSize": 0.68,
         "startSpeed": 0.10999999940395355,
         "shape": 4
       }

@@ -13,7 +13,13 @@ float4 surface(VsOut i, float3 shade, SurfaceParams params) {
     float breakup = smoothstep(0.08, 0.63, uv.y);
     float strands = gTex.Sample(float2(uv.x * 1.75, 0.28 + 0.031 * sin(t + 6.0 * uv.y))).g;
     float froth = smoothstep(0.2, 0.84, ribbons.r * 0.54 + spray.g * 0.36 + uv.y * 0.31);
-    float3 water = lerp(float3(0.065, 0.27, 0.29), float3(0.86, 0.96, 1.0), froth);
+    float3 water = lerp(float3(0.065, 0.27, 0.29), float3(1.28, 1.6, 1.82), froth * froth);
     float density = lerp(1.0, smoothstep(0.19, 0.59, strands + spray.b * 0.23), breakup);
-    return float4(water * (0.65 + 0.35 * shade), coverage * density * (0.53 + 0.46 * froth));
+    float backlight = saturate(dot(normalize(gFrame.eye - i.wpos), gFrame.lightDir.xyz));
+    float scatter = smoothstep(0.56, 0.95, froth) * (0.32 + spray.r * 0.68);
+    water *= 0.54 + 0.32 * shade;
+    water += gFrame.lightColor.rgb * (0.24 * backlight * scatter);
+    // Break up the last metre of the curtain where it meets the plunge pool.
+    coverage *= 1.0 - smoothstep(0.93, 1.0, uv.y + (spray.b - 0.5) * 0.045);
+    return float4(water, coverage * density * (0.53 + 0.46 * froth));
 }

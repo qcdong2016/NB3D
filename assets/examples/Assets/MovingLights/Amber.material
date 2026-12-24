@@ -1,0 +1,17 @@
+{
+  "version": 4,
+  "shader": "uid://7c5e9151dccc44ba8c11c6a32f5c7db7",
+  "baseColor": [
+    1,
+    0.32,
+    0.012,
+    1
+  ],
+  "baseColorTexture": null,
+  "alphaMode": "opaque",
+  "alphaCutoff": 0.5,
+  "doubleSided": false,
+  "parameters": {
+    "radiance": 16
+  }
+}

@@ -4,10 +4,10 @@ import { row, screen } from "./Common";
 
 const examples = [
 	{
-		id: "lights", title: "多灯光运动", category: "实时光照", color: "#ffce77",
+		id: "lights", title: "星环光场", category: "HDR · Tone Mapping · Bloom", color: "#ffce77",
 		icon: ["00100", "10101", "01110", "10101", "00100"],
-		description: "六盏灯在雕塑周围移动。观察方向光、点光源和聚光灯如何改变物体表面的色彩与明暗。",
-		controls: "切换播放速度，或点「静止」定格光影。",
+		description: "三颗发光星体绕过金色星环。对比直出、色调映射和泛光，观察亮部的颜色与光晕。",
+		controls: "点「静止」定格灯光，切换渲染模式或调节曝光。",
 		scene: "res://Assets/MovingLights/LightStage.scene",
 	},
 	{

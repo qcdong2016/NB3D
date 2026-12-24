@@ -6,7 +6,7 @@
 
 namespace RenderStats {
 
-enum class Pass : uint8_t { Opaque, Transparent, Shadow, Debug, NB3DUI, Count };
+enum class Pass : uint8_t { Opaque, Transparent, Shadow, Debug, PostProcess, NB3DUI, Count };
 enum class Primitive : uint8_t { Triangles, Lines };
 
 struct Counts
@@ -23,7 +23,7 @@ struct Frame
 	std::array<Counts, static_cast<std::size_t>(Pass::Count)> passes{};
 	uint64_t visible = 0, batches = 0, meshInstances = 0, instanceDrawsSaved = 0;
 	const Counts& operator[](Pass pass) const { return passes[static_cast<std::size_t>(pass)]; }
-	Counts scene() const { return (*this)[Pass::Opaque] + (*this)[Pass::Transparent] + (*this)[Pass::Shadow] + (*this)[Pass::Debug]; }
+	Counts scene() const { return (*this)[Pass::Opaque] + (*this)[Pass::Transparent] + (*this)[Pass::Shadow] + (*this)[Pass::Debug] + (*this)[Pass::PostProcess]; }
 	Counts ui() const { return (*this)[Pass::NB3DUI]; }
 };
 
