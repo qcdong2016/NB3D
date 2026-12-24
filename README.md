@@ -13,18 +13,21 @@
 
 ## Screenshots
 
-[![The player beside a stream in a spruce forest](docs/screenshots/forest.jpg)](docs/screenshots/forest.jpg)
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/6d936d11-b26a-46a5-8ae8-59df56a8258c" alt="Editor" width="100%">
+</p>
 
-**[Spruce Forest](assets/examples/Assets/Forest/Forest.scene)** · Follow a stream through 44,357 spruce trees. Zoom with the mouse wheel to see how tree detail changes with distance.
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/d040dce2-1b1b-4dd8-9793-9f2daf528b1c" alt="Example browser" width="49%"> <img src="https://github.com/user-attachments/assets/cde9e30c-fc00-4f42-a63e-804a0527e040" alt="Materials" width="49%">
+</p>
 
-| [Block Jump](assets/examples/Assets/BlockJump/BlockJump.scene) | **Project manager** |
-| :---: | :---: |
-| [![Scene and Game views with the starting platform selected](docs/screenshots/block-jump.jpg)](docs/screenshots/block-jump.jpg) | [![Project search, recent projects, and details for the selected project](docs/screenshots/projects.jpg)](docs/screenshots/projects.jpg) |
-| Jump between platforms to collect six stars. Compare the Scene and Game views as you adjust platforms and colliders. | Search recent projects, mark favorites, or import an existing project. |
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/669ecde5-e52b-47fd-bfef-975f2dc4a0da" alt="Lighting" width="49%"> <img src="https://github.com/user-attachments/assets/c6c854b9-4a80-4d0c-833a-bd23862a554c" alt="Spruce Forest" width="49%">
+</p>
 
 ## Features
 
-- **Component-based development** — Combine built-in components and custom scripts on scene nodes. On the platform shown above, `Transform` controls position, rotation, and scale, while `BoxCollider` defines the collision bounds.
+- **Component-based development** — Combine built-in components and custom scripts on scene nodes. For example, `Transform` controls position, rotation, and scale, while `BoxCollider` defines the collision bounds.
 - **Tune a running game** — Dock the Scene, Game, Inspector, and Console panels where you want them. Pause to adjust objects, then stop to return to the original scene.
 - **Shape terrain with brushes** — Raise, lower, smooth, or set the height of the ground. Blend surface layers, paint grass and tree prefabs, and click an empty space at the edge to add a neighboring tile.
 - **Write gameplay in TypeScript** — Attach scripts to scene nodes and expose fields with `@NB3DProperty`. Adjust values like jump strength in the Inspector without editing code.

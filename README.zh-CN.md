@@ -13,14 +13,17 @@
 
 ## 编辑器截图
 
-[![角色站在云杉林中的溪流旁](docs/screenshots/forest.jpg)](docs/screenshots/forest.jpg)
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/6d936d11-b26a-46a5-8ae8-59df56a8258c" alt="编辑器" width="100%">
+</p>
 
-**[云杉林海](assets/examples/Assets/Forest/Forest.scene)** · 沿溪流穿行于 44,357 棵云杉之间。用滚轮拉近或拉远镜头，观察树木细节的变化。
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/d040dce2-1b1b-4dd8-9793-9f2daf528b1c" alt="功能示例" width="49%"> <img src="https://github.com/user-attachments/assets/cde9e30c-fc00-4f42-a63e-804a0527e040" alt="材质" width="49%">
+</p>
 
-| [方块跳跃寻星](assets/examples/Assets/BlockJump/BlockJump.scene) | **项目管理** |
-| :---: | :---: |
-| [![场景和游戏视图并排显示，检查器中选中了起点平台](docs/screenshots/block-jump.jpg)](docs/screenshots/block-jump.jpg) | [![项目列表、搜索框和所选项目的详情](docs/screenshots/projects.jpg)](docs/screenshots/projects.jpg) |
-| 跳过悬空平台，收集六枚星币。对照场景和游戏视图，调整平台位置与碰撞范围。 | 搜索、收藏和打开项目，也可以直接导入已有项目。 |
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/669ecde5-e52b-47fd-bfef-975f2dc4a0da" alt="灯光" width="49%"> <img src="https://github.com/user-attachments/assets/c6c854b9-4a80-4d0c-833a-bd23862a554c" alt="云杉林海" width="49%">
+</p>
 
 ## 特色
 
