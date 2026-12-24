@@ -35,9 +35,8 @@ public:
 	{
 		return m_passPipelines[(uint64_t(kind) << 56) | (uint64_t(target) << 32) | variant];
 	}
-	enum class Composite { Replace, Multiply };
 	SDL_GPUGraphicsPipeline* fullscreen(MaterialKind kind, SDL_GPUTextureFormat target,
-		SDL_GPUCompareOp depth = SDL_GPU_COMPAREOP_INVALID, Composite composite = Composite::Replace);
+		SDL_GPUCompareOp depth = SDL_GPU_COMPAREOP_INVALID);
 	void setDefaultMaterial(StandardMaterial* material);
 	void setPassShader(MaterialKind kind, PassShader* shader);
 	const MeshShaderStages* pass(MaterialKind kind) const;
@@ -45,7 +44,7 @@ public:
 	const Material& defaultMaterial() const { return *m_defaultMaterial; }
 	SDL_GPUGraphicsPipeline* get(const Material& material, const MeshVertexBufferLayout& layout, const VertexBind* attrs,
 		uint32_t nattr, bool alpha, bool depthWrite, bool instanced = false, bool crossFade = false,
-		bool scalarTarget = false, bool twoSided = false);
+		MeshPass phase = MeshPass::Forward, bool twoSided = false);
 
 private:
 	SDL_GPUDevice* m_device = nullptr;

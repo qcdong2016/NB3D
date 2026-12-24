@@ -66,5 +66,3 @@ protected:
 };
 
 constexpr int MaxDirectionalLights = 4;
-void writeGpuLight(const Scene& scene, int layer, float* dst);
-void writeObjectLights(Scene* scene, const AABB& box, int layer, float* dst);

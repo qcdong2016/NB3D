@@ -41,10 +41,15 @@ export class SceneEnvironment {
 	readonly settings = new RenderSettings();
 	readonly sky = this.settings.getSkybox()!;
 	panorama?: AssetReference;
+	colorLookup?: AssetReference;
 
 	load(value: unknown) {
 		const data = record(value, t(text.scene));
 		loadFields("RenderSettings", this.settings, data);
+		if (data.colorLookup != null) {
+			expect(isAssetReference(data.colorLookup), t(text.invalidComponentProperties));
+			this.colorLookup = data.colorLookup;
+		}
 		if (data.skybox !== undefined) {
 			const sky = record(data.skybox, t(text.scene));
 			loadFields("Skybox", this.sky, sky);
@@ -58,11 +63,16 @@ export class SceneEnvironment {
 	save() {
 		return {
 			...saveFields("RenderSettings", this.settings),
+			colorLookup: this.colorLookup,
 			skybox: { ...saveFields("Skybox", this.sky), panorama: this.panorama },
 		};
 	}
 
 	apply(root: Node, assets: SceneAssets, issues: ResourceIssue[]) {
+		const lookup = this.colorLookup && assets.loadResource(this.colorLookup, "Texture2D");
+		this.settings.colorLookup = lookup?.value instanceof Texture2D ? lookup.value : undefined;
+		if (this.colorLookup && !this.settings.colorLookup)
+			issues.push({ node: root, message: lookup?.error ?? t(text.missing) + " " + this.colorLookup });
 		const result = this.panorama && assets.loadResource(this.panorama, "Texture2D");
 		this.sky.panorama = result?.value instanceof Texture2D ? result.value : undefined;
 		if (this.panorama && !this.sky.panorama)

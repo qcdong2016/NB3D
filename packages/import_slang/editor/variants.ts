@@ -4,6 +4,8 @@ const fade = ["MESH_FRAGMENT=1", "LOD_FADE_CROSSFADE=1"];
 const skin = ["SKINNED=1"];
 type Variants = Record<string, [string, string, string, string[]]>;
 const meshVariants: Variants = {
+	"lit-motion-vertex": ["mesh", "vertexMain", "vertex", ["MOTION_VECTOR=1"]],
+	"skin-motion-vertex": ["mesh", "vertexMain", "vertex", ["MOTION_VECTOR=1", ...skin]],
 	"lit-vertex": ["mesh", "vertexMain", "vertex", []],
 	"lit-fragment": ["mesh", "fragmentMain", "fragment", ["MESH_FRAGMENT=1"]],
 	"instance-vertex": ["mesh", "vertexMain", "vertex", ["INSTANCED=1"]],
@@ -22,7 +24,10 @@ function bindings(reflection: ReturnType<SlangCompiler["compile"]>[number]["outp
 	for (const parameter of parameters) {
 		if (parameter.stage && parameter.stage !== stage) continue;
 		const { kind, baseShape, access } = parameter.type;
-		if (kind === "constantBuffer") uniforms++;
+		// Slang also reports globals belonging to the opposite stage. Metal places
+		// storage buffers immediately after the uniforms of the current stage.
+		if (kind === "constantBuffer" && (stage === "compute" || parameter.binding?.space === (stage === "vertex" ? 1 : 3)))
+			uniforms++;
 		if (kind === "samplerState" && stage === "fragment") samplers++;
 		if (kind === "shaderStorageBuffer" || baseShape === "structuredBuffer" || baseShape === "byteAddressBuffer")
 			storageBuffers++;
@@ -50,7 +55,10 @@ export function compileSurface(buffer: typeof Buffer, slang: SlangCompiler, plat
 	const slot = textureCount + 1;
 	const macros = ["PROJECT_SURFACE=1", "SHADOW_SLOT=" + slot, "SHADOW_TEXTURE=t" + slot, "SHADOW_SAMPLER=s" + slot];
 	if (deform) macros.push("PROJECT_VERTEX=1");
-	const binary = compileVariants(buffer, slang, platform, sources, meshVariants, searchPaths, macros, textureCount);
+	const binary = new buffer();
+	binary.writeVarint(deform ? 1 : 0);
+	const stages = compileVariants(buffer, slang, platform, sources, meshVariants, searchPaths, macros, textureCount);
+	binary.writeBytes(stages);
 	return { binary, entries: Object.keys(meshVariants).length };
 }
 
@@ -71,10 +79,14 @@ export function compileVariants(buffer: typeof Buffer, slang: SlangCompiler, pla
 			if (stage === "compute" && format === "metal") defines.push("METAL_BUFFERS=1");
 			if (id === "instance-vertex")
 				defines.push("INSTANCE_BUFFER=" + (format === "metal" ? "t1" : "t0"));
-			if (id === "instance-fragment" || id === "instance-fade-fragment") {
-				// Vulkan and D3D place the SRV after textures. Metal has a separate texture index space.
-				defines.push("INSTANCE_SLOT=" + (textureCount + 2),
-					"INSTANCE_REGISTER=t" + (format === "metal" ? 1 : textureCount + 2));
+			if (file === "mesh") {
+				const layered = !extra.includes("PROJECT_SURFACE=1");
+				const ao = layered ? 6 : textureCount + 2;
+				const storage = format === "metal" ? (layered ? 3 : 2) : ao + 2;
+				defines.push("AO_SLOT=" + ao, "AO_TEXTURE=t" + ao, "AO_SAMPLER=s" + ao,
+					"ENV_SLOT=" + (ao + 1), "ENV_TEXTURE=t" + (ao + 1), "ENV_SAMPLER=s" + (ao + 1),
+					"LIGHT_SLOT=" + (ao + 2), "LIGHT_REGISTER=t" + storage,
+					"GRID_SLOT=" + (ao + 3), "GRID_REGISTER=t" + (storage + 1));
 			}
 			const [compiled] = slang.compile({
 				sources, path: searchPaths[0] + "/" + file + ".slang", searchPaths, entry, formats: [format],

@@ -9,10 +9,11 @@ const stages = [
 	["render", "#50b5ef"], ["scripts", "#a88bff"], ["physics", "#f2aa55"], ["navigation", "#38cead"],
 	["audio", "#e584b4"], ["events", "#cad0db"], ["update", "#d7c87d"], ["wait", "#747f95"],
 ] as const;
+const forwardCounters = ["localLights", "clusterReferences", "lightBytes", "instanceBytes", "depthDraws", "motionDraws", "shadowViews", "cachedShadowViews"] as const;
 const counters = ["draws", "shadowDraws", "triangles", "lines", "uiDraws", "uiTriangles", "visible", "batches", "instances", "saved"] as const;
 const resources = ["textures", "buffers", "transfers"] as const;
 type Stage = typeof stages[number][0];
-type Sample = Record<Stage | typeof counters[number] | typeof resources[number] | "id" | "cpu" | "gpuLatency", number>;
+type Sample = Record<Stage | typeof forwardCounters[number] | typeof counters[number] | typeof resources[number] | "id" | "cpu" | "gpuLatency", number>;
 
 const total = (frame: Sample) => frame.buffers + frame.textures + frame.transfers;
 const mib = (bytes: number) => (bytes / 1048576).toFixed(2);
@@ -20,6 +21,7 @@ const ms = (time: number) => time < 0 ? "—" : time.toFixed(2) + " ms";
 
 export function ProfilerWindow(props: { autoStart: boolean; close: () => void }) {
 	let toolbar: Element;
+	const [forward, setForward] = createSignal(false);
 	const [slotCount, setSlotCount] = createSignal(100);
 	const columns = createMemo(() => Array.from({ length: slotCount() }, (_, i) => i));
 	const [frames, setFrames] = createSignal<Sample[]>([]);
@@ -108,8 +110,8 @@ export function ProfilerWindow(props: { autoStart: boolean; close: () => void })
 						</>}</For>
 					</div>
 					<div class="profiler-column" id="profiler-geometry">
-						<span class="profiler-title">{t(text.geometry)}</span>
-						<For each={counters}>{key => <div class="row profiler-value"><span>{t(text[key])}</span><span>{frame()[key]}</span></div>}</For>
+						<button onClick={() => setForward(!forward())}>{forward() ? t(text.forward) : t(text.geometry)} ▸</button>
+						<For each={forward() ? forwardCounters : counters}>{key => <div class="row profiler-value"><span>{t(text[key])}</span><span>{frame()[key]}</span></div>}</For>
 					</div>
 					<div class="profiler-column" id="profiler-memory">
 						<span class="profiler-title">{t(text.memory)}</span>

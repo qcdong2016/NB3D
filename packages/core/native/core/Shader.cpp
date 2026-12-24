@@ -164,23 +164,27 @@ bool MeshShader::load(const std::string& path)
 {
 	auto* device = ResourceCache::get().device();
 	std::vector<CompiledShader> stages;
-	if (!device || !readShaders(Filesystem::readBytes(path).get(), stages)) return false;
+	auto input = Filesystem::readBytes(path);
+	if (!device || !input) return false;
+	deforms = input->readVarint() != 0;
+	auto binary = input->readBytes();
+	if (input->err || !readShaders(binary.get(), stages)) return false;
 	textureCount = 0;
 	for (const auto& stage : stages)
 	{
 		const auto& info = stage.info;
 		const bool vertex = info.stage == SDL_GPU_SHADERSTAGE_VERTEX;
 		if (!stage.name.ends_with(vertex ? "-vertex" : "-fragment") ||
-			info.num_samplers > (vertex ? 0u : 6u) || info.num_storage_textures ||
-			info.num_storage_buffers > (stage.name.starts_with("instance-") ? 1u : 0u) ||
-			info.num_uniform_buffers > (stage.name.starts_with("skin-") ? 2u : 1u))
+			info.num_samplers > (vertex ? 0u : 8u) || info.num_storage_textures ||
+			info.num_storage_buffers > (vertex ? 1u : 2u) ||
+			info.num_uniform_buffers > (stage.name == "skin-motion-vertex" ? 3u : 2u))
 			return SDL_SetError("Unsupported mesh shader bindings in %s", stage.name.c_str());
 		if (!vertex && info.num_samplers > 0)
 		{
-			if (textureCount && textureCount + 1 != info.num_samplers)
+			if (textureCount && textureCount + 3 != info.num_samplers)
 				return SDL_SetError("Inconsistent mesh shader texture bindings");
-			if (info.num_samplers < 2) return SDL_SetError("Mesh shader missing shadow atlas");
-			textureCount = info.num_samplers - 1;
+			if (info.num_samplers < 4) return SDL_SetError("Mesh shader missing view textures");
+			textureCount = info.num_samplers - 3;
 		}
 	}
 	auto loadPair = [&](MeshShaderStages& pair, const std::string& name) {
@@ -189,6 +193,9 @@ bool MeshShader::load(const std::string& path)
 		return pair.vs && pair.fs;
 	};
 	if (!loadPair(lit, "lit") || !loadPair(instanced, "instance") || !loadPair(skin, "skin")) return false;
+	lit.motionVs = loadStage(device, stages, "lit-motion-vertex");
+	skin.motionVs = loadStage(device, stages, "skin-motion-vertex");
+	if (!lit.motionVs || !skin.motionVs) return false;
 	lit.fadeFs = loadStage(device, stages, "lit-fade-fragment");
 	instanced.fadeFs = loadStage(device, stages, "instance-fade-fragment");
 	if (!lit.fadeFs || !instanced.fadeFs) return false;

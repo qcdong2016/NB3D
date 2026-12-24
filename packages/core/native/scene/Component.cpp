@@ -1,3 +1,4 @@
+#include "Renderer.h"
 #include "Component.h"
 #include "Bvh.h"
 #include "Node.h"
@@ -53,7 +54,7 @@ void Component::setNode(Node* node)
 		onSceneSet(cur);
 }
 
-void Drawable::draw(SDL_GPUCommandBuffer*, SDL_GPURenderPass*, const Matrix&, RenderPassKind)
+void Drawable::draw(RenderView& renderView, SDL_GPUCommandBuffer*, SDL_GPURenderPass*, const Matrix&, RenderPassKind, const RenderItem& item)
 {
 }
 

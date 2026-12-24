@@ -217,6 +217,21 @@ static bool restoreGrayRamp(SDL_Surface* image, Ktx2::Bytes file)
 ImportedTexture importTextureFromMemory(Ktx2::Bytes input, const std::string& source, const TextureImportOptions& options)
 {
 	if (input.empty()) return {};
+	if (input.size() <= INT_MAX && stbi_is_hdr_from_memory(input.data(), int(input.size())))
+	{
+		int w, h, channels;
+		if (!stbi_info_from_memory(input.data(), int(input.size()), &w, &h, &channels) ||
+			w <= 0 || h <= 0 || w > 16384 || h > 16384) return {};
+		std::unique_ptr<float, decltype(&stbi_image_free)> hdr(
+			stbi_loadf_from_memory(input.data(), int(input.size()), &w, &h, &channels, 4), stbi_image_free);
+		if (!hdr) return {};
+		std::vector<uint8_t> pixels(size_t(w) * h * 8);
+		if (!SDL_ConvertPixelsAndColorspace(w, h, SDL_PIXELFORMAT_RGBA128_FLOAT, SDL_COLORSPACE_SRGB_LINEAR,
+			0, hdr.get(), w * 16, SDL_PIXELFORMAT_RGBA64_FLOAT, SDL_COLORSPACE_SRGB_LINEAR, 0, pixels.data(), w * 8)) return {};
+		const Ktx2::Bytes levels[]{pixels};
+		constexpr auto format = Ktx2::Format::RGBA16F;
+		return {Ktx2::encodeRgba(w, h, format, levels), w, h, format};
+	}
 	using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
 	auto* stream = SDL_IOFromConstMem(input.data(), input.size());
 	if (!stream) return {};

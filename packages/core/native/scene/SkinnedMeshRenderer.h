@@ -24,11 +24,10 @@ public:
 	NB3DFunction()
 	Node* joint(int index) const { return index >= 0 && index < jointCount() ? m_joints[index].get() : nullptr; }
 	void setTint(float r, float g, float b);
-	void setBlend(bool on) { m_blendSet = true; m_blend = on; }
 	NB3DFunction()
 	AABB localBounds() const override;
 	AABB worldBounds() const override;
-	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket) override;
+	void draw(RenderView& renderView, SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket, const RenderItem& item) override;
 
 protected:
 	void onSceneSet(Scene* scene) override;
@@ -38,6 +37,4 @@ private:
 	SharedPtr<Skeleton> m_skeleton;
 	std::vector<WeakPtr<Node>> m_joints;
 	float m_tint[3] = { 1.f, 1.f, 1.f };
-	bool m_blendSet = false;
-	bool m_blend = false;
 };

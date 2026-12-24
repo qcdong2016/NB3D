@@ -142,7 +142,7 @@ private:
 
 	std::vector<SharedPtr<Node>> m_prototypes;
 	void preparePlants(Patch& patch, int x, int z);
-	void prepareRender(Scene& scene, SDL_GPUDevice* device) override;
+	void prepareRender(RenderView& scene, SDL_GPUDevice* device) override;
 	void clearPatches();
 	void invalidate(int x, int z, Edit edit);
 	void writeHeight(int x, int z, float value);

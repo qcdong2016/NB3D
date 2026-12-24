@@ -1,3 +1,4 @@
+#include "Renderer.h"
 #include "Terrain.h"
 #include "StaticMeshRenderer.h"
 #include "Scene.h"
@@ -715,7 +716,7 @@ SharedPtr<Mesh> Terrain::buildMesh(SDL_GPUDevice* device, const Patch& p, int x,
 	return mesh;
 }
 
-void Terrain::prepareRender(Scene& scene, SDL_GPUDevice* device)
+void Terrain::prepareRender(RenderView& scene, SDL_GPUDevice* device)
 {
 	if (!m_patchSize || !getNode()) return;
 	if (!m_neighbors.empty()) group();
@@ -742,7 +743,7 @@ void Terrain::prepareRender(Scene& scene, SDL_GPUDevice* device)
 			const AABB bounds = p.bounds.transform(world);
 			if (scene.sees(bounds) && (!p.paintDirty || bake(device, p, x, z)))
 			{
-				const auto eye = scene.Eye(), min = bounds.min(), max = bounds.max();
+				const auto eye = scene.eye, min = bounds.min(), max = bounds.max();
 				const float distance = std::hypot(eye.x - std::clamp(eye.x, min.x, max.x),
 					eye.y - std::clamp(eye.y, min.y, max.y), eye.z - std::clamp(eye.z, min.z, max.z));
 				int lod = 0;

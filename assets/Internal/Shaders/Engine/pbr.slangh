@@ -22,6 +22,15 @@ float fresnelWeight(float cosine) {
     return f * f * f * f * f;
 }
 
+float2 environmentUV(float3 d) {
+    return float2(0.5 + atan2(d.x, d.z) * 0.159154943, acos(clamp(d.y, -1.0, 1.0)) * 0.318309886);
+}
+
+float3 environmentBand(float2 uv, float band) {
+    uv.y = (clamp(uv.y, 0.5 / 128, 1.0 - 0.5 / 128) + band) / 8;
+    return radianceMap.SampleLevel(uv, 0).rgb;
+}
+
 Lighting makeLighting(float3 n, float3 v, float3 albedo, float opacity,
                       float metallic, float roughness, float strength) {
     Lighting m;
@@ -33,16 +42,17 @@ Lighting makeLighting(float3 n, float3 v, float3 albedo, float opacity,
     m.alpha2 = roughness * roughness * roughness * roughness;
     m.opacity = opacity;
 
-    // Approximate the environment with the scene's sky gradient, broadening the horizon
-    // lobe with roughness. No capture or screen-space reflection is required.
-    float y = reflect(-v, n).y;
-    float3 pole = y > 0 ? gFrame.zenith.rgb : gFrame.ground.rgb;
-    float3 sky = lerp(gFrame.horizon.rgb, pole, 1.0 - exp(-abs(y) * 3.6));
-    float3 average = (gFrame.zenith.rgb + gFrame.horizon.rgb + gFrame.ground.rgb) / 3.0;
-    float3 environment = lerp(sky, average, roughness * roughness);
-    float3 f = m.f0 + (max(float3(1.0 - roughness), m.f0) - m.f0) * fresnelWeight(m.nv);
-    m.indirect = gFrame.ambient.rgb * ((1.0 - f) * m.diffuse +
-        strength * environment * f * (1.0 - 0.65 * roughness));
+    m.indirect = 0;
+    if (gFrame.phase == 0) {
+        float level = roughness * 5;
+        float2 uv = environmentUV(reflect(-v, n));
+        float3 radiance = lerp(environmentBand(uv, floor(level)), environmentBand(uv, ceil(level)), frac(level));
+        float3 irradiance = environmentBand(environmentUV(n), 6);
+        float2 dfg = environmentBand(float2(clamp(m.nv, 0.5 / 256, 1.0 - 0.5 / 256), roughness), 7).rg;
+        float3 f = m.f0 * dfg.x + dfg.y;
+        m.indirect = gView.ambient.rgb * irradiance * (1.0 - f) * m.diffuse +
+                     strength * gView.ambient.w * radiance * f;
+    }
     return m;
 }
 

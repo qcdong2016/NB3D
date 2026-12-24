@@ -1,3 +1,4 @@
+#include "Renderer.h"
 #include "ParticleSystem.h"
 #include "Scene.h"
 #include "Shader.h"
@@ -177,7 +178,7 @@ void ParticleSystem::updateRender(double seconds)
 	runSimulation();
 }
 
-void ParticleSystem::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& vp, RenderPassKind)
+void ParticleSystem::draw(RenderView& renderView, SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& vp, RenderPassKind, const RenderItem& item)
 {
 	if (!m_ready) return;
 	auto& cache = PipelineCache::get();
@@ -193,7 +194,7 @@ void ParticleSystem::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, co
 	SDL_BindGPUFragmentSamplers(pass, 0, &sampler, 1);
 	const struct { Matrix vp; Vector4 tile; FogUniforms fog; } frame{
 		vp, {1.f / std::clamp(sheetEnabled ? columns : 1, 1, 1024),
-			1.f / std::clamp(sheetEnabled ? rows : 1, 1, 1024), additive ? 1.f : 0.f, 0}, getScene()->fog()};
+			1.f / std::clamp(sheetEnabled ? rows : 1, 1, 1024), additive ? 1.f : 0.f, 0}, renderView.data.fog};
 	SDL_PushGPUVertexUniformData(cmd, 0, &frame, sizeof(frame));
 	SDL_DrawGPUPrimitivesIndirect(pass, m_indirect->handle(), 0, 1);
 	RenderStats::draw(RenderStats::Pass::Transparent, 6, m_count);
@@ -502,7 +503,7 @@ void ParticleSystem::runSimulation()
 	SDL_SubmitGPUCommandBuffer(cmd);
 }
 
-void ParticleSystem::prepareView(Scene& scene, SDL_GPUCommandBuffer* cmd, const Matrix& view)
+void ParticleSystem::prepareView(RenderView& scene, SDL_GPUCommandBuffer* cmd, const Matrix& view)
 {
 	if (!scene.includes(getNode()) || !scene.sees(worldBounds())) return;
 	m_ready = false;

@@ -121,7 +121,7 @@ void LODGroup::animate(int target, Camera* camera)
 	m_lodCoverage = target < 0 ? 1.f - progress : progress;
 }
 
-bool LODGroup::selectLOD(const Vector3& eye, float projectionScale, Camera* camera)
+bool LODGroup::selectLOD(const Vector3& eye, float projectionScale, Camera* camera, bool shadow)
 {
 	const auto bounds = worldBounds();
 	const auto center = bounds.center(), low = bounds.min(), high = bounds.max();
@@ -151,6 +151,7 @@ bool LODGroup::selectLOD(const Vector3& eye, float projectionScale, Camera* came
 		}
 		upper = lower;
 	}
+	if (shadow) return renderMesh() != nullptr;
 	if (camera && m_fadeMode == LODFadeMode::CrossFade && animateCrossFade) animate(m_level, camera);
 	else m_transitions.clear();
 	if (m_lodCoverage <= 0 || !renderMesh())

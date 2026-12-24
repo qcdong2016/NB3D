@@ -71,7 +71,7 @@ export function shaderSources(files: readonly ShaderSource[]) {
 			const virtualPath = root + "/" + path;
 			const code = snapshot.find(file => file.path === virtualPath)!.text;
 			const searchPaths = [parentPath(virtualPath), root + "/Assets", root];
-			const pass = code.match(/^\s*\/\/\s*@pass\s+(Debug|Water|Layered|Particle|Skybox|PostProcess|SSAO)\s*$/m);
+			const pass = code.match(/^\s*\/\/\s*@pass\s+(Debug|Water|Layered|Particle|Skybox|PostProcess|SSAO|ShadowClear|EnvironmentFilter|ScreenEffects)\s*$/m);
 			if (pass) {
 				const compiled = compilePass(buffer, slang, platform, snapshot, searchPaths,
 					basename(path).slice(0, -6), pass[1] === "Layered" || pass[1] === "Water");

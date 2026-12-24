@@ -2,6 +2,7 @@
 struct Frame {
     float4 sourceInfo; // texel size, Stage, ToneMapping
     float4 effect;     // exposure multiplier, threshold, scatter, strength
+    float4 grading;
 };
 [[vk::binding(0, 3)]]
 ConstantBuffer<Frame> frame : register(b0, space3);
@@ -9,6 +10,9 @@ ConstantBuffer<Frame> frame : register(b0, space3);
 Sampler2D source : register(t0, space2) : register(s0, space2);
 [[vk::binding(1, 2)]]
 Sampler2D detail : register(t1, space2) : register(s1, space2);
+
+[[vk::binding(2, 2)]]
+Sampler2D lookup : register(t2, space2) : register(s2, space2);
 
 #include "fullscreen.slangh"
 
@@ -56,5 +60,17 @@ float4 fragmentMain(Vertex i) : SV_Target0 {
     float4 scene = source.SampleLevel(i.uv, 0);
     float3 color = clamp(scene.rgb, 0.0, 65504.0);
     if (frame.effect.w > 0) color += detail.SampleLevel(i.uv, 0).rgb * frame.effect.w;
-    return float4(toneMap(color * frame.effect.x), scene.a);
+    float3 c = toneMap(color * frame.effect.x);
+    float size = frame.grading.x;
+    if (size > 1) {
+        float3 cell = c * (size - 1);
+        float2 uv = (cell.xy + 0.5) / size;
+        uv.x = (uv.x + floor(cell.z)) / size;
+        float3 a = lookup.SampleLevel(uv, 0).rgb;
+        float3 b = lookup.SampleLevel(uv + float2(1 / size, 0), 0).rgb;
+        c = lerp(c, lerp(a, b, frac(cell.z)), frame.grading.y);
+    }
+    if (frame.grading.z > 0) return float4(c, 1);
+    float3 encoded = lerp(12.92 * c, 1.055 * pow(max(c, 0), 1.0 / 2.4) - 0.055, step(0.0031308, c));
+    return float4(encoded, 1);
 }

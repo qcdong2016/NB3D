@@ -32,7 +32,7 @@ public:
 	void addAdaptiveGrid(const Vector3& eye, float range, const Color& color);
 	NB3DFunction()
 	void addAxes(float length, bool depthTest = true);
-	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket) override;
+	void draw(RenderView& renderView, SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket, const RenderItem& item) override;
 
 private:
 	struct V

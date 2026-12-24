@@ -5,7 +5,7 @@
 
 struct MeshShaderStages
 {
-	SharedPtr<Shader> vs;
+	SharedPtr<Shader> vs, motionVs;
 	SharedPtr<Shader> fs;
 	SharedPtr<Shader> fadeFs;
 };
@@ -18,6 +18,7 @@ public:
 	MeshShader() : Resource({}) {}
 	bool load(const std::string& path) override;
 
+	bool deforms = false;
 	Uint32 textureCount = 0;
 	MeshShaderStages lit, instanced, skin;
 	std::unordered_map<uint64_t, SharedPtr<GpuPipeline>> pipelines;

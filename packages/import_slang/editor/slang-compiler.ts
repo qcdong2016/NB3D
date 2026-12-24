@@ -5,6 +5,7 @@ export type SlangTarget = typeof editorShaderTargets[number] | "dxil" | "dxbc";
 
 interface ShaderParameter {
 	stage?: string;
+	binding?: { space?: number };
 	type: { kind: string; baseShape?: string; access?: string };
 }
 

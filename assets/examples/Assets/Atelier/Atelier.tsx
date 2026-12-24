@@ -64,6 +64,8 @@ export class Atelier implements GameScript {
 		const lens = camera.getNode()!;
 		const overview = lens.local();
 		const [detail, setDetail] = createSignal(false);
+		const [ssr, setSSR] = createSignal(renderSettings.screenSpaceReflections);
+		const [taa, setTAA] = createSignal(camera.temporalAntiAliasing);
 		const [ao, setAO] = createSignal(renderSettings.ssao);
 		const [normal, setNormal] = createSignal(true);
 		const [metal, setMetal] = createSignal(true);
@@ -79,6 +81,8 @@ export class Atelier implements GameScript {
 					else lens.setLocal(overview);
 				}} />
 				<Checkbox id="ao" label="SSAO" checked={ao()} onChange={checked => renderSettings.ssao = setAO(checked)} />
+				<Checkbox id="ssr" label="SSR" checked={ssr()} onChange={checked => renderSettings.screenSpaceReflections = setSSR(checked)} />
+				<Checkbox id="taa" label="TAA" checked={taa()} onChange={checked => camera.temporalAntiAliasing = setTAA(checked)} />
 				<Checkbox id="normal" label="法线贴图" checked={normal()}
 					onChange={checked => this.override(normalStrength, setNormal(checked) ? undefined : 0)} />
 				<Checkbox id="metal" label="金属度" checked={metal()}

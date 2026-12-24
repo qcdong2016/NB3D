@@ -8,10 +8,7 @@
 #include <cmath>
 #include <cglm/frustum.h>
 
-Viewport::Viewport() : Viewport(makeShared<Scene>())
-{
-	scene_->setPipelineCache(&PipelineCache::get());
-}
+Viewport::Viewport() : Viewport(makeShared<Scene>()) {}
 
 Viewport::Viewport(SharedPtr<Scene> scene, SharedPtr<InputContext> input) : input_(std::move(input)), scene_(std::move(scene)) {}
 
@@ -68,23 +65,24 @@ SDL_GPUTexture* Viewport::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* co
 {
 	if (!width || !height) return nullptr;
 	input_->renderSize_ = {float(width), float(height)};
+	auto& target = renderer_.view.buffers.target;
+	auto& post = renderer_.view.buffers.post;
 	const auto attachment = screen ? SDL_GPU_TEXTUREFORMAT_INVALID : format;
-	if (updateOnDemand_ && !dirty_ && !screen && target_.matches(width, height, format))
-		return target_.color();
+	if (updateOnDemand_ && !dirty_ && !screen && target.matches(width, height, format))
+		return target.color();
 	if (prepare && *prepare) (*prepare)(width, height);
 	if (!camera_) return nullptr;
 	const auto& settings = *getRenderSettings();
-	auto& cache = *scene_->getPipelineCache();
-	auto* sceneColor = post_.prepare(device, width, height, settings);
-	if (!target_.resize(device, width, height, attachment, post_.getHasOcclusion())) return nullptr;
-	auto* color = screen ? screen : target_.color();
+	auto& cache = PipelineCache::get();
+	auto* sceneColor = post.prepare(device, width, height, settings, *camera_);
+	if (!sceneColor || !target.resize(device, width, height, attachment, post.needsDepth())) return nullptr;
+	auto* color = screen ? screen : target.color();
 	{
-		PipelineCache::TargetScope target(cache, sceneColor ? PostProcess::format : format);
-		dirty_ = !scene_->render(device, command, sceneColor ? sceneColor : color,
-			target_.depth(), width, height, camera_.get(), post_);
+		PipelineCache::TargetScope scope(cache, post.sceneFormat());
+		dirty_ = !renderer_.render(*scene_, device, command, sceneColor, width, height, *camera_);
 	}
-	if (!dirty_ && sceneColor)
-		dirty_ = !post_.resolve(cache, command, color, format, settings);
+	if (!dirty_)
+		dirty_ = !post.resolve(cache, command, color, format, settings);
 	return dirty_ ? nullptr : color;
 }
 
@@ -94,8 +92,8 @@ std::vector<Node*> Viewport::pick(float x0, float y0, float x1, float y1)
 {
 	if (!camera_ || !camera_->ready() || !scene_ || !scene_->tree() ||
 		!std::isfinite(x0) || !std::isfinite(x1) || !std::isfinite(y0) || !std::isfinite(y1)) return {};
-	auto* cache = scene_->getPipelineCache();
-	if (!cache || !cache->ready()) return {};
+	auto* cache = &PipelineCache::get();
+	if (!cache->ready()) return {};
 	auto* device = cache->device();
 	const uint32_t w = camera_->width(), h = camera_->height();
 	if (!w || !h) return {};
@@ -113,7 +111,7 @@ std::vector<Node*> Viewport::pick(float x0, float y0, float x1, float y1)
 	Matrix vp = crop * camera_->proj(float(w) / h) * camera_->view();
 	vec4 planes[6];
 	glm_frustum_planes((vec4*)vp.v, planes);
-	for (auto* skin : scene_->m_skinned) skin->markMoved();
+	for (auto* skin : scene_->world().skinned) skin->markMoved();
 	scene_->tree()->sync();
 	std::vector<Drawable*> candidates;
 	scene_->tree()->query(planes, candidates);
@@ -125,7 +123,6 @@ std::vector<Node*> Viewport::pick(float x0, float y0, float x1, float y1)
 		if (!mesh || !node || !(uint32_t(camera_->cullingMask) & (1u << node->layer())) ||
 			mesh->getShadowCastingMode() == ShadowCastingMode::ShadowsOnly) return true;
 		if (auto* group = dynamic_cast<LODGroup*>(mesh); group && !group->selectLOD(eye, scale, camera_.get())) return true;
-		mesh->refreshRenderPasses();
 		return false;
 	});
 	if (candidates.empty()) return {};
@@ -141,16 +138,24 @@ std::vector<Node*> Viewport::pick(float x0, float y0, float x1, float y1)
 	if (!cmd) return {};
 
 	std::vector<Node*> nodes{nullptr};
-	auto& ids = scene_->m_pickIds;
+	RenderView pick;
+	if (!pick.buffers.clusters.allocate(device))
+	{
+		SDL_CancelGPUCommandBuffer(cmd);
+		return {};
+	}
+	pick.eye = eye;
+	pick.begin(cmd, MeshPass::Picking);
+	auto& ids = pick.pickIds;
 	for (auto* drawable : candidates)
 	{
 		auto* node = drawable->getNode();
 		if (ids.emplace(node, uint32_t(nodes.size())).second) nodes.push_back(node);
 	}
-	const auto previousEye = scene_->m_eye;
-	scene_->m_eye = eye;
+	RenderList list;
+	list.build(candidates, camera_->view());
 	MeshInstanceBatches batches;
-	batches.prepare(*scene_, device, cmd, candidates);
+	batches.prepare(pick, device, cmd, list.opaque);
 	SDL_GPUColorTargetInfo color{};
 	color.texture = target.color();
 	color.load_op = SDL_GPU_LOADOP_CLEAR;
@@ -163,14 +168,10 @@ std::vector<Node*> Viewport::pick(float x0, float y0, float x1, float y1)
 	auto* pass = SDL_BeginGPURenderPass(cmd, &color, 1, &depth);
 	if (pass)
 	{
-		batches.draw(cmd, pass, vp, candidates);
-		for (auto* drawable : candidates)
-			if (drawable->hasPass(RenderPassKind::Transparent))
-				drawable->draw(cmd, pass, vp, RenderPassKind::Transparent);
+		batches.draw(pick, cmd, pass, vp, list.opaque);
+		list.drawTransparent(pick, cmd, pass, vp);
 		SDL_EndGPURenderPass(pass);
 	}
-	ids.clear();
-	scene_->m_eye = previousEye;
 	auto* copy = pass ? SDL_BeginGPUCopyPass(cmd) : nullptr;
 	if (!copy)
 	{

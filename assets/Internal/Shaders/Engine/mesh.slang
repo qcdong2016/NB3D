@@ -5,39 +5,45 @@ struct ObjectLight {
     float4 color;
     float4 dir;
     float4 cone;
+    uint4 mask;
 };
 
-struct FrameCB {
-    column_major float4x4 mvp;
-    column_major float4x4 nrm;
-    float alphaRef;
-    float pad0;
-    float pad1;
-    float pad2;
-    float4 ambient;
-    float4 lightDir;
-    float4 lightColor;
-    float4 baseColor;
-    column_major float4x4 world;
-    ObjectLight lights[4];
-    FogUniforms fog;
-    column_major float4x4 shadowProjection[16];
-    float4 shadowBias[16];
-    float4 splits;
-    float4 viewDepth;
-    float4 atlas;
-    float4 shadowDistance;
-    float4 extraLights[6];
-#if defined(PROJECT_SURFACE)
-    // Match MeshDraw::pushFrame on Metal as well as HLSL and SPIR-V.
-    float4 eyeTime;
+struct DrawData {
+#if !defined(MESH_FRAGMENT)
+    column_major float4x4 mvp, world;
+#endif
+    float4 baseColor, eyeTime, tint;
+    float alphaRef, opacity, coverage, pickId;
+    uint offset, mask, flags, phase;
+    float4 parameters[4];
+    float4 hasTexture;
     property eye : float3 { get { return eyeTime.xyz; } }
     property time : float { get { return eyeTime.w; } }
-    float4 parameters[4];
-    float4 zenith, horizon, ground;
-    float4 hasTexture;
-#endif
 };
+
+struct SunLight {
+    float4 direction, color;
+};
+
+struct ViewData {
+    column_major float4x4 shadowProjection[16];
+    float4 shadowBias[16];
+    float4 splits, viewDepth, atlas, shadowDistance;
+    FogUniforms fog;
+    float4 ambient;
+    SunLight sun[4];
+    uint4 sunMasks;
+    float4 zenith, horizon, ground;
+    float4 screen, grid, slices, panorama;
+    float4 viewX, viewY, viewZ;
+};
+
+[[vk::binding(1, 3)]]
+ConstantBuffer<ViewData> gView : register(b1, space3);
+[[vk::binding(AO_SLOT, 2)]]
+Sampler2D occlusionMap : register(AO_TEXTURE, space2) : register(AO_SAMPLER, space2);
+[[vk::binding(ENV_SLOT, 2)]]
+Sampler2D radianceMap : register(ENV_TEXTURE, space2) : register(ENV_SAMPLER, space2);
 
 #if defined(SKINNED)
 struct PalCB {
@@ -49,10 +55,10 @@ struct PalCB {
 // Keep both bindings explicit so Slang does not have to infer Vulkan slots from D3D registers.
 #if defined(MESH_FRAGMENT)
 [[vk::binding(0, 3)]]
-ConstantBuffer<FrameCB> gFrame : register(b0, space3);
+ConstantBuffer<DrawData> gFrame : register(b0, space3);
 #else
 [[vk::binding(0, 1)]]
-ConstantBuffer<FrameCB> gFrame : register(b0, space1);
+ConstantBuffer<DrawData> gFrame : register(b0, space1);
 #endif
 
 #if defined(SKINNED)
@@ -72,8 +78,8 @@ Sampler2D gTex : register(t0, space2) : register(s0, space2);
 struct LayerCB {
     float4 tintScale[4];
 };
-[[vk::binding(1, 3)]]
-ConstantBuffer<LayerCB> layers : register(b1, space3);
+[[vk::binding(2, 3)]]
+ConstantBuffer<LayerCB> layers : register(b2, space3);
 [[vk::binding(1, 2)]]
 Sampler2D layer0 : register(t1, space2) : register(s1, space2);
 [[vk::binding(2, 2)]]
@@ -84,19 +90,27 @@ Sampler2D layer2 : register(t3, space2) : register(s3, space2);
 Sampler2D layer3 : register(t4, space2) : register(s4, space2);
 #endif
 
-#if defined(INSTANCED)
-struct InstanceData {
-    column_major float4x4 world;
-    column_major float4x4 nrm;
-    ObjectLight lights[4];
-};
-// SDL places fragment storage buffers after all sampled textures.
 #if defined(MESH_FRAGMENT)
-[[vk::binding(INSTANCE_SLOT, 2)]]
-StructuredBuffer<InstanceData> gInstances : register(INSTANCE_REGISTER, space2);
-#else
+[[vk::binding(LIGHT_SLOT, 2)]]
+StructuredBuffer<ObjectLight> localLights : register(LIGHT_REGISTER, space2);
+[[vk::binding(GRID_SLOT, 2)]]
+StructuredBuffer<uint> clusterGrid : register(GRID_REGISTER, space2);
+#elif defined(INSTANCED)
+struct InstanceData {
+    float4 x, y, z, metadata;
+};
 [[vk::binding(0, 0)]]
 StructuredBuffer<InstanceData> gInstances : register(INSTANCE_BUFFER, space0);
+#endif
+
+#if defined(MOTION_VECTOR)
+#if defined(SKINNED)
+[[vk::binding(2, 1)]]
+ConstantBuffer<PalCB> previousPalette : register(b2, space1);
+#else
+struct Previous { column_major float4x4 mvp; };
+[[vk::binding(1, 1)]]
+ConstantBuffer<Previous> previous : register(b1, space1);
 #endif
 #endif
 
@@ -123,18 +137,28 @@ struct VsOut {
     float alphaRef : TEXCOORD3;
     float3 wpos : TEXCOORD5;
 #if defined(INSTANCED)
-    nointerpolation uint instance : TEXCOORD6;
+    nointerpolation float2 metadata : TEXCOORD6;
 #endif
     float opacity : TEXCOORD4;
+    float4 oldClip : TEXCOORD7;
 };
 
 #if defined(PROJECT_SURFACE)
 #include "nb3d-surface.slangh"
 #endif
 
+// The cofactor matrix gives the inverse-transpose direction for nonuniform and mirrored scales.
+float3 normalTransform(float3 x, float3 y, float3 z, float3 n) {
+    float3 c = cross(y, z);
+    float3 t = n.x * c + n.y * cross(z, x) + n.z * cross(x, y);
+    return dot(t, t) > 1e-22 ? t * (dot(x, c) < 0 ? -1 : 1) : n;
+}
+
+#if !defined(MESH_FRAGMENT)
 [shader("vertex")]
 VsOut vertexMain(VsIn vi) {
     VsOut o;
+    o.oldClip = 0;
 #if defined(PROJECT_VERTEX)
     deform(vi, surfaceParams());
 #endif
@@ -148,6 +172,10 @@ VsOut vertexMain(VsIn vi) {
     for (int k = 0; k < 4; k++) {
         uint offset = vi.bones[k] * 4;
         float weight = vi.w[k];
+#if defined(MOTION_VECTOR)
+        o.oldClip += weight * (vi.pos.x * previousPalette.m[offset] + vi.pos.y * previousPalette.m[offset + 1]
+            + vi.pos.z * previousPalette.m[offset + 2] + previousPalette.m[offset + 3]);
+#endif
         x += weight * gPal.m[offset].xyz;
         y += weight * gPal.m[offset + 1].xyz;
         z += weight * gPal.m[offset + 2].xyz;
@@ -160,32 +188,35 @@ VsOut vertexMain(VsIn vi) {
     float3 n = (vi.nrm.x * cx + vi.nrm.y * cross(z, x) + vi.nrm.z * cross(x, y)) * (det < 0.0 ? -1.0 : 1.0);
     if (dot(n, n) < 1e-20)
         n = vi.nrm;
-    o.clip = mul(gFrame.mvp, float4(p, 1.0));
-    o.uv = vi.uv;
-    o.nrm = mul(gFrame.nrm, float4(n, 0.0)).xyz;
-    o.opacity = gFrame.baseColor.a;
-    o.col = float3(gFrame.pad0, gFrame.pad1, gFrame.pad2);
-    o.alphaRef = gFrame.alphaRef;
-    o.wpos = mul(gFrame.world, float4(p, 1.0)).xyz;
+    o.clip = mul(gFrame.mvp, float4(p, 1));
+    o.nrm = n;
+    o.col = gFrame.tint.rgb;
+    o.wpos = p;
 #else
+    float4 p = float4(vi.pos, 1);
+#if defined(MOTION_VECTOR)
+    o.oldClip = mul(previous.mvp, p);
+#endif
 #if defined(INSTANCED)
-    o.instance = asuint(gFrame.pad1) + vi.instance;
-    float4 worldPos = mul(gInstances[o.instance].world, float4(vi.pos, 1.0));
-    o.clip = mul(gFrame.mvp, worldPos);
-    o.nrm = mul(gInstances[o.instance].nrm, float4(vi.nrm, 0.0)).xyz;
-    o.wpos = worldPos.xyz;
+    InstanceData instance = gInstances[gFrame.offset + vi.instance];
+    o.metadata = instance.metadata.xy;
+    o.wpos = float3(dot(instance.x, p), dot(instance.y, p), dot(instance.z, p));
+    o.clip = mul(gFrame.mvp, float4(o.wpos, 1));
+    float3x3 basis = transpose(float3x3(instance.x.xyz, instance.y.xyz, instance.z.xyz));
 #else
-    o.clip = mul(gFrame.mvp, float4(vi.pos, 1.0));
-    o.nrm = mul(gFrame.nrm, float4(vi.nrm, 0.0)).xyz;
-    o.wpos = mul(gFrame.world, float4(vi.pos, 1.0)).xyz;
+    o.wpos = mul(gFrame.world, p).xyz;
+    o.clip = mul(gFrame.mvp, p);
+    float3x3 basis = transpose((float3x3)gFrame.world);
+#endif
+    o.nrm = normalTransform(basis[0], basis[1], basis[2], vi.nrm);
+    o.col = vi.col;
 #endif
     o.uv = vi.uv;
-    o.col = vi.col;
     o.alphaRef = gFrame.alphaRef;
-    o.opacity = gFrame.pad0;
-#endif
+    o.opacity = gFrame.opacity * gFrame.baseColor.a;
     return o;
 }
+#else
 
 #if defined(LOD_FADE_CROSSFADE)
 #include "lod-fade.slangh"
@@ -195,15 +226,15 @@ VsOut vertexMain(VsIn vi) {
 Sampler2D shadowMap : register(SHADOW_TEXTURE, space2) : register(SHADOW_SAMPLER, space2);
 
 float visibility(int slot, float3 position, float3 N, float3 L, float scale) {
-    float4 bias = gFrame.shadowBias[slot];
+    float4 bias = gView.shadowBias[slot];
     float slope = sqrt(saturate(1.0 - dot(N, L) * dot(N, L)));
     float3 p = position + (N * (bias.y * slope) + L * bias.x) * scale;
-    float4 clip = mul(gFrame.shadowProjection[slot], float4(p, 1));
+    float4 clip = mul(gView.shadowProjection[slot], float4(p, 1));
     if (clip.w <= 0.0) return 1.0;
     float3 ndc = clip.xyz / clip.w;
     if (any(abs(ndc.xy) > 1.0) || ndc.z < 0.0 || ndc.z > 1.0) return 1.0;
-    int grid = int(gFrame.atlas.x);
-    float stepUV = gFrame.atlas.y;
+    int grid = int(gView.atlas.x);
+    float stepUV = gView.atlas.y;
     float2 origin = float2(slot % grid, slot / grid) / float(grid);
     float2 uv = origin + (ndc.xy * float2(0.5, -0.5) + 0.5) / float(grid);
     float2 lo = origin + 0.5 * stepUV;
@@ -228,15 +259,15 @@ float visibility(int slot, float3 position, float3 N, float3 L, float scale) {
 }
 
 float sunVisibility(int slot, float3 p, float3 N, float3 L) {
-    int count = int(gFrame.atlas.z);
-    if (gFrame.ambient.w <= 0 || slot < 0 || count == 0) return 1.0;
-    float z = dot(gFrame.viewDepth, float4(p, 1));
-    if (z >= gFrame.shadowDistance.y) return 1.0;
-    int index = z < gFrame.splits.x ? 0 : z < gFrame.splits.y ? 1 : z < gFrame.splits.z ? 2 : 3;
+    int count = int(gView.atlas.z);
+    if ((gFrame.flags & 1u) == 0 || slot < 0 || count == 0) return 1.0;
+    float z = dot(gView.viewDepth, float4(p, 1));
+    if (z >= gView.shadowDistance.y) return 1.0;
+    int index = z < gView.splits.x ? 0 : z < gView.splits.y ? 1 : z < gView.splits.z ? 2 : 3;
     float v = visibility(slot + index, p, N, L, 1.0);
-    float start = index == 0 ? gFrame.shadowDistance.x : gFrame.splits[max(0, index - 1)];
-    float end = gFrame.splits[index];
-    float fade = saturate(1.0 - (end - z) / max((end - start) * gFrame.atlas.w, 0.00001));
+    float start = index == 0 ? gView.shadowDistance.x : gView.splits[max(0, index - 1)];
+    float end = gView.splits[index];
+    float fade = saturate(1.0 - (end - z) / max((end - start) * gView.atlas.w, 0.00001));
     if (fade > 0) {
         float next = 1.0;
         if (index + 1 < count) next = visibility(slot + index + 1, p, N, L, 1.0);
@@ -264,26 +295,30 @@ float3 directLighting(Lighting m, float3 l) {
 
 float3 evaluateLights(VsOut i, Lighting lighting) {
     float3 N = normalize(i.nrm);
-    float3 L = normalize(-gFrame.lightDir.xyz);
-    // Keep the geometric normal for shadow bias, even on normal-mapped surfaces.
-    float3 acc = lighting.indirect + gFrame.lightColor.xyz * directLighting(lighting, L)
-               * sunVisibility(int(gFrame.lightDir.w), i.wpos, N, L);
+    float ao = 1;
+    if (gView.screen.z > 0 && (gFrame.flags & 2u) != 0)
+        ao = occlusionMap.SampleLevel(i.clip.xy * gView.screen.xy, 0).r;
+    float3 acc = 0;
     [ForceUnroll]
-    for (int j = 0; j < 3; ++j) {
-        float4 dir = gFrame.extraLights[j * 2];
-        if (dot(lighting.n, -dir.xyz) > 0) {
+    for (int j = 0; j < 4; ++j) {
+        float4 dir = gView.sun[j].direction;
+        if ((gView.sunMasks[j] & gFrame.mask) != 0 && dot(lighting.n, -dir.xyz) > 0) {
             float shadow = sunVisibility(int(dir.w), i.wpos, N, -dir.xyz);
-            acc += gFrame.extraLights[j * 2 + 1].xyz * directLighting(lighting, -dir.xyz) * shadow;
+            acc += gView.sun[j].color.xyz * directLighting(lighting, -dir.xyz) * shadow;
         }
     }
-    // FXC fails to unroll the generated light loop with continue (X3511).
-    [ForceUnroll]
-    for (int li = 0; li < 4; li++) {
-#if defined(INSTANCED)
-        ObjectLight light = gInstances[i.instance].lights[li];
-#else
-        ObjectLight light = gFrame.lights[li];
-#endif
+    uint start = 0, end = 0;
+    if (gView.grid.x > 0) {
+        uint2 tile = uint2(i.clip.xy * gView.grid.w);
+        float z = max(gView.slices.z, dot(gView.viewZ, float4(i.wpos, 1)));
+        uint slice = uint(clamp(log2(z) * gView.slices.x + gView.slices.y, 0.0, gView.grid.z - 1));
+        uint cell = (slice * uint(gView.grid.y) + tile.y) * uint(gView.grid.x) + tile.x;
+        start = clusterGrid[cell];
+        end = clusterGrid[cell + 1];
+    }
+    for (uint li = start; li < end; ++li) {
+        ObjectLight light = localLights[clusterGrid[li]];
+        if ((light.mask.x & gFrame.mask) == 0) continue;
         float typ = light.color.w;
         if (typ < 0.5)
             continue;
@@ -303,48 +338,48 @@ float3 evaluateLights(VsOut i, Lighting lighting) {
             spot = saturate((cd - co) / max(ci - co, 0.0001));
             spot *= spot;
         }
-        if (gFrame.ambient.w > 0 && light.dir.w >= 0 && att * spot > 0) {
+        if ((gFrame.flags & 1u) != 0 && light.dir.w >= 0 && att * spot > 0) {
             int slot = int(light.dir.w);
             if (typ < 1.5) slot += cubeFace(-toL);
-            float depth = dot(gFrame.viewDepth, float4(i.wpos, 1));
-            float fade = saturate(10.0 * (1.0 - depth / gFrame.shadowDistance.y));
+            float depth = dot(gView.viewDepth, float4(i.wpos, 1));
+            float fade = saturate(10.0 * (1.0 - depth / gView.shadowDistance.y));
             att *= lerp(1.0, visibility(slot, i.wpos, N, ldir, dist), fade);
         }
         acc += light.color.xyz * att * spot * directLighting(lighting, ldir);
     }
-    return acc;
+    return lighting.indirect * ao + acc * lerp(1.0, ao, saturate(gView.screen.w));
 }
 
 [shader("fragment")]
 float4 fragmentMain(VsOut i) : SV_Target0 {
 #if defined(LOD_FADE_CROSSFADE)
 #if defined(INSTANCED)
-    // MeshInstanceBatches stores signed coverage in the unused normal matrix element.
-    // FXC rejects direct matrix indexing on a StructuredBuffer element (X3512).
-    float coverage = mul(gInstances[i.instance].nrm, float4(0, 0, 0, 1)).w;
-    applyLodFade(i.clip.xy, coverage);
+    applyLodFade(i.clip.xy, i.metadata.x);
 #else
-    applyLodFade(i.clip.xy, gFrame.pad2);
+    applyLodFade(i.clip.xy, gFrame.coverage);
 #endif
 #endif
-    // Visibility queries reuse the depth-tested R32 target and the normal vertex path.
-    if (gFrame.ambient.w == -2.0) {
-#if defined(PROJECT_SURFACE)
-        float alpha = surface(i, float3(1), surfaceParams()).a;
-        if (alpha < i.alphaRef || alpha * i.opacity <= 0.01) discard;
-#endif
-#if defined(INSTANCED)
-        float id = gInstances[i.instance].lights[0].pos.x;
-#else
-        float id = gFrame.lights[0].pos.x;
-#endif
-        return float4(id, 0, 0, 1);
-    }
-    if (gFrame.ambient.w < 0) {
+    const uint shadowPass = 1, pickingPass = 2, depthNormalPass = 3, motionPass = 4;
+    if (gFrame.phase == motionPass) {
 #if defined(PROJECT_SURFACE)
         if (i.alphaRef > 0 && surface(i, float3(1), surfaceParams()).a < i.alphaRef) discard;
 #endif
-        return float4(i.clip.z, 0, 0, 1);
+        float2 oldUV = i.oldClip.xy / max(i.oldClip.w, 1e-5) * float2(0.5, -0.5) + 0.5;
+        return float4(i.clip.xy * gView.screen.xy - oldUV, clamp(i.oldClip.w, 0, 65504), i.oldClip.w > 0 ? 1 : 0);
+    }
+    if (gFrame.phase == pickingPass || gFrame.phase == shadowPass) {
+#if defined(PROJECT_SURFACE)
+        if (i.alphaRef > 0 || gFrame.phase == pickingPass) {
+            float alpha = surface(i, float3(1), surfaceParams()).a;
+            if (alpha < i.alphaRef || (gFrame.phase == pickingPass && alpha * i.opacity <= 0.01)) discard;
+        }
+#endif
+#if defined(INSTANCED)
+        float id = i.metadata.y;
+#else
+        float id = gFrame.pickId;
+#endif
+        return float4(gFrame.phase == pickingPass ? id : i.clip.z, 0, 0, 1);
     }
 #if defined(PBR_SURFACE)
     Lighting lighting = prepareLighting(i, surfaceParams());
@@ -352,12 +387,24 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
 #else
     Lighting lighting;
     lighting.n = normalize(i.nrm);
-    lighting.indirect = gFrame.ambient.rgb;
+    lighting.indirect = gView.ambient.rgb;
 #endif
+    if (gFrame.phase == depthNormalPass) {
+#if defined(PROJECT_SURFACE) && !defined(PBR_SURFACE)
+        if (i.alphaRef > 0 && surface(i, float3(1), surfaceParams()).a < i.alphaRef) discard;
+#endif
+        float3 n = lighting.n;
+        float3 vn = float3(dot(gView.viewX.xyz, n), dot(gView.viewY.xyz, n), dot(gView.viewZ.xyz, n));
+#if defined(PBR_SURFACE)
+        return float4(vn * 0.5 + 0.5, sqrt(sqrt(lighting.alpha2)));
+#else
+        return float4(vn * 0.5 + 0.5, 1);
+#endif
+    }
     bool hasNormal = dot(i.nrm, i.nrm) > 0.0001;
     float3 shade = hasNormal ? evaluateLights(i, lighting) : float3(1);
 #if defined(PBR_SURFACE)
-    return float4(applyFog(gFrame.fog, i.wpos, min(shade, 65504.0)), lighting.opacity * i.opacity);
+    return float4(applyFog(gView.fog, i.wpos, min(shade, 65504.0)), lighting.opacity * i.opacity);
 #else
     shade *= i.col;
 #if !defined(PROJECT_SURFACE)
@@ -367,12 +414,13 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
                   + layer1.Sample(p * layers.tintScale[1].w).rgb * layers.tintScale[1].rgb * weights.y
                   + layer2.Sample(p * layers.tintScale[2].w).rgb * layers.tintScale[2].rgb * weights.z
                   + layer3.Sample(p * layers.tintScale[3].w).rgb * layers.tintScale[3].rgb * weights.w;
-    return float4(applyFog(gFrame.fog, i.wpos, ground * shade), 1.0);
+    return float4(applyFog(gView.fog, i.wpos, ground * shade), 1.0);
 #else
     float4 c = surface(i, shade, surfaceParams());
     if (c.a < i.alphaRef)
         discard;
-    return float4(applyFog(gFrame.fog, i.wpos, c.rgb), c.a * i.opacity);
+    return float4(applyFog(gView.fog, i.wpos, c.rgb), c.a * i.opacity);
 #endif
 #endif
 }
+#endif

@@ -33,7 +33,6 @@ void Game::prepare(Node* root, Camera* camera)
 	auto& app = *App::get();
 	if (app.registry_.entries.empty()) throw std::runtime_error("Application is not running");
 	scene_ = makeShared<Scene>();
-	scene_->setPipelineCache(&PipelineCache::get());
 	input_ = makeShared<InputContext>();
 	input_->setEnabled(false);
 	root_.reset(root);

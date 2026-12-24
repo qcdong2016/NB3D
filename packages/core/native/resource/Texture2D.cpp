@@ -79,8 +79,10 @@ SharedPtr<Texture2D> Texture2D::uploadKtx(SDL_GPUDevice* device, const uint8_t* 
 
 	SDL_GPUTextureCreateInfo info{};
 	info.type = SDL_GPU_TEXTURETYPE_2D;
-	// Preserve display-encoded RGB for NB3D's current material and swapchain outputs.
-	info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+	const auto format = image.levels.front().format;
+	const bool srgb = format == Ktx2::Format::RGBA8Srgb || format == Ktx2::Format::R8Srgb || format == Ktx2::Format::RG8Srgb;
+	info.format = format == Ktx2::Format::RGBA16F ? SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT :
+		srgb ? SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
 	info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
 	info.width = image.levels.front().width;
 	info.height = image.levels.front().height;

@@ -38,10 +38,10 @@ float4 surface(VsOut i, float3 shade, SurfaceParams params) {
                       1.0 - exp(-3.6 * max(0.0, reflected.y)));
     float canopy = smoothstep(0.015, 0.24, reflected.y + drift.x * 0.09);
     float3 reflection = lerp(float3(0.07, 0.16, 0.16), sky, canopy);
-    float sun = saturate(dot(reflected, -gFrame.lightDir.xyz));
+    float sun = saturate(dot(reflected, -gView.sun[0].direction.xyz));
     // Remove the unshadowed sky fill so only direct sunlight produces glints.
-    float3 fill = gFrame.extraLights[1].rgb * saturate(dot(normalize(i.nrm), -gFrame.extraLights[0].xyz));
-    float direct = saturate((shade.r - gFrame.ambient.r - fill.r) * 1.6);
+    float3 fill = gView.sun[1].color.rgb * saturate(dot(normalize(i.nrm), -gView.sun[1].direction.xyz));
+    float direct = saturate((shade.r - gView.ambient.r - fill.r) * 1.6);
     float glint = (0.09 * pow(sun, 76.0) + 5.5 * pow(sun, 1050.0)) * direct;
 
     // Clear gravel shallows, with a longer optical path when viewed edge-on.
@@ -49,7 +49,7 @@ float4 surface(VsOut i, float3 shade, SurfaceParams params) {
     float absorption = 1.0 - exp(-1.45 * opticalDepth);
     float3 tint = lerp(float3(0.24, 0.40, 0.32), gFrame.baseColor.rgb, smoothstep(0.0, 0.55, depth));
     float3 water = lerp(tint * (0.28 + 0.69 * shade), reflection, fresnel);
-    water += glint * gFrame.lightColor.rgb;
+    water += glint * gView.sun[0].color.rgb;
 
     float shallows = 1.0 - smoothstep(0.06, 0.29, depth);
     float foam = smoothstep(0.26, 0.56, ripple.r - ripple.g + drift.y * 0.4 + grain.b * 0.15);

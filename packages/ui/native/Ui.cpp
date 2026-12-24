@@ -708,13 +708,20 @@ SDL_Surface* loadTexturePreview(const std::string& path, bool baseLevel)
 	while (!baseLevel && index + 1 < image.levels.size() &&
 		std::max(image.levels[index].width, image.levels[index].height) > maxPreviewSize) ++index;
 	const auto& level = image.levels[index];
-	auto* surface = SDL_CreateSurface(int(level.width), int(level.height), SDL_PIXELFORMAT_RGBA32);
+	const bool hdr = level.format == Ktx2::Format::RGBA16F;
+	auto* surface = SDL_CreateSurface(int(level.width), int(level.height), hdr ? SDL_PIXELFORMAT_RGBA64_FLOAT : SDL_PIXELFORMAT_RGBA32);
 	if (!surface) return nullptr;
-	if (surface->pitch != surface->w * 4 ||
+	if (surface->pitch != surface->w * (hdr ? 8 : 4) ||
 		!Ktx2::decompressRgba(level, {static_cast<Uint8*>(surface->pixels), level.rgbaSize()}))
 	{
 		SDL_DestroySurface(surface);
 		return nullptr;
+	}
+	if (hdr)
+	{
+		auto* preview = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
+		SDL_DestroySurface(surface);
+		return preview;
 	}
 	return surface;
 }

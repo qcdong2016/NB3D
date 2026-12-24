@@ -15,6 +15,9 @@ enum class MaterialKind : uint8_t
 	Skybox,
 	PostProcess,
 	SSAO,
+	ShadowClear,
+	EnvironmentFilter,
+	ScreenEffects,
 };
 
 NB3DEnum()

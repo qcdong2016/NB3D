@@ -6,7 +6,7 @@
 class Camera;
 class Light;
 
-// Keep in sync with FrameCB in mesh.slang. Each point light uses six consecutive views.
+// Keep in sync with ViewData in mesh.slang. Each point light uses six consecutive views.
 struct ShadowUniforms
 {
 	static constexpr int MaxViews = 16;
@@ -22,8 +22,7 @@ static_assert(sizeof(ShadowUniforms) == 1344);
 class ShadowAtlas
 {
 public:
-	void render(Scene& scene, SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, Camera& camera);
-	bool casting() const { return m_casting; }
+	void render(Scene& scene, RenderView& renderView, SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, Camera& camera);
 	const ShadowUniforms& uniforms() const { return m_uniforms; }
 	int slot(const Light* light) const
 	{
@@ -37,8 +36,22 @@ public:
 	}
 
 private:
+	struct Caster
+	{
+		uint64_t node;
+		const GpuBuffer* vertices;
+		const GpuBuffer* indices;
+		uint32_t first, count;
+		bool twoSided;
+		Matrix transform;
+		bool operator==(const Caster& other) const;
+	};
 	struct View
 	{
+		bool valid = false, dirty = true;
+		Matrix projection;
+		std::vector<Caster> snapshot, next;
+		RenderList list;
 		MeshInstanceBatches batches;
 		std::vector<Drawable*> casters;
 	};

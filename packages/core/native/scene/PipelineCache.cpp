@@ -46,24 +46,14 @@ const MeshShaderStages* PipelineCache::pass(MaterialKind kind) const
 }
 
 SDL_GPUGraphicsPipeline* PipelineCache::fullscreen(MaterialKind kind, SDL_GPUTextureFormat target,
-	SDL_GPUCompareOp depth, Composite composite)
+	SDL_GPUCompareOp depth)
 {
-	auto& cached = passPipeline(kind, target, uint32_t(depth) | (uint32_t(composite) << 8));
+	auto& cached = passPipeline(kind, target, uint32_t(depth));
 	if (cached) return cached->handle();
 	const auto* stages = pass(kind);
 	if (!ready() || !stages || !stages->vs || !stages->fs) return nullptr;
 	SDL_GPUColorTargetDescription color{};
 	color.format = target;
-	if (composite == Composite::Multiply)
-	{
-		auto& blend = color.blend_state;
-		blend.enable_blend = true;
-		blend.color_blend_op = blend.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
-		blend.src_color_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
-		blend.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_COLOR;
-		blend.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
-		blend.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
-	}
 	SDL_GPUGraphicsPipelineCreateInfo info{};
 	info.vertex_shader = stages->vs->handle();
 	info.fragment_shader = stages->fs->handle();
@@ -113,7 +103,7 @@ static uint32_t pipelineHash(const Material& m, bool skinned, bool alpha, bool d
 }
 
 SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const MeshVertexBufferLayout& layout,
-	const VertexBind* attrs, uint32_t nattr, bool blend, bool depthWrite, bool instanced, bool crossFade, bool scalarTarget, bool twoSided)
+	const VertexBind* attrs, uint32_t nattr, bool blend, bool depthWrite, bool instanced, bool crossFade, MeshPass phase, bool twoSided)
 {
 	if (!ready() || !layout.stride || !attrs || !nattr || nattr > 8)
 		return nullptr;
@@ -122,6 +112,9 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 		return binding.attr == VertexAttr::JointIndex;
 	});
 	uint32_t hash = pipelineHash(material, useSkin, blend, depthWrite) | (instanced ? 1u << 15 : 0u);
+	const bool scalarTarget = phase == MeshPass::Picking || phase == MeshPass::Shadow;
+	if (phase == MeshPass::Motion) hash |= 1u << 19;
+	if (phase == MeshPass::DepthNormal) hash |= 1u << 18;
 	if (scalarTarget)
 	{
 		hash |= 1u << 17;
@@ -143,7 +136,9 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 	if (!shader && kind == MaterialKind::Lit) shader = m_defaultMaterial->getShader();
 	const auto* stage = shader ? (useSkin ? &shader->skin : instanced ? &shader->instanced : &shader->lit)
 		: pass(kind);
-	if (!stage || !stage->vs || stage->vs->Device() != m_device) return nullptr;
+	if (!stage) return nullptr;
+	const auto& vertex = phase == MeshPass::Motion ? stage->motionVs : stage->vs;
+	if (!vertex || vertex->Device() != m_device) return nullptr;
 	const auto& fragment = crossFade ? stage->fadeFs : stage->fs;
 	if (!fragment) return nullptr;
 	auto& cache = shader ? shader->pipelines : m_cache;
@@ -177,7 +172,7 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 		}
 		color.blend_state = b;
 	}
-	else
+	else if (phase != MeshPass::DepthNormal && phase != MeshPass::Motion)
 	{
 		// Opaque and cutout fragments cover the pixel. Preserve the scene's opaque
 		// clear alpha so the UI doesn't blend the texture's coverage a second time.
@@ -194,7 +189,7 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 	vbd.pitch = layout.stride;
 
 	SDL_GPUGraphicsPipelineCreateInfo pi{};
-	pi.vertex_shader = stage->vs->handle();
+	pi.vertex_shader = vertex->handle();
 	pi.fragment_shader = fragment->handle();
 	pi.primitive_type = line ? SDL_GPU_PRIMITIVETYPE_LINELIST : SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
 	pi.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
@@ -208,8 +203,8 @@ SDL_GPUGraphicsPipeline* PipelineCache::get(const Material& material, const Mesh
 	}
 	pi.multisample_state.sample_count = SDL_GPU_SAMPLECOUNT_1;
 	pi.depth_stencil_state.enable_depth_test = scalarTarget || test;
-	pi.depth_stencil_state.enable_depth_write = scalarTarget || (test && depth);
-	pi.depth_stencil_state.compare_op = line ? SDL_GPU_COMPAREOP_LESS_OR_EQUAL : SDL_GPU_COMPAREOP_LESS;
+	pi.depth_stencil_state.enable_depth_write = scalarTarget || (test && depth && phase != MeshPass::Motion);
+	pi.depth_stencil_state.compare_op = scalarTarget ? SDL_GPU_COMPAREOP_LESS : SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
 	pi.target_info.num_color_targets = 1;
 	pi.target_info.color_target_descriptions = &color;
 	pi.target_info.has_depth_stencil_target = true;

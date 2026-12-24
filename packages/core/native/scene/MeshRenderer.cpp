@@ -6,7 +6,6 @@
 void MeshRenderer::assignMesh(Mesh* mesh)
 {
 	m_mesh = mesh;
-	refreshRenderPasses();
 	setDrawable(mesh && !mesh->subMeshes.empty());
 	if (auto* scene = getScene()) scene->noteMoved(getNode());
 }
@@ -22,7 +21,6 @@ void MeshRenderer::setMaterial(int slot, Material* material)
 	}
 	m_materials[index] = material;
 	while (!m_materials.empty() && !m_materials.back()) m_materials.pop_back();
-	refreshRenderPasses();
 }
 
 Material* MeshRenderer::material(int slot) const
@@ -33,7 +31,6 @@ Material* MeshRenderer::material(int slot) const
 void MeshRenderer::clearMaterials()
 {
 	m_materials.clear();
-	refreshRenderPasses();
 }
 
 std::vector<Material*> MeshRenderer::getMaterials() const
@@ -49,7 +46,6 @@ void MeshRenderer::setMaterials(const std::vector<Material*>& materials)
 	std::vector<SharedPtr<Material>> next(materials.begin(), materials.end());
 	while (!next.empty() && !next.back()) next.pop_back();
 	m_materials.swap(next);
-	refreshRenderPasses();
 }
 
 const Material& MeshRenderer::effectiveMaterial(int slot, const Material& fallback) const
@@ -63,14 +59,4 @@ RenderPassKind MeshRenderer::renderPass(const Material* material) const
 	const auto* standard = dynamic_cast<const StandardMaterial*>(material);
 	if (standard && standard->alphaMode == AlphaMode::Blend) return RenderPassKind::Transparent;
 	return material ? material->pass : RenderPassKind::Opaque;
-}
-
-void MeshRenderer::refreshRenderPasses()
-{
-	uint8_t mask = 0;
-	for (const auto* mesh : {renderMesh(), transitionMesh()})
-		if (mesh)
-			for (int slot = 0; slot < mesh->subMeshCount(); ++slot)
-				mask |= 1u << uint8_t(renderPass(material(slot)));
-	setPassMask(mask);
 }

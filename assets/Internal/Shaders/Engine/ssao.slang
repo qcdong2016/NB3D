@@ -23,22 +23,13 @@ float3 positionAt(float2 uv) {
     return float3(ray, 1) * viewZ(uv);
 }
 
-// Select the neighbour on the same surface at silhouettes.
-float3 tangentAt(float2 uv, float2 stepUV, float3 p) {
-    float3 a = positionAt(uv + stepUV) - p;
-    float3 b = p - positionAt(uv - stepUV);
-    return abs(a.z) < abs(b.z) ? a : b;
-}
-
 float2 estimate(float2 uv, float2 pixel) {
     float2 texel = frame.texel.xy;
     uv = (floor(uv / texel) + 0.5) * texel;
     float3 p = positionAt(uv);
     if (p.z <= 0) return float2(1, 0);
-    float3 dx = tangentAt(uv, float2(texel.x, 0), p);
-    float3 dy = tangentAt(uv, float2(0, texel.y), p);
-    float3 n = cross(dx, dy);
-    n *= rsqrt(max(dot(n, n), 1e-22));
+    float3 n = visibilityMap.SampleLevel(uv, 0).rgb * 2 - 1;
+    n = normalize(n) * (dot(n, p) > 0 ? -1 : 1);
     float radius = frame.effect.x;
     float2 extent = min(0.25, radius / (2.0 * p.z * frame.lens.y)) * float2(texel.x / texel.y, 1);
     float angle = 6.2831853 * frac(52.9829189 * frac(dot(pixel, float2(0.06711056, 0.00583715))));

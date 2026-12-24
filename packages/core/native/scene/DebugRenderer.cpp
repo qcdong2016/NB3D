@@ -1,3 +1,4 @@
+#include "Renderer.h"
 #include "RenderStats.h"
 #include "DebugRenderer.h"
 #include "Log.h"
@@ -248,8 +249,9 @@ void DebugRenderer::flush(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, co
 	RenderStats::draw(RenderStats::Pass::Debug, n, 1, lines ? RenderStats::Primitive::Lines : RenderStats::Primitive::Triangles);
 }
 
-void DebugRenderer::draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket)
+void DebugRenderer::draw(RenderView& renderView, SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket, const RenderItem& item)
 {
+	if (renderView.phase != MeshPass::Forward) return;
 	if (!cmd || !pass)
 	{
 		if (!m_persistent)

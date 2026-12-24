@@ -46,7 +46,7 @@ public:
 	AABB localBounds() const override { return m_bounds; }
 	Mesh* renderMesh() const override { return levelMesh(m_level); }
 	Mesh* transitionMesh() const override { return levelMesh(m_other); }
-	bool selectLOD(const Vector3& eye, float projectionScale, Camera* camera);
+	bool selectLOD(const Vector3& eye, float projectionScale, Camera* camera, bool shadow = false);
 
 private:
 	LODFadeMode m_fadeMode = LODFadeMode::None;

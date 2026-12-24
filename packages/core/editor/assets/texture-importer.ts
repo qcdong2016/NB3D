@@ -6,7 +6,7 @@ import type { AssetImporter } from "../../../editor_app/editor/assets/importers"
 
 export const textureImporter: AssetImporter = {
 	name: "TextureImporter",
-	version: 5,
+	version: 6,
 	extension: "ktx2",
 	cacheKey: (context, _guid, sourceHash) => Bun.SHA256.hash(JSON.stringify([sourceHash(), context.texture]), "hex"),
 	resource({ artifact }) {

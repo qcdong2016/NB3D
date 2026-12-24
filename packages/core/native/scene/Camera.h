@@ -28,6 +28,18 @@ class Camera : public Component
 	GENERATED_BODY()
 public:
 	NB3DProperty()
+	bool allowHDR = true;
+	NB3DProperty()
+	bool allowPostProcessing = true;
+	NB3DProperty()
+	bool temporalAntiAliasing = false;
+	NB3DProperty()
+	bool depthOfField = false;
+	NB3DProperty({ Range: "0.01,1000" })
+	float focusDistance = 10.f;
+	NB3DProperty({ Range: "0,16" })
+	float maxBlurRadius = 5.f;
+	NB3DProperty()
 	float fov = 0.78539816f;
 	NB3DProperty()
 	float nearClip = 0.1f;
@@ -61,7 +73,7 @@ public:
 	static constexpr size_t MaxLods = 8;
 
 private:
-	friend class Scene;
+	friend class Renderer;
 	CameraClearFlags m_clearFlags = CameraClearFlags::Skybox;
 	std::array<int, MaxLods> m_lodCounts{};
 	void apply(uint32_t w, uint32_t h);

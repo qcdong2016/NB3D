@@ -20,7 +20,7 @@ import "../../physics/editor/gizmos";
 import "../../terrain/editor/scene";
 import "../../terrain/editor/terrain-section";
 
-registerAssetImporter(["png", "bmp", "tga", "jpg", "jpeg"], textureImporter);
+registerAssetImporter(["png", "bmp", "tga", "jpg", "jpeg", "hdr"], textureImporter);
 registerAssetImporter(["wav", "ogg"], audioImporter);
 registerResourcePreview("audio", audioPreview);
 registerAssetImporter(["gltf", "glb"], gltfImporter);

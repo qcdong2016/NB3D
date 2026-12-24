@@ -20,7 +20,7 @@ const fileIcons: Record<string, string> = {
 	config: "ini cfg conf toml",
 	csv: "csv tsv",
 	font: "ttf otf ttc woff woff2",
-	image: "png jpg jpeg gif bmp tga webp svg ico dds",
+	image: "png jpg jpeg hdr gif bmp tga webp svg ico dds",
 	json: "json jsonc gltf",
 	log: "log",
 	markdown: "md markdown",

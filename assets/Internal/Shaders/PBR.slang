@@ -25,7 +25,7 @@ Lighting prepareLighting(VsOut i, SurfaceParams params) {
     }
     // glTF convention: green is roughness and blue is metallic. White is neutral.
     float2 mr = metallicRoughnessMap.Sample(uv).bg;
-    float3 albedo = pow(saturate(base.rgb * gFrame.baseColor.rgb * i.col), 2.2);
+    float3 albedo = base.rgb * gFrame.baseColor.rgb * i.col;
     return makeLighting(n, normalize(gFrame.eye - i.wpos), albedo, base.a,
                         saturate(params.metallic * mr.x), clamp(params.roughness * mr.y, 0.06, 1.0),
                         max(0.0, params.reflectionStrength));

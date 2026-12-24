@@ -18,7 +18,7 @@ struct Layout
 	uint8_t bits[4];
 	uint8_t bytes;
 	bool srgb = false;
-	uint32_t typeSize() const { return order.size() > 2 && bytes == 2 ? 2 : 1; }
+	uint32_t typeSize() const { return bytes == 8 || (order.size() > 2 && bytes == 2) ? 2 : 1; }
 };
 
 Layout layout(Format format)
@@ -28,6 +28,7 @@ Layout layout(Format format)
 	{
 	case R8: case R8Srgb: return {"r", {8}, 1, format == R8Srgb};
 	case RG8: case RG8Srgb: return {"rg", {8,8}, 2, format == RG8Srgb};
+	case RGBA16F: return {"rgba", {16,16,16,16}, 8};
 	case RGBA8: case RGBA8Srgb: return {"rgba", {8,8,8,8}, 4, format == RGBA8Srgb};
 	case RGB565: return {"bgr", {5,6,5}, 2};
 	case BGR565: return {"rgb", {5,6,5}, 2};
@@ -97,7 +98,13 @@ std::vector<uint8_t> descriptor(const Layout& format)
 		dfd[sample] = offset;
 		dfd[sample + 2] = format.bits[i] - 1;
 		dfd[sample + 3] = channel == 3 ? (format.srgb ? 0x1f : 0x0f) : uint8_t(channel);
-		write32(dfd, sample + 12, (1u << format.bits[i]) - 1);
+		if (format.bytes == 8)
+		{
+			dfd[sample + 3] |= 0xc0; // Signed floating point.
+			write32(dfd, sample + 8, std::bit_cast<uint32_t>(-1.f));
+			write32(dfd, sample + 12, std::bit_cast<uint32_t>(1.f));
+		}
+		else write32(dfd, sample + 12, (1u << format.bits[i]) - 1);
 		offset += format.bits[i];
 	}
 	return dfd;
@@ -169,7 +176,7 @@ std::vector<uint8_t> encodeRgba(uint32_t w, uint32_t h, Format format, std::span
 			if (packedBase.size() != level.storedSize()) return {};
 			data = packedBase;
 		}
-		else if (texel.bytes != 4)
+		else if (texel.bytes < 4)
 		{
 			packed.resize(level.storedSize());
 			pack(texel, data, packed);
@@ -244,7 +251,7 @@ bool decompressRgba(const Level& level, std::span<uint8_t> destination)
 	const auto texel = layout(level.format);
 	if (!texel.bytes || destination.size() != level.rgbaSize()) return false;
 	if (ZSTD_decompress(destination.data(), level.storedSize(), src.data(), src.size()) != level.storedSize()) return false;
-	if (texel.bytes == 4) return true;
+	if (texel.bytes >= 4) return true;
 	// Expand backwards for RGBA preview and sampling without changing the stored texels.
 	for (size_t i = destination.size() / 4; i-- > 0;)
 	{

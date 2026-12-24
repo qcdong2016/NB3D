@@ -19,9 +19,15 @@ export function EnvironmentInspector(props: {
 	const fields = reflectedFields("RenderSettings", () => true);
 	const read = (name: string) => {
 		revision();
-		return Reflect.get(settings, name);
+		return name === "colorLookup" ? environment.colorLookup : Reflect.get(settings, name);
 	};
 	const write = (name: string, value: unknown) => {
+		if (name === "colorLookup") {
+			if (value !== null && !isAssetReference(value)) return false;
+			environment.colorLookup = value ?? undefined;
+			props.onResourceEdit();
+			return true;
+		}
 		if (typeof value === "number" && value < 0 && name !== "exposure") return false;
 		if (name === "fogStartDistance" && Number(value) >= settings.fogEndDistance) return false;
 		if (name === "fogEndDistance" && Number(value) <= settings.fogStartDistance) return false;
@@ -52,7 +58,7 @@ export function EnvironmentInspector(props: {
 			</Show>
 		</DetailSection>
 		<DetailSection title={t(text.ambientLight)}>
-			<ReflectedProperties type="RenderSettings" fields={fields.filter(f => f.name.startsWith("ambient"))}
+			<ReflectedProperties type="RenderSettings" fields={fields.filter(f => f.name.startsWith("ambient") || f.name === "reflectionIntensity")}
 				read={read} write={write} onEdit={onEdit} />
 		</DetailSection>
 		<DetailSection title={t(environmentText.shadows)}>
@@ -65,8 +71,10 @@ export function EnvironmentInspector(props: {
 				}} />
 		</DetailSection>
 		<DetailSection title={t(environmentText.fog)}>
-			<ReflectedProperties type="RenderSettings" fields={fields.filter(f => f.name.startsWith("fog") || f.name === "skyFogHeight")}
+			<ReflectedProperties type="RenderSettings" fields={fields.filter(f => f.name.startsWith("fog") || f.name.startsWith("volumetricFog") || f.name === "skyFogHeight")}
 				read={read} write={write} onEdit={onEdit} has={name => {
+					if (name === "volumetricFog") return true;
+					if (name === "volumetricFogDensity" || name === "fogHeightFalloff") return read("volumetricFog");
 					if (name === "fog") return true;
 					if (!read("fog")) return false;
 					if (name === "fogDensity") return !linear();
@@ -76,10 +84,13 @@ export function EnvironmentInspector(props: {
 		</DetailSection>
 		<DetailSection title={t(environmentText.postProcess)}>
 			<ReflectedProperties type="RenderSettings" fields={fields.filter(f =>
-				["hdr", "toneMapping", "exposure"].includes(f.name) || f.name.startsWith("bloom") || f.name.startsWith("ssao"))}
+				["hdr", "colorLookup", "colorLookupContribution", "toneMapping", "exposure", "screenSpaceReflections", "reflectionStrength"].includes(f.name) || f.name.startsWith("bloom") || f.name.startsWith("ssao"))}
 				read={read} write={write} onEdit={onEdit} has={name => {
 					if (name.startsWith("ssao")) return name === "ssao" || read("ssao");
-					if (name === "hdr") return true;
+					if (name === "colorLookupContribution") return !!read("colorLookup");
+					if (name === "colorLookup") return true;
+					if (name === "reflectionStrength") return read("screenSpaceReflections");
+					if (name === "hdr" || name === "screenSpaceReflections") return true;
 					if (!read("hdr")) return false;
 					return !name.startsWith("bloom") || name === "bloom" || read("bloom");
 				}} />

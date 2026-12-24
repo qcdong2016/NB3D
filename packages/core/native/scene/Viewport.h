@@ -3,7 +3,7 @@
 #include "Environment.h"
 #include "Input.h"
 #include "RenderTarget.h"
-#include "PostProcess.h"
+#include "Renderer.h"
 #include "Viewport.generated.h"
 #include <functional>
 #include <vector>
@@ -54,8 +54,7 @@ private:
 	SharedPtr<InputContext> input_;
 	SharedPtr<Scene> scene_;
 	SharedPtr<Camera> camera_;
-	RenderTarget target_;
-	PostProcess post_;
+	Renderer renderer_;
 	bool updateOnDemand_{};
 	bool dirty_{true};
 };

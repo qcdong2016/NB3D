@@ -289,8 +289,8 @@ public:
 
 	void onSceneSet(Scene* scene) override;
 	void updateRender(double seconds) override;
-	void prepareView(Scene& scene, SDL_GPUCommandBuffer* cmd, const Matrix& view) override;
-	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& vp, RenderPassKind bucket) override;
+	void prepareView(RenderView& scene, SDL_GPUCommandBuffer* cmd, const Matrix& view) override;
+	void draw(RenderView& renderView, SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& vp, RenderPassKind bucket, const RenderItem& item) override;
 
 private:
 	static SDL_GPUGraphicsPipeline* particlePipeline(PipelineCache& cache, bool additive);

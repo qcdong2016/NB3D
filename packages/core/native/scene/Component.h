@@ -4,9 +4,10 @@
 #include "math_types.hpp"
 #include "Component.generated.h"
 
+struct RenderView;
+struct RenderItem;
 class Node;
 class Scene;
-class Bvh;
 class Bvh;
 struct SDL_GPUDevice;
 struct SDL_GPUCommandBuffer;
@@ -26,8 +27,8 @@ public:
 	void remove();
 	void propertyChanged(const char* field = "");
 	virtual void updateRender(double) {}
-	virtual void prepareRender(Scene&, SDL_GPUDevice*) {}
-	virtual void prepareView(Scene&, SDL_GPUCommandBuffer*, const Matrix&) {}
+	virtual void prepareRender(RenderView&, SDL_GPUDevice*) {}
+	virtual void prepareView(RenderView&, SDL_GPUCommandBuffer*, const Matrix&) {}
 
 protected:
 	friend class Node;
@@ -47,22 +48,19 @@ public:
 	bool DrawableOn() const { return m_drawable; }
 	void setPass(RenderPassKind p)
 	{
-		m_pass = p;
 		m_mask = (uint8_t)(1u << (uint8_t)p);
 	}
 	void setPassMask(uint8_t mask)
 	{
 		m_mask = mask ? mask : 1;
-		m_pass = (m_mask & 2) ? RenderPassKind::Transparent : RenderPassKind::Opaque;
 	}
 	uint8_t passMask() const { return m_mask; }
 	bool hasPass(RenderPassKind p) const { return (m_mask & (uint8_t)(1u << (uint8_t)p)) != 0; }
-	RenderPassKind pass() const { return m_pass; }
 	void setOrder(int o) { m_order = o; }
 	int Order() const { return m_order; }
 	virtual AABB localBounds() const { return {}; }
 	virtual AABB worldBounds() const;
-	virtual void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket);
+	virtual void draw(RenderView& renderView, SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, RenderPassKind bucket, const RenderItem& item);
 	void markMoved();
 
 protected:
@@ -71,7 +69,6 @@ protected:
 private:
 	friend class Scene;
 	friend class Bvh;
-	RenderPassKind m_pass = RenderPassKind::Opaque;
 	int m_order = 0;
 	int m_leaf = -1;
 	Bvh* m_tree = nullptr;

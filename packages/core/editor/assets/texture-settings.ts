@@ -5,7 +5,7 @@ export const textureFormats = new Map<number, string>([
 	[2, "RGBA4444"], [3, "BGRA4444"], [4, "RGB565"], [5, "BGR565"],
 	[6, "RGBA5551"], [7, "BGRA5551"], [8, "ARGB1555"],
 	[9, "R8"], [15, "R8 sRGB"], [16, "RG8"], [22, "RG8 sRGB"],
-	[37, "RGBA8"], [43, "RGBA8 sRGB"],
+	[37, "RGBA8"], [43, "RGBA8 sRGB"], [97, "RGBA16F"],
 	[1000340000, "ARGB4444"], [1000340001, "ABGR4444"],
 ]);
 

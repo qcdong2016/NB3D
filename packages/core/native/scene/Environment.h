@@ -42,10 +42,30 @@ public:
 	void setPanorama(Texture2D* value) { m_panorama = value; }
 
 	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Camera& camera,
-		const Scene& scene) const;
+		const RenderView& renderView) const;
 
 private:
 	SharedPtr<Texture2D> m_panorama;
+};
+
+// A custom, baked panorama with a box-shaped influence volume.
+NB3DClass({ Group: "Lighting" })
+class ReflectionProbe : public Component
+{
+	GENERATED_BODY()
+public:
+	NB3DProperty()
+	Vector3 center{};
+	NB3DProperty()
+	Vector3 size{10, 10, 10};
+	NB3DProperty()
+	int importance = 0;
+	NB3DProperty()
+	float intensity = 1.f;
+	NB3DProperty()
+	SharedPtr<Texture2D> customBakedTexture;
+protected:
+	void onSceneSet(Scene* scene) override;
 };
 
 NB3DEnum()
@@ -78,6 +98,16 @@ class RenderSettings : public RefCounted
 	GENERATED_BODY()
 public:
 	NB3DProperty()
+	bool screenSpaceReflections = false;
+	NB3DProperty({ Range: "0,2" })
+	float reflectionStrength = 1.f;
+	NB3DProperty()
+	bool volumetricFog = false;
+	NB3DProperty({ Range: "0,0.2", Step: 0.001 })
+	float volumetricFogDensity = 0.012f;
+	NB3DProperty({ Range: "0,1" })
+	float fogHeightFalloff = 0.08f;
+	NB3DProperty()
 	bool ssao = false;
 	NB3DProperty({ Range: "0.05,3", Step: 0.05 })
 	float ssaoRadius = 0.6f;
@@ -85,12 +115,19 @@ public:
 	float ssaoIntensity = 1.5f;
 	NB3DProperty({ Range: "0,0.3", Step: 0.005 })
 	float ssaoBias = 0.035f;
+	NB3DProperty({ Range: "0,1" })
+	float ssaoDirectLightingStrength = 0.f;
 	NB3DProperty()
 	bool hdr = false;
 	NB3DProperty()
 	ToneMapping toneMapping = ToneMapping::ACES;
 	NB3DProperty({ Range: "-8,8", Step: 0.1 })
 	float exposure = 0.f;
+	NB3DProperty({ Name: "colorLookup", Type: "Texture2D*", Get: "getColorLookup", Set: "setColorLookup", Optional: true });
+	Texture2D* getColorLookup() const { return m_colorLookup.get(); }
+	void setColorLookup(Texture2D* value) { m_colorLookup = value; }
+	NB3DProperty({ Range: "0,1" })
+	float colorLookupContribution = 1.f;
 	NB3DProperty()
 	bool bloom = false;
 	NB3DProperty({ Range: "0,10", Step: 0.05 })
@@ -104,7 +141,11 @@ public:
 	NB3DProperty()
 	float ambientIntensity = 0.3f;
 	NB3DProperty()
+	float reflectionIntensity = 1.f;
+	NB3DProperty()
 	float shadowDistance = 100.f;
+	NB3DProperty({ Range: "0.1,2" })
+	float shadowLODBias = 1.f;
 	NB3DProperty()
 	ShadowResolution shadowResolution = ShadowResolution::Medium;
 	NB3DProperty()
@@ -135,5 +176,6 @@ public:
 	Skybox* getSkybox() const { return m_skybox.get(); }
 
 private:
+	SharedPtr<Texture2D> m_colorLookup;
 	SharedPtr<Skybox> m_skybox = makeShared<Skybox>();
 };

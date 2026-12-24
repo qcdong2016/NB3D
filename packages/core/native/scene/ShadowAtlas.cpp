@@ -1,3 +1,7 @@
+#include "Renderer.h"
+#include "RenderStats.h"
+#include "StaticMeshRenderer.h"
+#include <cstring>
 #include "ShadowAtlas.h"
 #include "Bvh.h"
 #include "Camera.h"
@@ -8,6 +12,13 @@
 #include <cmath>
 #include <cglm/frustum.h>
 #include <tracy/Tracy.hpp>
+
+bool ShadowAtlas::Caster::operator==(const Caster& other) const
+{
+	return node == other.node && vertices == other.vertices && indices == other.indices &&
+		first == other.first && count == other.count && twoSided == other.twoSided &&
+		!std::memcmp(transform.v, other.transform.v, sizeof(transform.v));
+}
 
 bool ShadowAtlas::allocate(SDL_GPUDevice* device, uint32_t size)
 {
@@ -26,6 +37,7 @@ bool ShadowAtlas::allocate(SDL_GPUDevice* device, uint32_t size)
 	nearest.address_mode_u = nearest.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
 	auto sampler = GpuSampler::create(device, nearest);
 	if (!color || !depth || !sampler) return false;
+	m_views.clear();
 	m_color = std::move(color);
 	m_depth = std::move(depth);
 	m_sampler = std::move(sampler);
@@ -88,7 +100,7 @@ void cascades(ShadowUniforms& data, const DirectionalLight& sun, const Camera& c
 }
 }
 
-void ShadowAtlas::render(Scene& scene, SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, Camera& camera)
+void ShadowAtlas::render(Scene& scene, RenderView& renderView, SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, Camera& camera)
 {
 	ZoneScopedN("Shadow atlas");
 	m_slots.clear();
@@ -108,7 +120,7 @@ void ShadowAtlas::render(Scene& scene, SDL_GPUDevice* device, SDL_GPUCommandBuff
 	int total = 0, directional = 0;
 	for (auto* d : scene.Directionals())
 	{
-		if (!scene.includes(d->getNode()) || d->illuminance <= 0 || !d->cullingMask) continue;
+		if (!renderView.includes(d->getNode()) || d->illuminance <= 0 || !d->cullingMask) continue;
 		if (enabled(d))
 		{
 			m_slots[d] = total;
@@ -120,8 +132,8 @@ void ShadowAtlas::render(Scene& scene, SDL_GPUDevice* device, SDL_GPUCommandBuff
 	std::vector<Candidate> local;
 	auto consider = [&](auto* l) {
 		if (!enabled(l) || !l->cullingMask || l->intensity <= 0 || l->range <= std::max(0.001f, l->shadowNearPlane) ||
-			!scene.includes(l->getNode()) || !scene.sees(l->worldBounds())) return;
-		auto p = l->position(), eye = scene.Eye();
+			!renderView.includes(l->getNode()) || !renderView.sees(l->worldBounds())) return;
+		auto p = l->position(), eye = renderView.eye;
 		if (camera.view().transformPoint(p).z < far + l->range)
 			local.push_back({l, glm_vec3_distance(p.v, eye.v) / l->range});
 	};
@@ -180,7 +192,9 @@ void ShadowAtlas::render(Scene& scene, SDL_GPUDevice* device, SDL_GPUCommandBuff
 		}
 	}
 
+	if (m_views.size() != size_t(total)) m_views.clear();
 	m_views.resize(total);
+	int dirty = 0;
 	m_casting = true;
 	for (int i = 0; i < total; ++i)
 	{
@@ -190,19 +204,65 @@ void ShadowAtlas::render(Scene& scene, SDL_GPUDevice* device, SDL_GPUCommandBuff
 		scene.tree()->query(planes, view.casters);
 		std::erase_if(view.casters, [&](Drawable* d) {
 			auto* mesh = dynamic_cast<MeshRenderer*>(d);
-			if (!mesh || mesh->getShadowCastingMode() == ShadowCastingMode::Off || !scene.includes(d->getNode())) return true;
+			if (!mesh || mesh->getShadowCastingMode() == ShadowCastingMode::Off || !renderView.includes(d->getNode())) return true;
 			if (!owners[i]->affects(d->getNode()->layer())) return true;
 			if (auto* group = dynamic_cast<LODGroup*>(mesh))
-				if (!group->selectLOD(scene.Eye(), 0.5f / std::tan(camera.fov * 0.5f), &camera)) return true;
-			mesh->refreshRenderPasses();
-			return !mesh->hasPass(RenderPassKind::Opaque);
+				if (!group->selectLOD(renderView.eye, 0.5f * std::clamp(settings.shadowLODBias, 0.1f, 2.f) / std::tan(camera.fov * 0.5f), &camera, true)) return true;
+			return false;
 		});
-		view.batches.prepare(scene, device, cmd, view.casters);
+		view.list.build(view.casters, m_uniforms.projection[i], true);
+		// Cache only geometry whose coverage is independent of time, textures and skinning.
+		view.next.clear();
+		bool reusable = true;
+		for (const auto& item : view.list.opaque)
+		{
+			auto* mesh = dynamic_cast<StaticMeshRenderer*>(item.drawable);
+			const auto* material = item.material;
+			const auto* standard = dynamic_cast<const StandardMaterial*>(material);
+			if (!mesh || mesh->lodCoverage() < 1 || (material && (material->wireframe ||
+				material->kind != MaterialKind::Lit || !standard || standard->alphaMode != AlphaMode::Opaque ||
+				(standard->shader && standard->shader->deforms))))
+			{
+				reusable = false;
+				break;
+			}
+			auto* node = mesh->getNode();
+			const auto& part = item.mesh->subMeshes[item.slot];
+			view.next.push_back({node->id(), item.mesh->vb.get(), item.mesh->ib.get(), part.first, part.count,
+				(material && material->doubleSided) || mesh->getShadowCastingMode() == ShadowCastingMode::TwoSided,
+				node->worldMatrix()});
+		}
+		view.dirty = !reusable || !view.valid || view.next != view.snapshot ||
+			std::memcmp(view.projection.v, m_uniforms.projection[i].v, sizeof(Matrix)) != 0;
+		view.valid = reusable;
+		view.snapshot.swap(view.next);
+		view.projection = m_uniforms.projection[i];
+		if (view.dirty)
+		{
+			++dirty;
+			view.batches.prepare(renderView, device, cmd, view.list.opaque);
+		}
+		else ++RenderStats::recording.cachedShadowViews;
+	}
+	if (!dirty)
+	{
+		m_casting = false;
+		return;
+	}
+	auto* clear = dirty < total ? PipelineCache::get().fullscreen(MaterialKind::ShadowClear,
+		SDL_GPU_TEXTUREFORMAT_R32_FLOAT, SDL_GPU_COMPAREOP_ALWAYS) : nullptr;
+	if (dirty < total && !clear)
+	{
+		m_views.clear();
+		m_slots.clear();
+		m_uniforms = {};
+		m_casting = false;
+		return;
 	}
 	SDL_GPUColorTargetInfo color{};
 	color.texture = m_color->handle();
 	color.clear_color = {1, 1, 1, 1};
-	color.load_op = SDL_GPU_LOADOP_CLEAR;
+	color.load_op = clear ? SDL_GPU_LOADOP_LOAD : SDL_GPU_LOADOP_CLEAR;
 	color.store_op = SDL_GPU_STOREOP_STORE;
 	SDL_GPUDepthStencilTargetInfo depth{};
 	depth.texture = m_depth->handle();
@@ -214,17 +274,25 @@ void ShadowAtlas::render(Scene& scene, SDL_GPUDevice* device, SDL_GPUCommandBuff
 	{
 		for (int i = 0; i < total; ++i)
 		{
+			if (!m_views[i].dirty) continue;
 			SDL_Rect rect{i % grid * tile, i / grid * tile, tile, tile};
 			SDL_GPUViewport viewport{float(rect.x), float(rect.y), float(tile), float(tile), 0, 1};
 			SDL_SetGPUViewport(pass, &viewport);
 			SDL_SetGPUScissor(pass, &rect);
 			auto& view = m_views[i];
-			view.batches.draw(cmd, pass, m_uniforms.projection[i], view.casters);
+			if (clear)
+			{
+				SDL_BindGPUGraphicsPipeline(pass, clear);
+				SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+			}
+			++RenderStats::recording.shadowViews;
+			view.batches.draw(renderView, cmd, pass, m_uniforms.projection[i], view.list.opaque);
 		}
 		SDL_EndGPURenderPass(pass);
 	}
 	else
 	{
+		m_views.clear();
 		m_uniforms = {};
 		m_slots.clear();
 	}

@@ -2,7 +2,7 @@
 
 #include "GpuObjects.h"
 #include "math_types.hpp"
-#include <array>
+#include "RenderList.h"
 #include <span>
 #include <vector>
 
@@ -21,19 +21,16 @@ struct MeshInstanceStats
 class MeshInstanceBatches
 {
 public:
-	void prepare(Scene& scene, SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, std::span<Drawable* const> visible);
-	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, std::span<Drawable* const> visible);
+	void prepare(RenderView& view, SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, std::span<const RenderItem> visible);
+	void draw(RenderView& view, SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& viewProj, std::span<const RenderItem> visible);
 	const MeshInstanceStats& stats() const { return m_stats; }
 
 private:
-	// Matrix requires 32-byte alignment on AVX builds and 16 bytes elsewhere.
 	struct Instance
 	{
-		Matrix world;
-		Matrix normal;
-		std::array<float, 64> lights;
+		Vector4 x, y, z, metadata;
 	};
-	static_assert(sizeof(Instance) == 384);
+	static_assert(sizeof(Instance) == 64);
 
 	struct Batch
 	{
@@ -43,15 +40,14 @@ private:
 		uint32_t offset = 0;
 	};
 
-	std::vector<Instance> m_data;
+	std::vector<Instance> m_data, m_uploaded;
 	std::vector<Batch> m_batches;
 	struct Item
 	{
-		Drawable* drawable;
+		RenderItem surface;
 		StaticMeshRenderer* renderer;
 		size_t group;
 		size_t next;
-		bool secondary;
 	};
 	std::vector<Item> m_items;
 	SharedPtr<GpuBuffer> m_gpu;

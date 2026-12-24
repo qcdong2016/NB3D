@@ -38,7 +38,7 @@ public:
 	void setMaterials(const std::vector<Material*>& materials);
 	virtual Mesh* renderMesh() const { return GetMesh(); }
 	virtual Mesh* transitionMesh() const { return nullptr; }
-	void refreshRenderPasses();
+	RenderPassKind surfacePass(int slot) const { return renderPass(material(slot)); }
 
 protected:
 	void assignMesh(Mesh* mesh);
