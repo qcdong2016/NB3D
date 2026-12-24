@@ -12,6 +12,7 @@ import { selectedAssetEntry, selectedModelSubasset } from "../project/state";
 import { bindEditorLeave, document, editor, markDirty, resourceIssues, runtimeDocument, select, selection } from "../scene/editor-scene";
 import { SceneTree } from "../scene/hierarchy";
 import { GameViewport } from "../scene/game-viewport";
+import { maximizeOnPlay, setMaximizeOnPlay } from "../scene/play";
 import { SceneViewport } from "../scene/viewport";
 import { FloatingWindow } from "../ui/floating-window";
 import { EditorDialogs, openCreateAssetDialog, openFolderDialog, openImportDialog } from "./dialogs";
@@ -80,7 +81,12 @@ export function EditorView(props: { leave: () => void; refreshAssets: () => void
 						<SceneViewport />
 					</Show>
 				</FloatingWindow>
-				<FloatingWindow id="editor-game" title={t(text.game)} dockOnly>
+				<FloatingWindow id="editor-game" title={t(text.game)} dockOnly titleAction={
+					<button id="editor-maximize-on-play" class={maximizeOnPlay() ? "on" : ""}
+						aria-pressed={maximizeOnPlay()} onClick={() => setMaximizeOnPlay(!maximizeOnPlay())}>
+						{t(text.maximizeOnPlay)}
+					</button>
+				}>
 					<GameViewport />
 				</FloatingWindow>
 			</div>

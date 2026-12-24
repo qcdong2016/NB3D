@@ -5,11 +5,13 @@ import { projects } from "../project/store";
 import { prepareScripts } from "../scripts/runtime";
 import { PlaySession } from "../scripts/play-session";
 import { text } from "../text";
-import { activateDockTab, focusDockContent } from "../ui/docking";
+import { activateDockTab, dockLayout, focusDockContent, maximizeWindow, maximizedWindow } from "../ui/docking";
 import { cancelPointerDrag } from "../ui/drag";
 import { logEditor, setConsoleOpen } from "../workspace/console-log";
 import { dirty, editDocument, editor, findCamera } from "./editor-scene";
 
+export const [maximizeOnPlay, setMaximizeOnPlay] = createSignal(false);
+let beforePlay: { maximized?: string; tab?: string } | undefined;
 const [activeSession, setSession] = createSignal<PlaySession>();
 
 export function playback() {
@@ -55,7 +57,14 @@ export async function startPlay(reference: AssetReference, previous?: PlaySessio
 		batch(() => {
 			setSession(game);
 			editor.showRuntime(game.viewport, { kind: "scene", root, path, resources });
-			if (!previous) activateDockTab("editor-game");
+			if (!previous) {
+				const maximized = maximizedWindow();
+				maximizeWindow(undefined);
+				const tab = dockLayout().panes.find(pane => pane.tabs.includes("editor-game"))?.active;
+				beforePlay = { maximized, tab: maximizeOnPlay() || maximized ? tab : undefined };
+				activateDockTab("editor-game");
+				if (maximizeOnPlay() || maximized === "editor-game") maximizeWindow("editor-game");
+			}
 		});
 		if (!previous) focusDockContent("editor-game");
 		previous?.game.stop(true);
@@ -88,9 +97,11 @@ export function stopPlay() {
 	batch(() => {
 		editor.restoreDocument();
 		setSession(undefined);
-		activateDockTab("editor-scene");
+		activateDockTab(beforePlay?.tab ?? "editor-scene");
+		maximizeWindow(beforePlay?.maximized);
 	});
-	focusDockContent("editor-scene");
+	focusDockContent(maximizedWindow() ?? beforePlay?.tab ?? "editor-scene");
+	beforePlay = undefined;
 	current.game.stop();
 	return true;
 }

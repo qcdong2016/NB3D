@@ -748,6 +748,10 @@ export const text = {
 		cn: "最大化",
 		en: "Maximize",
 	},
+	maximizeOnPlay: {
+		cn: "播放时最大化",
+		en: "Maximize on Play",
+	},
 	mesh: {
 		cn: "网格",
 		en: "Mesh",

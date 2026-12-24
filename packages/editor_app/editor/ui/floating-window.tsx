@@ -4,7 +4,7 @@ import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } fro
 import type { Element, PointerEvent } from "../runtime/nb3d-ui";
 import {
 	activateDockTab, focusDockContent, dockGuides, dockLayout, finishDock, previewRect, registerDockWindow, resizeDock,
-	setDockArea, updateDockDrag, type Divider, type Guide, type Point, type Rect,
+	maximizeWindow, maximizedWindow, setDockArea, updateDockDrag, type Divider, type Guide, type Point, type Rect,
 } from "./docking";
 import { cancelPointerDrag, pointerDragActive, startPointerDrag } from "./drag";
 import { activateWindow } from "./window";
@@ -54,10 +54,24 @@ function layerPoint(event: PointerEvent) {
 	return { x: event.clientX - viewport.x, y: event.clientY - viewport.y };
 }
 
+// Tab selection replaces the pressed element, so match completed clicks by window ID.
+let lastTitleClick: (Point & { id: string; time: number }) | undefined;
+
+function titleClick(id: string, x: number, y: number) {
+	const time = performance.now();
+	const last = lastTitleClick;
+	if (last?.id === id && time - last.time <= 400 && Math.hypot(x - last.x, y - last.y) < 5) {
+		lastTitleClick = undefined;
+		maximizeWindow(maximizedWindow() === id ? undefined : id);
+		focusDockContent(id);
+	} else lastTitleClick = { id, x, y, time };
+}
+
 function startDrag(event: PointerEvent, id: string, anchor: Element) {
 	const window = windows.get(id);
 	if (event.button !== 0 || !window || pointerDragActive()) return;
 	measureLayer();
+	const { clientX, clientY } = event;
 	const bounds = anchor.getBoundingClientRect();
 	const offset = { x: event.clientX - bounds.x, y: event.clientY - bounds.y };
 	const fraction = bounds.width ? offset.x / bounds.width : 0;
@@ -65,10 +79,12 @@ function startDrag(event: PointerEvent, id: string, anchor: Element) {
 	const docked = dockLayout().panes.some(pane => pane.tabs.includes(id));
 	if (!startPointerDrag(event, layer, {
 		start(pointer) {
+			if (maximizedWindow()) return;
 			updateDockDrag(id, layerPoint(pointer), true);
 			if (docked) offset.x = window.panel.getBoundingClientRect().width * fraction;
 		},
 		move(pointer) {
+			if (maximizedWindow()) return;
 			const point = layerPoint(pointer);
 			const position = { x: point.x - offset.x, y: point.y - offset.y };
 			positions.set(id, position);
@@ -82,6 +98,8 @@ function startDrag(event: PointerEvent, id: string, anchor: Element) {
 			}
 			finishDock(committed && moved, window.dockOnly);
 			draggingWindow = undefined;
+			if (committed && !moved) titleClick(id, clientX, clientY);
+			else lastTitleClick = undefined;
 		},
 	})) return;
 	draggingWindow = id;
@@ -110,7 +128,8 @@ export function WindowLayer() {
 	});
 	return (
 		<>
-			<div id="floating-windows" ref={(node: Element) => { layer = node; }}>
+			{/* Solid clears the list container when the last divider disappears. Keep manually mounted panels separate. */}
+			<div id="dock-dividers">
 				<For each={layout().dividers.map(divider => divider.key)}>{key => {
 					const divider = () => layout().dividers.find(item => item.key === key);
 					return (
@@ -133,6 +152,7 @@ export function WindowLayer() {
 					);
 				}}</For>
 			</div>
+			<div id="floating-windows" ref={(node: Element) => { layer = node; }} />
 			<Show when={preview()}>{rect => (
 				<div id="dock-preview" style={rectangleStyle(rect())} />
 			)}</Show>
@@ -155,6 +175,7 @@ export function FloatingWindow(props: {
 	id: string;
 	title: string;
 	dockOnly?: boolean;
+	titleAction?: JSX.Element;
 	x?: number;
 	y?: number;
 	close?: () => void;
@@ -167,8 +188,8 @@ export function FloatingWindow(props: {
 	const panel = (
 		<ui-canvas id={id}
 			class={pane()?.active === id ? "panel floating-window docked-window"
-				: pane() ? "panel floating-window dock-hidden"
-				: activeWindow() === id ? "panel floating-window floating-window-active" : "panel floating-window"}
+				: pane() || maximizedWindow() ? "panel floating-window dock-hidden"
+				: "panel floating-window undocked-window" + (activeWindow() === id ? " floating-window-active" : "")}
 			style={rectangleStyle(pane()?.rect ?? position())}
 			onPointerDown={(event: PointerEvent) => { if (event.button === 0 && !pointerDragActive()) raise(id); }}>
 			<div class="window-titlebar"
@@ -189,6 +210,7 @@ export function FloatingWindow(props: {
 						</div>
 					)}
 				</Show>
+				{props.titleAction}
 				<Show when={props.close}>
 					<button class="window-close" aria-label={t(text.closeWindow)} title={t(text.closeWindow)} onClick={() => props.close?.()}>×</button>
 				</Show>
@@ -210,6 +232,7 @@ export function FloatingWindow(props: {
 		positions.set(id, position());
 		onCleanup(() => {
 			if (draggingWindow === id) cancelPointerDrag(layer);
+			if (lastTitleClick?.id === id) lastTitleClick = undefined;
 			registerDockWindow(id, false);
 			windows.delete(id);
 			if (activeWindow() === id) setActiveWindow(undefined);

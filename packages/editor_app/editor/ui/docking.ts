@@ -15,10 +15,15 @@ export interface Guide extends Target { rect: Rect; key: string }
 const workspace: Group = { kind: "group", key: "workspace", tabs: [] };
 const [tree, setTree] = createSignal<DockNode>(workspace);
 const [open, setOpen] = createSignal<ReadonlySet<string>>(new Set());
+export const [maximizedWindow, setMaximized] = createSignal<string>();
 const [area, setArea] = createSignal<Rect>();
 const [draggedId, setDraggedId] = createSignal<string>();
 const [drag, setDrag] = createSignal<{ id: string; point: Point; suppress: boolean }>();
 let serial = 0;
+
+export function maximizeWindow(id?: string) {
+	setMaximized(id && open().has(id) ? id : undefined);
+}
 
 export function mountDockLayout(layout: DockNode) {
 	const previous = tree();
@@ -106,7 +111,9 @@ function layout(node: DockNode, bounds: Rect, panes: Pane[], dividers: Divider[]
 export function dockLayout(node = tree(), dragged = draggedId()) {
 	const panes: Pane[] = [], dividers: Divider[] = [];
 	const bounds = area();
-	if (bounds) layout(visibleTree(node, dragged), bounds, panes, dividers);
+	const id = maximizedWindow();
+	if (bounds && id) panes.push({ kind: "group", key: id, tabs: [id], active: id, rect: bounds });
+	else if (bounds) layout(visibleTree(node, dragged), bounds, panes, dividers);
 	return { panes, dividers };
 }
 
@@ -123,6 +130,7 @@ export function resizeDock(divider: Divider, point: Point) {
 }
 
 export function registerDockWindow(id: string, mounted: boolean) {
+	if (!mounted && maximizedWindow() === id) setMaximized(undefined);
 	setOpen(previous => {
 		const next = new Set(previous);
 		if (mounted) next.add(id);
@@ -139,6 +147,7 @@ export function registerDockFocus(id: string, focus: () => void) {
 }
 
 export function focusDockContent(id: string) {
+	if (maximizedWindow() && maximizedWindow() !== id) return;
 	const pane = dockLayout().panes.find(item => item.tabs.includes(id));
 	if (!pane || pane.active === id) focusTargets.get(id)?.();
 }

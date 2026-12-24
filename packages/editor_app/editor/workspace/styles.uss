@@ -38,6 +38,7 @@ button.editor-window-exit:hover { background-color: #a23941; color: #ffffff; }
 
 .editor-window-content { position: relative; flex-grow: 1; flex-shrink: 1; min-height: 0; overflow: hidden; }
 .play-controls { flex-direction: row; gap: 2px; margin-left: 8px; padding: 2px; border-radius: 4px; background-color: #151719; }
+#editor-maximize-on-play { margin-right: 4px; padding: 2px 6px; font-size: 12px; border-radius: 3px; }
 #editor-game-viewport {
 	position: relative;
 	flex-grow: 1;
@@ -160,7 +161,7 @@ button.viewport-tool:disabled {
 
 #navigation-bake { width: 420px; height: 592px; max-width: 95%; max-height: 90%; }
 #navigation-bake .window-content { gap: 7px; padding: 10px; overflow: auto; }
-#editor-console { width: 780px; height: 360px; max-width: 95%; max-height: 90%; }
+#editor-console.undocked-window { width: 780px; height: 360px; max-width: 95%; max-height: 90%; }
 #editor-console .window-content { height: 0; flex-grow: 1; min-height: 0; overflow: hidden; }
 .console-toolbar { gap: 6px; flex-shrink: 0; }
 .console-list { height: 0; flex-grow: 1; min-height: 0; overflow: auto; padding: 2px; background-color: #17191c; }
@@ -599,7 +600,7 @@ button.lod-selected { border-width: 2px; border-color: #ffffff; }
 }
 .lod-camera { position: absolute; top: 3px; margin-left: -6px; font-family: icons; color: #efcd83; pointer-events: none; }
 
-#editor-profiler { width: 800px; height: 600px; max-width: 96%; max-height: 94%; }
+#editor-profiler.undocked-window { width: 800px; height: 600px; max-width: 96%; max-height: 94%; }
 #editor-profiler .window-content { height: 0; flex-grow: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px; gap: 9px; }
 .profiler-toolbar { gap: 5px; flex-shrink: 0; flex-wrap: wrap; }
 .profiler-head { flex-wrap: wrap; gap: 6px; justify-content: space-between; flex-shrink: 0; color: #c3ccd8; }
