@@ -34,6 +34,8 @@ struct FrameCB {
     property eye : float3 { get { return eyeTime.xyz; } }
     property time : float { get { return eyeTime.w; } }
     float4 parameters[4];
+    float4 zenith, horizon, ground;
+    float4 hasTexture;
 #endif
 };
 
@@ -250,6 +252,69 @@ int cubeFace(float3 d) {
     return d.z > 0 ? 4 : 5;
 }
 
+#if !defined(PBR_SURFACE)
+struct Lighting {
+    float3 n, indirect;
+};
+
+float3 directLighting(Lighting m, float3 l) {
+    return float3(saturate(dot(m.n, l)));
+}
+#endif
+
+float3 evaluateLights(VsOut i, Lighting lighting) {
+    float3 N = normalize(i.nrm);
+    float3 L = normalize(-gFrame.lightDir.xyz);
+    // Keep the geometric normal for shadow bias, even on normal-mapped surfaces.
+    float3 acc = lighting.indirect + gFrame.lightColor.xyz * directLighting(lighting, L)
+               * sunVisibility(int(gFrame.lightDir.w), i.wpos, N, L);
+    [ForceUnroll]
+    for (int j = 0; j < 3; ++j) {
+        float4 dir = gFrame.extraLights[j * 2];
+        if (dot(lighting.n, -dir.xyz) > 0) {
+            float shadow = sunVisibility(int(dir.w), i.wpos, N, -dir.xyz);
+            acc += gFrame.extraLights[j * 2 + 1].xyz * directLighting(lighting, -dir.xyz) * shadow;
+        }
+    }
+    // FXC fails to unroll the generated light loop with continue (X3511).
+    [ForceUnroll]
+    for (int li = 0; li < 4; li++) {
+#if defined(INSTANCED)
+        ObjectLight light = gInstances[i.instance].lights[li];
+#else
+        ObjectLight light = gFrame.lights[li];
+#endif
+        float typ = light.color.w;
+        if (typ < 0.5)
+            continue;
+        float3 toL = light.pos.xyz - i.wpos;
+        float dist = length(toL);
+        float range = max(light.pos.w, 0.0001);
+        float nd = dist / range;
+        float att = pow(max(1.0 - nd * nd * nd * nd, 0.0), 2.0);
+        if (light.cone.w > 0)
+            att /= max(dist * dist, light.cone.z * light.cone.z);
+        float3 ldir = toL / max(dist, 0.0001);
+        float spot = 1.0;
+        if (typ > 1.5) {
+            float cd = dot(light.dir.xyz, -ldir);
+            float ci = light.cone.x;
+            float co = light.cone.y;
+            spot = saturate((cd - co) / max(ci - co, 0.0001));
+            spot *= spot;
+        }
+        if (gFrame.ambient.w > 0 && light.dir.w >= 0 && att * spot > 0) {
+            int slot = int(light.dir.w);
+            if (typ < 1.5) slot += cubeFace(-toL);
+            float depth = dot(gFrame.viewDepth, float4(i.wpos, 1));
+            float fade = saturate(10.0 * (1.0 - depth / gFrame.shadowDistance.y));
+            att *= lerp(1.0, visibility(slot, i.wpos, N, ldir, dist), fade);
+        }
+        acc += light.color.xyz * att * spot * directLighting(lighting, ldir);
+    }
+    return acc;
+}
+
 [shader("fragment")]
 float4 fragmentMain(VsOut i) : SV_Target0 {
 #if defined(LOD_FADE_CROSSFADE)
@@ -281,58 +346,20 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
 #endif
         return float4(i.clip.z, 0, 0, 1);
     }
-    float3 shade = i.col;
-    if (dot(i.nrm, i.nrm) > 0.0001) {
-        float3 N = normalize(i.nrm);
-        float3 L = normalize(-gFrame.lightDir.xyz);
-        float3 acc = gFrame.ambient.xyz + gFrame.lightColor.xyz * saturate(dot(N, L)) * sunVisibility(int(gFrame.lightDir.w), i.wpos, N, L);
-        [ForceUnroll]
-        for (int j = 0; j < 3; ++j) {
-            float4 dir = gFrame.extraLights[j * 2];
-            float ndl = saturate(dot(N, -dir.xyz));
-            if (ndl > 0) {
-                float shadow = sunVisibility(int(dir.w), i.wpos, N, -dir.xyz);
-                acc += gFrame.extraLights[j * 2 + 1].xyz * (ndl * shadow);
-            }
-        }
-        // FXC fails to unroll the generated light loop with continue (X3511).
-        [ForceUnroll]
-        for (int li = 0; li < 4; li++) {
-#if defined(INSTANCED)
-            ObjectLight light = gInstances[i.instance].lights[li];
+#if defined(PBR_SURFACE)
+    Lighting lighting = prepareLighting(i, surfaceParams());
+    if (lighting.opacity < i.alphaRef) discard;
 #else
-            ObjectLight light = gFrame.lights[li];
+    Lighting lighting;
+    lighting.n = normalize(i.nrm);
+    lighting.indirect = gFrame.ambient.rgb;
 #endif
-            float typ = light.color.w;
-            if (typ < 0.5)
-                continue;
-            float3 toL = light.pos.xyz - i.wpos;
-            float dist = length(toL);
-            float range = max(light.pos.w, 0.0001);
-            float nd = dist / range;
-            float att = pow(max(1.0 - nd * nd * nd * nd, 0.0), 2.0);
-            if (light.cone.w > 0)
-                att /= max(dist * dist, light.cone.z * light.cone.z);
-            float3 ldir = toL / max(dist, 0.0001);
-            float spot = 1.0;
-            if (typ > 1.5) {
-                float cd = dot(light.dir.xyz, -ldir);
-                float ci = light.cone.x;
-                float co = light.cone.y;
-                spot = saturate((cd - co) / max(ci - co, 0.0001));
-                spot *= spot;
-            }
-            if (gFrame.ambient.w > 0 && light.dir.w >= 0 && att * spot > 0) {
-                int slot = int(light.dir.w);
-                if (typ < 1.5) slot += cubeFace(-toL);
-                float depth = dot(gFrame.viewDepth, float4(i.wpos, 1));
-                float fade = saturate(10.0 * (1.0 - depth / gFrame.shadowDistance.y));
-                att *= lerp(1.0, visibility(slot, i.wpos, N, ldir, dist), fade);
-            }
-            acc += light.color.xyz * att * spot * saturate(dot(N, ldir));
-        }
-        shade = acc * i.col;
-    }
+    bool hasNormal = dot(i.nrm, i.nrm) > 0.0001;
+    float3 shade = hasNormal ? evaluateLights(i, lighting) : float3(1);
+#if defined(PBR_SURFACE)
+    return float4(applyFog(gFrame.fog, i.wpos, min(shade, 65504.0)), lighting.opacity * i.opacity);
+#else
+    shade *= i.col;
 #if !defined(PROJECT_SURFACE)
     float4 weights = gTex.Sample(i.uv);
     float2 p = i.wpos.xz;
@@ -346,5 +373,6 @@ float4 fragmentMain(VsOut i) : SV_Target0 {
     if (c.a < i.alphaRef)
         discard;
     return float4(applyFog(gFrame.fog, i.wpos, c.rgb), c.a * i.opacity);
+#endif
 #endif
 }

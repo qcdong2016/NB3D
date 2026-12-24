@@ -45,14 +45,25 @@ const MeshShaderStages* PipelineCache::pass(MaterialKind kind) const
 	return it != m_passes.end() && it->second ? &it->second->stages : nullptr;
 }
 
-SDL_GPUGraphicsPipeline* PipelineCache::fullscreen(MaterialKind kind, SDL_GPUTextureFormat target, SDL_GPUCompareOp depth)
+SDL_GPUGraphicsPipeline* PipelineCache::fullscreen(MaterialKind kind, SDL_GPUTextureFormat target,
+	SDL_GPUCompareOp depth, Composite composite)
 {
-	auto& cached = passPipeline(kind, target, uint32_t(depth));
+	auto& cached = passPipeline(kind, target, uint32_t(depth) | (uint32_t(composite) << 8));
 	if (cached) return cached->handle();
 	const auto* stages = pass(kind);
 	if (!ready() || !stages || !stages->vs || !stages->fs) return nullptr;
 	SDL_GPUColorTargetDescription color{};
 	color.format = target;
+	if (composite == Composite::Multiply)
+	{
+		auto& blend = color.blend_state;
+		blend.enable_blend = true;
+		blend.color_blend_op = blend.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+		blend.src_color_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
+		blend.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_COLOR;
+		blend.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
+		blend.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+	}
 	SDL_GPUGraphicsPipelineCreateInfo info{};
 	info.vertex_shader = stages->vs->handle();
 	info.fragment_shader = stages->fs->handle();

@@ -240,12 +240,12 @@ public:
 	void retNum(double v) override { result = Napi::number(env_, v); }
 	void retStr(std::string_view v) override { result = Napi::string(env_, v); }
 	void retBox(void* ptr, bool, const std::type_info& type) override { result = addon(env_).makeBox(ptr, type); }
-	void retBoxes(const std::vector<void*>& values, const std::type_info& type) override
+	void retBoxes(std::span<const BorrowedObject> values) override
 	{
 		result = Napi::array(env_, values.size());
 		for (uint32_t i = 0; i < values.size(); ++i)
 		{
-			const auto value = values[i] ? addon(env_).makeBox(values[i], type) : Napi::undefined(env_);
+			const auto value = values[i].ptr ? addon(env_).makeBox(values[i].ptr, values[i].type) : Napi::undefined(env_);
 			Napi::check(napi_set_element(env_, result, i, value));
 		}
 	}

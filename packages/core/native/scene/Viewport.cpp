@@ -72,15 +72,16 @@ SDL_GPUTexture* Viewport::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* co
 	if (updateOnDemand_ && !dirty_ && !screen && target_.matches(width, height, format))
 		return target_.color();
 	if (prepare && *prepare) (*prepare)(width, height);
-	if (!camera_ || !target_.resize(device, width, height, attachment)) return nullptr;
-	auto* color = screen ? screen : target_.color();
+	if (!camera_) return nullptr;
 	const auto& settings = *getRenderSettings();
 	auto& cache = *scene_->getPipelineCache();
 	auto* sceneColor = post_.prepare(device, width, height, settings);
+	if (!target_.resize(device, width, height, attachment, post_.getHasOcclusion())) return nullptr;
+	auto* color = screen ? screen : target_.color();
 	{
 		PipelineCache::TargetScope target(cache, sceneColor ? PostProcess::format : format);
 		dirty_ = !scene_->render(device, command, sceneColor ? sceneColor : color,
-			target_.depth(), width, height, camera_.get());
+			target_.depth(), width, height, camera_.get(), post_);
 	}
 	if (!dirty_ && sceneColor)
 		dirty_ = !post_.resolve(cache, command, color, format, settings);

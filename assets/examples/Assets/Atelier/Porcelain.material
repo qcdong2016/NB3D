@@ -1,0 +1,21 @@
+{
+  "version": 4,
+  "shader": "res://Internal/Shaders/PBR.slang",
+  "parameters": {
+    "metallic": 0,
+    "roughness": 0.28,
+    "normalStrength": 1,
+    "uvScale": 1,
+    "reflectionStrength": 1.5
+  },
+  "baseColor": [
+    0.96,
+    0.91,
+    0.79,
+    1
+  ],
+  "baseColorTexture": null,
+  "alphaMode": "opaque",
+  "alphaCutoff": 0.5,
+  "doubleSided": true
+}

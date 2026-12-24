@@ -1,0 +1,23 @@
+{
+  "version": 4,
+  "shader": "res://Internal/Shaders/PBR.slang",
+  "parameters": {
+    "metallic": 1,
+    "roughness": 0.45,
+    "normalStrength": 0.55,
+    "uvScale": 2,
+    "reflectionStrength": 2.2,
+    "normalMap": "uid://d372b56cb12c45e1865c152fd84fd625",
+    "metallicRoughnessMap": "uid://975a7b69057742a7b351acd61b16703d"
+  },
+  "baseColor": [
+    1,
+    0.61,
+    0.36,
+    1
+  ],
+  "baseColorTexture": null,
+  "alphaMode": "opaque",
+  "alphaCutoff": 0.5,
+  "doubleSided": true
+}

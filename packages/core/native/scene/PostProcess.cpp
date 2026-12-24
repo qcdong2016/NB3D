@@ -1,5 +1,6 @@
 #include "PostProcess.h"
 #include "Environment.h"
+#include "Camera.h"
 #include "PipelineCache.h"
 #include "RenderStats.h"
 #include <algorithm>
@@ -9,11 +10,12 @@ namespace {
 
 enum class Stage { Prefilter, Downsample, Upsample, Composite };
 
-SharedPtr<Texture2D> attachment(SDL_GPUDevice* device, uint32_t width, uint32_t height)
+SharedPtr<Texture2D> attachment(SDL_GPUDevice* device, uint32_t width, uint32_t height,
+	SDL_GPUTextureFormat format = PostProcess::format)
 {
 	SDL_GPUTextureCreateInfo info{};
 	info.type = SDL_GPU_TEXTURETYPE_2D;
-	info.format = PostProcess::format;
+	info.format = format;
 	info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
 	info.width = width;
 	info.height = height;
@@ -21,11 +23,48 @@ SharedPtr<Texture2D> attachment(SDL_GPUDevice* device, uint32_t width, uint32_t 
 	return Texture2D::create(device, info);
 }
 
+SharedPtr<GpuSampler> clampSampler(SDL_GPUDevice* device, SDL_GPUFilter filter)
+{
+	SDL_GPUSamplerCreateInfo info{};
+	info.min_filter = info.mag_filter = filter;
+	info.address_mode_u = info.address_mode_v = info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+	return GpuSampler::create(device, info);
+}
+
+template<class Uniforms>
+bool fullscreen(SDL_GPUCommandBuffer* cmd, SDL_GPUGraphicsPipeline* pipeline, SDL_GPUTexture* target,
+	const SDL_GPUTextureSamplerBinding (&bindings)[2], const Uniforms& frame,
+	SDL_GPULoadOp load = SDL_GPU_LOADOP_DONT_CARE)
+{
+	SDL_GPUColorTargetInfo color{};
+	color.texture = target;
+	color.load_op = load;
+	color.store_op = SDL_GPU_STOREOP_STORE;
+	auto* pass = SDL_BeginGPURenderPass(cmd, &color, 1, nullptr);
+	if (!pass) return false;
+	SDL_BindGPUGraphicsPipeline(pass, pipeline);
+	SDL_BindGPUFragmentSamplers(pass, 0, bindings, 2);
+	SDL_PushGPUFragmentUniformData(cmd, 0, &frame, sizeof(frame));
+	SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+	SDL_EndGPURenderPass(pass);
+	RenderStats::draw(RenderStats::Pass::PostProcess, 3);
+	return true;
+}
+
 }
 
 SDL_GPUTexture* PostProcess::prepare(SDL_GPUDevice* device, uint32_t width, uint32_t height,
 	const RenderSettings& settings)
 {
+	if (!settings.ssao || settings.ssaoIntensity <= 0.f)
+		occlusion_ = nullptr;
+	else
+	{
+		if (!nearest_) nearest_ = clampSampler(device, SDL_GPU_FILTER_NEAREST);
+		const auto w = (width + 1) / 2, h = (height + 1) / 2;
+		if (!occlusion_ || occlusion_->width() != w || occlusion_->height() != h)
+			occlusion_ = attachment(device, w, h, SDL_GPU_TEXTUREFORMAT_R16G16_FLOAT);
+	}
 	if (!settings.hdr)
 	{
 		scene_ = nullptr;
@@ -34,10 +73,7 @@ SDL_GPUTexture* PostProcess::prepare(SDL_GPUDevice* device, uint32_t width, uint
 	}
 	if (!sampler_)
 	{
-		SDL_GPUSamplerCreateInfo info{};
-		info.min_filter = info.mag_filter = SDL_GPU_FILTER_LINEAR;
-		info.address_mode_u = info.address_mode_v = info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
-		sampler_ = GpuSampler::create(device, info);
+		sampler_ = clampSampler(device, SDL_GPU_FILTER_LINEAR);
 		if (!sampler_) return nullptr;
 	}
 	const bool bloom = settings.bloom && settings.bloomIntensity > 0.f;
@@ -72,6 +108,28 @@ SDL_GPUTexture* PostProcess::prepare(SDL_GPUDevice* device, uint32_t width, uint
 	return scene_->handle();
 }
 
+bool PostProcess::occlude(PipelineCache& cache, SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* color,
+	SDL_GPUTexture* depth, const Camera& camera, const RenderSettings& settings)
+{
+	auto* estimate = cache.fullscreen(MaterialKind::SSAO, SDL_GPU_TEXTUREFORMAT_R16G16_FLOAT);
+	auto* apply = cache.fullscreen(MaterialKind::SSAO, cache.format(), SDL_GPU_COMPAREOP_INVALID,
+		PipelineCache::Composite::Multiply);
+	if (!estimate || !apply) return false;
+	const float w = float(camera.width()), h = float(camera.height());
+	const auto projection = camera.proj(w / h);
+	struct {
+		Vector4 lens, texel, effect;
+	} frame{{1.f / projection._11, 1.f / projection._22, projection._33, projection._43},
+		{1.f / w, 1.f / h, 1.f / occlusion_->width(), 1.f / occlusion_->height()},
+		{std::clamp(settings.ssaoRadius, 0.05f, 3.f), std::clamp(settings.ssaoIntensity, 0.f, 4.f),
+			std::clamp(settings.ssaoBias, 0.f, 0.3f), 0.f}};
+	SDL_GPUTextureSamplerBinding bindings[] = {{depth, nearest_->handle()}, {depth, nearest_->handle()}};
+	if (!fullscreen(cmd, estimate, occlusion_->handle(), bindings, frame)) return false;
+	frame.effect.w = 1.f;
+	bindings[1].texture = occlusion_->handle();
+	return fullscreen(cmd, apply, color, bindings, frame, SDL_GPU_LOADOP_LOAD);
+}
+
 bool PostProcess::resolve(PipelineCache& cache, SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* output,
 	SDL_GPUTextureFormat outputFormat, const RenderSettings& settings)
 {
@@ -88,19 +146,7 @@ bool PostProcess::resolve(PipelineCache& cache, SDL_GPUCommandBuffer* cmd, SDL_G
 				std::clamp(settings.bloomScatter, 0.f, 1.f), strength}};
 		const SDL_GPUTextureSamplerBinding bindings[] = {
 			{source->handle(), sampler_->handle()}, {detail->handle(), sampler_->handle()}};
-		SDL_GPUColorTargetInfo color{};
-		color.texture = target;
-		color.load_op = SDL_GPU_LOADOP_DONT_CARE;
-		color.store_op = SDL_GPU_STOREOP_STORE;
-		auto* pass = SDL_BeginGPURenderPass(cmd, &color, 1, nullptr);
-		if (!pass) return false;
-		SDL_BindGPUGraphicsPipeline(pass, stage == Stage::Composite ? composite : filter);
-		SDL_BindGPUFragmentSamplers(pass, 0, bindings, 2);
-		SDL_PushGPUFragmentUniformData(cmd, 0, &frame, sizeof(frame));
-		SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
-		SDL_EndGPURenderPass(pass);
-		RenderStats::draw(RenderStats::Pass::PostProcess, 3);
-		return true;
+		return fullscreen(cmd, stage == Stage::Composite ? composite : filter, target, bindings, frame);
 	};
 	auto* source = scene_.get();
 	if (filter)

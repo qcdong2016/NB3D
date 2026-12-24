@@ -78,6 +78,14 @@ class RenderSettings : public RefCounted
 	GENERATED_BODY()
 public:
 	NB3DProperty()
+	bool ssao = false;
+	NB3DProperty({ Range: "0.05,3", Step: 0.05 })
+	float ssaoRadius = 0.6f;
+	NB3DProperty({ Range: "0,4", Step: 0.05 })
+	float ssaoIntensity = 1.5f;
+	NB3DProperty({ Range: "0,0.3", Step: 0.005 })
+	float ssaoBias = 0.035f;
+	NB3DProperty()
 	bool hdr = false;
 	NB3DProperty()
 	ToneMapping toneMapping = ToneMapping::ACES;

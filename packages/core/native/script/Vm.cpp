@@ -30,16 +30,16 @@ const NB3DClassInfo* bindClass(int index)
 	return NB3DRegistry::find(kBindClasses[index].type);
 }
 
-const std::type_info& bindComponentType(const Component& component)
+const std::type_info& bindReflectedType(const NB3DClassInfo* cls, const std::type_info& fallback)
 {
-	for (auto* cls = component.getClass(); cls; cls = NB3DRegistry::find(cls->superName))
+	for (; cls; cls = NB3DRegistry::find(cls->superName))
 	{
 		for (const auto& binding : kBindClasses)
 			if (cls->type && binding.type == *cls->type)
 				return binding.type;
 		if (!cls->superName) break;
 	}
-	return typeid(Component);
+	return fallback;
 }
 
 struct NopBox : Box

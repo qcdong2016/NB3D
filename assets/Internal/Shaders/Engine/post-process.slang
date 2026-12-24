@@ -10,18 +10,7 @@ Sampler2D source : register(t0, space2) : register(s0, space2);
 [[vk::binding(1, 2)]]
 Sampler2D detail : register(t1, space2) : register(s1, space2);
 
-struct Vertex {
-    float4 clip : SV_Position;
-    float2 uv : TEXCOORD0;
-};
-
-[shader("vertex")]
-Vertex vertexMain(uint id : SV_VertexID) {
-    Vertex o;
-    o.uv = float2(id == 1 ? 2.0 : 0.0, id == 2 ? 2.0 : 0.0);
-    o.clip = float4(o.uv * float2(2, -2) + float2(-1, 1), 0, 1);
-    return o;
-}
+#include "fullscreen.slangh"
 
 float3 readColor(float2 uv) {
     return clamp(source.SampleLevel(uv, 0).rgb, 0.0, 65504.0);

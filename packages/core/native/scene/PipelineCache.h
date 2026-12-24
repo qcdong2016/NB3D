@@ -35,8 +35,9 @@ public:
 	{
 		return m_passPipelines[(uint64_t(kind) << 56) | (uint64_t(target) << 32) | variant];
 	}
+	enum class Composite { Replace, Multiply };
 	SDL_GPUGraphicsPipeline* fullscreen(MaterialKind kind, SDL_GPUTextureFormat target,
-		SDL_GPUCompareOp depth = SDL_GPU_COMPAREOP_INVALID);
+		SDL_GPUCompareOp depth = SDL_GPU_COMPAREOP_INVALID, Composite composite = Composite::Replace);
 	void setDefaultMaterial(StandardMaterial* material);
 	void setPassShader(MaterialKind kind, PassShader* shader);
 	const MeshShaderStages* pass(MaterialKind kind) const;

@@ -1,5 +1,6 @@
 #include "Profiler.h"
 #include "Scene.h"
+#include "PostProcess.h"
 #include "Bvh.h"
 #include "Camera.h"
 #include "Light.h"
@@ -133,7 +134,7 @@ void Scene::sort()
 }
 
 bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* color,
-	SDL_GPUTexture* depth, uint32_t w, uint32_t h, Camera* cam)
+	SDL_GPUTexture* depth, uint32_t w, uint32_t h, Camera* cam, PostProcess& post)
 {
 	if (!device || !cmd || !color || !depth || !cam || !w || !h)
 		return false;
@@ -149,13 +150,17 @@ bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUText
 	dt.texture = depth;
 	dt.clear_depth = 1.f;
 	dt.load_op = SDL_GPU_LOADOP_CLEAR;
-	dt.store_op = SDL_GPU_STOREOP_DONT_CARE;
+	dt.store_op = post.getHasOcclusion() ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
 	dt.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
 	dt.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
 	if (m_volumes) m_volumes->sync();
 	prepare(cam->position());
 	m_fog = {};
 	const auto& settings = *m_settings;
+	const auto* sky = cam->getNode() ? cam->getNode()->getComponent<Skybox>() : nullptr;
+	if (!sky && settings.skyboxEnabled) sky = settings.getSkybox();
+	if (sky) m_environment = { sky->zenith, sky->horizon, sky->ground };
+	else m_environment.fill(settings.ambientLight);
 	if (settings.fog)
 	{
 		const auto& c = settings.fogColor;
@@ -187,11 +192,17 @@ bool Scene::render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUText
 		NB3D_PROFILE_COUNTER(instanceDrawsSaved, m_instances.stats().unbatchedDraws - m_instances.stats().draws);
 	}
 	// Only shade pixels still at the clear depth, before blending transparent surfaces.
-	if (cam->getClearFlags() == CameraClearFlags::Skybox)
+	if (sky && cam->getClearFlags() == CameraClearFlags::Skybox)
+		sky->draw(cmd, pass, *cam, *this);
+	if (post.getHasOcclusion())
 	{
-		const auto* sky = cam->getNode() ? cam->getNode()->getComponent<Skybox>() : nullptr;
-		if (!sky && settings.skyboxEnabled) sky = settings.getSkybox();
-		if (sky) sky->draw(cmd, pass, *cam, *this);
+		ZoneScopedN("SSAO");
+		SDL_EndGPURenderPass(pass);
+		if (!post.occlude(*m_pipeline, cmd, color, depth, *cam, settings)) return false;
+		ct.load_op = dt.load_op = SDL_GPU_LOADOP_LOAD;
+		dt.store_op = SDL_GPU_STOREOP_DONT_CARE;
+		pass = SDL_BeginGPURenderPass(cmd, &ct, 1, &dt);
+		if (!pass) return false;
 	}
 	{
 		ZoneScopedN("Transparent");

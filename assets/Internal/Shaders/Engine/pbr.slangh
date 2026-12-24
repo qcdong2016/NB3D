@@ -1,0 +1,62 @@
+// Derive an orthonormal tangent frame from the deformed surface. The UV determinant
+// preserves handedness across mirrored islands without an extra vertex attribute.
+float3 mappedNormal(float3 n, float3 p, float2 uv, float3 ts) {
+    float3 px = ddx(p), py = ddy(p);
+    float2 ux = ddx(uv), uy = ddy(uv);
+    float det = ux.x * uy.y - ux.y * uy.x;
+    float3 t = (px * uy.y - py * ux.y) * sign(det);
+    t -= n * dot(t, n);
+    if (abs(det) < 1e-12 || dot(t, t) < 1e-20 || dot(ts, ts) < 1e-8) return n;
+    t = normalize(t);
+    float3 b = cross(n, t) * sign(dot(cross(px, py), n) * det);
+    return normalize(t * ts.x + b * ts.y + n * ts.z);
+}
+
+struct Lighting {
+    float3 n, view, f0, diffuse, indirect;
+    float nv, alpha2, opacity;
+};
+
+float fresnelWeight(float cosine) {
+    float f = 1.0 - saturate(cosine);
+    return f * f * f * f * f;
+}
+
+Lighting makeLighting(float3 n, float3 v, float3 albedo, float opacity,
+                      float metallic, float roughness, float strength) {
+    Lighting m;
+    m.n = n;
+    m.view = v;
+    m.nv = max(dot(n, v), 0.001);
+    m.f0 = lerp(float3(0.04), albedo, metallic);
+    m.diffuse = albedo * (1.0 - metallic);
+    m.alpha2 = roughness * roughness * roughness * roughness;
+    m.opacity = opacity;
+
+    // Approximate the environment with the scene's sky gradient, broadening the horizon
+    // lobe with roughness. No capture or screen-space reflection is required.
+    float y = reflect(-v, n).y;
+    float3 pole = y > 0 ? gFrame.zenith.rgb : gFrame.ground.rgb;
+    float3 sky = lerp(gFrame.horizon.rgb, pole, 1.0 - exp(-abs(y) * 3.6));
+    float3 average = (gFrame.zenith.rgb + gFrame.horizon.rgb + gFrame.ground.rgb) / 3.0;
+    float3 environment = lerp(sky, average, roughness * roughness);
+    float3 f = m.f0 + (max(float3(1.0 - roughness), m.f0) - m.f0) * fresnelWeight(m.nv);
+    m.indirect = gFrame.ambient.rgb * ((1.0 - f) * m.diffuse +
+        strength * environment * f * (1.0 - 0.65 * roughness));
+    return m;
+}
+
+// Cook-Torrance BRDF with GGX distribution and height-correlated Smith visibility.
+float3 directLighting(Lighting m, float3 l) {
+    float nl = saturate(dot(m.n, l));
+    if (nl <= 0) return float3(0);
+    float3 h = normalize(m.view + l);
+    float nh = saturate(dot(m.n, h));
+    float d = nh * nh * (m.alpha2 - 1.0) + 1.0;
+    float distribution = m.alpha2 / (3.14159265 * d * d);
+    float gv = nl * sqrt(m.nv * m.nv * (1.0 - m.alpha2) + m.alpha2);
+    float gl = m.nv * sqrt(nl * nl * (1.0 - m.alpha2) + m.alpha2);
+    float visibility = 0.5 / max(gv + gl, 1e-6);
+    float3 f = m.f0 + (1.0 - m.f0) * fresnelWeight(dot(m.view, h));
+    return nl * ((1.0 - f) * m.diffuse / 3.14159265 + distribution * visibility * f);
+}

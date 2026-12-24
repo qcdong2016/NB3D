@@ -14,6 +14,7 @@ enum class MaterialKind : uint8_t
 	Particle,
 	Skybox,
 	PostProcess,
+	SSAO,
 };
 
 NB3DEnum()

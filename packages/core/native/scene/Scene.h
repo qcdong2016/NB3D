@@ -7,10 +7,12 @@
 #include "Node.h"
 #include "RenderPass.h"
 #include <SDL3/SDL_gpu.h>
+#include <array>
 #include <vector>
 #include <unordered_map>
 
 class Camera;
+class PostProcess;
 class DirectionalLight;
 class PointLight;
 class SpotLight;
@@ -65,7 +67,7 @@ public:
 	const MeshInstanceStats& meshInstanceStats() const { return m_instances.stats(); }
 	void draw(SDL_GPUCommandBuffer* cmd, SDL_GPURenderPass* pass, const Matrix& vp, RenderPassKind bucket);
 	bool render(SDL_GPUDevice* device, SDL_GPUCommandBuffer* cmd, SDL_GPUTexture* color,
-		SDL_GPUTexture* depth, uint32_t w, uint32_t h, Camera* cam);
+		SDL_GPUTexture* depth, uint32_t w, uint32_t h, Camera* cam, PostProcess& post);
 	const std::vector<DirectionalLight*>& Directionals() const { return m_dir; }
 	const std::vector<PointLight*>& Points() const { return m_point; }
 	const std::vector<SpotLight*>& Spots() const { return m_spot; }
@@ -75,6 +77,7 @@ public:
 	{
 		m_settings = settings ? SharedPtr<RenderSettings>(settings) : makeShared<RenderSettings>();
 	}
+	const std::array<Color, 3>& environmentColors() const { return m_environment; }
 	const FogUniforms& fog() const { return m_fog; }
 	const float* gpuLight(int layer = -1) const;
 	const ShadowAtlas& shadows() const { return m_shadows; }
@@ -119,6 +122,7 @@ private:
 	Vector3 m_eye{ 0.f, 0.f, 0.f };
 	SharedPtr<RenderSettings> m_settings = makeShared<RenderSettings>();
 	FogUniforms m_fog{};
+	std::array<Color, 3> m_environment{};
 	mutable float m_gpuLight[33][4 + 8 * MaxDirectionalLights]{};
 	mutable uint64_t m_lightLayers = 0;
 	vec4 m_frustum[6]{};

@@ -4,6 +4,13 @@ import { row, screen } from "./Common";
 
 const examples = [
 	{
+		id: "atelier", title: "釉与金", category: "PBR · 法线贴图 · SSAO", color: "#68dfc7",
+		icon: ["01110", "01010", "11011", "10001", "01110"],
+		description: "让光线扫过刻纹青釉、白瓷与锤纹铜。比较前排镜银和磨砂银的高光，观察器皿与底座交界处的阴影。",
+		controls: "暂停移动光源，分别切换 SSAO、法线贴图、金属度和磨砂效果。",
+		scene: "res://Assets/Atelier/Atelier.scene",
+	},
+	{
 		id: "lights", title: "星环光场", category: "HDR · Tone Mapping · Bloom", color: "#ffce77",
 		icon: ["00100", "10101", "01110", "10101", "00100"],
 		description: "三颗发光星体绕过金色星环。对比直出、色调映射和泛光，观察亮部的颜色与光晕。",

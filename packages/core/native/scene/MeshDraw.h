@@ -8,6 +8,7 @@
 #include "StandardMaterial.h"
 #include <SDL3/SDL_timer.h>
 #include <cglm/cglm.h>
+#include <algorithm>
 #include <cstring>
 
 namespace MeshDraw {
@@ -67,7 +68,10 @@ constexpr size_t FogOffset = 132;
 constexpr size_t ShadowOffset = FogOffset + sizeof(FogUniforms) / sizeof(float);
 constexpr size_t ExtraLights = ShadowOffset + sizeof(ShadowUniforms) / sizeof(float);
 constexpr size_t LightingFloats = ExtraLights + (MaxDirectionalLights - 1) * 8;
-using Frame = float[LightingFloats + 4 + 16];
+constexpr size_t SurfaceParameters = LightingFloats + 4;
+constexpr size_t EnvironmentColors = SurfaceParameters + 16;
+constexpr size_t TextureFlags = EnvironmentColors + 12;
+using Frame = float[TextureFlags + 4];
 
 inline void pushFrame(SDL_GPUCommandBuffer* cmd, Frame& frame, const Material& material, const StandardMaterial* standard, const Scene& scene, const MeshRenderer& renderer)
 {
@@ -95,8 +99,19 @@ inline void pushFrame(SDL_GPUCommandBuffer* cmd, Frame& frame, const Material& m
 		surface[1] = eye.y;
 		surface[2] = eye.z;
 		surface[3] = float(SDL_GetTicks()) * 0.001f;
-		if (standard) memcpy(surface + 4, standard->parameters.data(), sizeof(standard->parameters));
-		else memset(surface + 4, 0, 16 * sizeof(float));
+		const auto& colors = scene.environmentColors();
+		memcpy(frame + EnvironmentColors, colors.data(), sizeof(colors));
+		if (standard)
+		{
+			memcpy(frame + SurfaceParameters, standard->parameters.data(), sizeof(standard->parameters));
+			for (size_t i = 0; i < standard->textures.size(); ++i)
+				frame[TextureFlags + i] = standard->textures[i] ? 1.f : 0.f;
+		}
+		else
+		{
+			std::fill_n(frame + SurfaceParameters, 16, 0.f);
+			std::fill_n(frame + TextureFlags, 4, 0.f);
+		}
 	}
 	SDL_PushGPUVertexUniformData(cmd, 0, frame, bytes);
 	SDL_PushGPUFragmentUniformData(cmd, 0, frame, bytes);

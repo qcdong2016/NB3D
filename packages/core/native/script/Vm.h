@@ -69,7 +69,25 @@ Box* bindWrap(void* ptr, const std::type_info& type);
 bool bindDerives(const std::type_info& type, const std::type_info& base);
 struct NB3DClassInfo;
 const NB3DClassInfo* bindClass(int index);
-const std::type_info& bindComponentType(const Component& component);
+const std::type_info& bindReflectedType(const NB3DClassInfo* cls, const std::type_info& fallback);
+
+// Base-typed accessors and arrays must expose the same script prototype as the actual object.
+struct BorrowedObject
+{
+	void* ptr;
+	const std::type_info& type;
+};
+
+template<class T>
+BorrowedObject borrowedObject(T* value)
+{
+	if constexpr (requires { value->getClass(); })
+	{
+		if (value && typeid(*value) != typeid(T))
+			return {value, bindReflectedType(value->getClass(), typeid(T))};
+	}
+	return {value, typeid(T)};
+}
 
 struct BindError : std::runtime_error
 {
@@ -132,7 +150,7 @@ public:
 	virtual void retNum(double v) = 0;
 	virtual void retStr(std::string_view v) = 0;
 	virtual void retBox(void* ptr, bool owned, const std::type_info& type) = 0;
-	virtual void retBoxes(const std::vector<void*>& values, const std::type_info& type) = 0;
+	virtual void retBoxes(std::span<const BorrowedObject> values) = 0;
 	virtual void retBytes(std::span<const uint8_t> bytes) = 0;
 	virtual void retNums(const double* v, int n) = 0;
 	virtual void retStrs(const std::string* v, int n) = 0;
@@ -188,7 +206,7 @@ public:
 		if (!p)
 			nil();
 		else
-			vm->retBox(p, false, typeid(T));
+			vm->retBox(p, false, borrowedObject(p).type);
 	}
 	template<class T>
 	std::enable_if_t<std::is_base_of_v<RefCounted, T>, void> set(const SharedPtr<T>& p) { set(p.get()); }
@@ -205,11 +223,6 @@ public:
 			nil();
 		else
 			vm->retBox(p, false, typeid(Camera));
-	}
-	void set(Component* p)
-	{
-		if (p) box(p, bindComponentType(*p));
-		else nil();
 	}
 	template<class T>
 	std::enable_if_t<std::is_same_v<T, Vector2> || std::is_same_v<T, Vector3> || std::is_same_v<T, Vector4> || std::is_same_v<T, Color> || std::is_same_v<T, Matrix> || std::is_same_v<T, AABB>, void>
@@ -237,7 +250,10 @@ public:
 	template<class T>
 	void set(const std::vector<T*>& values)
 	{
-		vm->retBoxes(std::vector<void*>(values.begin(), values.end()), typeid(T));
+		std::vector<BorrowedObject> objects;
+		objects.reserve(values.size());
+		for (auto* value : values) objects.push_back(borrowedObject(value));
+		vm->retBoxes(objects);
 	}
 	void set(std::pair<int, int> v, const char* a, const char* b)
 	{

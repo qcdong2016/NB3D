@@ -24,6 +24,11 @@ public:
 	}
 	std::array<float, 16> parameters{};
 	NB3DFunction()
+	float getParameter(int index) const
+	{
+		return index >= 0 && index < static_cast<int>(parameters.size()) ? parameters[index] : 0.f;
+	}
+	NB3DFunction()
 	void setParameter(int index, float value)
 	{
 		if (index >= 0 && index < static_cast<int>(parameters.size())) parameters[index] = value;

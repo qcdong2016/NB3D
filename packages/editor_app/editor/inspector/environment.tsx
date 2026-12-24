@@ -76,8 +76,9 @@ export function EnvironmentInspector(props: {
 		</DetailSection>
 		<DetailSection title={t(environmentText.postProcess)}>
 			<ReflectedProperties type="RenderSettings" fields={fields.filter(f =>
-				["hdr", "toneMapping", "exposure"].includes(f.name) || f.name.startsWith("bloom"))}
+				["hdr", "toneMapping", "exposure"].includes(f.name) || f.name.startsWith("bloom") || f.name.startsWith("ssao"))}
 				read={read} write={write} onEdit={onEdit} has={name => {
+					if (name.startsWith("ssao")) return name === "ssao" || read("ssao");
 					if (name === "hdr") return true;
 					if (!read("hdr")) return false;
 					return !name.startsWith("bloom") || name === "bloom" || read("bloom");
